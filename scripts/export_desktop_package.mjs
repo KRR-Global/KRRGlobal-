@@ -59,6 +59,7 @@ function main() {
     'metadata.json',
     'netlify.toml',
     'package.json',
+    'package-lock.json',
     'server.ts',
     'tsconfig.json',
     'vercel.json',
