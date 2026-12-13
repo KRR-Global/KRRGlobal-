@@ -2471,7 +2471,59 @@ async function runAcceptanceSuite() {
     assert(typeof wpSnapOk.json.sha256 === 'string' && wpSnapOk.json.sha256.length === 64, 'WP snapshot export must include SHA-256 digest');
     assert.strictEqual(wpSnapOk.json.nonDestructive, true);
 
-    console.log('ALL KRR GLOBAL CRITICAL ACCEPTANCE TESTS PASSED (SECTIONS 1–43 + WORDPRESS BRIDGE & DEVELOPER API).');
+    // 44. Public Contact Inquiry Submission, Validation & Super Admin Inbox Workflow
+    const badInquiry = await req('/public/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fullName: 'A', email: 'not-an-email', subject: 'Hi', message: 'short' }),
+    });
+    assert.strictEqual(badInquiry.status, 400, 'Invalid contact inquiry must return 400');
+
+    const goodInquiry = await req('/public/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        inquiryType: 'SCHOOL_ONBOARDING',
+        fullName: 'Principal Emmanuel',
+        email: 'emmanuel@school.test',
+        phone: '+237677445566',
+        schoolName: 'College Moderne Test',
+        subject: 'Multi-Campus Onboarding Inquiry',
+        message: 'We would like to onboard three campuses onto KRR GLOBAL with MTN MoMo.',
+      }),
+    });
+    assert.strictEqual(goodInquiry.status, 201, 'Valid contact inquiry must return 201');
+    assert(
+      typeof goodInquiry.json.referenceCode === 'string' && String(goodInquiry.json.referenceCode).startsWith('INQ-'),
+      'Contact inquiry must return INQ-* tracking reference'
+    );
+    const inqId = Number(goodInquiry.json.id);
+
+    const nonSuperInqRead = await req('/saas/inquiries', {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    assert.strictEqual(nonSuperInqRead.status, 403, 'School owner must not read platform-wide contact inquiries');
+
+    const superInqList = await req('/saas/inquiries', {
+      headers: { Authorization: `Bearer ${superToken}` },
+    });
+    assert.strictEqual(superInqList.status, 200);
+    assert(
+      (superInqList.json.inquiries as Array<{ id: number; status: string }>).some(
+        (item) => item.id === inqId && item.status === 'NEW'
+      ),
+      'Super Admin inquiries inbox must list newly submitted inquiry'
+    );
+
+    const superInqUpdate = await req(`/saas/inquiries/${inqId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({ status: 'RESOLVED', adminNotes: 'Called principal and shared onboarding guide.' }),
+    });
+    assert.strictEqual(superInqUpdate.status, 200);
+    assert.strictEqual((superInqUpdate.json.inquiry as { status: string }).status, 'RESOLVED');
+
+    console.log('ALL KRR GLOBAL CRITICAL ACCEPTANCE TESTS PASSED (SECTIONS 1–44 + CONTACT INBOX, WORDPRESS BRIDGE & DEVELOPER API).');
   } finally {
     server.close();
     db.close();

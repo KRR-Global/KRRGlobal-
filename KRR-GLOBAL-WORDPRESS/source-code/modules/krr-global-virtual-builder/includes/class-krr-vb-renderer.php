@@ -34,15 +34,31 @@ final class Renderer
                 $seoTitle = (string) get_post_meta($pid, '_krr_vb_seo_title', true);
                 $seoDesc = (string) get_post_meta($pid, '_krr_vb_seo_description', true);
                 $ogImg = (string) get_post_meta($pid, '_krr_vb_og_image', true);
+                $canonical = (string) get_post_meta($pid, '_krr_vb_canonical_url', true);
+                $schemaType = (string) get_post_meta($pid, '_krr_vb_schema_type', true);
                 if ($seoTitle !== '') {
                     echo '<meta property="og:title" content="' . esc_attr($seoTitle) . '" />' . "\n";
+                    echo '<meta name="twitter:title" content="' . esc_attr($seoTitle) . '" />' . "\n";
                 }
                 if ($seoDesc !== '') {
                     echo '<meta name="description" content="' . esc_attr($seoDesc) . '" />' . "\n";
                     echo '<meta property="og:description" content="' . esc_attr($seoDesc) . '" />' . "\n";
+                    echo '<meta name="twitter:description" content="' . esc_attr($seoDesc) . '" />' . "\n";
                 }
                 if ($ogImg !== '') {
                     echo '<meta property="og:image" content="' . esc_url($ogImg) . '" />' . "\n";
+                }
+                if ($canonical !== '') {
+                    echo '<link rel="canonical" href="' . esc_url($canonical) . '" />' . "\n";
+                }
+                if ($schemaType !== '' && in_array($schemaType, ['WebPage', 'AboutPage', 'ContactPage', 'FAQPage', 'EducationalOrganization'], true)) {
+                    echo '<script type="application/ld+json">' . wp_json_encode([
+                        '@context' => 'https://schema.org',
+                        '@type' => $schemaType,
+                        'name' => $seoTitle !== '' ? $seoTitle : get_the_title($pid),
+                        'description' => $seoDesc,
+                        'url' => $canonical !== '' ? $canonical : get_permalink($pid),
+                    ]) . '</script>' . "\n";
                 }
             }
         }
@@ -134,12 +150,20 @@ final class Renderer
                 $btnUrl = esc_url((string) ($block['buttonUrl'] ?? '#'));
                 $html .= '<h2>' . $heading . '</h2><p>' . $body . '</p>';
                 $html .= '<a class="krr-btn krr-btn-primary" href="' . $btnUrl . '">' . $btnText . '</a>';
-            } elseif ($type === 'columns') {
+            } elseif ($type === 'columns' || $type === 'stats_strip' || $type === 'curriculum_pathways') {
                 $heading = esc_html((string) ($block['heading'] ?? ''));
                 if ($heading !== '') {
                     $html .= '<h2>' . $heading . '</h2>';
                 }
                 $items = is_array($block['items'] ?? null) ? $block['items'] : [];
+                if ($type === 'curriculum_pathways' && empty($items)) {
+                    $items = [
+                        ['title' => 'Anglophone General (GCE O/L & A/L)', 'text' => 'Nursery and Primary classes through Form 1–5 and Lower/Upper Sixth Science & Arts.'],
+                        ['title' => 'Francophone General (BEPC / BAC)', 'text' => 'Maternelle, SIL–CM2, Premier et Second Cycles de 6ème en Terminale A, C, D.'],
+                        ['title' => 'Technical & Vocational Trades', 'text' => 'Workshop-weighted grading for Building Construction, Electrical Installation, Mechanics & Tailoring.'],
+                    ];
+                    $cols = 3;
+                }
                 $html .= '<div style="display:grid;grid-template-columns:repeat(' . $cols . ',minmax(0,1fr));gap:16px;">';
                 foreach ($items as $it) {
                     $html .= '<div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;padding:18px;">';
@@ -147,6 +171,46 @@ final class Renderer
                     $html .= '<p>' . esc_html((string) ($it['text'] ?? '')) . '</p></div>';
                 }
                 $html .= '</div>';
+            } elseif ($type === 'pricing_plans') {
+                if (shortcode_exists('krr_pricing_plans')) {
+                    $html .= '[krr_pricing_plans]';
+                } else {
+                    $heading = esc_html((string) ($block['heading'] ?? 'Transparent Institutional Pricing'));
+                    $html .= '<h2>' . $heading . '</h2>';
+                    $items = is_array($block['items'] ?? null) ? $block['items'] : [];
+                    $html .= '<div style="display:grid;grid-template-columns:repeat(' . $cols . ',minmax(0,1fr));gap:16px;">';
+                    foreach ($items as $it) {
+                        $html .= '<div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:18px;"><h3>' . esc_html((string) ($it['title'] ?? '')) . '</h3><p>' . esc_html((string) ($it['text'] ?? '')) . '</p></div>';
+                    }
+                    $html .= '</div>';
+                }
+            } elseif ($type === 'faq_accordion') {
+                $items = is_array($block['items'] ?? null) ? $block['items'] : [];
+                if (empty($items) && shortcode_exists('krr_faq_list')) {
+                    $html .= '[krr_faq_list]';
+                } else {
+                    $heading = esc_html((string) ($block['heading'] ?? 'Frequently Asked Questions'));
+                    $html .= '<h2>' . $heading . '</h2>';
+                    $schemaQ = [];
+                    foreach ($items as $it) {
+                        $q = (string) ($it['title'] ?? '');
+                        $a = (string) ($it['text'] ?? '');
+                        if ($q === '' || $a === '') {
+                            continue;
+                        }
+                        $schemaQ[] = ['@type' => 'Question', 'name' => $q, 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $a]];
+                        $html .= '<details style="background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;padding:14px;margin-bottom:10px;"><summary style="font-weight:700;cursor:pointer;">' . esc_html($q) . '</summary><p style="margin-top:8px;">' . esc_html($a) . '</p></details>';
+                    }
+                    if (!empty($schemaQ)) {
+                        $html .= '<script type="application/ld+json">' . wp_json_encode(['@context' => 'https://schema.org', '@type' => 'FAQPage', 'mainEntity' => $schemaQ]) . '</script>';
+                    }
+                }
+            } elseif ($type === 'contact_form') {
+                if (shortcode_exists('krr_contact_form')) {
+                    $html .= '[krr_contact_form]';
+                } else {
+                    $html .= '<h2>' . esc_html((string) ($block['heading'] ?? 'Contact Support')) . '</h2>' . wpautop(wp_kses_post((string) ($block['body'] ?? '')));
+                }
             } elseif ($type === 'shortcode_embed') {
                 $sc = sanitize_key((string) ($block['shortcode'] ?? 'krr_school_directory'));
                 $allowedShortcodes = [
@@ -157,6 +221,11 @@ final class Renderer
                     'krr_receipt_verify',
                     'krr_report_card_verify',
                     'krr_portal_login',
+                    'krr_contact_form',
+                    'krr_pricing_plans',
+                    'krr_academics_guide',
+                    'krr_faq_list',
+                    'krr_developer_portal',
                 ];
                 if (in_array($sc, $allowedShortcodes, true)) {
                     $html .= '[' . $sc . ']';

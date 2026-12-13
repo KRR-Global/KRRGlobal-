@@ -49,6 +49,16 @@ $tables = [
     'krr_saas_applications',
     'krr_saas_plans',
     'krr_schools',
+    'krr_contact_inquiries',
+    'krr_dev_plans',
+    'krr_dev_accounts',
+    'krr_dev_orders',
+    'krr_dev_keys',
+    'krr_dev_usage_logs',
+    'krr_school_events',
+    'krr_leave_requests',
+    'krr_technical_trades',
+    'krr_education_streams',
 ];
 
 foreach ($tables as $t) {

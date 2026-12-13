@@ -15,7 +15,7 @@ import {
   Upload,
   XCircle,
 } from 'lucide-react';
-import { apiFormData, apiJson, fetchAuthenticatedBlob } from '../../api';
+import { apiFormData, apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../../api';
 import type {
   Admission,
   ReportCardRecord,
@@ -261,7 +261,7 @@ export function ReportCardScannerPanel({
   async function openScanFile(scanId: number) {
     try {
       const { blobUrl } = await fetchAuthenticatedBlob(`/api/school/report-card-scanner/scans/${scanId}/file`);
-      window.open(blobUrl, '_blank', 'noopener');
+      openBlobDocument(blobUrl);
     } catch (err) {
       onNotify('error', (err as Error).message);
     }

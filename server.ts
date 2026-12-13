@@ -105,7 +105,7 @@ async function startServer() {
       }
     }
 
-    const platformViews = ['about', 'features', 'pricing', 'faq', 'contact', 'privacy', 'terms', 'payment-policy', 'verify'];
+    const platformViews = ['about', 'features', 'academics', 'schools', 'pricing', 'faq', 'contact', 'privacy', 'terms', 'payment-policy', 'verify'];
     const urls = [
       `<url><loc>${baseUrl}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
       ...platformViews.map(
@@ -213,21 +213,21 @@ async function startServer() {
     const targets = [
       {
         id: 'php-core',
-        name: 'Core PHP 8.2+ Modular Backend (Migrations 001–005)',
+        name: 'Core PHP 8.2+ Modular Backend & ApiRouter (Migrations 001–007)',
         path: 'php-core/',
-        notes: 'PDO MySQL/PostgreSQL (including Migration 005 teacher & assessment tables), Authorization Bearer passthrough, Tenant Isolation, Mobile Money Verification, Cron Scheduler.',
+        notes: 'PDO MySQL/PostgreSQL (Migrations 001–007), portable ApiRouter for auth/onboarding/contact/admissions/Mobile Money, Authorization Bearer passthrough, Tenant Isolation, and Cron Scheduler.',
       },
       {
         id: 'install-wizard',
         name: 'PHP Installation & Compatibility Wizard',
         path: 'php-core/public/install.php',
-        notes: 'Verifies live PHP 8.2+, PDO extensions, DB tables (001–005), private_storage permissions, SSL, CSRF-protected DB probe, and one-click installer lock.',
+        notes: 'Verifies live PHP 8.2+, PDO extensions, DB tables (001–007), private_storage permissions, SSL, CSRF-protected DB probe, and one-click installer lock.',
       },
       {
         id: 'wordpress',
-        name: 'WordPress Integration Plugin (v1.2.0)',
-        path: 'php-core/wordpress-plugin/krr-global-school/krr-global-school.php',
-        notes: 'Shortcodes ([krr_parent_portal], [krr_admissions_apply], [krr_school_portal], [krr_receipt_verify], [krr_report_card_verify]) + inline WP REST proxy.',
+        name: 'KRR GLOBAL WordPress Theme, Core Plugin & Virtual Builder Suite (v2.0.1)',
+        path: 'KRR-GLOBAL-WORDPRESS/',
+        notes: 'Installable ZIPs: krr-global-theme.zip, krr-global-school-management.zip (Migrations 001–008), krr-global-virtual-builder.zip, krr-global-virtual-campus-suite.zip, krr-global-report-card-scanner.zip, and krr-global-bridge.zip.',
       },
       {
         id: 'cpanel',
@@ -239,19 +239,19 @@ async function startServer() {
         id: 'infinityfree',
         name: 'InfinityFree Self-Contained htdocs Package',
         path: 'deploy/infinityfree/',
-        notes: 'open_basedir-safe htdocs/krr_core layout, MySQL 001–005 import guide, and Bearer-secured HTTP external cron endpoint (/api/cron/reminders).',
+        notes: 'open_basedir-safe htdocs/krr_core layout, MySQL 001–007 import guide, and Bearer-secured HTTP external cron endpoint (/api/cron/reminders).',
       },
       {
         id: 'netlify',
         name: 'Netlify Static Frontend + External API',
         path: 'netlify.toml',
-        notes: 'Root netlify.toml + deploy/netlify/netlify.toml with Node 22 build, immutable asset caching, security headers, and /api/* backend proxy.',
+        notes: 'Root netlify.toml + deploy/netlify/netlify.toml with Node 22 build, immutable asset caching, security headers, and clean SPA routing (use VITE_API_BASE_URL or uncomment /api/* proxy).',
       },
       {
         id: 'vercel',
         name: 'Vercel Frontend + External API',
-        path: 'deploy/vercel/vercel.json',
-        notes: 'Frontend SPA routing & API rewrite configuration to external PHP/Node backend.',
+        path: 'vercel.json',
+        notes: 'Root vercel.json + deploy/vercel/vercel.json with SPA routing, security headers, and VITE_API_BASE_URL / external API support.',
       },
       {
         id: 'vps',
@@ -263,7 +263,7 @@ async function startServer() {
         id: 'github-ci',
         name: 'GitHub CI/CD & Multi-Host Packager',
         path: '.github/workflows/ci.yml',
-        notes: 'Automated TypeScript lint, Vite build, Sections 1–41 acceptance tests, PHP 8.2 syntax lint, and npm run package:deployments bundler.',
+        notes: 'Automated TypeScript lint, Vite build, Sections 1–44 acceptance tests, PHP 8.2 syntax lint, and npm run package:deployments bundler.',
       },
     ];
     res.json({ targets, packagerCommand: 'npm run package:deployments' });
@@ -275,7 +275,7 @@ async function startServer() {
   });
 
   // Vite middleware in development, static dist in production
-  const isProd = process.env.NODE_ENV === 'production';
+  const isProd = process.env.NODE_ENV === 'production' || process.argv.includes('--prod');
   if (!isProd) {
     const vite = await createViteServer({
       server: { middlewareMode: true },

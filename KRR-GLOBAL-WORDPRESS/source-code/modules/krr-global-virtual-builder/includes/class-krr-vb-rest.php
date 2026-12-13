@@ -107,7 +107,80 @@ final class RestController
                 'title' => $c->post_title,
                 'blocks' => json_decode((string) get_post_meta($c->ID, '_krr_vb_blocks_json', true), true) ?: [],
             ], $components),
+            'starter_templates' => self::get_starter_templates(),
         ], 200);
+    }
+
+    private static function get_starter_templates(): array
+    {
+        return [
+            [
+                'id' => 'starter_home',
+                'title' => 'Starter: Home & School Overview',
+                'blocks' => [
+                    [
+                        'type' => 'hero',
+                        'heading' => 'Clear Admissions, Honest Fee Records & Bilingual School Administration',
+                        'body' => 'Built for nursery, primary, secondary, and technical schools: parents apply online, bursars verify MTN MoMo and Orange Money transfers before updating any ledger balance, and families download QR-verified A4 PDF receipts from home.',
+                        'buttonText' => 'Open School Portal',
+                        'buttonUrl' => '/krr-portal/',
+                        'padding' => 48,
+                        'bgColor' => '#f8fafc',
+                    ],
+                    [
+                        'type' => 'stats_strip',
+                        'heading' => 'Built for Daily School Accountability',
+                        'columns' => 3,
+                        'padding' => 28,
+                        'items' => [
+                            ['title' => 'Dual Education Systems', 'text' => 'Anglophone General (GCE), Francophone General (BEPC / BAC) & Technical Trades'],
+                            ['title' => 'Manual MoMo Controls', 'text' => 'Bursars check every MTN MoMo and Orange Money transaction ID before confirming'],
+                            ['title' => 'QR-Verified Records', 'text' => 'Tamper-evident official receipts (KRRV-...) and report cards (KRR-RC-...)'],
+                        ],
+                    ],
+                    ['type' => 'curriculum_pathways', 'heading' => 'Supported Academic & Technical Pathways', 'columns' => 3, 'padding' => 32],
+                    ['type' => 'pricing_plans', 'heading' => 'Transparent Institutional Plans', 'columns' => 3, 'padding' => 28],
+                    ['type' => 'faq_accordion', 'heading' => 'Frequently Asked Questions', 'padding' => 28],
+                ],
+            ],
+            [
+                'id' => 'starter_about',
+                'title' => 'Starter: About KRR GLOBAL',
+                'blocks' => [
+                    [
+                        'type' => 'text',
+                        'heading' => 'Why Schools Switch from Carbon-Copy Books & Scattered Spreadsheets',
+                        'body' => "During peak registration weeks in September and January, parents queue outside bursary offices just to verify whether a Mobile Money transfer arrived. KRR GLOBAL replaces stacked paper files with separate, audit-logged portals for each accredited school.\n\nNo student balance or subscription moves until a human Bursar or Super Administrator inspects the Mobile Money reference ID and proof screenshot.",
+                        'padding' => 36,
+                    ],
+                    ['type' => 'cta_buttons', 'heading' => 'Explore Partner Schools', 'body' => 'Browse active institutions or register your own school workspace.', 'buttonText' => 'Register a School', 'buttonUrl' => '/krr-register-school/', 'padding' => 28, 'bgColor' => '#f8fafc'],
+                ],
+            ],
+            [
+                'id' => 'starter_academics',
+                'title' => 'Starter: Academic Pathways & Trades',
+                'blocks' => [
+                    ['type' => 'curriculum_pathways', 'heading' => 'Anglophone, Francophone & Technical Curriculum Architecture', 'columns' => 3, 'padding' => 32],
+                    ['type' => 'shortcode_embed', 'shortcode' => 'krr_academics_guide', 'padding' => 24],
+                ],
+            ],
+            [
+                'id' => 'starter_pricing',
+                'title' => 'Starter: Pricing & Enrollment',
+                'blocks' => [
+                    ['type' => 'pricing_plans', 'heading' => 'Annual Institutional Subscriptions', 'columns' => 3, 'padding' => 32],
+                    ['type' => 'shortcode_embed', 'shortcode' => 'krr_school_register', 'padding' => 24],
+                ],
+            ],
+            [
+                'id' => 'starter_contact',
+                'title' => 'Starter: Contact & Support FAQ',
+                'blocks' => [
+                    ['type' => 'contact_form', 'heading' => 'Reach KRR GLOBAL Onboarding & Support', 'padding' => 28],
+                    ['type' => 'faq_accordion', 'heading' => 'Common Questions', 'padding' => 28],
+                ],
+            ],
+        ];
     }
 
     public static function create_page(\WP_REST_Request $req): \WP_REST_Response
@@ -196,6 +269,8 @@ final class RestController
                 'title' => (string) get_post_meta($id, '_krr_vb_seo_title', true),
                 'description' => (string) get_post_meta($id, '_krr_vb_seo_description', true),
                 'og_image' => (string) get_post_meta($id, '_krr_vb_og_image', true),
+                'canonical_url' => (string) get_post_meta($id, '_krr_vb_canonical_url', true),
+                'schema_type' => (string) (get_post_meta($id, '_krr_vb_schema_type', true) ?: 'WebPage'),
             ],
             'revisions' => $revisions,
         ], 200);
@@ -217,6 +292,8 @@ final class RestController
         update_post_meta($id, '_krr_vb_seo_title', sanitize_text_field((string) ($seo['title'] ?? '')));
         update_post_meta($id, '_krr_vb_seo_description', sanitize_textarea_field((string) ($seo['description'] ?? '')));
         update_post_meta($id, '_krr_vb_og_image', esc_url_raw((string) ($seo['og_image'] ?? '')));
+        update_post_meta($id, '_krr_vb_canonical_url', esc_url_raw((string) ($seo['canonical_url'] ?? '')));
+        update_post_meta($id, '_krr_vb_schema_type', sanitize_text_field((string) ($seo['schema_type'] ?? 'WebPage')));
 
         return new \WP_REST_Response([
             'ok' => true,
@@ -261,6 +338,8 @@ final class RestController
         update_post_meta($id, '_krr_vb_seo_title', sanitize_text_field((string) ($seo['title'] ?? '')));
         update_post_meta($id, '_krr_vb_seo_description', sanitize_textarea_field((string) ($seo['description'] ?? '')));
         update_post_meta($id, '_krr_vb_og_image', esc_url_raw((string) ($seo['og_image'] ?? '')));
+        update_post_meta($id, '_krr_vb_canonical_url', esc_url_raw((string) ($seo['canonical_url'] ?? '')));
+        update_post_meta($id, '_krr_vb_schema_type', sanitize_text_field((string) ($seo['schema_type'] ?? 'WebPage')));
 
         if (!empty($p['set_as_homepage'])) {
             update_option('show_on_front', 'page');

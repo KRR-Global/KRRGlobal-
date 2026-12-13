@@ -69,7 +69,7 @@ function main() {
 
   const lines = [
     'KRR GLOBAL WORDPRESS RELEASE PACKAGE MANIFEST',
-    'Version: 2.0.0',
+    'Version: 2.0.1',
     `Generated: ${new Date().toISOString()}`,
     'Requires WordPress: 6.0+ | Requires PHP: 8.0+',
     '',

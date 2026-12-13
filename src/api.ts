@@ -89,3 +89,17 @@ export async function fetchAuthenticatedBlob(url: string): Promise<{ blobUrl: st
   const blob = await resp.blob();
   return { blobUrl: URL.createObjectURL(blob), mimeType: blob.type };
 }
+
+export function openBlobDocument(blobUrl: string, downloadFilename?: string): void {
+  const link = document.createElement('a');
+  link.href = blobUrl;
+  link.rel = 'noopener noreferrer';
+  if (downloadFilename) {
+    link.download = downloadFilename;
+  } else {
+    link.target = '_blank';
+  }
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}

@@ -3,6 +3,7 @@ build/
 dist/
 coverage/
 backups/
+.aistudio/
 .DS_Store
 *.log
 .env*
@@ -14,3 +15,7 @@ php-core/vendor/
 php-core/.env*
 deploy_packages/
 *.zip
+!KRR-GLOBAL-WORDPRESS/theme/*.zip
+!KRR-GLOBAL-WORDPRESS/plugins/*.zip
+!KRR-GLOBAL-WORDPRESS/plugins/optional-modules/*.zip
+!KRR-GLOBAL-WORDPRESS/plugins/integration-bridge/*.zip

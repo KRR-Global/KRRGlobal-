@@ -5,15 +5,16 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# Ordinary Netlify static hosting does NOT execute conventional PHP natively.
-# Option A: Point /api/* below to your externally hosted KRR GLOBAL backend (cPanel, VPS, or Cloud Run).
-# Option B: Leave /api/* as-is if you set VITE_API_BASE_URL in Netlify Environment Variables
-#           and configure CORS_ALLOWED_ORIGINS on your backend.
-[[redirects]]
-  from = "/api/*"
-  to = "https://YOUR_EXTERNAL_PHP_BACKEND_DOMAIN/api/:splat"
-  status = 200
-  force = true
+# Ordinary Netlify static hosting does NOT execute conventional PHP/SQLite backends natively.
+# Recommended: Set VITE_API_BASE_URL=https://api.yourdomain.com in Netlify Environment Variables
+# and add your Netlify site URL to CORS_ALLOWED_ORIGINS on your backend server.
+#
+# Optional same-origin proxy (only uncomment and replace with your real backend URL if NOT using VITE_API_BASE_URL):
+# [[redirects]]
+#   from = "/api/*"
+#   to = "https://api.yourdomain.com/api/:splat"
+#   status = 200
+#   force = true
 
 [[redirects]]
   from = "/*"

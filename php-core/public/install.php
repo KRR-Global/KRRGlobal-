@@ -116,7 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pdo = new PDO($dsn, $user, $pass, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
             $pdo->query('SELECT 1');
 
-            $expectedTables = ['schools', 'users', 'saas_subscription_plans', 'teacher_assignments', 'student_assessments', 'schema_migrations'];
+            $expectedTables = ['schools', 'users', 'sessions', 'saas_subscription_plans', 'teacher_assignments', 'student_assessments', 'developer_api_plans', 'contact_inquiries', 'schema_migrations'];
             foreach ($expectedTables as $tbl) {
                 try {
                     $pdo->query("SELECT 1 FROM {$tbl} LIMIT 1");
@@ -129,8 +129,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $dbTestResult = [
                 'ok' => true,
                 'message' => $missingCount === 0
-                    ? 'Database connection succeeded and core tables (Migrations 001–005) are present.'
-                    : 'Database connected, but ' . $missingCount . ' expected tables are missing. Import schema_mysql.sql + migrations 002–005 via phpMyAdmin.',
+                    ? 'Database connection succeeded and core tables (Migrations 001–007) are present.'
+                    : 'Database connected, but ' . $missingCount . ' expected tables are missing. Import schema_mysql.sql + migrations 002–007 via phpMyAdmin.',
             ];
         } catch (Throwable $e) {
             $dbTestResult = ['ok' => false, 'message' => 'Database connection failed: ' . $e->getMessage()];
@@ -207,7 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <hr style="margin:28px 0;border:none;border-top:1px solid #e2e8f0;" />
     <h3>Lock Installer After Production Verification</h3>
-    <p style="font-size:13px;color:#475569;">Once all checks pass and migrations 001–005 are imported, lock this wizard or delete <code>install.php</code>.</p>
+    <p style="font-size:13px;color:#475569;">Once all checks pass and migrations 001–007 are imported, lock this wizard or delete <code>install.php</code>.</p>
     <form method="post">
       <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) $_SESSION['krr_install_csrf']) ?>" />
       <input type="hidden" name="action" value="lock_installer" />

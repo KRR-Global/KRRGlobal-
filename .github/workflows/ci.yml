@@ -18,13 +18,15 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
-      - name: Run automated acceptance tests (Sections 1-41)
+      - name: Run automated acceptance tests (Sections 1-44)
         run: npx tsx tests/acceptance.ts
+      - name: Build WordPress Theme & Plugin ZIP packages
+        run: npm run package:wordpress
       - name: Build multi-host deployment bundles
         run: npm run package:deployments
       - name: Setup PHP 8.2 for syntax checks
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
-      - name: Lint PHP core & WordPress plugin files
-        run: find php-core -name "*.php" -print0 | xargs -0 -n1 php -l
+      - name: Lint PHP core & WordPress plugin/theme files
+        run: find php-core KRR-GLOBAL-WORDPRESS/source-code -name "*.php" -print0 | xargs -0 -n1 php -l

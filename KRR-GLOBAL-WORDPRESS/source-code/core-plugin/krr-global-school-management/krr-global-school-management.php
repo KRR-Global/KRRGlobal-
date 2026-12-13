@@ -19,7 +19,7 @@ if (!defined('ABSPATH')) {
 }
 
 define('KRR_GLOBAL_VERSION', '2.0.0');
-define('KRR_GLOBAL_DB_VERSION', '007');
+define('KRR_GLOBAL_DB_VERSION', '008');
 define('KRR_GLOBAL_MIN_PHP', '8.0.0');
 define('KRR_GLOBAL_MIN_WP', '6.0');
 define('KRR_GLOBAL_PLUGIN_FILE', __FILE__);

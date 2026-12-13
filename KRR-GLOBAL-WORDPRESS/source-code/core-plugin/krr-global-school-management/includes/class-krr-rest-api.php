@@ -113,6 +113,102 @@ final class RestApi
             'permission_callback' => static fn (): bool => Security::is_authorized_super_admin(),
             'callback' => [self::class, 'approve_saas_application'],
         ]);
+
+        register_rest_route(self::NS, '/public/platform-content', [
+            'methods' => 'GET',
+            'permission_callback' => '__return_true',
+            'callback' => [self::class, 'get_platform_content'],
+        ]);
+
+        register_rest_route(self::NS, '/public/school-applications/track', [
+            'methods' => 'POST',
+            'permission_callback' => '__return_true',
+            'callback' => [self::class, 'track_saas_application'],
+        ]);
+
+        register_rest_route(self::NS, '/public/contact', [
+            'methods' => 'POST',
+            'permission_callback' => '__return_true',
+            'callback' => [self::class, 'submit_contact_inquiry'],
+        ]);
+
+        register_rest_route(self::NS, '/public/register-parent', [
+            'methods' => 'POST',
+            'permission_callback' => '__return_true',
+            'callback' => [self::class, 'register_parent'],
+        ]);
+
+        register_rest_route(self::NS, '/school/marks-review', [
+            'methods' => 'POST',
+            'permission_callback' => static fn (): bool => is_user_logged_in() && (current_user_can('krr_manage_school') || Security::is_authorized_super_admin()),
+            'callback' => [self::class, 'review_school_marks'],
+        ]);
+
+        register_rest_route(self::NS, '/school/structure', [
+            'methods' => 'POST',
+            'permission_callback' => static fn (): bool => is_user_logged_in() && (current_user_can('krr_manage_school') || Security::is_authorized_super_admin()),
+            'callback' => [self::class, 'create_school_structure'],
+        ]);
+
+        register_rest_route(self::NS, '/portal/leave-requests', [
+            'methods' => ['GET', 'POST'],
+            'permission_callback' => static fn (): bool => is_user_logged_in(),
+            'callback' => [self::class, 'handle_leave_requests'],
+        ]);
+
+        register_rest_route(self::NS, '/super-admin/inquiries/update', [
+            'methods' => 'POST',
+            'permission_callback' => static fn (): bool => Security::is_authorized_super_admin(),
+            'callback' => [self::class, 'update_contact_inquiry'],
+        ]);
+
+        register_rest_route(self::NS, '/developer/plans', [
+            'methods' => 'GET',
+            'permission_callback' => '__return_true',
+            'callback' => [self::class, 'get_developer_plans'],
+        ]);
+
+        register_rest_route(self::NS, '/developer/register', [
+            'methods' => 'POST',
+            'permission_callback' => '__return_true',
+            'callback' => [self::class, 'register_developer_account'],
+        ]);
+
+        register_rest_route(self::NS, '/developer/login', [
+            'methods' => 'POST',
+            'permission_callback' => '__return_true',
+            'callback' => [self::class, 'login_developer_account'],
+        ]);
+
+        register_rest_route(self::NS, '/developer/orders', [
+            'methods' => 'POST',
+            'permission_callback' => '__return_true',
+            'callback' => [self::class, 'create_developer_order'],
+        ]);
+
+        register_rest_route(self::NS, '/developer/keys', [
+            'methods' => ['GET', 'POST'],
+            'permission_callback' => '__return_true',
+            'callback' => [self::class, 'manage_developer_keys'],
+        ]);
+
+        register_rest_route(self::NS, '/v1/openapi.json', [
+            'methods' => 'GET',
+            'permission_callback' => '__return_true',
+            'callback' => [self::class, 'get_v1_openapi'],
+        ]);
+
+        register_rest_route(self::NS, '/v1/schools', [
+            'methods' => 'GET',
+            'permission_callback' => '__return_true',
+            'callback' => [self::class, 'v1_list_schools'],
+        ]);
+
+        register_rest_route(self::NS, '/v1/verify/receipt/(?P<code>[A-Za-z0-9\-]+)', [
+            'methods' => 'GET',
+            'permission_callback' => '__return_true',
+            'callback' => [self::class, 'v1_verify_receipt'],
+        ]);
     }
 
     public static function get_health(): \WP_REST_Response
@@ -193,12 +289,37 @@ final class RestApi
             $wpdb->prepare("SELECT method, account_name, phone_number, instructions FROM {$wpdb->prefix}krr_school_payment_accounts WHERE school_id = %d AND is_active = 1", $sid),
             ARRAY_A
         ) ?: [];
+        $events = $wpdb->get_results(
+            $wpdb->prepare("SELECT id, title_en, title_fr, event_type, start_date, end_date, location, description FROM {$wpdb->prefix}krr_school_events WHERE school_id = %d AND is_public = 1 ORDER BY start_date ASC LIMIT 12", $sid),
+            ARRAY_A
+        ) ?: [];
+        $trades = $wpdb->get_results(
+            $wpdb->prepare("SELECT id, system_code, code, name_en, name_fr, practical_focus FROM {$wpdb->prefix}krr_technical_trades WHERE school_id = %d AND is_active = 1 ORDER BY id ASC", $sid),
+            ARRAY_A
+        ) ?: [];
+        $streams = $wpdb->get_results(
+            $wpdb->prepare("SELECT id, system_code, pathway_type, code, name_en, name_fr, exam_board FROM {$wpdb->prefix}krr_education_streams WHERE school_id = %d AND is_active = 1 ORDER BY id ASC", $sid),
+            ARRAY_A
+        ) ?: [];
+        $fees = $wpdb->get_results(
+            $wpdb->prepare("SELECT id, category, title, amount, currency, due_date, allow_installments FROM {$wpdb->prefix}krr_fee_structures WHERE school_id = %d ORDER BY id ASC", $sid),
+            ARRAY_A
+        ) ?: [];
+        $subjects = $wpdb->get_results(
+            $wpdb->prepare("SELECT id, code, name_en, name_fr, coefficient, has_practical FROM {$wpdb->prefix}krr_subjects WHERE school_id = %d ORDER BY name_en ASC LIMIT 40", $sid),
+            ARRAY_A
+        ) ?: [];
 
         return new \WP_REST_Response([
             'school' => $school,
             'classes' => $classes,
             'announcements' => $announcements,
             'payment_accounts' => $accounts,
+            'events' => $events,
+            'trades' => $trades,
+            'streams' => $streams,
+            'fees' => $fees,
+            'subjects' => $subjects,
         ], 200);
     }
 
@@ -271,6 +392,8 @@ final class RestApi
         }
 
         global $wpdb;
+        $rawPassword = (string) ($p['admin_password'] ?? '');
+        $passwordHash = strlen($rawPassword) >= 6 ? wp_hash_password($rawPassword) : '';
         $appNo = 'APP-' . gmdate('Y') . '-' . strtoupper(bin2hex(random_bytes(3)));
         $wpdb->insert($wpdb->prefix . 'krr_saas_applications', [
             'application_number' => $appNo,
@@ -281,6 +404,7 @@ final class RestApi
             'admin_name' => $adminName,
             'admin_email' => $adminEmail,
             'admin_phone' => $adminPhone,
+            'admin_password_hash' => $passwordHash,
             'plan_code' => sanitize_text_field((string) ($p['plan_code'] ?? 'STARTER')),
             'payment_method' => sanitize_text_field((string) ($p['payment_method'] ?? 'MTN_MOMO')),
             'transaction_ref' => strtoupper(sanitize_text_field((string) ($p['transaction_ref'] ?? ''))),
@@ -390,7 +514,9 @@ final class RestApi
                 (float) ($p['practical_score'] ?? 0),
                 (float) ($p['exam_score'] ?? 0),
                 sanitize_text_field((string) ($p['remark'] ?? '')),
-                !empty($p['submit_final'])
+                !empty($p['submit_final']),
+                (float) ($p['class_test_score'] ?? 0),
+                (float) ($p['assignment_score'] ?? 0)
             );
             return new \WP_REST_Response($res, 200);
         } catch (\Throwable $e) {
@@ -418,12 +544,14 @@ final class RestApi
             $slug .= '-' . wp_generate_password(4, false, false);
         }
 
+        $currency = 'XAF';
         $wpdb->insert($wpdb->prefix . 'krr_schools', [
             'slug' => $slug,
             'name' => (string) $app['school_name'],
             'school_type' => (string) $app['school_type'],
             'country' => (string) $app['country'],
             'city' => (string) $app['city'],
+            'currency' => $currency,
             'email' => (string) $app['admin_email'],
             'phone' => (string) $app['admin_phone'],
             'subscription_status' => 'ACTIVE',
@@ -432,13 +560,59 @@ final class RestApi
         ]);
         $schoolId = (int) $wpdb->insert_id;
 
+        // Provision or link WordPress School Admin user
+        $adminEmail = sanitize_email((string) $app['admin_email']);
+        $adminUser = $adminEmail !== '' ? get_user_by('email', $adminEmail) : false;
+        $adminUserId = 0;
+        if ($adminUser instanceof \WP_User) {
+            $adminUserId = (int) $adminUser->ID;
+        } elseif ($adminEmail !== '') {
+            $baseLogin = sanitize_user(current(explode('@', $adminEmail)) ?: 'schooladmin', true);
+            $login = $baseLogin;
+            $suffix = 1;
+            while (username_exists($login)) {
+                $login = $baseLogin . $suffix;
+                $suffix++;
+            }
+            $tempPass = wp_generate_password(14, true, false);
+            $createdUid = wp_create_user($login, $tempPass, $adminEmail);
+            if (!is_wp_error($createdUid)) {
+                $adminUserId = (int) $createdUid;
+                wp_update_user([
+                    'ID' => $adminUserId,
+                    'display_name' => (string) $app['admin_name'],
+                    'role' => 'krr_school_admin',
+                ]);
+                if (!empty($app['admin_password_hash'])) {
+                    $wpdb->update($wpdb->users, ['user_pass' => (string) $app['admin_password_hash']], ['ID' => $adminUserId]);
+                } elseif (function_exists('wp_mail')) {
+                    @wp_mail(
+                        $adminEmail,
+                        'KRR GLOBAL School Portal Activated — ' . $app['school_name'],
+                        sprintf("Your school %s has been approved.\nPortal Slug: %s\nLogin Email: %s\nTemporary Password: %s", $app['school_name'], $slug, $adminEmail, $tempPass)
+                    );
+                }
+            }
+        }
+
+        if ($adminUserId > 0) {
+            $wpdb->replace($wpdb->prefix . 'krr_school_memberships', [
+                'school_id' => $schoolId,
+                'wp_user_id' => $adminUserId,
+                'school_role' => 'school_owner',
+                'is_active' => 1,
+            ]);
+        }
+
+        AcademicsService::seed_default_school_structure($schoolId, $currency);
+
         $wpdb->update($wpdb->prefix . 'krr_saas_applications', [
             'status' => 'APPROVED',
             'created_school_id' => $schoolId,
         ], ['id' => $appId]);
 
-        Security::log_audit($schoolId, get_current_user_id(), 'school', (string) $schoolId, 'SAAS_SCHOOL_APPROVED', ['app' => $app['application_number']]);
-        return new \WP_REST_Response(['ok' => true, 'school_id' => $schoolId, 'slug' => $slug], 201);
+        Security::log_audit($schoolId, get_current_user_id(), 'school', (string) $schoolId, 'SAAS_SCHOOL_APPROVED', ['app' => $app['application_number'], 'admin_user_id' => $adminUserId]);
+        return new \WP_REST_Response(['ok' => true, 'school_id' => $schoolId, 'slug' => $slug, 'admin_user_id' => $adminUserId], 201);
     }
 
     public static function record_attendance(\WP_REST_Request $req): \WP_REST_Response
@@ -587,5 +761,449 @@ final class RestApi
 
         $processed = !empty($p['send_now']) ? NotificationsService::process_due_reminders() : 0;
         return new \WP_REST_Response(['ok' => true, 'queued' => $queued, 'processed' => $processed], 200);
+    }
+
+    public static function get_platform_content(): \WP_REST_Response
+    {
+        global $wpdb;
+        $settings = Installer::get_platform_settings();
+        $plans = $wpdb->get_results("SELECT * FROM {$wpdb->prefix}krr_saas_plans WHERE is_active = 1 ORDER BY price ASC", ARRAY_A) ?: [];
+        $devPlans = $wpdb->get_results("SELECT * FROM {$wpdb->prefix}krr_dev_plans WHERE is_active = 1 ORDER BY price ASC", ARRAY_A) ?: [];
+
+        return new \WP_REST_Response([
+            'settings' => $settings,
+            'plans' => $plans,
+            'developer_plans' => $devPlans,
+        ], 200);
+    }
+
+    public static function track_saas_application(\WP_REST_Request $req): \WP_REST_Response
+    {
+        global $wpdb;
+        $p = $req->get_json_params() ?: $req->get_body_params();
+        $appNo = strtoupper(trim(sanitize_text_field((string) ($p['application_number'] ?? ''))));
+        $email = strtolower(trim(sanitize_email((string) ($p['admin_email'] ?? ''))));
+
+        if ($appNo === '' || $email === '') {
+            return new \WP_REST_Response(['error' => 'Application reference number and administrator email are required.'], 400);
+        }
+
+        $row = $wpdb->get_row(
+            $wpdb->prepare(
+                "SELECT a.application_number, a.school_name, a.plan_code, a.status, a.info_request_message, a.rejection_reason, a.created_school_id, a.created_at, sc.slug AS school_slug
+                 FROM {$wpdb->prefix}krr_saas_applications a
+                 LEFT JOIN {$wpdb->prefix}krr_schools sc ON sc.id = a.created_school_id
+                 WHERE a.application_number = %s AND LOWER(a.admin_email) = %s LIMIT 1",
+                $appNo,
+                $email
+            ),
+            ARRAY_A
+        );
+
+        if (!$row) {
+            return new \WP_REST_Response(['error' => 'No matching school application found for that reference number and email.'], 404);
+        }
+
+        return new \WP_REST_Response(['ok' => true, 'application' => $row], 200);
+    }
+
+    public static function submit_contact_inquiry(\WP_REST_Request $req): \WP_REST_Response
+    {
+        global $wpdb;
+        $p = $req->get_json_params() ?: $req->get_body_params();
+        $fullName = sanitize_text_field((string) ($p['full_name'] ?? ''));
+        $email = sanitize_email((string) ($p['email'] ?? ''));
+        $phone = sanitize_text_field((string) ($p['phone'] ?? ''));
+        $schoolName = sanitize_text_field((string) ($p['school_name'] ?? ''));
+        $inquiryType = strtoupper(sanitize_text_field((string) ($p['inquiry_type'] ?? 'GENERAL_SUPPORT')));
+        $subject = sanitize_text_field((string) ($p['subject'] ?? ''));
+        $message = sanitize_textarea_field((string) ($p['message'] ?? ''));
+
+        if ($fullName === '' || $email === '' || $subject === '' || $message === '') {
+            return new \WP_REST_Response(['error' => 'Full name, email, subject, and message are required.'], 400);
+        }
+
+        $ref = 'INQ-' . gmdate('Y') . '-' . strtoupper(bin2hex(random_bytes(3)));
+        $wpdb->insert($wpdb->prefix . 'krr_contact_inquiries', [
+            'reference_code' => $ref,
+            'inquiry_type' => $inquiryType,
+            'full_name' => $fullName,
+            'email' => $email,
+            'phone' => $phone,
+            'school_name' => $schoolName,
+            'subject' => $subject,
+            'message' => $message,
+            'status' => 'NEW',
+        ]);
+
+        $settings = Installer::get_platform_settings();
+        if (!empty($settings['support_email']) && function_exists('wp_mail')) {
+            @wp_mail(
+                sanitize_email((string) $settings['support_email']),
+                '[KRR GLOBAL Inquiry ' . $ref . '] ' . $subject,
+                sprintf("From: %s (%s | %s)\nSchool: %s\nType: %s\n\n%s", $fullName, $email, $phone, $schoolName, $inquiryType, $message)
+            );
+        }
+
+        Security::log_audit(null, null, 'contact_inquiry', $ref, 'INQUIRY_SUBMITTED', ['type' => $inquiryType]);
+        return new \WP_REST_Response(['ok' => true, 'reference_code' => $ref, 'status' => 'NEW'], 201);
+    }
+
+    public static function register_parent(\WP_REST_Request $req): \WP_REST_Response
+    {
+        $p = $req->get_json_params() ?: $req->get_body_params();
+        $schoolId = absint($p['school_id'] ?? 0);
+        try {
+            $res = AcademicsService::register_parent_account($schoolId, $p);
+            return new \WP_REST_Response($res, 201);
+        } catch (\Throwable $e) {
+            return new \WP_REST_Response(['error' => $e->getMessage()], 400);
+        }
+    }
+
+    public static function review_school_marks(\WP_REST_Request $req): \WP_REST_Response
+    {
+        $uid = get_current_user_id();
+        $p = $req->get_json_params() ?: $req->get_body_params();
+        $scope = Security::resolve_school_scope($uid, absint($p['school_id'] ?? 0));
+        if (!$scope || !in_array($scope['school_role'], ['platform_super_admin', 'school_owner', 'principal'], true)) {
+            return new \WP_REST_Response(['error' => 'School administrator authorization required.'], 403);
+        }
+
+        try {
+            $ids = isset($p['assessment_ids']) && is_array($p['assessment_ids']) ? $p['assessment_ids'] : [absint($p['assessment_id'] ?? 0)];
+            $res = AcademicsService::review_marks(
+                $scope['school_id'],
+                $ids,
+                (string) ($p['action'] ?? 'APPROVE'),
+                (string) ($p['note'] ?? ''),
+                $uid
+            );
+            return new \WP_REST_Response($res, 200);
+        } catch (\Throwable $e) {
+            return new \WP_REST_Response(['error' => $e->getMessage()], 400);
+        }
+    }
+
+    public static function create_school_structure(\WP_REST_Request $req): \WP_REST_Response
+    {
+        $uid = get_current_user_id();
+        $p = $req->get_json_params() ?: $req->get_body_params();
+        $scope = Security::resolve_school_scope($uid, absint($p['school_id'] ?? 0));
+        if (!$scope || !in_array($scope['school_role'], ['platform_super_admin', 'school_owner', 'principal'], true)) {
+            return new \WP_REST_Response(['error' => 'School administrator authorization required.'], 403);
+        }
+
+        try {
+            $res = AcademicsService::create_school_structure_item(
+                $scope['school_id'],
+                (string) ($p['kind'] ?? ''),
+                $p,
+                $uid
+            );
+            return new \WP_REST_Response($res, 201);
+        } catch (\Throwable $e) {
+            return new \WP_REST_Response(['error' => $e->getMessage()], 400);
+        }
+    }
+
+    public static function handle_leave_requests(\WP_REST_Request $req): \WP_REST_Response
+    {
+        $uid = get_current_user_id();
+        $p = $req->get_json_params() ?: $req->get_body_params();
+        $scope = Security::resolve_school_scope($uid, absint($req->get_param('school_id') ?? ($p['school_id'] ?? 0)));
+        if (!$scope || $scope['school_id'] <= 0) {
+            return new \WP_REST_Response(['error' => 'School authorization required.'], 403);
+        }
+        $sid = $scope['school_id'];
+
+        global $wpdb;
+        if ($req->get_method() === 'GET') {
+            $isAdmin = in_array($scope['school_role'], ['platform_super_admin', 'school_owner', 'principal'], true);
+            $rows = $isAdmin
+                ? ($wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}krr_leave_requests WHERE school_id = %d ORDER BY id DESC LIMIT 50", $sid), ARRAY_A) ?: [])
+                : ($wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}krr_leave_requests WHERE school_id = %d AND requester_wp_user_id = %d ORDER BY id DESC LIMIT 50", $sid, $uid), ARRAY_A) ?: []);
+            return new \WP_REST_Response(['leave_requests' => $rows], 200);
+        }
+
+        try {
+            if (!empty($p['decision']) && !empty($p['leave_id'])) {
+                if (!in_array($scope['school_role'], ['platform_super_admin', 'school_owner', 'principal'], true)) {
+                    return new \WP_REST_Response(['error' => 'Administrator access required to review leave requests.'], 403);
+                }
+                $res = AcademicsService::review_leave_request($sid, absint($p['leave_id']), (string) $p['decision'], (string) ($p['note'] ?? ''), $uid);
+                return new \WP_REST_Response($res, 200);
+            }
+            $res = AcademicsService::submit_leave_request($sid, $uid, $p);
+            return new \WP_REST_Response($res, 201);
+        } catch (\Throwable $e) {
+            return new \WP_REST_Response(['error' => $e->getMessage()], 400);
+        }
+    }
+
+    public static function update_contact_inquiry(\WP_REST_Request $req): \WP_REST_Response
+    {
+        global $wpdb;
+        $p = $req->get_json_params() ?: $req->get_body_params();
+        $id = absint($p['id'] ?? 0);
+        $status = strtoupper(sanitize_text_field((string) ($p['status'] ?? 'IN_PROGRESS')));
+        if (!in_array($status, ['NEW', 'IN_PROGRESS', 'RESOLVED', 'ARCHIVED'], true) || $id <= 0) {
+            return new \WP_REST_Response(['error' => 'Valid inquiry ID and status required.'], 400);
+        }
+
+        $wpdb->update($wpdb->prefix . 'krr_contact_inquiries', [
+            'status' => $status,
+            'admin_notes' => sanitize_textarea_field((string) ($p['admin_notes'] ?? '')),
+            'handled_by' => get_current_user_id(),
+            'handled_at' => current_time('mysql', true),
+        ], ['id' => $id]);
+
+        return new \WP_REST_Response(['ok' => true, 'id' => $id, 'status' => $status], 200);
+    }
+
+    public static function get_developer_plans(): \WP_REST_Response
+    {
+        global $wpdb;
+        $plans = $wpdb->get_results("SELECT * FROM {$wpdb->prefix}krr_dev_plans WHERE is_active = 1 ORDER BY price ASC", ARRAY_A) ?: [];
+        return new \WP_REST_Response(['plans' => $plans], 200);
+    }
+
+    public static function register_developer_account(\WP_REST_Request $req): \WP_REST_Response
+    {
+        global $wpdb;
+        $p = $req->get_json_params() ?: $req->get_body_params();
+        $name = sanitize_text_field((string) ($p['full_name'] ?? ''));
+        $company = sanitize_text_field((string) ($p['company_name'] ?? ''));
+        $email = strtolower(trim(sanitize_email((string) ($p['email'] ?? ''))));
+        $password = (string) ($p['password'] ?? '');
+
+        if ($name === '' || $email === '' || strlen($password) < 6) {
+            return new \WP_REST_Response(['error' => 'Full name, email, and a password of at least 6 characters are required.'], 400);
+        }
+
+        $exists = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM {$wpdb->prefix}krr_dev_accounts WHERE email = %s LIMIT 1", $email));
+        if ($exists > 0) {
+            return new \WP_REST_Response(['error' => 'A developer account already exists for this email.'], 409);
+        }
+
+        $wpdb->insert($wpdb->prefix . 'krr_dev_accounts', [
+            'wp_user_id' => is_user_logged_in() ? get_current_user_id() : 0,
+            'full_name' => $name,
+            'company_name' => $company,
+            'email' => $email,
+            'password_hash' => wp_hash_password($password),
+            'status' => 'ACTIVE',
+        ]);
+        $devId = (int) $wpdb->insert_id;
+
+        return new \WP_REST_Response([
+            'ok' => true,
+            'developer_id' => $devId,
+            'email' => $email,
+            'full_name' => $name,
+        ], 201);
+    }
+
+    public static function login_developer_account(\WP_REST_Request $req): \WP_REST_Response
+    {
+        global $wpdb;
+        $p = $req->get_json_params() ?: $req->get_body_params();
+        $email = strtolower(trim(sanitize_email((string) ($p['email'] ?? ''))));
+        $password = (string) ($p['password'] ?? '');
+
+        $dev = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}krr_dev_accounts WHERE email = %s LIMIT 1", $email), ARRAY_A);
+        if (!$dev || !wp_check_password($password, (string) $dev['password_hash'])) {
+            return new \WP_REST_Response(['error' => 'Invalid developer email or password.'], 401);
+        }
+
+        $orders = $wpdb->get_results($wpdb->prepare("SELECT o.*, pl.code AS plan_code, pl.name AS plan_name FROM {$wpdb->prefix}krr_dev_orders o JOIN {$wpdb->prefix}krr_dev_plans pl ON pl.id = o.plan_id WHERE o.dev_account_id = %d ORDER BY o.id DESC", (int) $dev['id']), ARRAY_A) ?: [];
+        $keys = $wpdb->get_results($wpdb->prepare("SELECT id, plan_id, key_name, key_prefix, monthly_limit, requests_this_month, status, last_used_at, created_at FROM {$wpdb->prefix}krr_dev_keys WHERE dev_account_id = %d ORDER BY id DESC", (int) $dev['id']), ARRAY_A) ?: [];
+
+        return new \WP_REST_Response([
+            'ok' => true,
+            'developer' => [
+                'id' => (int) $dev['id'],
+                'full_name' => $dev['full_name'],
+                'company_name' => $dev['company_name'],
+                'email' => $dev['email'],
+                'status' => $dev['status'],
+            ],
+            'orders' => $orders,
+            'keys' => $keys,
+        ], 200);
+    }
+
+    public static function create_developer_order(\WP_REST_Request $req): \WP_REST_Response
+    {
+        global $wpdb;
+        $p = $req->get_json_params() ?: $req->get_body_params();
+        $email = strtolower(trim(sanitize_email((string) ($p['email'] ?? ''))));
+        $password = (string) ($p['password'] ?? '');
+        $planCode = sanitize_text_field((string) ($p['plan_code'] ?? 'DEV_STARTER'));
+        $txRef = strtoupper(trim(sanitize_text_field((string) ($p['transaction_ref'] ?? ''))));
+
+        $dev = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}krr_dev_accounts WHERE email = %s LIMIT 1", $email), ARRAY_A);
+        if (!$dev || !wp_check_password($password, (string) $dev['password_hash'])) {
+            return new \WP_REST_Response(['error' => 'Authenticate with your developer email and password first.'], 401);
+        }
+        $plan = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}krr_dev_plans WHERE code = %s AND is_active = 1 LIMIT 1", $planCode), ARRAY_A);
+        if (!$plan || $txRef === '') {
+            return new \WP_REST_Response(['error' => 'Valid developer API plan and Mobile Money transaction reference are required.'], 400);
+        }
+
+        $orderRef = 'DEVORD-' . gmdate('Y') . '-' . strtoupper(bin2hex(random_bytes(3)));
+        $wpdb->insert($wpdb->prefix . 'krr_dev_orders', [
+            'order_ref' => $orderRef,
+            'dev_account_id' => (int) $dev['id'],
+            'plan_id' => (int) $plan['id'],
+            'payment_method' => sanitize_text_field((string) ($p['payment_method'] ?? 'MTN_MOMO')),
+            'amount_submitted' => (float) ($p['amount_submitted'] ?? $plan['price']),
+            'currency' => (string) $plan['currency'],
+            'transaction_ref' => $txRef,
+            'sender_number' => sanitize_text_field((string) ($p['sender_number'] ?? '')),
+            'status' => 'PENDING_REVIEW',
+        ]);
+
+        Security::log_audit(null, null, 'developer_order', $orderRef, 'DEV_ORDER_SUBMITTED', ['plan' => $planCode, 'tx' => $txRef]);
+        return new \WP_REST_Response(['ok' => true, 'order_ref' => $orderRef, 'status' => 'PENDING_REVIEW'], 201);
+    }
+
+    public static function manage_developer_keys(\WP_REST_Request $req): \WP_REST_Response
+    {
+        global $wpdb;
+        $p = $req->get_json_params() ?: $req->get_body_params();
+        $email = strtolower(trim(sanitize_email((string) ($req->get_param('email') ?? ($p['email'] ?? '')))));
+        $password = (string) ($req->get_param('password') ?? ($p['password'] ?? ''));
+
+        $dev = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}krr_dev_accounts WHERE email = %s LIMIT 1", $email), ARRAY_A);
+        if (!$dev || !wp_check_password($password, (string) $dev['password_hash'])) {
+            return new \WP_REST_Response(['error' => 'Invalid developer credentials.'], 401);
+        }
+        $devId = (int) $dev['id'];
+
+        if ($req->get_method() === 'GET') {
+            $keys = $wpdb->get_results($wpdb->prepare("SELECT id, plan_id, key_name, key_prefix, monthly_limit, requests_this_month, status, last_used_at, created_at FROM {$wpdb->prefix}krr_dev_keys WHERE dev_account_id = %d ORDER BY id DESC", $devId), ARRAY_A) ?: [];
+            return new \WP_REST_Response(['keys' => $keys], 200);
+        }
+
+        // Check confirmed order
+        $confirmedOrder = $wpdb->get_row(
+            $wpdb->prepare(
+                "SELECT o.*, pl.monthly_request_limit, pl.max_keys FROM {$wpdb->prefix}krr_dev_orders o
+                 JOIN {$wpdb->prefix}krr_dev_plans pl ON pl.id = o.plan_id
+                 WHERE o.dev_account_id = %d AND o.status = 'CONFIRMED' ORDER BY o.id DESC LIMIT 1",
+                $devId
+            ),
+            ARRAY_A
+        );
+        if (!$confirmedOrder) {
+            return new \WP_REST_Response(['error' => 'An approved developer API subscription order is required before generating live API keys.'], 403);
+        }
+
+        $activeKeys = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$wpdb->prefix}krr_dev_keys WHERE dev_account_id = %d AND status = 'ACTIVE'", $devId));
+        if ($activeKeys >= (int) $confirmedOrder['max_keys']) {
+            return new \WP_REST_Response(['error' => 'Maximum active API keys reached for your current developer plan.'], 400);
+        }
+
+        $keyName = sanitize_text_field((string) ($p['key_name'] ?? 'Production Key'));
+        $rawKey = 'krr_live_' . bin2hex(random_bytes(20));
+        $prefix = substr($rawKey, 0, 16) . '...';
+        $hash = hash('sha256', $rawKey);
+
+        $wpdb->insert($wpdb->prefix . 'krr_dev_keys', [
+            'dev_account_id' => $devId,
+            'plan_id' => (int) $confirmedOrder['plan_id'],
+            'key_name' => $keyName,
+            'key_prefix' => $prefix,
+            'key_hash' => $hash,
+            'scopes_json' => wp_json_encode(['schools:read', 'verify:read']),
+            'monthly_limit' => (int) $confirmedOrder['monthly_request_limit'],
+            'status' => 'ACTIVE',
+        ]);
+
+        Security::log_audit(null, null, 'developer_key', (string) $wpdb->insert_id, 'DEV_API_KEY_ISSUED', ['prefix' => $prefix]);
+        return new \WP_REST_Response([
+            'ok' => true,
+            'api_key' => $rawKey,
+            'key_prefix' => $prefix,
+            'notice' => 'Copy this API key now. For security, it will never be displayed again.',
+        ], 201);
+    }
+
+    private static function authenticate_developer_api_key(\WP_REST_Request $req, string $endpoint): ?array
+    {
+        global $wpdb;
+        $rawKey = trim((string) $req->get_header('x_api_key'));
+        if ($rawKey === '' && isset($_SERVER['HTTP_X_API_KEY'])) {
+            $rawKey = trim(sanitize_text_field((string) wp_unslash($_SERVER['HTTP_X_API_KEY'])));
+        }
+        if ($rawKey === '') {
+            return null;
+        }
+
+        $hash = hash('sha256', $rawKey);
+        $keyRow = $wpdb->get_row(
+            $wpdb->prepare("SELECT * FROM {$wpdb->prefix}krr_dev_keys WHERE key_hash = %s AND status = 'ACTIVE' LIMIT 1", $hash),
+            ARRAY_A
+        );
+        if (!$keyRow) {
+            return null;
+        }
+        if ((int) $keyRow['requests_this_month'] >= (int) $keyRow['monthly_limit']) {
+            return ['quota_exceeded' => true];
+        }
+
+        $wpdb->query($wpdb->prepare("UPDATE {$wpdb->prefix}krr_dev_keys SET requests_this_month = requests_this_month + 1, last_used_at = %s WHERE id = %d", current_time('mysql', true), (int) $keyRow['id']));
+        $wpdb->insert($wpdb->prefix . 'krr_dev_usage_logs', [
+            'dev_key_id' => (int) $keyRow['id'],
+            'endpoint' => $endpoint,
+            'method' => $req->get_method(),
+            'status_code' => 200,
+        ]);
+
+        return $keyRow;
+    }
+
+    public static function get_v1_openapi(): \WP_REST_Response
+    {
+        return new \WP_REST_Response([
+            'openapi' => '3.0.3',
+            'info' => [
+                'title' => 'KRR GLOBAL School Management Public & Verification API',
+                'version' => '1.0.0',
+                'description' => 'Authenticated REST endpoints for reading accredited partner schools and verifying official receipts or report cards.',
+            ],
+            'servers' => [
+                ['url' => untrailingslashit(rest_url(self::NS))],
+            ],
+            'paths' => [
+                '/v1/schools' => ['get' => ['summary' => 'List active partner schools (requires X-API-Key)']],
+                '/v1/verify/receipt/{code}' => ['get' => ['summary' => 'Verify official receipt or report card code (requires X-API-Key)']],
+            ],
+        ], 200);
+    }
+
+    public static function v1_list_schools(\WP_REST_Request $req): \WP_REST_Response
+    {
+        $auth = self::authenticate_developer_api_key($req, '/v1/schools');
+        if (!$auth) {
+            return new \WP_REST_Response(['error' => 'Valid X-API-Key header required.'], 401);
+        }
+        if (!empty($auth['quota_exceeded'])) {
+            return new \WP_REST_Response(['error' => 'Monthly API request quota exceeded.'], 429);
+        }
+        return self::get_public_schools();
+    }
+
+    public static function v1_verify_receipt(\WP_REST_Request $req): \WP_REST_Response
+    {
+        $auth = self::authenticate_developer_api_key($req, '/v1/verify/receipt');
+        if (!$auth) {
+            return new \WP_REST_Response(['error' => 'Valid X-API-Key header required.'], 401);
+        }
+        if (!empty($auth['quota_exceeded'])) {
+            return new \WP_REST_Response(['error' => 'Monthly API request quota exceeded.'], 429);
+        }
+        return self::verify_document($req);
     }
 }

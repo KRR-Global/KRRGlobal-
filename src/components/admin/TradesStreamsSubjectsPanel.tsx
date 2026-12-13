@@ -14,7 +14,7 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
-import { apiJson, fetchAuthenticatedBlob } from '../../api';
+import { apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../../api';
 import type {
   AcademicClass,
   AcademicSubject,
@@ -487,7 +487,7 @@ export function TradesStreamsSubjectsPanel({
   async function exportCurriculum(format: 'pdf' | 'csv') {
     try {
       const { blobUrl } = await fetchAuthenticatedBlob(`/api/school/curriculum/export?format=${format}`);
-      window.open(blobUrl, '_blank', 'noopener');
+      openBlobDocument(blobUrl, `curriculum.${format}`);
     } catch (err) {
       onNotify('error', (err as Error).message);
     }

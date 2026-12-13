@@ -20,6 +20,8 @@ npm run package:deployments
    3. `php-core/database/migrations/003_operations_hr_portal_resources_mysql.sql`
    4. `php-core/database/migrations/004_saas_subscriptions_onboarding_mysql.sql`
    5. `php-core/database/migrations/005_teacher_management_assessments_mysql.sql`
+   6. `php-core/database/migrations/006_commercial_developer_api_mysql.sql`
+   7. `php-core/database/migrations/007_contact_inquiries_and_sessions_mysql.sql`
 
 ### 2. Upload Files
 From `deploy_packages/cpanel-php-bundle/`:
@@ -35,7 +37,7 @@ From `deploy_packages/cpanel-php-bundle/`:
 3. Ensure AutoSSL / Let's Encrypt SSL is active for your domain or subdomain.
 
 ### 4. Verify & Lock Installer
-1. Visit `https://yourdomain.com/install.php` and verify PHP extensions, `private_storage/` permissions, and database table readiness (`001–005`).
+1. Visit `https://yourdomain.com/install.php` and verify PHP extensions, `private_storage/` permissions, and database table readiness (`001–007`).
 2. Click **Lock Production Installer** (or delete `install.php`).
 3. Confirm `https://yourdomain.com/api/health` returns `{"ok":true,...}`.
 

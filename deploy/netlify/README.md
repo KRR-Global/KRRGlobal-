@@ -9,7 +9,7 @@ Netlify hosts the high-speed React/Vite frontend (`dist/`). Because Netlify stat
    - Build command: `npm run build`
    - Publish directory: `dist`
 4. In Netlify **Site configuration -> Environment variables**:
-   - Set `VITE_API_BASE_URL=https://api.yourdomain.com` (or update `YOUR_EXTERNAL_PHP_BACKEND_DOMAIN` inside `netlify.toml` to proxy `/api/*` seamlessly over same-origin).
+   - Set `VITE_API_BASE_URL=https://api.yourdomain.com` (the URL of your cPanel PHP or Node.js backend, with **no trailing slash**), OR uncomment the `/api/*` redirect rule inside `netlify.toml` and point it to your real backend URL.
 5. On your backend server `.env`, add your Netlify URL to `CORS_ALLOWED_ORIGINS`:
    ```env
    CORS_ALLOWED_ORIGINS="https://your-site.netlify.app,https://school.yourdomain.com"

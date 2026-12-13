@@ -1679,3 +1679,145 @@ saasControlRouter.post(
   }
 );
 
+// ===========================================================================
+// 5. PUBLIC CONTACT & SUPPORT INQUIRY SUBMISSION + SUPER ADMIN INBOX
+// ===========================================================================
+
+const INQUIRY_TYPES = [
+  'GENERAL_SUPPORT',
+  'SCHOOL_ONBOARDING',
+  'BILLING_MOMO',
+  'PARENT_HELP',
+  'DEVELOPER_PARTNERSHIP',
+] as const;
+
+saasControlRouter.post('/public/contact', rateLimit(10, 60_000), async (req, res) => {
+  const { fullName, email, phone, schoolName, inquiryType, subject, message } = req.body ?? {};
+  const cleanName = String(fullName || '').trim();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanSubject = String(subject || '').trim();
+  const cleanMessage = String(message || '').trim();
+
+  if (cleanName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanSubject.length < 3 || cleanMessage.length < 10) {
+    res.status(400).json({
+      error: 'Please provide your full name, valid email address, subject, and a message of at least 10 characters.',
+    });
+    return;
+  }
+
+  const rawType = String(inquiryType || 'GENERAL_SUPPORT').toUpperCase();
+  const validType = (INQUIRY_TYPES as readonly string[]).includes(rawType) ? rawType : 'GENERAL_SUPPORT';
+  const refCode = `INQ-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+  const ins = db
+    .prepare(
+      `INSERT INTO contact_inquiries (
+        reference_code, inquiry_type, full_name, email, phone, school_name, subject, message, ip_address
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      refCode,
+      validType,
+      cleanName.slice(0, 160),
+      cleanEmail.slice(0, 180),
+      String(phone || '').trim().slice(0, 60),
+      String(schoolName || '').trim().slice(0, 180),
+      cleanSubject.slice(0, 200),
+      cleanMessage.slice(0, 4000),
+      req.ip || ''
+    );
+
+  const settings = getPlatformSettings();
+  if (settings.support_email) {
+    await sendEmailNotification({
+      schoolId: null,
+      to: settings.support_email,
+      subject: `[${refCode}] New Contact Inquiry: ${cleanSubject.slice(0, 120)}`,
+      category: 'CONTACT_INQUIRY',
+      html: `<p><strong>Reference:</strong> ${escapeHtml(refCode)}</p>
+             <p><strong>Category:</strong> ${escapeHtml(validType)}</p>
+             <p><strong>From:</strong> ${escapeHtml(cleanName)} (${escapeHtml(cleanEmail)}, ${escapeHtml(String(phone || ''))})</p>
+             <p><strong>School / Organization:</strong> ${escapeHtml(String(schoolName || 'N/A'))}</p>
+             <p><strong>Message:</strong><br/>${escapeHtml(cleanMessage).replace(/\n/g, '<br/>')}</p>`,
+    });
+  }
+
+  logAudit({
+    schoolId: null,
+    actorUserId: null,
+    entityType: 'contact_inquiry',
+    entityId: Number(ins.lastInsertRowid),
+    action: 'PUBLIC_CONTACT_INQUIRY_SUBMITTED',
+    details: { referenceCode: refCode, inquiryType: validType, email: cleanEmail },
+    ipAddress: req.ip,
+  });
+
+  res.status(201).json({
+    ok: true,
+    id: Number(ins.lastInsertRowid),
+    referenceCode: refCode,
+    message: 'Your inquiry has been logged and routed to our support desk.',
+  });
+});
+
+saasControlRouter.get(
+  '/saas/inquiries',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  (req, res) => {
+    const status = String(req.query.status || '').toUpperCase();
+    const inquiries = status
+      ? db
+          .prepare(`SELECT * FROM contact_inquiries WHERE status = ? ORDER BY created_at DESC LIMIT 200`)
+          .all(status)
+      : db.prepare(`SELECT * FROM contact_inquiries ORDER BY created_at DESC LIMIT 200`).all();
+    res.json({ inquiries });
+  }
+);
+
+saasControlRouter.patch(
+  '/saas/inquiries/:id',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  (req, res) => {
+    const id = Number(req.params.id);
+    const { status, adminNotes } = req.body ?? {};
+    const allowedStatuses = ['NEW', 'IN_PROGRESS', 'RESOLVED', 'ARCHIVED'];
+    const row = db.prepare(`SELECT id FROM contact_inquiries WHERE id = ?`).get(id);
+    if (!row) {
+      res.status(404).json({ error: 'Inquiry not found.' });
+      return;
+    }
+
+    const cleanStatus = status ? String(status).toUpperCase() : undefined;
+    if (cleanStatus && !allowedStatuses.includes(cleanStatus)) {
+      res.status(400).json({ error: 'Invalid inquiry status.' });
+      return;
+    }
+
+    db.prepare(
+      `UPDATE contact_inquiries SET
+        status = COALESCE(?, status),
+        admin_notes = COALESCE(?, admin_notes),
+        handled_by = ?,
+        handled_at = datetime('now'),
+        updated_at = datetime('now')
+       WHERE id = ?`
+    ).run(cleanStatus ?? null, adminNotes !== undefined ? String(adminNotes) : null, req.user!.id, id);
+
+    logAudit({
+      schoolId: null,
+      actorUserId: req.user!.id,
+      entityType: 'contact_inquiry',
+      entityId: id,
+      action: 'CONTACT_INQUIRY_UPDATED',
+      details: { status: cleanStatus ?? null },
+      ipAddress: req.ip,
+    });
+
+    const updated = db.prepare(`SELECT * FROM contact_inquiries WHERE id = ?`).get(id);
+    res.json({ inquiry: updated });
+  }
+);
+
+

@@ -1,11 +1,26 @@
 (function () {
   var cfg = window.KrrVbConfig || { restBase: '/wp-json/krr-global-vb/v1/', nonce: '' };
-  var state = { pages: [], currentPageId: 0, blocks: [], selectedIdx: -1, templates: [], components: [], dragIdx: -1 };
+  var state = { pages: [], currentPageId: 0, blocks: [], selectedIdx: -1, templates: [], starterTemplates: [], components: [], dragIdx: -1 };
 
   var statusEl = document.getElementById('krr-vb-status');
   var pageSelect = document.getElementById('krr-vb-page-select');
   var canvas = document.getElementById('krr-vb-canvas');
   var inspector = document.getElementById('krr-vb-section-inspector');
+
+  var SHORTCODES = [
+    'krr_school_directory',
+    'krr_virtual_school',
+    'krr_admissions_apply',
+    'krr_school_register',
+    'krr_receipt_verify',
+    'krr_report_card_verify',
+    'krr_portal_login',
+    'krr_contact_form',
+    'krr_pricing_plans',
+    'krr_academics_guide',
+    'krr_faq_list',
+    'krr_developer_portal',
+  ];
 
   function setStatus(msg, isErr) {
     statusEl.textContent = msg;
@@ -24,10 +39,87 @@
   }
 
   function defaultBlock(type) {
-    if (type === 'hero') return { type: 'hero', heading: 'School Excellence Portal', body: 'Official academic and fee management platform.', buttonText: 'Online Admissions', buttonUrl: '/krr-admissions/', imageUrl: '', padding: 48, columns: 1 };
-    if (type === 'columns') return { type: 'columns', heading: 'Key Highlights', columns: 3, padding: 32, items: [{ title: 'Anglophone', text: 'Form 1 to Upper Sixth' }, { title: 'Francophone', text: '6ème à Terminale' }, { title: 'Technical', text: 'Accredited Vocational Trades' }] };
+    if (type === 'hero') {
+      return {
+        type: 'hero',
+        heading: 'Clear Admissions, Honest Fee Records & Bilingual School Administration',
+        body: 'Parents apply online, bursars verify MTN MoMo and Orange Money transfers before updating ledgers, and families download QR-verified A4 receipts.',
+        buttonText: 'Open School Portal',
+        buttonUrl: '/krr-portal/',
+        imageUrl: '',
+        padding: 48,
+        columns: 1,
+      };
+    }
+    if (type === 'columns') {
+      return {
+        type: 'columns',
+        heading: 'Key Institutional Pillars',
+        columns: 3,
+        padding: 32,
+        items: [
+          { title: 'Anglophone Track', text: 'Nursery, Primary, Form 1 to Upper Sixth (GCE O/L & A/L)' },
+          { title: 'Francophone Track', text: 'Maternelle, SIL–CM2, 6ème à Terminale A, C, D' },
+          { title: 'Technical Trades', text: 'Workshop-weighted grading for practical vocational programs' },
+        ],
+      };
+    }
+    if (type === 'stats_strip') {
+      return {
+        type: 'stats_strip',
+        heading: 'Built for Daily School Accountability',
+        columns: 3,
+        padding: 28,
+        items: [
+          { title: 'Multi-School Isolation', text: 'Each accredited school runs its own records, fees, and staff roster' },
+          { title: 'Manual MoMo Controls', text: 'Bursars inspect transaction IDs and screenshots before confirming' },
+          { title: 'Public QR Verification', text: 'Receipts (KRRV-...) and report cards (KRR-RC-...) verify online' },
+        ],
+      };
+    }
+    if (type === 'curriculum_pathways') {
+      return {
+        type: 'curriculum_pathways',
+        heading: 'Supported Academic & Technical Pathways',
+        columns: 3,
+        padding: 32,
+        items: [
+          { title: 'Anglophone General (GCE)', text: 'Form 1–5 and Lower/Upper Sixth Science & Arts with continuous assessment and exam weighting.' },
+          { title: 'Francophone General (OBC)', text: '6ème à Terminale Séries A, C, D with official weighted coefficients and bilingual report cards.' },
+          { title: 'Technical & Vocational', text: 'Building Construction, Electrical Installation, Motor Mechanics, and Tailoring workshop evaluations.' },
+        ],
+      };
+    }
+    if (type === 'pricing_plans') {
+      return {
+        type: 'pricing_plans',
+        heading: 'Transparent Institutional Plans',
+        columns: 3,
+        padding: 28,
+        items: [],
+      };
+    }
+    if (type === 'faq_accordion') {
+      return {
+        type: 'faq_accordion',
+        heading: 'Frequently Asked Questions',
+        padding: 28,
+        items: [
+          { title: 'Are Mobile Money payments confirmed automatically?', text: 'No. Every MTN MoMo or Orange Money submission stays pending until the school bursar verifies the transfer reference.' },
+          { title: 'Does one installation support both English and French curricula?', text: 'Yes. Schools run Anglophone, Francophone, and Technical tracks inside a unified academic calendar.' },
+        ],
+      };
+    }
+    if (type === 'contact_form') {
+      return {
+        type: 'contact_form',
+        heading: 'Reach KRR GLOBAL Onboarding & Support',
+        body: 'Send an institutional onboarding inquiry or verification support question directly to the platform team.',
+        padding: 28,
+      };
+    }
     if (type === 'gallery') return { type: 'gallery', heading: 'Campus Gallery', columns: 3, padding: 32, gallery: [] };
-    if (type === 'cta_buttons') return { type: 'cta_buttons', heading: 'Ready to Enroll?', body: 'Submit an application or verify an official receipt.', buttonText: 'Open Portal', buttonUrl: '/krr-portal/', padding: 32 };
+    if (type === 'cta_buttons') return { type: 'cta_buttons', heading: 'Ready to Enroll?', body: 'Submit an online admission application or verify an official document.', buttonText: 'Open Portal', buttonUrl: '/krr-portal/', padding: 32 };
     if (type === 'shortcode_embed') return { type: 'shortcode_embed', shortcode: 'krr_school_directory', padding: 24 };
     return { type: 'text', heading: 'Section Heading', body: 'Edit section text here.', imageUrl: '', padding: 28, columns: 1 };
   }
@@ -35,7 +127,12 @@
   function renderCanvas() {
     canvas.innerHTML = '';
     if (state.blocks.length === 0) {
-      canvas.innerHTML = '<p style="color:#64748b;text-align:center;padding:40px;">No sections yet. Use the left palette to add components.</p>';
+      var emptyMsg = document.createElement('p');
+      emptyMsg.style.color = '#64748b';
+      emptyMsg.style.textAlign = 'center';
+      emptyMsg.style.padding = '40px';
+      emptyMsg.textContent = 'No sections yet. Use the left palette or starter templates to build this page.';
+      canvas.appendChild(emptyMsg);
       return;
     }
 
@@ -58,14 +155,67 @@
 
       var bar = document.createElement('div');
       bar.className = 'krr-vb-block-bar';
-      bar.innerHTML = '<span>#' + (idx + 1) + ' — ' + blk.type.toUpperCase() + '</span>';
+      var titleSpan = document.createElement('span');
+      titleSpan.textContent = '#' + (idx + 1) + ' — ' + String(blk.type || 'text').toUpperCase();
+      bar.appendChild(titleSpan);
 
       var btns = document.createElement('span');
-      var up = document.createElement('button'); up.type = 'button'; up.className = 'button button-small'; up.textContent = 'Up';
-      up.onclick = function (e) { e.stopPropagation(); if (idx > 0) { var t = state.blocks[idx - 1]; state.blocks[idx - 1] = state.blocks[idx]; state.blocks[idx] = t; state.selectedIdx = idx - 1; renderCanvas(); renderInspector(); } };
-      var del = document.createElement('button'); del.type = 'button'; del.className = 'button button-small'; del.textContent = 'Remove';
-      del.onclick = function (e) { e.stopPropagation(); state.blocks.splice(idx, 1); state.selectedIdx = -1; renderCanvas(); renderInspector(); };
+      var up = document.createElement('button');
+      up.type = 'button'; up.className = 'button button-small'; up.textContent = 'Up';
+      up.disabled = idx === 0;
+      up.onclick = function (e) {
+        e.stopPropagation();
+        if (idx > 0) {
+          var t = state.blocks[idx - 1];
+          state.blocks[idx - 1] = state.blocks[idx];
+          state.blocks[idx] = t;
+          state.selectedIdx = idx - 1;
+          renderCanvas();
+          renderInspector();
+        }
+      };
+
+      var down = document.createElement('button');
+      down.type = 'button'; down.className = 'button button-small'; down.textContent = 'Down';
+      down.disabled = idx >= state.blocks.length - 1;
+      down.onclick = function (e) {
+        e.stopPropagation();
+        if (idx < state.blocks.length - 1) {
+          var t = state.blocks[idx + 1];
+          state.blocks[idx + 1] = state.blocks[idx];
+          state.blocks[idx] = t;
+          state.selectedIdx = idx + 1;
+          renderCanvas();
+          renderInspector();
+        }
+      };
+
+      var dup = document.createElement('button');
+      dup.type = 'button'; dup.className = 'button button-small'; dup.textContent = 'Duplicate';
+      dup.onclick = function (e) {
+        e.stopPropagation();
+        var copy = JSON.parse(JSON.stringify(blk));
+        state.blocks.splice(idx + 1, 0, copy);
+        state.selectedIdx = idx + 1;
+        renderCanvas();
+        renderInspector();
+      };
+
+      var del = document.createElement('button');
+      del.type = 'button'; del.className = 'button button-small'; del.textContent = 'Remove';
+      del.onclick = function (e) {
+        e.stopPropagation();
+        state.blocks.splice(idx, 1);
+        if (state.selectedIdx >= state.blocks.length) state.selectedIdx = state.blocks.length - 1;
+        renderCanvas();
+        renderInspector();
+      };
+
       btns.appendChild(up);
+      btns.appendChild(document.createTextNode(' '));
+      btns.appendChild(down);
+      btns.appendChild(document.createTextNode(' '));
+      btns.appendChild(dup);
       btns.appendChild(document.createTextNode(' '));
       btns.appendChild(del);
       bar.appendChild(btns);
@@ -104,13 +254,16 @@
     var wrap = document.createElement('div');
     wrap.className = 'krr-vb-field-group';
 
-    function addInput(label, prop, isTextarea) {
+    function addInput(label, prop, isTextarea, inputType) {
       var lbl = document.createElement('label');
       lbl.textContent = label;
       var el = document.createElement(isTextarea ? 'textarea' : 'input');
-      if (!isTextarea) el.type = 'text';
-      el.value = blk[prop] || '';
-      el.oninput = function () { blk[prop] = el.value; renderCanvas(); };
+      if (!isTextarea) el.type = inputType || 'text';
+      el.value = blk[prop] !== undefined && blk[prop] !== null ? blk[prop] : '';
+      el.oninput = function () {
+        blk[prop] = inputType === 'number' ? Number(el.value || 0) : el.value;
+        renderCanvas();
+      };
       lbl.appendChild(el);
       wrap.appendChild(lbl);
     }
@@ -119,9 +272,10 @@
       var lbl = document.createElement('label');
       lbl.textContent = 'KRR Module Shortcode';
       var sel = document.createElement('select');
-      ['krr_school_directory', 'krr_virtual_school', 'krr_admissions_apply', 'krr_school_register', 'krr_receipt_verify', 'krr_report_card_verify', 'krr_portal_login'].forEach(function (sc) {
+      SHORTCODES.forEach(function (sc) {
         var opt = document.createElement('option');
-        opt.value = sc; opt.textContent = sc;
+        opt.value = sc;
+        opt.textContent = '[' + sc + ']';
         if (blk.shortcode === sc) opt.selected = true;
         sel.appendChild(opt);
       });
@@ -130,7 +284,9 @@
       wrap.appendChild(lbl);
     } else {
       addInput('Heading', 'heading', false);
-      if (blk.type !== 'gallery' && blk.type !== 'columns') addInput('Body Text', 'body', true);
+      if (['text', 'hero', 'cta_buttons', 'contact_form'].indexOf(blk.type) !== -1) {
+        addInput('Body Text', 'body', true);
+      }
       if (blk.type === 'hero' || blk.type === 'cta_buttons') {
         addInput('Button Label', 'buttonText', false);
         addInput('Button Link URL', 'buttonUrl', false);
@@ -151,9 +307,93 @@
           openMediaPicker(function (att) { blk.gallery = blk.gallery || []; blk.gallery.push({ url: att.url, alt: att.alt || att.title }); renderInspector(); });
         };
         wrap.appendChild(addImgBtn);
+
+        (blk.gallery || []).forEach(function (im, gIdx) {
+          var row = document.createElement('div');
+          row.style.display = 'flex';
+          row.style.justifyContent = 'space-between';
+          row.style.alignItems = 'center';
+          row.style.gap = '6px';
+          var cap = document.createElement('span');
+          cap.textContent = im.alt || im.url;
+          cap.style.overflow = 'hidden';
+          cap.style.textOverflow = 'ellipsis';
+          cap.style.whiteSpace = 'nowrap';
+          var rm = document.createElement('button');
+          rm.type = 'button'; rm.className = 'button button-small'; rm.textContent = 'Remove';
+          rm.onclick = function () { blk.gallery.splice(gIdx, 1); renderInspector(); };
+          row.appendChild(cap);
+          row.appendChild(rm);
+          wrap.appendChild(row);
+        });
+      }
+
+      if (['columns', 'stats_strip', 'curriculum_pathways', 'faq_accordion', 'pricing_plans'].indexOf(blk.type) !== -1) {
+        if (blk.type !== 'faq_accordion') {
+          var colLbl = document.createElement('label');
+          colLbl.textContent = 'Columns';
+          var colSel = document.createElement('select');
+          [1, 2, 3].forEach(function (c) {
+            var opt = document.createElement('option');
+            opt.value = String(c);
+            opt.textContent = String(c) + (c === 1 ? ' Column' : ' Columns');
+            if (Number(blk.columns || 3) === c) opt.selected = true;
+            colSel.appendChild(opt);
+          });
+          colSel.onchange = function () { blk.columns = Number(colSel.value); };
+          colLbl.appendChild(colSel);
+          wrap.appendChild(colLbl);
+        }
+
+        blk.items = Array.isArray(blk.items) ? blk.items : [];
+        var itemsHdr = document.createElement('strong');
+        itemsHdr.textContent = blk.type === 'faq_accordion' ? 'FAQ Items (leave empty to pull live platform FAQs)' : 'Section Cards / Items';
+        wrap.appendChild(itemsHdr);
+
+        blk.items.forEach(function (item, iIdx) {
+          var box = document.createElement('div');
+          box.style.border = '1px solid #cbd5e1';
+          box.style.padding = '8px';
+          box.style.borderRadius = '6px';
+          box.style.background = '#f8fafc';
+
+          var tLbl = document.createElement('label');
+          tLbl.textContent = blk.type === 'faq_accordion' ? 'Question' : 'Card Title';
+          var tInp = document.createElement('input');
+          tInp.type = 'text';
+          tInp.value = item.title || '';
+          tInp.oninput = function () { item.title = tInp.value; };
+          tLbl.appendChild(tInp);
+
+          var bLbl = document.createElement('label');
+          bLbl.textContent = blk.type === 'faq_accordion' ? 'Answer' : 'Card Description';
+          var bInp = document.createElement('textarea');
+          bInp.rows = 2;
+          bInp.value = item.text || '';
+          bInp.oninput = function () { item.text = bInp.value; };
+          bLbl.appendChild(bInp);
+
+          var rmBtn = document.createElement('button');
+          rmBtn.type = 'button'; rmBtn.className = 'button button-small'; rmBtn.textContent = 'Remove Item';
+          rmBtn.onclick = function () { blk.items.splice(iIdx, 1); renderInspector(); };
+
+          box.appendChild(tLbl);
+          box.appendChild(bLbl);
+          box.appendChild(rmBtn);
+          wrap.appendChild(box);
+        });
+
+        var addItemBtn = document.createElement('button');
+        addItemBtn.type = 'button'; addItemBtn.className = 'button'; addItemBtn.textContent = '+ Add Item';
+        addItemBtn.onclick = function () {
+          blk.items.push({ title: 'New Item', text: 'Description text...' });
+          renderInspector();
+        };
+        wrap.appendChild(addItemBtn);
       }
     }
 
+    addInput('Section Padding (px, 12–96)', 'padding', false, 'number');
     addInput('Background Hex (optional)', 'bgColor', false);
     inspector.appendChild(wrap);
   }
@@ -169,6 +409,10 @@
       document.getElementById('krr-vb-seo-title').value = (pg.seo && pg.seo.title) || '';
       document.getElementById('krr-vb-seo-desc').value = (pg.seo && pg.seo.description) || '';
       document.getElementById('krr-vb-seo-og').value = (pg.seo && pg.seo.og_image) || '';
+      var canonicalEl = document.getElementById('krr-vb-seo-canonical');
+      if (canonicalEl) canonicalEl.value = (pg.seo && pg.seo.canonical_url) || '';
+      var schemaEl = document.getElementById('krr-vb-seo-schema');
+      if (schemaEl) schemaEl.value = (pg.seo && pg.seo.schema_type) || 'WebPage';
       document.getElementById('krr-vb-preview-link').href = pg.preview_url || pg.permalink || '#';
 
       var revList = document.getElementById('krr-vb-revisions');
@@ -181,7 +425,9 @@
         revBtn.onclick = function () {
           api('pages/' + pageId + '/revert/' + r.id, { method: 'POST' }).then(function (res) {
             state.blocks = res.blocks || [];
+            state.selectedIdx = state.blocks.length > 0 ? 0 : -1;
             renderCanvas();
+            renderInspector();
             setStatus(res.message);
           });
         };
@@ -199,6 +445,7 @@
     api('workspace').then(function (ws) {
       state.pages = ws.pages || [];
       state.templates = ws.templates || [];
+      state.starterTemplates = ws.starter_templates || [];
       pageSelect.innerHTML = '';
       state.pages.forEach(function (p) {
         var opt = document.createElement('option');
@@ -206,13 +453,38 @@
         opt.textContent = p.title + ' (' + p.status + ')';
         pageSelect.appendChild(opt);
       });
+
+      var starterBox = document.getElementById('krr-vb-starter-templates');
+      if (starterBox) {
+        starterBox.innerHTML = '';
+        state.starterTemplates.forEach(function (st) {
+          var b = document.createElement('button');
+          b.type = 'button'; b.className = 'button'; b.style.width = '100%'; b.style.marginBottom = '4px';
+          b.textContent = st.title;
+          b.onclick = function () {
+            state.blocks = JSON.parse(JSON.stringify(st.blocks || []));
+            state.selectedIdx = state.blocks.length > 0 ? 0 : -1;
+            renderCanvas();
+            renderInspector();
+            setStatus('Loaded starter layout "' + st.title + '" (Save Draft or Publish Live to keep).');
+          };
+          starterBox.appendChild(b);
+        });
+      }
+
       var tplBox = document.getElementById('krr-vb-templates-list');
       tplBox.innerHTML = '';
       state.templates.forEach(function (t) {
         var b = document.createElement('button');
         b.type = 'button'; b.className = 'button'; b.style.width = '100%'; b.style.marginBottom = '4px';
         b.textContent = 'Apply: ' + t.title;
-        b.onclick = function () { state.blocks = JSON.parse(JSON.stringify(t.blocks || [])); renderCanvas(); setStatus('Applied template "' + t.title + '" (save/publish to persist).'); };
+        b.onclick = function () {
+          state.blocks = JSON.parse(JSON.stringify(t.blocks || []));
+          state.selectedIdx = state.blocks.length > 0 ? 0 : -1;
+          renderCanvas();
+          renderInspector();
+          setStatus('Applied template "' + t.title + '" (save/publish to persist).');
+        };
         tplBox.appendChild(b);
       });
 
@@ -225,7 +497,7 @@
       }
 
       if (state.pages.length > 0) loadPage(state.pages[0].id);
-      else setStatus('No pages yet. Click "+ New Page" to create one.');
+      else setStatus('No pages yet. Click "+ Create Page" to create one.');
     }).catch(function (err) { setStatus(err.message, true); });
   }
 
@@ -260,10 +532,14 @@
   });
 
   function gatherSeo() {
+    var canonicalEl = document.getElementById('krr-vb-seo-canonical');
+    var schemaEl = document.getElementById('krr-vb-seo-schema');
     return {
       title: document.getElementById('krr-vb-seo-title').value,
       description: document.getElementById('krr-vb-seo-desc').value,
       og_image: document.getElementById('krr-vb-seo-og').value,
+      canonical_url: canonicalEl ? canonicalEl.value : '',
+      schema_type: schemaEl ? schemaEl.value : 'WebPage',
     };
   }
 

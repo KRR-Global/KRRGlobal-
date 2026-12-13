@@ -5,6 +5,11 @@ if (!defined('ABSPATH')) {
 get_header();
 ?>
 <main id="krr-main-content" class="krr-main krr-container">
+  <nav class="krr-breadcrumbs" aria-label="<?= esc_attr(krr_theme_t('Breadcrumb', 'Fil d’Ariane')); ?>">
+    <a href="<?= esc_url(home_url('/')); ?>"><?= esc_html(krr_theme_t('Home', 'Accueil')); ?></a>
+    <span aria-hidden="true">/</span>
+    <span><?php the_archive_title(); ?></span>
+  </nav>
   <header class="krr-archive-header">
     <h1><?php the_archive_title(); ?></h1>
     <?php the_archive_description('<div class="krr-archive-desc">', '</div>'); ?>
@@ -19,6 +24,7 @@ get_header();
       <?php endwhile; ?>
     </div>
     <?php the_posts_pagination(); ?>
+    <?php krr_theme_render_public_ad_box('archive-bottom'); ?>
   <?php else : ?>
     <p><?= esc_html(krr_theme_t('No entries found in this section.', 'Aucun élément dans cette rubrique.')); ?></p>
   <?php endif; ?>

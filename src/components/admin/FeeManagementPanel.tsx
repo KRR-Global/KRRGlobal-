@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CalendarClock, Download, FileSpreadsheet, Percent, Plus, Scale, Trash2 } from 'lucide-react';
-import { apiJson, fetchAuthenticatedBlob } from '../../api';
+import { apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../../api';
 import { formatMoney, Lang } from '../../i18n';
 import type {
   AcademicClass,
@@ -271,7 +271,7 @@ export function FeeManagementPanel({
   async function exportSchedule(format: 'pdf' | 'csv') {
     try {
       const { blobUrl } = await fetchAuthenticatedBlob(`/api/school/fee-schedules/export?format=${format}`);
-      window.open(blobUrl, '_blank', 'noopener');
+      openBlobDocument(blobUrl, `fee-schedule.${format}`);
     } catch (err) {
       onNotify('error', (err as Error).message);
     }

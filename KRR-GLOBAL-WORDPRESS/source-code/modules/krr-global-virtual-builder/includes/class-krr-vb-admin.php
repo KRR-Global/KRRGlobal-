@@ -77,12 +77,20 @@ final class AdminUi
                 <button type="button" class="button krr-vb-add" data-type="hero">Hero Banner</button>
                 <button type="button" class="button krr-vb-add" data-type="text">Heading &amp; Text</button>
                 <button type="button" class="button krr-vb-add" data-type="columns">Multi-Column Grid</button>
+                <button type="button" class="button krr-vb-add" data-type="stats_strip">Stats Strip</button>
+                <button type="button" class="button krr-vb-add" data-type="curriculum_pathways">Academic Pathways</button>
+                <button type="button" class="button krr-vb-add" data-type="pricing_plans">Pricing &amp; Plans</button>
+                <button type="button" class="button krr-vb-add" data-type="faq_accordion">FAQ Accordion</button>
+                <button type="button" class="button krr-vb-add" data-type="contact_form">Contact Support</button>
                 <button type="button" class="button krr-vb-add" data-type="gallery">Image Gallery</button>
                 <button type="button" class="button krr-vb-add" data-type="cta_buttons">CTA &amp; Links</button>
                 <button type="button" class="button krr-vb-add" data-type="shortcode_embed">KRR School Module</button>
               </div>
 
-              <h3>Templates &amp; Components</h3>
+              <h3>Starter Page Templates</h3>
+              <div id="krr-vb-starter-templates"></div>
+
+              <h3>Saved Templates &amp; Components</h3>
               <div id="krr-vb-templates-list"></div>
               <input type="text" id="krr-vb-template-title" placeholder="Template name..." style="width:100%;margin-top:6px;" />
               <button type="button" class="button" id="krr-vb-save-template" style="width:100%;margin-top:6px;">Save Page as Template</button>
@@ -122,6 +130,16 @@ final class AdminUi
                 <label>SEO Title <input type="text" id="krr-vb-seo-title" /></label>
                 <label>SEO Meta Description <textarea id="krr-vb-seo-desc" rows="2"></textarea></label>
                 <label>Open Graph Image URL <input type="url" id="krr-vb-seo-og" /></label>
+                <label>Canonical URL (optional) <input type="url" id="krr-vb-seo-canonical" /></label>
+                <label>Structured Data Schema
+                  <select id="krr-vb-seo-schema">
+                    <option value="WebPage">WebPage</option>
+                    <option value="AboutPage">AboutPage</option>
+                    <option value="ContactPage">ContactPage</option>
+                    <option value="FAQPage">FAQPage</option>
+                    <option value="EducationalOrganization">EducationalOrganization</option>
+                  </select>
+                </label>
               </div>
 
               <hr />

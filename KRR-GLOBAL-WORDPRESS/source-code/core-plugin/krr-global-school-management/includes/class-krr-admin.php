@@ -182,7 +182,7 @@ final class Admin
             ['PHP Runtime Version', version_compare(PHP_VERSION, '8.0.0', '>=') ? 'PASS' : 'FAIL', 'Running PHP ' . PHP_VERSION . ' (8.0+ required)'],
             ['PHP Extensions', empty($missingExt) ? 'PASS' : 'FAIL', empty($missingExt) ? 'All required extensions loaded (json, mbstring, openssl, fileinfo, curl)' : 'Missing: ' . implode(', ', $missingExt)],
             ['Database Connectivity ($wpdb)', $dbAlive ? 'PASS' : 'FAIL', $dbAlive ? 'Connected cleanly to MySQL (' . DB_NAME . ')' : 'Database ping failed'],
-            ['Schema Migrations (001–007)', count($appliedMigs) >= 7 ? 'PASS' : 'WARN', count($appliedMigs) . ' migrations applied (' . implode(', ', array_map('strval', $appliedMigs)) . ')'],
+            ['Schema Migrations (001–008)', count($appliedMigs) >= 8 ? 'PASS' : 'WARN', count($appliedMigs) . ' migrations applied (' . implode(', ', array_map('strval', $appliedMigs)) . ')'],
             ['Private Storage Protection', is_writable($privateDir) && is_file($privateDir . '/.htaccess') ? 'PASS' : 'WARN', $privateDir . (is_writable($privateDir) ? ' (writable + .htaccess/index.php guarded)' : ' (not writable)')],
             ['WP Uploads & Media Library', is_writable((string) $uploadDir['basedir']) && ini_get('file_uploads') ? 'PASS' : 'WARN', (string) $uploadDir['basedir']],
             ['Companion Plugins & Bridge Conflict', $bridgePluginConflict ? 'WARN' : 'PASS', $bridgePluginConflict ? 'Both Core Bridge Mode and standalone Integration Bridge plugin detected; keep only one active.' : ($vbActive ? 'Virtual Builder active and integrated cleanly' : 'No plugin conflicts detected')],
@@ -214,7 +214,7 @@ final class Admin
         echo '<tr><th><label for="default_lang">Default Language</label></th><td><select id="default_lang" name="default_lang"><option value="en"' . selected($lang, 'en', false) . '>English</option><option value="fr"' . selected($lang, 'fr', false) . '>Français</option></select></td></tr>';
         echo '<tr><th>Optional: Register Initial School (Native Mode)</th><td><input type="text" name="first_school_name" placeholder="School Official Name" class="regular-text" /> <input type="text" name="first_school_city" placeholder="City" /> <input type="text" name="first_school_currency" value="XAF" size="6" /></td></tr>';
         echo '<tr><th>Optional: WhatsApp Cloud API Credentials</th><td><input type="password" name="krr_whatsapp_token" value="' . esc_attr((string) get_option('krr_global_whatsapp_token', '')) . '" placeholder="Meta Cloud API Bearer Token" class="regular-text" /> <input type="text" name="krr_whatsapp_phone_id" value="' . esc_attr((string) get_option('krr_global_whatsapp_phone_id', '')) . '" placeholder="WhatsApp Phone Number ID" /></td></tr>';
-        echo '<tr><th>Auto-Create Standard Portal Pages</th><td><label><input type="checkbox" name="create_portal_pages" value="1" checked /> Create WordPress pages for <em>School Portal</em>, <em>Online Admissions</em>, <em>Register a School</em>, and <em>Verify Receipt / Report Card</em></label></td></tr>';
+        echo '<tr><th>Auto-Create Standard &amp; AdSense Editorial Pages</th><td><label><input type="checkbox" name="create_portal_pages" value="1" checked /> Create bilingual WordPress pages for About, Academic Pathways, Partner Schools, Pricing, FAQ, Contact, Privacy/Terms/Payment Policies, Developer API, School Portal, Admissions, Registration &amp; Verification</label></td></tr>';
         echo '</table>';
         submit_button('Complete Setup & Save Configuration');
         echo '</form></div>';
@@ -222,23 +222,121 @@ final class Admin
 
     private static function provision_default_wp_pages(): void
     {
+        $s = Installer::get_platform_settings();
         $pages = [
-            ['slug' => 'krr-portal', 'title' => 'School Portal', 'content' => '[krr_portal_login]'],
-            ['slug' => 'krr-admissions', 'title' => 'Online Admissions', 'content' => '[krr_admissions_apply]'],
-            ['slug' => 'krr-register-school', 'title' => 'Register Your School', 'content' => '[krr_school_register]'],
-            ['slug' => 'krr-verify-document', 'title' => 'Verify Receipt & Report Card', 'content' => "[krr_receipt_verify]\n\n[krr_report_card_verify]"],
-            ['slug' => 'krr-virtual-schools', 'title' => 'Partner Schools Directory', 'content' => '[krr_virtual_school]'],
+            [
+                'slug' => 'about',
+                'title' => 'About KRR GLOBAL',
+                'title_fr' => 'À Propos de KRR GLOBAL',
+                'content' => wpautop((string) $s['about_content_en']),
+                'content_fr' => wpautop((string) $s['about_content_fr']),
+            ],
+            [
+                'slug' => 'academics',
+                'title' => 'Academic Pathways',
+                'title_fr' => 'Parcours Académiques',
+                'content' => "[krr_academics_guide]",
+                'content_fr' => "[krr_academics_guide]",
+            ],
+            [
+                'slug' => 'krr-virtual-schools',
+                'title' => 'Partner Schools Directory',
+                'title_fr' => 'Répertoire des Écoles Partenaires',
+                'content' => '[krr_virtual_school]',
+                'content_fr' => '[krr_virtual_school]',
+            ],
+            [
+                'slug' => 'pricing',
+                'title' => 'Pricing Plans',
+                'title_fr' => 'Tarifs & Forfaits',
+                'content' => '[krr_pricing_plans]',
+                'content_fr' => '[krr_pricing_plans]',
+            ],
+            [
+                'slug' => 'faq',
+                'title' => 'Frequently Asked Questions',
+                'title_fr' => 'Foire Aux Questions',
+                'content' => '[krr_faq_list]',
+                'content_fr' => '[krr_faq_list]',
+            ],
+            [
+                'slug' => 'contact',
+                'title' => 'Contact Support',
+                'title_fr' => 'Contacter le Support',
+                'content' => '[krr_contact_form]',
+                'content_fr' => '[krr_contact_form]',
+            ],
+            [
+                'slug' => 'privacy-policy',
+                'title' => 'Privacy Policy',
+                'title_fr' => 'Politique de Confidentialité',
+                'content' => wpautop((string) $s['privacy_policy_en']),
+                'content_fr' => wpautop((string) $s['privacy_policy_fr']),
+            ],
+            [
+                'slug' => 'terms-and-conditions',
+                'title' => 'Terms & Conditions',
+                'title_fr' => 'Conditions Générales',
+                'content' => wpautop((string) $s['terms_content_en']),
+                'content_fr' => wpautop((string) $s['terms_content_fr']),
+            ],
+            [
+                'slug' => 'payment-policy',
+                'title' => 'Subscription & Payment Policy',
+                'title_fr' => 'Politique de Paiement',
+                'content' => wpautop((string) $s['payment_policy_en']),
+                'content_fr' => wpautop((string) $s['payment_policy_fr']),
+            ],
+            [
+                'slug' => 'krr-developers',
+                'title' => 'Developer API',
+                'title_fr' => 'API Développeur',
+                'content' => '[krr_developer_portal]',
+                'content_fr' => '[krr_developer_portal]',
+            ],
+            [
+                'slug' => 'krr-portal',
+                'title' => 'School Portal',
+                'title_fr' => 'Portail Scolaire',
+                'content' => '[krr_portal_login]',
+                'content_fr' => '[krr_portal_login]',
+            ],
+            [
+                'slug' => 'krr-admissions',
+                'title' => 'Online Admissions',
+                'title_fr' => 'Admissions en Ligne',
+                'content' => '[krr_admissions_apply]',
+                'content_fr' => '[krr_admissions_apply]',
+            ],
+            [
+                'slug' => 'krr-register-school',
+                'title' => 'Register Your School',
+                'title_fr' => 'Inscrire Votre École',
+                'content' => '[krr_school_register]',
+                'content_fr' => '[krr_school_register]',
+            ],
+            [
+                'slug' => 'krr-verify-document',
+                'title' => 'Verify Receipt & Report Card',
+                'title_fr' => 'Vérifier un Reçu ou Bulletin',
+                'content' => "[krr_receipt_verify]\n\n[krr_report_card_verify]",
+                'content_fr' => "[krr_receipt_verify]\n\n[krr_report_card_verify]",
+            ],
         ];
 
         foreach ($pages as $pg) {
             if (!get_page_by_path($pg['slug'])) {
-                wp_insert_post([
+                $pid = wp_insert_post([
                     'post_type' => 'page',
                     'post_name' => $pg['slug'],
                     'post_title' => $pg['title'],
                     'post_content' => $pg['content'],
                     'post_status' => 'publish',
                 ]);
+                if ($pid && !is_wp_error($pid)) {
+                    update_post_meta((int) $pid, '_krr_title_fr', $pg['title_fr']);
+                    update_post_meta((int) $pid, '_krr_content_fr', $pg['content_fr']);
+                }
             }
         }
     }
@@ -257,37 +355,192 @@ final class Admin
                 $req = new \WP_REST_Request('POST', '/krr-global/v1/super-admin/applications/' . $appId . '/approve');
                 $req->set_param('id', $appId);
                 $res = RestApi::approve_saas_application($req);
-                echo '<div class="updated notice"><p>' . esc_html($res->status === 201 ? 'School approved and tenant created.' : 'Error approving application.') . '</p></div>';
+                echo '<div class="updated notice"><p>' . esc_html($res->status === 201 ? 'School approved, admin user provisioned, and default academic structure seeded.' : 'Error approving application.') . '</p></div>';
+            } elseif ($act === 'reject_app') {
+                $appId = absint($_POST['app_id'] ?? 0);
+                $reason = sanitize_textarea_field((string) wp_unslash($_POST['reason'] ?? 'Payment reference could not be verified.'));
+                $wpdb->update($wpdb->prefix . 'krr_saas_applications', [
+                    'status' => 'REJECTED',
+                    'rejection_reason' => $reason,
+                ], ['id' => $appId]);
+                Security::log_audit(null, get_current_user_id(), 'saas_application', (string) $appId, 'SAAS_APP_REJECTED', ['reason' => $reason]);
+                echo '<div class="updated notice"><p>School application rejected with explanation.</p></div>';
+            } elseif ($act === 'request_info_app') {
+                $appId = absint($_POST['app_id'] ?? 0);
+                $msg = sanitize_textarea_field((string) wp_unslash($_POST['info_message'] ?? 'Please confirm your exact Mobile Money transaction reference ID.'));
+                $wpdb->update($wpdb->prefix . 'krr_saas_applications', [
+                    'status' => 'MORE_INFO_REQUESTED',
+                    'info_request_message' => $msg,
+                ], ['id' => $appId]);
+                Security::log_audit(null, get_current_user_id(), 'saas_application', (string) $appId, 'SAAS_APP_INFO_REQUESTED', ['msg' => $msg]);
+                echo '<div class="updated notice"><p>Requested additional clarification from applicant.</p></div>';
             } elseif ($act === 'toggle_school') {
                 $sid = absint($_POST['school_id'] ?? 0);
                 $newActive = absint($_POST['new_active'] ?? 1);
                 $wpdb->update($wpdb->prefix . 'krr_schools', ['is_active' => $newActive, 'subscription_status' => $newActive ? 'ACTIVE' : 'SUSPENDED'], ['id' => $sid]);
                 Security::log_audit($sid, get_current_user_id(), 'school', (string) $sid, $newActive ? 'SCHOOL_REACTIVATED' : 'SCHOOL_SUSPENDED');
                 echo '<div class="updated notice"><p>School tenant status updated.</p></div>';
+            } elseif ($act === 'save_platform_settings') {
+                $current = Installer::get_platform_settings();
+                $fieldsText = [
+                    'platform_name', 'platform_tagline_en', 'platform_tagline_fr', 'company_legal_name',
+                    'support_email', 'support_phone', 'company_address', 'mtn_momo_number', 'mtn_momo_account_name',
+                    'orange_money_number', 'orange_money_account_name', 'hero_headline_en', 'hero_headline_fr',
+                    'overview_title_en', 'overview_title_fr', 'seo_title', 'seo_meta_description', 'adsense_publisher_id',
+                ];
+                $fieldsLong = [
+                    'hero_subheadline_en', 'hero_subheadline_fr', 'overview_body_en', 'overview_body_fr',
+                    'about_content_en', 'about_content_fr', 'privacy_policy_en', 'privacy_policy_fr',
+                    'terms_content_en', 'terms_content_fr', 'payment_policy_en', 'payment_policy_fr',
+                ];
+                foreach ($fieldsText as $k) {
+                    if (isset($_POST[$k])) {
+                        $current[$k] = sanitize_text_field((string) wp_unslash($_POST[$k]));
+                    }
+                }
+                foreach ($fieldsLong as $k) {
+                    if (isset($_POST[$k])) {
+                        $current[$k] = sanitize_textarea_field((string) wp_unslash($_POST[$k]));
+                    }
+                }
+                $current['adsense_enabled'] = !empty($_POST['adsense_enabled']) ? 1 : 0;
+                update_option('krr_global_platform_settings', $current);
+                echo '<div class="updated notice"><p>Platform editorial copy, SEO, AdSense, and Mobile Money settings saved.</p></div>';
+            } elseif ($act === 'save_saas_plan') {
+                $code = strtoupper(sanitize_key((string) wp_unslash($_POST['code'] ?? '')));
+                $nameEn = sanitize_text_field((string) wp_unslash($_POST['name_en'] ?? ''));
+                if ($code !== '' && $nameEn !== '') {
+                    $wpdb->replace($wpdb->prefix . 'krr_saas_plans', [
+                        'code' => $code,
+                        'name_en' => $nameEn,
+                        'name_fr' => sanitize_text_field((string) wp_unslash($_POST['name_fr'] ?? $nameEn)),
+                        'description_en' => sanitize_textarea_field((string) wp_unslash($_POST['description_en'] ?? '')),
+                        'billing_period' => sanitize_text_field((string) wp_unslash($_POST['billing_period'] ?? 'ANNUAL')),
+                        'duration_days' => max(30, absint($_POST['duration_days'] ?? 365)),
+                        'price' => (float) ($_POST['price'] ?? 0),
+                        'currency' => sanitize_text_field((string) wp_unslash($_POST['currency'] ?? 'XAF')),
+                        'max_students' => max(50, absint($_POST['max_students'] ?? 500)),
+                        'max_staff' => max(10, absint($_POST['max_staff'] ?? 50)),
+                        'is_featured' => !empty($_POST['is_featured']) ? 1 : 0,
+                        'is_active' => 1,
+                    ]);
+                    echo '<div class="updated notice"><p>SaaS subscription plan saved.</p></div>';
+                }
+            } elseif ($act === 'update_inquiry') {
+                $inqId = absint($_POST['inquiry_id'] ?? 0);
+                $status = strtoupper(sanitize_text_field((string) wp_unslash($_POST['status'] ?? 'IN_PROGRESS')));
+                if ($inqId > 0 && in_array($status, ['NEW', 'IN_PROGRESS', 'RESOLVED', 'ARCHIVED'], true)) {
+                    $wpdb->update($wpdb->prefix . 'krr_contact_inquiries', [
+                        'status' => $status,
+                        'admin_notes' => sanitize_textarea_field((string) wp_unslash($_POST['admin_notes'] ?? '')),
+                        'handled_by' => get_current_user_id(),
+                        'handled_at' => current_time('mysql', true),
+                    ], ['id' => $inqId]);
+                    echo '<div class="updated notice"><p>Contact inquiry updated.</p></div>';
+                }
+            } elseif ($act === 'review_dev_order') {
+                $ordId = absint($_POST['order_id'] ?? 0);
+                $dec = strtoupper(sanitize_text_field((string) wp_unslash($_POST['decision'] ?? 'CONFIRM'))) === 'CONFIRM' ? 'CONFIRMED' : 'REJECTED';
+                if ($ordId > 0) {
+                    $wpdb->update($wpdb->prefix . 'krr_dev_orders', [
+                        'status' => $dec,
+                        'verified_by' => get_current_user_id(),
+                        'verified_at' => current_time('mysql', true),
+                    ], ['id' => $ordId]);
+                    Security::log_audit(null, get_current_user_id(), 'developer_order', (string) $ordId, 'DEV_ORDER_' . $dec);
+                    echo '<div class="updated notice"><p>Developer API order marked ' . esc_html($dec) . '.</p></div>';
+                }
             }
         }
 
+        $settings = Installer::get_platform_settings();
+        $plans = $wpdb->get_results("SELECT * FROM {$wpdb->prefix}krr_saas_plans ORDER BY price ASC", ARRAY_A) ?: [];
         $apps = $wpdb->get_results("SELECT * FROM {$wpdb->prefix}krr_saas_applications ORDER BY id DESC LIMIT 50", ARRAY_A) ?: [];
+        $inquiries = $wpdb->get_results("SELECT * FROM {$wpdb->prefix}krr_contact_inquiries ORDER BY id DESC LIMIT 40", ARRAY_A) ?: [];
+        $devOrders = $wpdb->get_results("SELECT o.*, a.full_name, a.email, p.name AS plan_name FROM {$wpdb->prefix}krr_dev_orders o JOIN {$wpdb->prefix}krr_dev_accounts a ON a.id = o.dev_account_id JOIN {$wpdb->prefix}krr_dev_plans p ON p.id = o.plan_id ORDER BY o.id DESC LIMIT 40", ARRAY_A) ?: [];
         $schools = $wpdb->get_results("SELECT * FROM {$wpdb->prefix}krr_schools ORDER BY id DESC LIMIT 50", ARRAY_A) ?: [];
         $logs = $wpdb->get_results("SELECT * FROM {$wpdb->prefix}krr_audit_logs ORDER BY id DESC LIMIT 25", ARRAY_A) ?: [];
 
         echo '<div class="wrap"><h1>KRR GLOBAL — Super Admin Control Center</h1>';
         echo '<p>Authorized Super Admin allowlist: <code>' . esc_html(implode(', ', Security::get_allowed_super_admin_emails())) . '</code></p>';
 
-        echo '<h2>School Onboarding Applications</h2><table class="widefat striped"><thead><tr><th>App #</th><th>School</th><th>Admin</th><th>Plan / Payment</th><th>Status</th><th>Action</th></tr></thead><tbody>';
+        echo '<h2>1. Platform Editorial, SEO, Google AdSense &amp; Receiving Mobile Money Settings</h2>';
+        echo '<form method="post" class="card" style="max-width:1040px;padding:16px;margin-bottom:20px;">';
+        wp_nonce_field('krr_sa_action', 'krr_sa_nonce');
+        echo '<input type="hidden" name="sa_action" value="save_platform_settings" />';
+        echo '<table class="form-table">';
+        echo '<tr><th>Platform Name &amp; Legal Entity</th><td><input type="text" name="platform_name" value="' . esc_attr((string) $settings['platform_name']) . '" class="regular-text" /> <input type="text" name="company_legal_name" value="' . esc_attr((string) $settings['company_legal_name']) . '" class="regular-text" /></td></tr>';
+        echo '<tr><th>Support Email, Phone &amp; City</th><td><input type="email" name="support_email" value="' . esc_attr((string) $settings['support_email']) . '" /> <input type="text" name="support_phone" value="' . esc_attr((string) $settings['support_phone']) . '" /> <input type="text" name="company_address" value="' . esc_attr((string) $settings['company_address']) . '" /></td></tr>';
+        echo '<tr><th>MTN MoMo Receiving Account</th><td><input type="text" name="mtn_momo_number" value="' . esc_attr((string) $settings['mtn_momo_number']) . '" /> <input type="text" name="mtn_momo_account_name" value="' . esc_attr((string) $settings['mtn_momo_account_name']) . '" class="regular-text" /></td></tr>';
+        echo '<tr><th>Orange Money Receiving Account</th><td><input type="text" name="orange_money_number" value="' . esc_attr((string) $settings['orange_money_number']) . '" /> <input type="text" name="orange_money_account_name" value="' . esc_attr((string) $settings['orange_money_account_name']) . '" class="regular-text" /></td></tr>';
+        echo '<tr><th>Hero Headline (EN / FR)</th><td><input type="text" name="hero_headline_en" value="' . esc_attr((string) $settings['hero_headline_en']) . '" class="large-text" /><br><br><input type="text" name="hero_headline_fr" value="' . esc_attr((string) $settings['hero_headline_fr']) . '" class="large-text" /></td></tr>';
+        echo '<tr><th>SEO Meta Title &amp; Description</th><td><input type="text" name="seo_title" value="' . esc_attr((string) $settings['seo_title']) . '" class="large-text" /><br><br><input type="text" name="seo_meta_description" value="' . esc_attr((string) $settings['seo_meta_description']) . '" class="large-text" /></td></tr>';
+        echo '<tr><th>Google AdSense (Public Informational Pages Only)</th><td><label><input type="checkbox" name="adsense_enabled" value="1" ' . checked(!empty($settings['adsense_enabled']), true, false) . ' /> Enable AdSense on public informational pages (strictly suppressed on portals, verify &amp; payments)</label><br><br><input type="text" name="adsense_publisher_id" value="' . esc_attr((string) $settings['adsense_publisher_id']) . '" placeholder="ca-pub-xxxxxxxxxxxxxxxx" class="regular-text" /></td></tr>';
+        echo '<tr><th>About Editorial Content (EN)</th><td><textarea name="about_content_en" rows="4" class="large-text">' . esc_textarea((string) $settings['about_content_en']) . '</textarea></td></tr>';
+        echo '<tr><th>Privacy Policy (EN)</th><td><textarea name="privacy_policy_en" rows="3" class="large-text">' . esc_textarea((string) $settings['privacy_policy_en']) . '</textarea></td></tr>';
+        echo '<tr><th>Terms &amp; Payment Policy (EN)</th><td><textarea name="terms_content_en" rows="3" class="large-text">' . esc_textarea((string) $settings['terms_content_en']) . '</textarea><br><textarea name="payment_policy_en" rows="3" class="large-text">' . esc_textarea((string) $settings['payment_policy_en']) . '</textarea></td></tr>';
+        echo '</table>';
+        submit_button('Save Platform Settings');
+        echo '</form>';
+
+        echo '<h2>2. SaaS Subscription Plans (' . esc_html((string) count($plans)) . ')</h2>';
+        echo '<table class="widefat striped" style="margin-bottom:12px;"><thead><tr><th>Code</th><th>Name (EN)</th><th>Price</th><th>Max Students / Staff</th><th>Featured</th></tr></thead><tbody>';
+        foreach ($plans as $pl) {
+            echo '<tr><td><code>' . esc_html((string) $pl['code']) . '</code></td><td>' . esc_html((string) $pl['name_en']) . '</td><td>' . esc_html(number_format((float) $pl['price'], 0) . ' ' . $pl['currency'] . ' / ' . $pl['billing_period']) . '</td><td>' . esc_html((string) $pl['max_students'] . ' / ' . $pl['max_staff']) . '</td><td>' . (!empty($pl['is_featured']) ? 'Yes' : 'No') . '</td></tr>';
+        }
+        echo '</tbody></table>';
+
+        echo '<h2>3. School Onboarding Applications</h2><table class="widefat striped"><thead><tr><th>App #</th><th>School</th><th>Admin</th><th>Plan / Payment</th><th>Status</th><th>Action</th></tr></thead><tbody>';
         foreach ($apps as $a) {
             echo '<tr><td>' . esc_html((string) $a['application_number']) . '</td><td>' . esc_html((string) $a['school_name']) . '</td><td>' . esc_html((string) $a['admin_name'] . ' (' . $a['admin_email'] . ')') . '</td><td>' . esc_html((string) $a['plan_code'] . ' / ' . $a['payment_method'] . ' ' . $a['transaction_ref']) . '</td><td><strong>' . esc_html((string) $a['status']) . '</strong></td><td>';
             if ($a['status'] !== 'APPROVED') {
-                echo '<form method="post" style="display:inline;">';
+                echo '<form method="post" style="display:inline-block;margin-right:6px;">';
                 wp_nonce_field('krr_sa_action', 'krr_sa_nonce');
                 echo '<input type="hidden" name="sa_action" value="approve_app" /><input type="hidden" name="app_id" value="' . esc_attr((string) $a['id']) . '" />';
-                echo '<button class="button button-primary" type="submit">Approve &amp; Activate School</button></form>';
+                echo '<button class="button button-primary" type="submit">Approve</button></form>';
+
+                echo '<form method="post" style="display:inline-block;margin-right:6px;">';
+                wp_nonce_field('krr_sa_action', 'krr_sa_nonce');
+                echo '<input type="hidden" name="sa_action" value="request_info_app" /><input type="hidden" name="app_id" value="' . esc_attr((string) $a['id']) . '" />';
+                echo '<input type="hidden" name="info_message" value="Please confirm your Mobile Money transaction reference ID." />';
+                echo '<button class="button" type="submit">Request Info</button></form>';
+
+                echo '<form method="post" style="display:inline-block;">';
+                wp_nonce_field('krr_sa_action', 'krr_sa_nonce');
+                echo '<input type="hidden" name="sa_action" value="reject_app" /><input type="hidden" name="app_id" value="' . esc_attr((string) $a['id']) . '" />';
+                echo '<input type="hidden" name="reason" value="Payment reference could not be matched." />';
+                echo '<button class="button" type="submit">Reject</button></form>';
             }
             echo '</td></tr>';
         }
         echo '</tbody></table>';
 
-        echo '<h2>Registered Schools</h2><table class="widefat striped"><thead><tr><th>ID</th><th>Name</th><th>Slug</th><th>Country</th><th>Subscription</th><th>Action</th></tr></thead><tbody>';
+        echo '<h2>4. Contact &amp; Onboarding Inquiries</h2><table class="widefat striped"><thead><tr><th>Ref</th><th>From</th><th>Subject</th><th>Status</th><th>Action</th></tr></thead><tbody>';
+        foreach ($inquiries as $inq) {
+            echo '<tr><td><code>' . esc_html((string) $inq['reference_code']) . '</code></td><td>' . esc_html((string) $inq['full_name'] . ' (' . $inq['email'] . ')') . '</td><td><strong>' . esc_html((string) $inq['subject']) . '</strong><br><small>' . esc_html((string) $inq['message']) . '</small></td><td>' . esc_html((string) $inq['status']) . '</td><td>';
+            echo '<form method="post" style="display:inline-flex;gap:4px;">';
+            wp_nonce_field('krr_sa_action', 'krr_sa_nonce');
+            echo '<input type="hidden" name="sa_action" value="update_inquiry" /><input type="hidden" name="inquiry_id" value="' . esc_attr((string) $inq['id']) . '" />';
+            echo '<select name="status"><option value="IN_PROGRESS">IN_PROGRESS</option><option value="RESOLVED">RESOLVED</option><option value="ARCHIVED">ARCHIVED</option></select>';
+            echo '<button class="button" type="submit">Update</button></form></td></tr>';
+        }
+        echo '</tbody></table>';
+
+        echo '<h2>5. Developer API Subscription Orders</h2><table class="widefat striped"><thead><tr><th>Order Ref</th><th>Developer</th><th>Plan</th><th>Tx Ref / Amount</th><th>Status</th><th>Action</th></tr></thead><tbody>';
+        foreach ($devOrders as $do) {
+            echo '<tr><td><code>' . esc_html((string) $do['order_ref']) . '</code></td><td>' . esc_html((string) $do['full_name'] . ' (' . $do['email'] . ')') . '</td><td>' . esc_html((string) $do['plan_name']) . '</td><td>' . esc_html((string) $do['transaction_ref'] . ' — ' . number_format((float) $do['amount_submitted'], 0) . ' ' . $do['currency']) . '</td><td><strong>' . esc_html((string) $do['status']) . '</strong></td><td>';
+            if ($do['status'] !== 'CONFIRMED') {
+                echo '<form method="post" style="display:inline-flex;gap:4px;">';
+                wp_nonce_field('krr_sa_action', 'krr_sa_nonce');
+                echo '<input type="hidden" name="sa_action" value="review_dev_order" /><input type="hidden" name="order_id" value="' . esc_attr((string) $do['id']) . '" />';
+                echo '<button class="button button-primary" name="decision" value="CONFIRM" type="submit">Confirm</button>';
+                echo '<button class="button" name="decision" value="REJECT" type="submit">Reject</button></form>';
+            }
+            echo '</td></tr>';
+        }
+        echo '</tbody></table>';
+
+        echo '<h2>6. Registered Schools</h2><table class="widefat striped"><thead><tr><th>ID</th><th>Name</th><th>Slug</th><th>Country</th><th>Subscription</th><th>Action</th></tr></thead><tbody>';
         foreach ($schools as $s) {
             echo '<tr><td>' . esc_html((string) $s['id']) . '</td><td>' . esc_html((string) $s['name']) . '</td><td><code>' . esc_html((string) $s['slug']) . '</code></td><td>' . esc_html((string) $s['country']) . '</td><td>' . esc_html((string) $s['subscription_status']) . '</td><td>';
             echo '<form method="post" style="display:inline;">';
@@ -298,7 +551,7 @@ final class Admin
         }
         echo '</tbody></table>';
 
-        echo '<h2>Recent Security &amp; Audit Logs</h2><table class="widefat striped"><thead><tr><th>Time</th><th>School ID</th><th>Action</th><th>Entity</th><th>IP</th></tr></thead><tbody>';
+        echo '<h2>7. Recent Security &amp; Audit Logs</h2><table class="widefat striped"><thead><tr><th>Time</th><th>School ID</th><th>Action</th><th>Entity</th><th>IP</th></tr></thead><tbody>';
         foreach ($logs as $l) {
             echo '<tr><td>' . esc_html((string) $l['created_at']) . '</td><td>' . esc_html((string) ($l['school_id'] ?? 'PLATFORM')) . '</td><td><code>' . esc_html((string) $l['action']) . '</code></td><td>' . esc_html((string) $l['entity_type'] . ':' . $l['entity_id']) . '</td><td>' . esc_html((string) $l['ip_address']) . '</td></tr>';
         }
@@ -340,6 +593,15 @@ final class Admin
                         sanitize_textarea_field((string) wp_unslash($_POST['note'] ?? ''))
                     );
                     echo '<div class="updated notice"><p>Payment action completed: ' . esc_html((string) ($res['receipt_number'] ?? $res['status'])) . '</p></div>';
+                } elseif ($act === 'refund_reversal') {
+                    $res = FinanceService::record_refund_reversal(
+                        $sid,
+                        absint($_POST['transaction_id'] ?? 0),
+                        (float) ($_POST['refund_amount'] ?? 0),
+                        sanitize_textarea_field((string) wp_unslash($_POST['reason'] ?? '')),
+                        $uid
+                    );
+                    echo '<div class="updated notice"><p>Traceable refund reversal recorded (Refund ID ' . esc_html((string) ($res['refund_id'] ?? '')) . ').</p></div>';
                 } elseif ($act === 'approve_admission') {
                     $res = AcademicsService::approve_admission($sid, absint($_POST['admission_id'] ?? 0), $uid);
                     echo '<div class="updated notice"><p>Admission approved! Student Reg No: <strong>' . esc_html((string) $res['student_reg_no']) . '</strong></p></div>';
@@ -377,6 +639,32 @@ final class Admin
                         $uid
                     );
                     echo '<div class="updated notice"><p>Authorized administrator signature saved (ID ' . esc_html((string) $sigId) . ').</p></div>';
+                } elseif ($act === 'create_structure') {
+                    $res = AcademicsService::create_school_structure_item(
+                        $sid,
+                        sanitize_key((string) wp_unslash($_POST['structure_kind'] ?? '')),
+                        wp_unslash($_POST),
+                        $uid
+                    );
+                    echo '<div class="updated notice"><p>School structure item added (' . esc_html((string) $res['kind']) . ' #' . esc_html((string) $res['id']) . ').</p></div>';
+                } elseif ($act === 'review_marks') {
+                    $res = AcademicsService::review_marks(
+                        $sid,
+                        [absint($_POST['assessment_id'] ?? 0)],
+                        sanitize_text_field((string) wp_unslash($_POST['decision'] ?? 'APPROVE')),
+                        sanitize_text_field((string) wp_unslash($_POST['note'] ?? '')),
+                        $uid
+                    );
+                    echo '<div class="updated notice"><p>Assessment marks updated to ' . esc_html((string) $res['status']) . '.</p></div>';
+                } elseif ($act === 'review_leave') {
+                    $res = AcademicsService::review_leave_request(
+                        $sid,
+                        absint($_POST['leave_id'] ?? 0),
+                        sanitize_text_field((string) wp_unslash($_POST['decision'] ?? 'APPROVE')),
+                        sanitize_text_field((string) wp_unslash($_POST['note'] ?? '')),
+                        $uid
+                    );
+                    echo '<div class="updated notice"><p>Leave request updated to ' . esc_html((string) $res['status']) . '.</p></div>';
                 } elseif ($act === 'publish_report_card') {
                     $res = AcademicsService::publish_student_report_card(
                         $sid,
@@ -413,10 +701,13 @@ final class Admin
 
         $school = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->prefix}krr_schools WHERE id = %d", $sid), ARRAY_A);
         $subs = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}krr_payment_submissions WHERE school_id = %d ORDER BY id DESC LIMIT 30", $sid), ARRAY_A) ?: [];
+        $txList = $wpdb->get_results($wpdb->prepare("SELECT id, transaction_ref, amount_confirmed, currency FROM {$wpdb->prefix}krr_payment_transactions WHERE school_id = %d ORDER BY id DESC LIMIT 30", $sid), ARRAY_A) ?: [];
         $receipts = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}krr_official_receipts WHERE school_id = %d ORDER BY id DESC LIMIT 30", $sid), ARRAY_A) ?: [];
         $admissions = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}krr_admissions WHERE school_id = %d ORDER BY id DESC LIMIT 30", $sid), ARRAY_A) ?: [];
         $fees = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}krr_fee_structures WHERE school_id = %d ORDER BY id DESC LIMIT 30", $sid), ARRAY_A) ?: [];
         $studentsList = $wpdb->get_results($wpdb->prepare("SELECT id, student_reg_no, full_name FROM {$wpdb->prefix}krr_students WHERE school_id = %d AND status = 'ACTIVE' ORDER BY full_name ASC LIMIT 100", $sid), ARRAY_A) ?: [];
+        $pendingMarks = $wpdb->get_results($wpdb->prepare("SELECT a.id, a.term, a.total_score, st.full_name AS student_name, sub.name_en AS subject_name FROM {$wpdb->prefix}krr_assessments a JOIN {$wpdb->prefix}krr_students st ON st.id = a.student_id JOIN {$wpdb->prefix}krr_subjects sub ON sub.id = a.subject_id WHERE a.school_id = %d AND a.status = 'SUBMITTED' ORDER BY a.id DESC LIMIT 30", $sid), ARRAY_A) ?: [];
+        $pendingLeaves = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}krr_leave_requests WHERE school_id = %d AND status = 'PENDING' ORDER BY id DESC LIMIT 20", $sid), ARRAY_A) ?: [];
         $signatures = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}krr_administrator_signatures WHERE school_id = %d ORDER BY id DESC LIMIT 10", $sid), ARRAY_A) ?: [];
         $notifLogs = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$wpdb->prefix}krr_notification_logs WHERE school_id = %d ORDER BY id DESC LIMIT 20", $sid), ARRAY_A) ?: [];
 
@@ -452,6 +743,38 @@ final class Admin
         }
         echo '</tbody></table>';
 
+        echo '<h2>Academic Structure, Subjects, Events &amp; Announcements</h2>';
+        echo '<form method="post" style="margin-bottom:8px;">';
+        wp_nonce_field('krr_ops_action', 'krr_ops_nonce');
+        echo '<input type="hidden" name="ops_action" value="create_structure" /><input type="hidden" name="structure_kind" value="class" />';
+        echo '<input type="text" name="name" placeholder="Class Name (e.g. Form 5 Science)" required /> ';
+        echo '<select name="education_system"><option value="ANGLOPHONE">ANGLOPHONE</option><option value="FRANCOPHONE">FRANCOPHONE</option></select> ';
+        echo '<select name="pathway_type"><option value="GENERAL">GENERAL</option><option value="TECHNICAL">TECHNICAL</option></select> ';
+        echo '<button type="submit" class="button">Add Class</button></form>';
+
+        echo '<form method="post" style="margin-bottom:8px;">';
+        wp_nonce_field('krr_ops_action', 'krr_ops_nonce');
+        echo '<input type="hidden" name="ops_action" value="create_structure" /><input type="hidden" name="structure_kind" value="subject" />';
+        echo '<input type="text" name="code" placeholder="Code (e.g. MAT)" size="8" required /> ';
+        echo '<input type="text" name="name_en" placeholder="Subject Name (EN)" required /> ';
+        echo '<input type="number" step="0.5" min="0.5" name="coefficient" value="2" style="width:70px;" /> ';
+        echo '<button type="submit" class="button">Add Subject</button></form>';
+
+        echo '<form method="post" style="margin-bottom:8px;">';
+        wp_nonce_field('krr_ops_action', 'krr_ops_nonce');
+        echo '<input type="hidden" name="ops_action" value="create_structure" /><input type="hidden" name="structure_kind" value="event" />';
+        echo '<input type="text" name="title_en" placeholder="Event Title (e.g. Second Term PTA)" required /> ';
+        echo '<input type="date" name="start_date" value="' . esc_attr(gmdate('Y-m-d')) . '" required /> ';
+        echo '<input type="text" name="location" placeholder="Location" /> ';
+        echo '<button type="submit" class="button">Publish Event</button></form>';
+
+        echo '<form method="post" style="margin-bottom:14px;">';
+        wp_nonce_field('krr_ops_action', 'krr_ops_nonce');
+        echo '<input type="hidden" name="ops_action" value="create_structure" /><input type="hidden" name="structure_kind" value="announcement" />';
+        echo '<input type="text" name="title" placeholder="Public Announcement Title" required /> ';
+        echo '<input type="text" name="body" placeholder="Announcement message..." class="regular-text" required /> ';
+        echo '<button type="submit" class="button">Publish Announcement</button></form>';
+
         echo '<h2>Fee Structures &amp; Installment Plans</h2>';
         echo '<form method="post" style="margin-bottom:10px;">';
         wp_nonce_field('krr_ops_action', 'krr_ops_nonce');
@@ -477,6 +800,21 @@ final class Admin
         echo '<input type="date" name="first_due_date" value="' . esc_attr(gmdate('Y-m-d')) . '" /> ';
         echo '<button type="submit" class="button button-primary">Generate Installment Schedules</button></form>';
 
+        if (!empty($txList)) {
+            echo '<h2>Traceable Payment Refund / Reversal</h2>';
+            echo '<form method="post" style="margin-bottom:14px;">';
+            wp_nonce_field('krr_ops_action', 'krr_ops_nonce');
+            echo '<input type="hidden" name="ops_action" value="refund_reversal" />';
+            echo '<select name="transaction_id">';
+            foreach ($txList as $tx) {
+                echo '<option value="' . esc_attr((string) $tx['id']) . '">' . esc_html($tx['transaction_ref'] . ' (' . $tx['amount_confirmed'] . ' ' . $tx['currency'] . ')') . '</option>';
+            }
+            echo '</select> ';
+            echo '<input type="number" step="100" min="1" name="refund_amount" placeholder="Refund Amount" required /> ';
+            echo '<input type="text" name="reason" placeholder="Audit reason for reversal" class="regular-text" required /> ';
+            echo '<button type="submit" class="button">Record Traceable Reversal</button></form>';
+        }
+
         echo '<h2>Authorized Administrator Signatures (Receipts &amp; Report Cards)</h2>';
         echo '<form method="post" style="margin-bottom:10px;">';
         wp_nonce_field('krr_ops_action', 'krr_ops_nonce');
@@ -492,6 +830,32 @@ final class Admin
                 echo '<code>' . esc_html($sg['signer_name'] . ' — ' . $sg['signer_title'] . ($sg['is_default'] ? ' [DEFAULT]' : '')) . '</code> ';
             }
             echo '</p>';
+        }
+
+        if (!empty($pendingMarks)) {
+            echo '<h2>Teacher Marks Awaiting Approval</h2><table class="widefat striped"><thead><tr><th>Student</th><th>Subject</th><th>Term</th><th>Total</th><th>Action</th></tr></thead><tbody>';
+            foreach ($pendingMarks as $pm) {
+                echo '<tr><td>' . esc_html((string) $pm['student_name']) . '</td><td>' . esc_html((string) $pm['subject_name']) . '</td><td>' . esc_html((string) $pm['term']) . '</td><td><strong>' . esc_html((string) $pm['total_score']) . '</strong></td><td>';
+                echo '<form method="post" style="display:inline-flex;gap:4px;">';
+                wp_nonce_field('krr_ops_action', 'krr_ops_nonce');
+                echo '<input type="hidden" name="ops_action" value="review_marks" /><input type="hidden" name="assessment_id" value="' . esc_attr((string) $pm['id']) . '" />';
+                echo '<button class="button button-primary" name="decision" value="APPROVE" type="submit">Approve</button>';
+                echo '<button class="button" name="decision" value="RETURN" type="submit">Return</button></form></td></tr>';
+            }
+            echo '</tbody></table>';
+        }
+
+        if (!empty($pendingLeaves)) {
+            echo '<h2>Pending Leave Requests</h2><table class="widefat striped"><thead><tr><th>Type</th><th>Dates</th><th>Reason</th><th>Action</th></tr></thead><tbody>';
+            foreach ($pendingLeaves as $lv) {
+                echo '<tr><td>' . esc_html((string) $lv['leave_type']) . '</td><td>' . esc_html((string) $lv['start_date'] . ' to ' . $lv['end_date']) . '</td><td>' . esc_html((string) $lv['reason']) . '</td><td>';
+                echo '<form method="post" style="display:inline-flex;gap:4px;">';
+                wp_nonce_field('krr_ops_action', 'krr_ops_nonce');
+                echo '<input type="hidden" name="ops_action" value="review_leave" /><input type="hidden" name="leave_id" value="' . esc_attr((string) $lv['id']) . '" />';
+                echo '<button class="button button-primary" name="decision" value="APPROVE" type="submit">Approve</button>';
+                echo '<button class="button" name="decision" value="REJECT" type="submit">Reject</button></form></td></tr>';
+            }
+            echo '</tbody></table>';
         }
 
         echo '<h2>Admissions Review</h2><table class="widefat striped"><thead><tr><th>App Ref</th><th>Student</th><th>System</th><th>Parent</th><th>Status</th><th>Action</th></tr></thead><tbody>';

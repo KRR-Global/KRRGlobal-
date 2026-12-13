@@ -9,7 +9,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { apiJson, fetchAuthenticatedBlob } from '../../api';
+import { apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../../api';
 import { Lang } from '../../i18n';
 import type {
   AcademicClass,
@@ -318,7 +318,7 @@ export function TeacherManagementPanel({
   async function downloadPdf(url: string) {
     try {
       const { blobUrl } = await fetchAuthenticatedBlob(url);
-      window.open(blobUrl, '_blank', 'noopener');
+      openBlobDocument(blobUrl);
     } catch (err) {
       onNotify('error', (err as Error).message);
     }

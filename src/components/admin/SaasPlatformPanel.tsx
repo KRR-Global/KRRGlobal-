@@ -9,6 +9,7 @@ import {
   FileText,
   Globe,
   Layers,
+  Mail,
   Plus,
   RefreshCw,
   Save,
@@ -35,7 +36,7 @@ interface SaasPlatformPanelProps {
   onRefreshSchools: () => Promise<void> | void;
 }
 
-type ControlSubTab = 'applications' | 'schools' | 'plans' | 'settings' | 'website_seo' | 'developer_api';
+type ControlSubTab = 'applications' | 'schools' | 'plans' | 'inquiries' | 'settings' | 'website_seo' | 'developer_api';
 
 const ALL_MODULE_KEYS: Array<{ key: string; label: string }> = [
   { key: 'admissions', label: 'Online Admissions & OCR' },
@@ -248,6 +249,23 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
 
   const [plans, setPlans] = useState<SaasSubscriptionPlan[]>([]);
   const [planForm, setPlanForm] = useState<PlanFormState | null>(null);
+  const [inquiries, setInquiries] = useState<
+    Array<{
+      id: number;
+      reference_code: string;
+      inquiry_type: string;
+      full_name: string;
+      email: string;
+      phone: string;
+      school_name: string;
+      subject: string;
+      message: string;
+      status: string;
+      admin_notes: string;
+      created_at: string;
+    }>
+  >([]);
+  const [inquiryNotes, setInquiryNotes] = useState<Record<number, string>>({});
 
   const [settingsForm, setSettingsForm] = useState<SaasSettingsForm | null>(null);
   const [currenciesInput, setCurrenciesInput] = useState('XAF');
@@ -265,7 +283,7 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
   async function loadAll(filterStatus = appStatusFilter) {
     setLoading(true);
     try {
-      const [ov, appRes, plansRes, schoolsRes, setRes, saRes] = await Promise.all([
+      const [ov, appRes, plansRes, schoolsRes, setRes, saRes, inqRes] = await Promise.all([
         apiJson<NonNullable<typeof overview>>('/api/saas/overview'),
         apiJson<{ applications: SaasSchoolApplication[]; renewalPayments: SaasPaymentSubmission[] }>(
           `/api/saas/applications${filterStatus ? `?status=${encodeURIComponent(filterStatus)}` : ''}`
@@ -284,6 +302,7 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
             created_at: string;
           }>;
         }>('/api/saas/super-admins'),
+        apiJson<{ inquiries: typeof inquiries }>('/api/saas/inquiries'),
       ]);
 
       setOverview(ov);
@@ -291,6 +310,7 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
       setRenewalPayments(appRes.renewalPayments);
       setPlans(plansRes.plans);
       setSchools(schoolsRes.schools);
+      setInquiries(inqRes.inquiries || []);
       setAllowedSuperAdminEmails(saRes.allowedEmails || []);
       setSuperAdmins(saRes.superAdmins || []);
       setSuperAdminForm((prev) => {
@@ -692,6 +712,22 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
     );
   });
 
+  async function updateInquiryStatus(id: number, status: string) {
+    setSaving(true);
+    try {
+      await apiJson(`/api/saas/inquiries/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status, adminNotes: inquiryNotes[id] ?? undefined }),
+      });
+      onNotify('success', `Inquiry status updated to ${status}.`);
+      await loadAll();
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const subTabs: Array<{ id: ControlSubTab; label: string; icon: typeof ShieldCheck; badge?: number }> = [
     {
       id: 'applications',
@@ -701,6 +737,12 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
     },
     { id: 'schools', label: 'Schools & Subscriptions', icon: Building2, badge: overview?.schoolsTotal },
     { id: 'plans', label: 'Plans & Quotas', icon: Layers },
+    {
+      id: 'inquiries',
+      label: 'Contact Inquiries',
+      icon: Mail,
+      badge: inquiries.filter((i) => i.status === 'NEW').length,
+    },
     { id: 'developer_api', label: 'Developer API Marketplace', icon: Code2 },
     { id: 'settings', label: 'Platform, MoMo & Rules', icon: Settings },
     { id: 'website_seo', label: 'Public Website, Policies & SEO', icon: Globe },
@@ -2445,6 +2487,76 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
             </button>
           </div>
         </form>
+      )}
+
+      {subTab === 'inquiries' && (
+        <div className="space-y-4">
+          <h2 className="font-display text-lg font-bold">Public Contact &amp; Support Inquiries</h2>
+          {inquiries.length === 0 ? (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500">
+              No public contact inquiries submitted yet.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {inquiries.map((inq) => (
+                <div
+                  key={inq.id}
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="font-mono font-bold text-[#0F2942] dark:text-amber-400">{inq.reference_code}</span>
+                      <span className="mx-2 text-slate-400">·</span>
+                      <span className="font-semibold text-sm text-slate-900 dark:text-white">{inq.subject}</span>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded font-semibold bg-slate-100 dark:bg-slate-800">
+                      {inq.status} · {inq.inquiry_type}
+                    </span>
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">{inq.message}</p>
+                  <div className="text-slate-500 flex flex-wrap gap-4">
+                    <span>From: {inq.full_name} ({inq.email})</span>
+                    {inq.phone && <span>Phone: {inq.phone}</span>}
+                    {inq.school_name && <span>School: {inq.school_name}</span>}
+                    <span>Submitted: {inq.created_at}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <input
+                      placeholder="Internal admin resolution notes..."
+                      value={inquiryNotes[inq.id] ?? inq.admin_notes ?? ''}
+                      onChange={(e) => setInquiryNotes({ ...inquiryNotes, [inq.id]: e.target.value })}
+                      className="flex-1 min-w-[220px] px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => updateInquiryStatus(inq.id, 'IN_PROGRESS')}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold"
+                    >
+                      Mark In Progress
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => updateInquiryStatus(inq.id, 'RESOLVED')}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white font-semibold"
+                    >
+                      Mark Resolved
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => updateInquiryStatus(inq.id, 'ARCHIVED')}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-500 font-semibold"
+                    >
+                      Archive
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
 
       {subTab === 'developer_api' && <DeveloperApiAdminPanel lang={lang} onNotify={onNotify} />}

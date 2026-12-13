@@ -34,7 +34,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { apiFormData, apiJson, fetchAuthenticatedBlob, setActiveSchoolOverride } from '../api';
+import { apiFormData, apiJson, fetchAuthenticatedBlob, openBlobDocument, setActiveSchoolOverride } from '../api';
 import { formatMoney, Lang, t } from '../i18n';
 import type {
   AcademicClass,
@@ -460,7 +460,7 @@ export function AdminDashboard({
   async function downloadProtectedUrl(url: string) {
     try {
       const { blobUrl } = await fetchAuthenticatedBlob(url);
-      window.open(blobUrl, '_blank', 'noopener');
+      openBlobDocument(blobUrl);
     } catch (err) {
       setBannerError((err as Error).message);
     }

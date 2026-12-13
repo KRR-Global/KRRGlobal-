@@ -50,10 +50,12 @@ $frUrl = add_query_arg('krr_lang', 'fr');
       } else {
           echo '<ul class="krr-menu-list">';
           echo '<li><a href="' . esc_url(home_url('/')) . '">' . esc_html(krr_theme_t('Home', 'Accueil')) . '</a></li>';
-          echo '<li><a href="' . esc_url(home_url('/programmes/')) . '">' . esc_html(krr_theme_t('Programmes', 'Programmes')) . '</a></li>';
-          echo '<li><a href="' . esc_url(home_url('/trades/')) . '">' . esc_html(krr_theme_t('Technical Trades', 'Filières Techniques')) . '</a></li>';
-          echo '<li><a href="' . esc_url(home_url('/krr-admissions/')) . '">' . esc_html(krr_theme_t('Admissions', 'Admissions')) . '</a></li>';
-          echo '<li><a href="' . esc_url(home_url('/krr-verify-document/')) . '">' . esc_html(krr_theme_t('Verify Receipt', 'Vérifier un Reçu')) . '</a></li>';
+          echo '<li><a href="' . esc_url(home_url('/about/')) . '">' . esc_html(krr_theme_t('About', 'À Propos')) . '</a></li>';
+          echo '<li><a href="' . esc_url(home_url('/academics/')) . '">' . esc_html(krr_theme_t('Academics', 'Parcours')) . '</a></li>';
+          echo '<li><a href="' . esc_url(home_url('/krr-virtual-schools/')) . '">' . esc_html(krr_theme_t('Schools', 'Écoles')) . '</a></li>';
+          echo '<li><a href="' . esc_url(home_url('/pricing/')) . '">' . esc_html(krr_theme_t('Pricing', 'Tarifs')) . '</a></li>';
+          echo '<li><a href="' . esc_url(home_url('/krr-verify-document/')) . '">' . esc_html(krr_theme_t('Verify', 'Vérifier')) . '</a></li>';
+          echo '<li><a href="' . esc_url(home_url('/contact/')) . '">' . esc_html(krr_theme_t('Contact', 'Contact')) . '</a></li>';
           echo '</ul>';
       }
       ?>

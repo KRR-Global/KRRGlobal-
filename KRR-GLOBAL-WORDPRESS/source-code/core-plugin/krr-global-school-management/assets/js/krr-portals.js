@@ -1,6 +1,22 @@
 (function () {
   var cfg = window.KrrPortalConfig || { restBase: '/wp-json/krr-global/v1/', nonce: '' };
 
+  document.querySelectorAll('.krr-tabs-root').forEach(function (root) {
+    var btns = root.querySelectorAll('.krr-tab-btn');
+    var panels = root.querySelectorAll('.krr-tab-panel');
+    btns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var target = btn.getAttribute('data-tab');
+        btns.forEach(function (b) {
+          b.classList.toggle('is-active', b === btn);
+        });
+        panels.forEach(function (p) {
+          p.classList.toggle('is-active', p.getAttribute('data-panel') === target);
+        });
+      });
+    });
+  });
+
   document.querySelectorAll('.krr-ajax-form').forEach(function (form) {
     form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -43,9 +59,29 @@
             return;
           }
           statusEl.style.color = '#047857';
-          var ref = res.data.application_number || res.data.application_ref || res.data.submission_ref || res.data.verification_code || res.data.status || 'Saved';
-          statusEl.textContent = 'Success: ' + ref;
-          form.reset();
+          var d = res.data || {};
+          if (d.api_key) {
+            statusEl.textContent = 'Live API Key Issued (copy now): ' + d.api_key;
+          } else if (d.application && d.application.application_number) {
+            var app = d.application;
+            var msg = app.school_name + ' [' + app.application_number + '] — Status: ' + app.status;
+            if (app.school_slug) msg += ' | School Slug: ' + app.school_slug;
+            if (app.info_request_message) msg += ' | Requested Info: ' + app.info_request_message;
+            if (app.rejection_reason) msg += ' | Reason: ' + app.rejection_reason;
+            statusEl.textContent = msg;
+          } else if (d.reference_code) {
+            statusEl.textContent = 'Inquiry received. Reference: ' + d.reference_code;
+          } else if (d.order_ref) {
+            statusEl.textContent = 'Developer order recorded: ' + d.order_ref + ' (Pending Super Admin verification)';
+          } else if (d.message) {
+            statusEl.textContent = d.message;
+          } else {
+            var ref = d.application_number || d.application_ref || d.submission_ref || d.verification_code || d.status || 'Saved';
+            statusEl.textContent = 'Success: ' + ref;
+          }
+          if (!form.getAttribute('data-no-reset')) {
+            form.reset();
+          }
         })
         .catch(function () {
           statusEl.style.color = '#b91c1c';
@@ -77,7 +113,9 @@
             out.textContent =
               'VERIFIED OFFICIAL DOCUMENT' +
               (rec.school_name ? ' — ' + rec.school_name : '') +
-              (rec.student_name ? ' (' + rec.student_name + ')' : '');
+              (rec.student_name ? ' (' + rec.student_name + ')' : '') +
+              (rec.amount ? ' | ' + rec.amount + ' ' + (rec.currency || '') : '') +
+              (rec.weighted_average ? ' | Avg: ' + rec.weighted_average : '');
           } else {
             out.style.color = '#b91c1c';
             out.textContent = (data && data.error) || 'Verification code not found.';

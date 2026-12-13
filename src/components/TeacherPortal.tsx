@@ -22,7 +22,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { apiJson, fetchAuthenticatedBlob } from '../api';
+import { apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../api';
 import { Lang, t } from '../i18n';
 import type {
   AssessmentType,
@@ -370,7 +370,7 @@ export function TeacherPortal({
       const { blobUrl } = await fetchAuthenticatedBlob(
         `/api/students/${studentId}/report-card?term=${encodeURIComponent(selectedTerm)}&format=pdf`
       );
-      window.open(blobUrl, '_blank', 'noopener');
+      openBlobDocument(blobUrl, `report-card-${studentId}.pdf`);
     } catch (err) {
       setBannerError((err as Error).message);
     }

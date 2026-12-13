@@ -20,7 +20,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { apiFormData, apiJson, fetchAuthenticatedBlob } from '../api';
+import { apiFormData, apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../api';
 import { formatMoney, Lang, t } from '../i18n';
 import type {
   AcademicClass,
@@ -436,13 +436,10 @@ export function ParentPortal({
     }
   }
 
-  async function openProtectedFile(url: string, printMode = false) {
+  async function openProtectedFile(url: string, _printMode = false) {
     try {
       const { blobUrl } = await fetchAuthenticatedBlob(url);
-      const win = window.open(blobUrl, '_blank', 'noopener');
-      if (win && printMode) {
-        win.addEventListener('load', () => win.print());
-      }
+      openBlobDocument(blobUrl);
     } catch (err) {
       setBannerError((err as Error).message);
     }

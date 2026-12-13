@@ -16,7 +16,7 @@ function copyTree(src, dest) {
 }
 
 function createPrivateStorageSkeleton(targetDir) {
-  const dirs = ['proofs', 'receipts', 'documents', 'branding', 'signatures', 'scanner', 'saas_proofs', 'dev_proofs'];
+  const dirs = ['proofs', 'receipts', 'documents', 'branding', 'signatures', 'scanner', 'scanner_uploads', 'saas_proofs', 'dev_proofs'];
   ensureDir(targetDir);
   for (const d of dirs) {
     ensureDir(path.join(targetDir, d));
@@ -29,16 +29,26 @@ function createPrivateStorageSkeleton(targetDir) {
 }
 
 function main() {
-  if (!fs.existsSync(path.join(DIST_DIR, 'index.html'))) {
-    console.log('dist/ not found; running npm run build...');
+  const skipBuild = process.argv.includes('--skip-build');
+  if (!skipBuild || !fs.existsSync(path.join(DIST_DIR, 'index.html'))) {
+    console.log('Building fresh production frontend bundle (npm run build)...');
     execFileSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], {
       cwd: ROOT,
       stdio: 'inherit',
     });
   }
 
-  fs.rmSync(OUT_ROOT, { recursive: true, force: true });
+  console.log('Refreshing installable WordPress Theme & Plugin ZIP archives...');
+  execFileSync('node', [path.join(ROOT, 'scripts/package_wordpress.mjs')], {
+    cwd: ROOT,
+    stdio: 'inherit',
+  });
+
   ensureDir(OUT_ROOT);
+  const subtargets = ['netlify-static', 'vercel-static', 'cpanel-php-bundle', 'infinityfree-htdocs', 'wordpress-plugin', 'vps-full'];
+  for (const sub of subtargets) {
+    fs.rmSync(path.join(OUT_ROOT, sub), { recursive: true, force: true });
+  }
 
   // 1. Netlify static bundle
   const netlifyDir = path.join(OUT_ROOT, 'netlify-static');
@@ -48,7 +58,10 @@ function main() {
   // 2. Vercel static bundle
   const vercelDir = path.join(OUT_ROOT, 'vercel-static');
   copyTree(DIST_DIR, vercelDir);
-  fs.copyFileSync(path.join(ROOT, 'deploy/vercel/vercel.json'), path.join(vercelDir, 'vercel.json'));
+  fs.copyFileSync(path.join(ROOT, 'vercel.json'), path.join(vercelDir, 'vercel.json'));
+  if (fs.existsSync(path.join(ROOT, 'deploy/vercel/README.md'))) {
+    fs.copyFileSync(path.join(ROOT, 'deploy/vercel/README.md'), path.join(vercelDir, 'README_VERCEL.md'));
+  }
 
   // 3. Universal Registrar cPanel PHP + SPA Bundle (supports both outside-webroot and open_basedir)
   const cpanelDir = path.join(OUT_ROOT, 'cpanel-php-bundle');
@@ -76,11 +89,12 @@ function main() {
   createPrivateStorageSkeleton(path.join(infCore, 'private_storage'));
   fs.copyFileSync(path.join(ROOT, 'deploy/infinityfree/README.md'), path.join(infDir, 'README_INFINITYFREE.md'));
 
-  // 5. WordPress Theme, Core Plugin & Bridge Bundles
+  // 5. WordPress Theme, Core Plugin, Optional Modules & Bridge Bundles
   const wpDir = path.join(OUT_ROOT, 'wordpress-plugin/krr-global-school');
   copyTree(path.join(ROOT, 'KRR-GLOBAL-WORDPRESS/source-code/integration-bridge/krr-global-school'), wpDir);
   copyTree(path.join(ROOT, 'KRR-GLOBAL-WORDPRESS/theme'), path.join(OUT_ROOT, 'wordpress-plugin/theme'));
   copyTree(path.join(ROOT, 'KRR-GLOBAL-WORDPRESS/plugins'), path.join(OUT_ROOT, 'wordpress-plugin/plugins'));
+  copyTree(path.join(ROOT, 'KRR-GLOBAL-WORDPRESS/release'), path.join(OUT_ROOT, 'wordpress-plugin/release'));
 
   // 6. Full VPS / Node.js + PHP Bundle (zero secrets or live DB data included)
   const vpsDir = path.join(OUT_ROOT, 'vps-full');
@@ -106,7 +120,7 @@ function main() {
       { target: 'vercel', dir: 'deploy_packages/vercel-static', config: 'vercel.json' },
       { target: 'cpanel_and_registrars', dir: 'deploy_packages/cpanel-php-bundle', guide: 'README_CPANEL.md' },
       { target: 'infinityfree', dir: 'deploy_packages/infinityfree-htdocs', guide: 'README_INFINITYFREE.md' },
-      { target: 'wordpress', dir: 'deploy_packages/wordpress-plugin/krr-global-school', plugin: 'krr-global-school.php' },
+      { target: 'wordpress', dir: 'deploy_packages/wordpress-plugin', manifest: 'release/package-manifest.txt' },
       { target: 'vps', dir: 'deploy_packages/vps-full', nginx: 'nginx.conf' },
     ],
   };

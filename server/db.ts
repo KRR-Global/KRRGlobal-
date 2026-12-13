@@ -1460,38 +1460,38 @@ export function initializeDatabase(): void {
       email_rejected_tpl TEXT NOT NULL DEFAULT 'Your subscription payment verification for {applicationNumber} could not be confirmed: {note}',
       email_activated_tpl TEXT NOT NULL DEFAULT 'Congratulations! {schoolName} is now active on KRR GLOBAL. Sign in at {loginUrl} using your administrator email.',
       -- E. Public Website & SEO Settings
-      hero_headline_en TEXT NOT NULL DEFAULT 'Complete School Management, Admissions & Verified Fee Administration Platform',
-      hero_headline_fr TEXT NOT NULL DEFAULT 'Plateforme Complète de Gestion Scolaire, Admissions et Paiements Vérifiés',
-      hero_subheadline_en TEXT NOT NULL DEFAULT 'Empower your institution with online child registration, Anglophone & Francophone academic management, transparent tuition tracking, MTN MoMo & Orange Money verification, and QR-secured official PDF receipts.',
-      hero_subheadline_fr TEXT NOT NULL DEFAULT 'Dotez votre établissement d’inscriptions en ligne, d’une gestion académique anglophone et francophone, du suivi des frais de scolarité et de reçus PDF officiels vérifiés par QR.',
-      overview_title_en TEXT NOT NULL DEFAULT 'Built for Modern African & International Schools',
-      overview_title_fr TEXT NOT NULL DEFAULT 'Conçu pour les Écoles Modernes',
-      overview_body_en TEXT NOT NULL DEFAULT 'KRR GLOBAL unifies school administration, parent engagement, bursary accountability, and student records in one secure multi-tenant cloud workspace.',
-      overview_body_fr TEXT NOT NULL DEFAULT 'KRR GLOBAL unifie administration scolaire, portail parents, économat vérifié et dossiers élèves dans un espace sécurisé multi-établissements.',
+      hero_headline_en TEXT NOT NULL DEFAULT 'Clear Admissions, Honest Fee Records & Bilingual School Administration',
+      hero_headline_fr TEXT NOT NULL DEFAULT 'Inscriptions Claires, Suivi Fiable des Frais et Gestion Scolaire Bilingue',
+      hero_subheadline_en TEXT NOT NULL DEFAULT 'Built for nursery, primary, secondary, and technical schools: parents apply online, bursars verify MTN MoMo and Orange Money transfers before updating any ledger balance, and families download QR-verified A4 PDF receipts from home.',
+      hero_subheadline_fr TEXT NOT NULL DEFAULT 'Conçu pour les écoles maternelles, primaires, secondaires et techniques : les parents inscrivent leurs enfants en ligne, l’économat vérifie chaque transfert MTN MoMo ou Orange Money avant toute validation et les familles téléchargent leur reçu PDF officiel à distance.',
+      overview_title_en TEXT NOT NULL DEFAULT 'Practical Software for School Proprietors, Principals, Bursars & Parents',
+      overview_title_fr TEXT NOT NULL DEFAULT 'Un Outil Pratique pour Fondateurs, Chefs d’Établissement, Économes et Parents',
+      overview_body_en TEXT NOT NULL DEFAULT 'Across Cameroon and Central Africa, school offices spend September and January sorting paper admission files, handwritten receipt books, and disputed Mobile Money transfers. KRR GLOBAL replaces stacked spreadsheets and carbon-copy pads with separate, audit-logged workspaces for each school so admissions officers, teachers, bursars, parents, and students work from one verified record.',
+      overview_body_fr TEXT NOT NULL DEFAULT 'Chaque rentrée, les secrétariats et économats passent des semaines à trier des dossiers papier, des carnets à souche et des confirmations Mobile Money contestées. KRR GLOBAL remplace les cahiers dispersés par un espace isolé et audité par établissement où direction, enseignants, économat, parents et élèves consultent des données concordantes.',
       features_json TEXT NOT NULL DEFAULT '[]',
       benefits_json TEXT NOT NULL DEFAULT '[]',
       onboarding_steps_json TEXT NOT NULL DEFAULT '[]',
-      payment_explanation_en TEXT NOT NULL DEFAULT 'School subscriptions are activated via verified local MTN Mobile Money and Orange Money transfers. Submit your payment reference and proof screenshot for manual verification by KRR GLOBAL billing administrators—no automatic charges or unverified self-activations.',
-      payment_explanation_fr TEXT NOT NULL DEFAULT 'Les abonnements scolaires sont activés par transfert local vérifié MTN Mobile Money ou Orange Money. Soumettez la référence et la capture d’écran pour validation manuelle par l’administrateur KRR GLOBAL.',
+      payment_explanation_en TEXT NOT NULL DEFAULT 'School subscriptions and student tuition fees are never auto-debited or blindly credited. Payers transfer the exact amount to the published MTN Mobile Money or Orange Money account, enter the operator transaction reference ID, and attach the confirmation screenshot or SMS PDF. An authorized administrator checks the actual Mobile Money statement before clicking Approve, which updates the ledger and issues an official receipt.',
+      payment_explanation_fr TEXT NOT NULL DEFAULT 'Les abonnements d’établissements et les frais de scolarité ne sont jamais prélevés automatiquement ni crédités sans contrôle. Le payeur effectue le virement vers le numéro officiel MTN Mobile Money ou Orange Money affiché, saisit la référence opérateur et joint la capture de confirmation. L’administrateur habilité vérifie la réception réelle des fonds avant toute validation.',
       faqs_json TEXT NOT NULL DEFAULT '[]',
       visible_sections_json TEXT NOT NULL DEFAULT '{"overview":true,"features":true,"benefits":true,"pricing":true,"onboarding":true,"payment_guide":true,"faq":true,"contact":true,"verify":true,"schools_directory":false}',
-      about_content_en TEXT NOT NULL DEFAULT 'KRR GLOBAL is an enterprise multi-tenant school management SaaS platform engineered to eliminate queues, manual receipt fraud, and fragmented academic tracking.',
-      about_content_fr TEXT NOT NULL DEFAULT 'KRR GLOBAL est une plateforme SaaS de gestion scolaire multi-établissements conçue pour éliminer les files d’attente, la fraude documentaire et la gestion manuelle.',
-      privacy_policy_en TEXT NOT NULL DEFAULT 'KRR GLOBAL processes school, parent, student, and payment verification records strictly for authorized educational administration. Payment proofs and school documents are stored in access-controlled private storage and never sold or publicly indexed.',
-      privacy_policy_fr TEXT NOT NULL DEFAULT 'KRR GLOBAL traite les données scolaires et justificatifs de paiement uniquement pour l’administration éducative autorisée.',
-      terms_content_en TEXT NOT NULL DEFAULT 'School subscriptions are provisioned per approved institution under the selected plan limits and billing duration. Accounts remain pending until payment verification is confirmed by a Platform Super Administrator.',
-      terms_content_fr TEXT NOT NULL DEFAULT 'Les abonnements sont activés par établissement selon le forfait choisi après vérification effective du paiement par le Super Administrateur.',
-      payment_policy_en TEXT NOT NULL DEFAULT 'All SaaS school subscription payments via MTN MoMo or Orange Money require valid transaction references and verifiable proof uploads. Rejected submissions include documented reasons so schools may resubmit corrected evidence.',
-      payment_policy_fr TEXT NOT NULL DEFAULT 'Tout paiement d’abonnement via MTN MoMo ou Orange Money exige une référence de transaction valide et une preuve vérifiable.',
+      about_content_en TEXT NOT NULL DEFAULT 'KRR GLOBAL was designed directly around the daily realities of Anglophone and Francophone schools in Cameroon and neighboring countries. During peak back-to-school weeks, parents queue outside bursary windows just to confirm whether a bank slip or Mobile Money transfer arrived, while principals struggle to reconcile handwritten class lists with actual paid enrollment.\n\nOur platform gives each accredited school its own isolated tenant portal. Proprietors and principals configure exact academic levels—from Nursery and Primary through GCE O/L & A/L, BEPC, Probatoire, Baccalauréat, and technical CAP trades—alongside class-specific tuition schedules and 3-tranche installment plans.\n\nFinancial integrity is built into every workflow: no student balance or school subscription changes until a human bursar or Super Administrator inspects the Mobile Money transaction ID and proof screenshot, after which an immutable ledger entry and QR-verifiable A4 receipt or report card are generated.',
+      about_content_fr TEXT NOT NULL DEFAULT 'KRR GLOBAL a été conçu à partir des réalités quotidiennes des établissements anglophones, francophones et bilingues. À chaque rentrée, les parents attendent devant l’économat pour faire pointer un bordereau ou un transfert Mobile Money pendant que la direction peine à rapprocher les effectifs en classe et la trésorerie.\n\nLa plateforme attribue à chaque école un espace cloisonné. La direction paramètre ses niveaux exacts — du maternel et primaire jusqu’au GCE O/L & A/L, BEPC, Probatoire, Baccalauréat et spécialités techniques CAP — ainsi que les grilles tarifaires et échéanciers par tranches.\n\nAucune écriture comptable n’est modifiée automatiquement : chaque preuve MTN MoMo ou Orange Money est examinée avant la génération d’un reçu PDF officiel vérifiable par code QR.',
+      privacy_policy_en TEXT NOT NULL DEFAULT '1. Purpose of Collection: KRR GLOBAL collects only the personal, academic, and payment verification records required to run authorized school admissions, student evaluations, tuition billing, and official document verification.\n\n2. Tenant Isolation & Private File Vault: Student birth certificates, prior report cards, digital administrator signatures, and Mobile Money proof screenshots are stored in private server directories outside public web folders. Files are served exclusively through authenticated permission checks scoped to the owning school or parent.\n\n3. Public Verification Boundaries: Public receipt and report card verification lookups expose only the minimum confirmation fields (school name, student name/matricule, confirmed amount or weighted average, and document status) needed to prove authenticity and detect tampering.\n\n4. Data Custody & Inquiries: KRR GLOBAL never sells student, parent, or staff records to third-party brokers. Schools retain full administrative custody over their enrolled rosters and may request account updates or export archives via our support desk.',
+      privacy_policy_fr TEXT NOT NULL DEFAULT '1. Finalité de la collecte : KRR GLOBAL recueille uniquement les données nécessaires aux inscriptions scolaires, au suivi académique, à la facturation de la scolarité et à l’authentification des reçus et bulletins.\n\n2. Cloisonnement et stockage privé : Les actes de naissance, anciens bulletins, signatures administratives et captures Mobile Money sont conservés dans des répertoires privés inaccessibles par lien public direct et contrôlés par rôle utilisateur.\n\n3. Limites de vérification publique : Les recherches publiques par code QR affichent uniquement les éléments indispensables pour confirmer l’authenticité d’un reçu ou d’un bulletin officiel.\n\n4. Confidentialité : Aucune donnée d’élève ou de famille n’est revendue ni cédée à des fins commerciales.',
+      terms_content_en TEXT NOT NULL DEFAULT '1. Institutional Subscriptions: School workspaces are provisioned per institution under the student, staff, and storage limits of the chosen plan. Submission of an application starts a review workflow; accounts move to ACTIVE status only after a Platform Super Administrator verifies payment proof.\n\n2. Grace Period & Expiry Handling: When an annual subscription reaches its end date, the school enters a configured grace period before switching to read-only protection so existing academic and financial history remains readable while renewal is processed.\n\n3. Acceptable Use & Role Accountability: School owners and principals are responsible for assigning accurate bursar, teacher, and admissions permissions within their campus. All receipt confirmations, fee adjustments, reversals, and report card publications are stamped with actor user IDs and timestamps.\n\n4. Parent & Student Accounts: Parents are responsible for keeping login credentials confidential and verifying the official school Mobile Money number inside their portal before sending funds.',
+      terms_content_fr TEXT NOT NULL DEFAULT '1. Abonnements des établissements : Chaque espace école est activé selon les quotas du forfait choisi après vérification manuelle du paiement par un Super Administrateur.\n\n2. Période de grâce : À l’échéance d’un abonnement, une période de grâce précède le passage en lecture seule afin de préserver la consultation des archives.\n\n3. Responsabilité des rôles : Chaque établissement gère ses accès économat, enseignants et secrétariat ; chaque validation financière ou publication de notes est tracée dans le journal d’audit.',
+      payment_policy_en TEXT NOT NULL DEFAULT '1. Manual Verification Standard: All school subscription payments and student tuition remittances via MTN Mobile Money or Orange Money require both an operator transaction reference ID and an uploaded confirmation screenshot or statement slip.\n\n2. Pending vs. Confirmed Balances: Pending proof submissions never reduce a student balance or extend a school subscription. Only an explicit confirmation by an authorized Bursar or Platform Super Administrator updates financial totals and issues an official numbered receipt.\n\n3. Corrections, Refunds & Reversals: Confirmed receipts are never silently deleted. Any overpayment adjustment or erroneous confirmation is recorded through an audited reversal or credit adjustment entry.\n\n4. Rejected & Flagged Submissions: When a transfer cannot be matched on the receiving wallet statement, the reviewer records an explicit reason so the payer may submit clearer evidence or recover misdirected funds with their telecom operator.',
+      payment_policy_fr TEXT NOT NULL DEFAULT '1. Norme de validation manuelle : Tout règlement par MTN Mobile Money ou Orange Money requiert une référence de transaction valide et un justificatif lisible.\n\n2. Soldes en attente et confirmés : Une preuve en attente ne diminue jamais la dette scolaire tant que l’économe ou le Super Administrateur n’a pas validé l’encaissement réel.\n\n3. Régularisations et annulations : Un reçu confirmé n’est jamais supprimé ; toute correction fait l’objet d’une écriture d’annulation ou d’avoir auditée.',
       cookie_notice_en TEXT NOT NULL DEFAULT 'Essential cookies and local storage are used strictly for session security, language selection, and theme preferences.',
       cookie_notice_fr TEXT NOT NULL DEFAULT 'Des cookies essentiels sont utilisés pour la sécurité de session, la langue et le thème.',
       cookie_consent_enabled INTEGER NOT NULL DEFAULT 1,
-      seo_title TEXT NOT NULL DEFAULT 'KRR GLOBAL – School Management SaaS Platform & Mobile Money Billing',
-      seo_meta_description TEXT NOT NULL DEFAULT 'All-in-one multi-tenant school management SaaS platform for admissions, report cards, tuition tracking, MTN MoMo & Orange Money verification, and official PDF receipts.',
-      seo_keywords TEXT NOT NULL DEFAULT 'school management software, school fees payment, MTN MoMo school billing, Orange Money tuition, bilingual academic system, KRR GLOBAL',
+      seo_title TEXT NOT NULL DEFAULT 'KRR GLOBAL – Bilingual School Admissions, Tuition Verification & Academic Portal',
+      seo_meta_description TEXT NOT NULL DEFAULT 'Manage online school registration, GCE & BEPC/BAC grading, installment schedules, manual MTN MoMo & Orange Money verification, and QR-verified official PDF receipts.',
+      seo_keywords TEXT NOT NULL DEFAULT 'school management software cameroon, school fees payment, MTN MoMo tuition, Orange Money school fees, bilingual school ERP, KRR GLOBAL',
       canonical_base_url TEXT NOT NULL DEFAULT '',
-      og_title TEXT NOT NULL DEFAULT 'KRR GLOBAL – School Management SaaS Platform',
-      og_description TEXT NOT NULL DEFAULT 'Manage admissions, bilingual academics, school fee installments, and official QR-verified receipts.',
+      og_title TEXT NOT NULL DEFAULT 'KRR GLOBAL – Bilingual School Admissions & Verified Fee Administration',
+      og_description TEXT NOT NULL DEFAULT 'Online student admissions, bilingual report cards, installment tracking, and verified Mobile Money receipts.',
       og_image_url TEXT NOT NULL DEFAULT '',
       robots_directive TEXT NOT NULL DEFAULT 'index, follow',
       sitemap_enabled INTEGER NOT NULL DEFAULT 1,
@@ -1719,9 +1719,75 @@ export function initializeDatabase(): void {
 
   // Ensure singleton SaaS platform settings row exists and initialize default rich content once
   db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
-  const settingsRow = db.prepare(`SELECT features_json FROM saas_platform_settings WHERE id = 1`).get() as {
+  const settingsRow = db
+    .prepare(
+      `SELECT features_json, faqs_json, hero_headline_en, hero_subheadline_en, overview_body_en,
+              about_content_en, privacy_policy_en, terms_content_en, payment_policy_en
+       FROM saas_platform_settings WHERE id = 1`
+    )
+    .get() as {
     features_json: string;
+    faqs_json: string;
+    hero_headline_en: string;
+    hero_subheadline_en: string;
+    overview_body_en: string;
+    about_content_en: string;
+    privacy_policy_en: string;
+    terms_content_en: string;
+    payment_policy_en: string;
   };
+
+  const defaultFaqs = [
+    {
+      q_en: 'How long does school activation take after Mobile Money payment?',
+      q_fr: 'Combien de temps prend l’activation après le paiement Mobile Money ?',
+      a_en: 'Once your school uploads its MTN MoMo or Orange Money transaction reference ID and screenshot inside Step 4 of the onboarding tracker, a Platform Super Administrator compares the transfer against the receiving wallet statement and activates your school workspace—typically within the same business day.',
+      a_fr: 'Dès le dépôt de votre référence et capture MTN MoMo ou Orange Money à l’étape 4, un Super Administrateur vérifie l’encaissement réel et active votre espace établissement, généralement le jour même.',
+    },
+    {
+      q_en: 'Can parents pay school fees in tranches or installments?',
+      q_fr: 'Les parents peuvent-ils régler les frais de scolarité par tranches ?',
+      a_en: 'Yes. Each school sets its own installment policy per academic year—such as a 30% initial tranche at registration followed by second and third term deadlines—with automated due reminders and clear remaining balance tracking.',
+      a_fr: 'Oui. Chaque école définit ses propres tranches (par exemple 30 % à l’inscription puis deux échéances) avec rappels automatisés et calcul clair du solde restant.',
+    },
+    {
+      q_en: 'Why does the bursar verify Mobile Money proofs manually instead of crediting immediately?',
+      q_fr: 'Pourquoi l’économe vérifie-t-il manuellement les captures Mobile Money ?',
+      a_en: 'Manual confirmation stops edited SMS screenshots and wrong-number transfers from ever creating fake receipts. Pending proofs stay marked as PENDING until the bursar confirms the money actually landed in the school account.',
+      a_fr: 'Le contrôle manuel empêche les fausses captures SMS ou erreurs de numéro de générer un reçu valable. Le solde reste inchangé tant que l’économe n’a pas vérifié le virement.',
+    },
+    {
+      q_en: 'How does the system handle both Anglophone and Francophone classes?',
+      q_fr: 'Comment le système gère-t-il les sections anglophone et francophone ?',
+      a_en: 'Schools can run General and Technical streams side by side: Nursery through GCE O/L and A/L or Technical Years 1–7, alongside Maternelle, Primary SIL–CM2, 6ème–Terminale, CAP, Probatoire, and Baccalauréat with custom subject coefficients.',
+      a_fr: 'Un même établissement peut activer enseignement général et technique : Nursery à GCE A/L, Technical Years 1–7, Maternelle à Terminale, CAP, Probatoire et Baccalauréat avec coefficients personnalisés.',
+    },
+    {
+      q_en: 'Is student and financial data separated between schools?',
+      q_fr: 'Les données sont-elles strictement isolées entre les écoles ?',
+      a_en: 'Strictly. Every database query, private document upload, student record, receipt ledger, and staff login is locked to its school tenant, and every confirmation or reversal writes an immutable audit log entry.',
+      a_fr: 'Absolument. Chaque requête, pièce jointe privée, dossier élève, journal financier et accès personnel est cloisonné par établissement avec traçabilité complète.',
+    },
+    {
+      q_en: 'How can an employer, parent, or inspector verify a receipt or report card?',
+      q_fr: 'Comment vérifier l’authenticité d’un reçu ou d’un bulletin ?',
+      a_en: 'Every confirmed A4 PDF receipt (KRRV-...) and published term report card (KRR-RC-...) carries a unique code and scannable QR link. Anyone can check authenticity and tamper status on the public Verify page without logging in.',
+      a_fr: 'Chaque reçu confirmé (KRRV-...) et bulletin officiel (KRR-RC-...) comporte un code unique et un QR code vérifiables librement sur la page publique de vérification.',
+    },
+    {
+      q_en: 'Can parents track multiple children from one account?',
+      q_fr: 'Un parent peut-il suivre plusieurs enfants depuis un seul compte ?',
+      a_en: 'Yes. One parent login lists all children enrolled at the school, showing individual attendance summaries, fee installments, published report cards, and excused leave requests.',
+      a_fr: 'Oui. Un seul compte parent regroupe tous les enfants inscrits dans l’établissement avec leurs présences, échéances, bulletins et demandes d’absence.',
+    },
+    {
+      q_en: 'What happens to our records if our school subscription expires?',
+      q_fr: 'Que deviennent nos archives en cas d’expiration de l’abonnement ?',
+      a_en: 'Nothing is deleted. After the configured grace period ends, the school switches to read-only protection so existing ledgers, receipts, and report cards remain viewable until renewal proof is approved.',
+      a_fr: 'Aucune donnée n’est supprimée. Après la période de grâce, l’établissement passe en lecture seule jusqu’à validation de la preuve de renouvellement.',
+    },
+  ];
+
   if (!settingsRow.features_json || settingsRow.features_json === '[]') {
     db.prepare(
       `UPDATE saas_platform_settings SET
@@ -1733,104 +1799,130 @@ export function initializeDatabase(): void {
     ).run(
       JSON.stringify([
         {
-          title_en: 'Online Admissions & OCR Verification',
-          title_fr: 'Admissions en ligne & vérification OCR',
-          desc_en: 'Parents submit child applications, upload birth certificates and report cards, and track approval remotely.',
-          desc_fr: 'Les parents déposent les dossiers, pièces justificatives et bulletins en ligne et suivent chaque décision.',
+          title_en: 'Online Admissions & Document Vault',
+          title_fr: 'Admissions en ligne & coffre documentaire',
+          desc_en: 'Parents submit child applications from home, upload birth certificates and prior report cards, and follow approval status without lining up at the gate.',
+          desc_fr: 'Les parents déposent les dossiers d’inscription à distance, joignent acte de naissance et dernier bulletin et suivent la décision en ligne.',
         },
         {
-          title_en: 'Bilingual General & Technical Education',
-          title_fr: 'Systèmes Anglophone & Francophone',
-          desc_en: 'Full support for Year 1–7, Form 1–Upper Sixth, 6ème–Terminale, technical trades, streams, and grading.',
-          desc_fr: 'Prise en charge complète de la 6ème à la Terminale, Year 1–7, Form 1–Upper Sixth, filières et spécialités techniques.',
+          title_en: 'Bilingual General & Technical Academics',
+          title_fr: 'Pédagogie Anglophone, Francophone & Technique',
+          desc_en: 'Run Nursery, Primary, Form 1–Upper Sixth, 6ème–Terminale, and industrial or commercial technical trades with weighted subject coefficients.',
+          desc_fr: 'Gérez maternelle, primaire, Form 1–Upper Sixth, 6ème–Terminale et spécialités techniques avec calcul pondéré par coefficients.',
         },
         {
           title_en: 'Verified Mobile Money Bursary',
           title_fr: 'Économat Mobile Money vérifié',
-          desc_en: 'Flexible fee schedules, installment tracking, MTN MoMo & Orange Money proof uploads, and strict bursar confirmation.',
-          desc_fr: 'Tranches de paiement, soumission de preuves MTN MoMo & Orange Money et validation stricte par l’économe.',
+          desc_en: 'Configure registration fees and multi-tranche installments. Parents pay directly to the school MTN MoMo or Orange Money number and upload proof for bursar confirmation.',
+          desc_fr: 'Paramétrez inscription et tranches de scolarité. Les preuves MTN MoMo et Orange Money sont contrôlées par l’économe avant mise à jour du solde.',
         },
         {
           title_en: 'QR-Verified Official PDF Receipts',
           title_fr: 'Reçus PDF officiels avec QR code',
-          desc_en: 'Digitally signed A4 bilingual receipts generated on confirmation with instant public authenticity lookup.',
-          desc_fr: 'Reçus A4 bilingues avec signature numérique et vérification publique instantanée par QR code.',
+          desc_en: 'Confirmed payments issue numbered bilingual A4 PDF receipts carrying the school crest, digital administrator signature, and instant QR check.',
+          desc_fr: 'Chaque validation génère un reçu PDF A4 bilingue numéroté avec en-tête de l’école, signature numérique et code QR vérifiable.',
         },
         {
-          title_en: 'Anti-Fraud Report Card Scanner',
-          title_fr: 'Scanner anti-fraude de bulletins',
-          desc_en: 'Verify issued report cards against cryptographic hashes, arithmetic totals, and school stamps.',
-          desc_fr: 'Contrôle d’authenticité des bulletins par empreinte cryptographique, cohérence arithmétique et cachets.',
+          title_en: 'Anti-Fraud Report Card Verification',
+          title_fr: 'Contrôle anti-fraude des bulletins',
+          desc_en: 'Published term report cards store cryptographic snapshot hashes and arithmetic totals so altered grades or forged averages are flagged immediately.',
+          desc_fr: 'Les bulletins publiés intègrent une empreinte cryptographique et une vérification arithmétique détectant toute falsification de moyenne.',
         },
         {
-          title_en: 'Complete School Operations & Portals',
-          title_fr: 'Portails Parents, Élèves & Personnel',
-          desc_en: 'Role-isolated workspaces for Principals, Bursars, Teachers, Admissions Officers, Parents, and Students.',
-          desc_fr: 'Espaces dédiés et sécurisés pour Direction, Économat, Enseignants, Parents et Élèves.',
+          title_en: 'Role-Isolated Campus Workspaces',
+          title_fr: 'Espaces cloisonnés par rôle',
+          desc_en: 'Separate permissions for Principals, Bursars, Teachers, Admissions Officers, Librarians, Parents, and Students under one school tenant.',
+          desc_fr: 'Droits distincts pour Direction, Économat, Enseignants, Secrétariat, Parents et Élèves dans un environnement strictement cloisonné.',
         },
       ]),
       JSON.stringify([
         {
-          role_en: 'School Administrators & Owners',
+          role_en: 'School Proprietors & Principals',
           role_fr: 'Promoteurs & Direction',
-          points_en: ['Complete multi-campus tenant isolation', 'Configurable academic structures & fee schedules', 'Real-time financial ledger & immutable audit trails'],
-          points_fr: ['Isolation stricte par établissement', 'Structures académiques et grilles tarifaires configurables', 'Journal financier temps réel et piste d’audit'],
+          points_en: ['Complete multi-campus tenant isolation', 'Configurable classes, trades, and fee schedules', 'Real-time collection totals & immutable audit logs'],
+          points_fr: ['Cloisonnement strict par établissement', 'Classes, filières et grilles tarifaires configurables', 'Encaissements en temps réel et piste d’audit complète'],
         },
         {
           role_en: 'Bursars & Accountants',
           role_fr: 'Économes & Comptables',
-          points_en: ['Zero unverified balance changes', 'Side-by-side MoMo/OM proof & reference check', 'Automated installment payment reminders'],
-          points_fr: ['Aucune mise à jour de solde sans validation', 'Contrôle visuel des captures et références MoMo/OM', 'Rappels automatisés d’échéances'],
+          points_en: ['Zero unverified balance deductions', 'Side-by-side MoMo/OM reference and screenshot review', 'Automated payment reminders before tranche deadlines'],
+          points_fr: ['Aucune diminution de solde sans confirmation', 'Contrôle visuel des références et captures MoMo/OM', 'Rappels automatisés avant les échéances de tranches'],
         },
         {
           role_en: 'Teachers & Staff',
           role_fr: 'Enseignants & Personnel',
-          points_en: ['Structured mark entry (CA, practicals, exams)', 'Class attendance & timetable scheduling', 'Automatic ranking & report card issuance'],
-          points_fr: ['Saisie structurée des notes (CC, TP, examens)', 'Appels quotidiens et emplois du temps', 'Calcul automatique des rangs et bulletins'],
+          points_en: ['Structured mark entry (CA, tests, practicals, exams)', 'Daily class attendance & timetable lookup', 'Automatic weighted average ranking and report cards'],
+          points_fr: ['Saisie structurée (CC, devoirs, TP, examens)', 'Présences quotidiennes et emplois du temps', 'Calcul automatique des moyennes, rangs et bulletins'],
         },
         {
           role_en: 'Parents & Students',
           role_fr: 'Parents & Élèves',
-          points_en: ['Zero physical queues for admissions or fees', 'Instant PDF receipts and attendance alerts', 'Access timetables, grades & study resources'],
-          points_fr: ['Fini les files d’attente pour inscriptions ou paiements', 'Reçus PDF officiels et suivi d’assiduité', 'Accès direct aux emplois du temps et notes'],
+          points_en: ['No morning queues just to submit slips or collect receipts', 'Download official A4 PDF receipts and report cards anytime', 'Track attendance, timetables, and excused leave requests'],
+          points_fr: ['Fini les files d’attente pour déposer un bordereau', 'Téléchargement permanent des reçus PDF et bulletins', 'Suivi des présences, emplois du temps et absences'],
         },
       ]),
       JSON.stringify([
-        { step: '01', title_en: 'Choose Subscription Plan', title_fr: 'Choisir un forfait', desc_en: 'Select Starter, Standard, or Enterprise based on your student capacity and campus modules.', desc_fr: 'Sélectionnez le forfait adapté à vos effectifs et modules.' },
-        { step: '02', title_en: 'Submit School Application', title_fr: 'Déposer la demande', desc_en: 'Enter official school details and prospective School Administrator credentials.', desc_fr: 'Renseignez les informations officielles de l’école et du compte administrateur.' },
-        { step: '03', title_en: 'Receive Payment Instructions', title_fr: 'Instructions de paiement', desc_en: 'View active KRR GLOBAL MTN MoMo or Orange Money receiving numbers and exact fee.', desc_fr: 'Consultez les numéros officiels MTN MoMo ou Orange Money de la plateforme.' },
-        { step: '04', title_en: 'Upload Payment Proof', title_fr: 'Téléverser la preuve', desc_en: 'Submit transaction reference ID, payment date, sender number, and screenshot/PDF proof.', desc_fr: 'Joignez la référence de transaction et la capture ou PDF justificatif.' },
-        { step: '05', title_en: 'Super Admin Verification', title_fr: 'Vérification Super Admin', desc_en: 'KRR GLOBAL billing administrators review your proof manually—never auto-approved.', desc_fr: 'Nos administrateurs vérifient manuellement votre preuve avant toute activation.' },
-        { step: '06', title_en: 'Tenant Provisioning', title_fr: 'Activation de l’espace', desc_en: 'Upon confirmation, your isolated school workspace, subscription limits, and admin login activate atomically.', desc_fr: 'Dès validation, votre établissement, vos quotas et votre accès administrateur sont activés.' },
-        { step: '07', title_en: 'Sign In & Launch', title_fr: 'Connexion & lancement', desc_en: 'Log in immediately to configure classes, fee schedules, staff, and invite parents.', desc_fr: 'Connectez-vous pour configurer vos classes, frais, équipes et accueillir vos parents.' },
+        { step: '01', title_en: 'Choose Subscription Plan', title_fr: 'Choisir un forfait', desc_en: 'Pick Starter, Standard Bilingual, or Enterprise based on student enrollment capacity and campus modules.', desc_fr: 'Sélectionnez le forfait adapté à vos effectifs et modules.' },
+        { step: '02', title_en: 'Submit School Application', title_fr: 'Déposer la demande', desc_en: 'Enter official school details, country/currency, and your primary School Administrator login.', desc_fr: 'Renseignez les coordonnées officielles de l’école et le compte administrateur.' },
+        { step: '03', title_en: 'View MoMo / OM Instructions', title_fr: 'Consulter les numéros MoMo / OM', desc_en: 'Copy the active KRR GLOBAL MTN MoMo or Orange Money number and exact subscription fee.', desc_fr: 'Relevez les numéros officiels MTN MoMo ou Orange Money de la plateforme.' },
+        { step: '04', title_en: 'Upload Payment Proof', title_fr: 'Joindre la preuve de paiement', desc_en: 'Submit transaction reference ID, payment date, sender number, and confirmation screenshot or PDF.', desc_fr: 'Saisissez la référence opérateur et téléversez la capture justificative.' },
+        { step: '05', title_en: 'Super Admin Verification', title_fr: 'Vérification Super Admin', desc_en: 'A billing administrator checks the transfer on the receiving wallet—no blind auto-activation.', desc_fr: 'Un administrateur vérifie la réception réelle des fonds avant activation.' },
+        { step: '06', title_en: 'Tenant Provisioning', title_fr: 'Activation de l’espace', desc_en: 'Once confirmed, your isolated school tenant, class catalog, and administrator access unlock together.', desc_fr: 'Votre espace école, vos niveaux et votre accès administrateur sont activés simultanément.' },
+        { step: '07', title_en: 'Configure & Invite Families', title_fr: 'Paramétrer & ouvrir aux familles', desc_en: 'Sign in to publish your fee schedule, assign teachers, and open parent admissions.', desc_fr: 'Publiez votre grille tarifaire, affectez les enseignants et ouvrez les inscriptions.' },
       ]),
-      JSON.stringify([
-        {
-          q_en: 'How long does school activation take after Mobile Money payment?',
-          q_fr: 'Combien de temps prend l’activation après le paiement Mobile Money ?',
-          a_en: 'Once you upload your MTN MoMo or Orange Money transaction reference and screenshot, our billing administrator verifies the transfer and activates your school tenant promptly.',
-          a_fr: 'Dès le dépôt de votre référence et capture MTN MoMo ou Orange Money, l’administrateur vérifie le transfert et active votre espace école sans délai.',
-        },
-        {
-          q_en: 'Can parents pay school fees in installments?',
-          q_fr: 'Les parents peuvent-ils régler les frais de scolarité par tranches ?',
-          a_en: 'Yes. Each school configures installment schedules, deadlines, minimum initial payments, and automated reminders per academic year or class.',
-          a_fr: 'Oui. Chaque établissement paramètre ses tranches, échéances, montants minimums et rappels automatiques.',
-        },
-        {
-          q_en: 'Is student and financial data separated between schools?',
-          q_fr: 'Les données sont-elles strictement isolées entre les écoles ?',
-          a_en: 'Strictly. Every database query, uploaded file, receipt, and user session is scoped to the authenticated school tenant with full audit logging.',
-          a_fr: 'Absolument. Chaque requête, document, reçu et session est cloisonné par établissement avec journal d’audit complet.',
-        },
-        {
-          q_en: 'How can anyone verify if a receipt or report card is genuine?',
-          q_fr: 'Comment vérifier l’authenticité d’un reçu ou d’un bulletin ?',
-          a_en: 'Every confirmed receipt and issued report card carries a unique verification code and QR code that can be checked publicly on the Verify page.',
-          a_fr: 'Chaque reçu confirmé et bulletin officiel dispose d’un code unique et d’un QR code vérifiables sur la page publique de vérification.',
-        },
-      ])
+      JSON.stringify(defaultFaqs)
     );
+  }
+
+  // Non-destructive content refresh: upgrade ONLY unmodified legacy placeholder strings (never overwrite custom admin copy)
+  const legacyUpgrades: Array<[string, string, string]> = [
+    [
+      'hero_subheadline_en',
+      'Empower your institution with online child registration, Anglophone & Francophone academic management, transparent tuition tracking, MTN MoMo & Orange Money verification, and QR-secured official PDF receipts.',
+      'Built for nursery, primary, secondary, and technical schools: parents apply online, bursars verify MTN MoMo and Orange Money transfers before updating any ledger balance, and families download QR-verified A4 PDF receipts from home.',
+    ],
+    [
+      'overview_body_en',
+      'KRR GLOBAL unifies school administration, parent engagement, bursary accountability, and student records in one secure multi-tenant cloud workspace.',
+      'Across Cameroon and Central Africa, school offices spend September and January sorting paper admission files, handwritten receipt books, and disputed Mobile Money transfers. KRR GLOBAL replaces stacked spreadsheets and carbon-copy pads with separate, audit-logged workspaces for each school so admissions officers, teachers, bursars, parents, and students work from one verified record.',
+    ],
+    [
+      'about_content_en',
+      'KRR GLOBAL is an enterprise multi-tenant school management SaaS platform engineered to eliminate queues, manual receipt fraud, and fragmented academic tracking.',
+      'KRR GLOBAL was designed directly around the daily realities of Anglophone and Francophone schools in Cameroon and neighboring countries. During peak back-to-school weeks, parents queue outside bursary windows just to confirm whether a bank slip or Mobile Money transfer arrived, while principals struggle to reconcile handwritten class lists with actual paid enrollment.\n\nOur platform gives each accredited school its own isolated tenant portal. Proprietors and principals configure exact academic levels—from Nursery and Primary through GCE O/L & A/L, BEPC, Probatoire, Baccalauréat, and technical CAP trades—alongside class-specific tuition schedules and 3-tranche installment plans.\n\nFinancial integrity is built into every workflow: no student balance or school subscription changes until a human bursar or Super Administrator inspects the Mobile Money transaction ID and proof screenshot, after which an immutable ledger entry and QR-verifiable A4 receipt or report card are generated.',
+    ],
+    [
+      'privacy_policy_en',
+      'KRR GLOBAL processes school, parent, student, and payment verification records strictly for authorized educational administration. Payment proofs and school documents are stored in access-controlled private storage and never sold or publicly indexed.',
+      '1. Purpose of Collection: KRR GLOBAL collects only the personal, academic, and payment verification records required to run authorized school admissions, student evaluations, tuition billing, and official document verification.\n\n2. Tenant Isolation & Private File Vault: Student birth certificates, prior report cards, digital administrator signatures, and Mobile Money proof screenshots are stored in private server directories outside public web folders. Files are served exclusively through authenticated permission checks scoped to the owning school or parent.\n\n3. Public Verification Boundaries: Public receipt and report card verification lookups expose only the minimum confirmation fields (school name, student name/matricule, confirmed amount or weighted average, and document status) needed to prove authenticity and detect tampering.\n\n4. Data Custody & Inquiries: KRR GLOBAL never sells student, parent, or staff records to third-party brokers. Schools retain full administrative custody over their enrolled rosters and may request account updates or export archives via our support desk.',
+    ],
+    [
+      'terms_content_en',
+      'School subscriptions are provisioned per approved institution under the selected plan limits and billing duration. Accounts remain pending until payment verification is confirmed by a Platform Super Administrator.',
+      '1. Institutional Subscriptions: School workspaces are provisioned per institution under the student, staff, and storage limits of the chosen plan. Submission of an application starts a review workflow; accounts move to ACTIVE status only after a Platform Super Administrator verifies payment proof.\n\n2. Grace Period & Expiry Handling: When an annual subscription reaches its end date, the school enters a configured grace period before switching to read-only protection so existing academic and financial history remains readable while renewal is processed.\n\n3. Acceptable Use & Role Accountability: School owners and principals are responsible for assigning accurate bursar, teacher, and admissions permissions within their campus. All receipt confirmations, fee adjustments, reversals, and report card publications are stamped with actor user IDs and timestamps.\n\n4. Parent & Student Accounts: Parents are responsible for keeping login credentials confidential and verifying the official school Mobile Money number inside their portal before sending funds.',
+    ],
+    [
+      'payment_policy_en',
+      'All SaaS school subscription payments via MTN MoMo or Orange Money require valid transaction references and verifiable proof uploads. Rejected submissions include documented reasons so schools may resubmit corrected evidence.',
+      '1. Manual Verification Standard: All school subscription payments and student tuition remittances via MTN Mobile Money or Orange Money require both an operator transaction reference ID and an uploaded confirmation screenshot or statement slip.\n\n2. Pending vs. Confirmed Balances: Pending proof submissions never reduce a student balance or extend a school subscription. Only an explicit confirmation by an authorized Bursar or Platform Super Administrator updates financial totals and issues an official numbered receipt.\n\n3. Corrections, Refunds & Reversals: Confirmed receipts are never silently deleted. Any overpayment adjustment or erroneous confirmation is recorded through an audited reversal or credit adjustment entry.\n\n4. Rejected & Flagged Submissions: When a transfer cannot be matched on the receiving wallet statement, the reviewer records an explicit reason so the payer may submit clearer evidence or recover misdirected funds with their telecom operator.',
+    ],
+  ];
+  for (const [col, legacyVal, upgradedVal] of legacyUpgrades) {
+    const current = String((settingsRow as Record<string, unknown>)[col] ?? '');
+    if (!current || current === legacyVal) {
+      db.prepare(`UPDATE saas_platform_settings SET ${col} = ? WHERE id = 1`).run(upgradedVal);
+    }
+  }
+  try {
+    const parsedFaqs = JSON.parse(settingsRow.faqs_json || '[]');
+    if (Array.isArray(parsedFaqs) && parsedFaqs.length <= 4) {
+      const hasFirstDefault = parsedFaqs.length === 0 || parsedFaqs[0]?.q_en === defaultFaqs[0].q_en;
+      if (hasFirstDefault) {
+        db.prepare(`UPDATE saas_platform_settings SET faqs_json = ? WHERE id = 1`).run(JSON.stringify(defaultFaqs));
+      }
+    }
+  } catch {
+    // preserve custom FAQ payload if non-standard
   }
 
   // Non-destructive migration version ledger (never truncates or resets existing tables)
@@ -2175,6 +2267,41 @@ export function initializeDatabase(): void {
   recordMigration.run(
     '006_commercial_developer_api',
     'Commercial developer API plans, developer accounts, purchase orders, scoped API keys, and request usage telemetry'
+  );
+
+  // Migration 007: Public Contact & Support Inquiries Ledger
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS contact_inquiries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reference_code TEXT NOT NULL UNIQUE,
+      inquiry_type TEXT NOT NULL DEFAULT 'GENERAL_SUPPORT' CHECK (inquiry_type IN (
+        'GENERAL_SUPPORT',
+        'SCHOOL_ONBOARDING',
+        'BILLING_MOMO',
+        'PARENT_HELP',
+        'DEVELOPER_PARTNERSHIP'
+      )),
+      full_name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      phone TEXT NOT NULL DEFAULT '',
+      school_name TEXT NOT NULL DEFAULT '',
+      subject TEXT NOT NULL,
+      message TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'NEW' CHECK (status IN ('NEW', 'IN_PROGRESS', 'RESOLVED', 'ARCHIVED')),
+      admin_notes TEXT NOT NULL DEFAULT '',
+      handled_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      handled_at TEXT,
+      ip_address TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_contact_inquiries_status ON contact_inquiries(status, created_at DESC);
+  `);
+
+  recordMigration.run(
+    '007_contact_inquiries_and_portability',
+    'Persistent public contact and support inquiries ledger with Super Admin inbox workflow'
   );
 }
 
