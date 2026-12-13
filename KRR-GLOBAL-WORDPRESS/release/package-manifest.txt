@@ -1,6 +1,6 @@
 KRR GLOBAL WORDPRESS RELEASE PACKAGE MANIFEST
 Version: 2.0.1
-Generated: 2026-12-13T13:39:59.489Z
+Generated: 2026-12-13T13:52:59.465Z
 Requires WordPress: 6.0+ | Requires PHP: 8.0+
 
 KRR GLOBAL WordPress Theme
@@ -20,8 +20,8 @@ Optional Module: Virtual Builder (Visual Page & Site Builder)
 
 Optional Module: Virtual Campus Suite
   Archive: plugins/optional-modules/krr-global-virtual-campus-suite.zip
-  Bytes:   5876
-  SHA-256: de3903b15db6affe957470446e976dc2335a4b9db7459986086c8a22d35d2837
+  Bytes:   5881
+  SHA-256: 516d554a55321beca94de97dd20c17441cbd76d22cce0d88d454d8d7c882c6fb
 
 Optional Module: Report Card Integrity Scanner
   Archive: plugins/optional-modules/krr-global-report-card-scanner.zip

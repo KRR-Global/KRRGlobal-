@@ -303,7 +303,7 @@ function krr_campus_suite_render_admin_page(): void
 
     $schools = \KrrGlobalWp\Security::is_authorized_super_admin($uid)
         ? ($wpdb->get_results("SELECT id, name FROM {$p}krr_schools ORDER BY id ASC", ARRAY_A) ?: [])
-        : $wpdb->get_results($wpdb->prepare("SELECT s.id, s.name FROM {$p}krr_schools s JOIN {$p}krr_school_memberships m ON m.school_id = s.id WHERE m.wp_user_id = %d AND m.is_active = 1", $uid), ARRAY_A) ?: [];
+        : ($wpdb->get_results($wpdb->prepare("SELECT s.id, s.name FROM {$p}krr_schools s JOIN {$p}krr_school_memberships m ON m.school_id = s.id WHERE m.wp_user_id = %d AND m.is_active = 1", $uid), ARRAY_A) ?: []);
     $students = $wpdb->get_results($wpdb->prepare("SELECT id, student_reg_no, full_name FROM {$p}krr_students WHERE school_id = %d ORDER BY full_name ASC LIMIT 200", $schoolId), ARRAY_A) ?: [];
     $books = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$p}krr_library_books WHERE school_id = %d ORDER BY id DESC", $schoolId), ARRAY_A) ?: [];
     $loans = $wpdb->get_results($wpdb->prepare("SELECT l.*, b.title AS book_title, s.full_name AS student_name, s.student_reg_no FROM {$p}krr_library_loans l JOIN {$p}krr_library_books b ON b.id = l.book_id JOIN {$p}krr_students s ON s.id = l.student_id WHERE l.school_id = %d ORDER BY l.id DESC LIMIT 50", $schoolId), ARRAY_A) ?: [];
