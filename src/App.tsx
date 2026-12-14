@@ -12,6 +12,7 @@ import { StudentPortal } from './components/StudentPortal';
 import { TeacherPortal } from './components/TeacherPortal';
 import type { Lang } from './i18n';
 import type { School, User } from './types';
+import { parsePublicLocation } from './routing';
 
 export default function App() {
   const [lang, setLang] = useState<Lang>('en');
@@ -22,12 +23,12 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [school, setSchool] = useState<School | null>(null);
 
-  const params = new URLSearchParams(window.location.search);
-  const initialVerifyCode = params.get('verify') || undefined;
-  const initialSchoolSlug = params.get('school') || undefined;
-  const initialPageSlug = params.get('page') || undefined;
-  const initialView = params.get('view') || undefined;
-  const initialResetToken = params.get('reset_token') || undefined;
+  const parsedRoute = parsePublicLocation();
+  const initialVerifyCode = parsedRoute.verifyCode;
+  const initialSchoolSlug = parsedRoute.schoolSlug;
+  const initialPageSlug = parsedRoute.pageSlug;
+  const initialView = parsedRoute.modalAction || parsedRoute.view;
+  const initialResetToken = parsedRoute.resetToken;
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');

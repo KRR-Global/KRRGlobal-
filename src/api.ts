@@ -34,6 +34,14 @@ function buildHeaders(extra?: Record<string, string>): Record<string, string> {
   return headers;
 }
 
+const API_HTML_FALLBACK_MSG =
+  'Backend API is not connected on this domain. Configure VITE_API_BASE_URL to point to your live KRR GLOBAL backend server (or enable the /api/* rewrite in vercel.json).';
+
+function isHtmlPayload(text: string): boolean {
+  const trimmed = text.trim();
+  return trimmed.startsWith('<!doctype') || trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html') || trimmed.startsWith('<');
+}
+
 export async function apiJson<T = unknown>(url: string, options?: RequestInit): Promise<T> {
   const resp = await fetch(resolveApiUrl(url), {
     ...options,
@@ -49,14 +57,14 @@ export async function apiJson<T = unknown>(url: string, options?: RequestInit): 
     data = text ? JSON.parse(text) : {};
   } catch {
     parsedJson = false;
-    data = { error: text };
+    data = { error: isHtmlPayload(text) ? API_HTML_FALLBACK_MSG : text };
   }
   if (!resp.ok) {
     const errMsg = (data as { error?: string })?.error || `Request failed (${resp.status})`;
     throw new Error(errMsg);
   }
   if (!parsedJson) {
-    throw new Error('Unexpected non-JSON API response received.');
+    throw new Error(isHtmlPayload(text) ? API_HTML_FALLBACK_MSG : 'Unexpected non-JSON API response received.');
   }
   return data as T;
 }
@@ -67,9 +75,19 @@ export async function apiFormData<T = unknown>(url: string, formData: FormData):
     headers: buildHeaders(),
     body: formData,
   });
-  const data = await resp.json();
+  const text = await resp.text();
+  let data: { error?: string } = {};
+  let parsedJson = true;
+  try {
+    data = text ? (JSON.parse(text) as { error?: string }) : {};
+  } catch {
+    parsedJson = false;
+  }
   if (!resp.ok) {
-    throw new Error(data?.error || `Upload failed (${resp.status})`);
+    throw new Error(data?.error || (isHtmlPayload(text) ? API_HTML_FALLBACK_MSG : `Upload failed (${resp.status})`));
+  }
+  if (!parsedJson) {
+    throw new Error(isHtmlPayload(text) ? API_HTML_FALLBACK_MSG : 'Unexpected non-JSON upload response received.');
   }
   return data as T;
 }

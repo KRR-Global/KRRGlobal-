@@ -10,6 +10,7 @@ import {
   Layers,
   Mail,
   MapPin,
+  Menu,
   Moon,
   Phone,
   Search,
@@ -17,10 +18,13 @@ import {
   Smartphone,
   Sun,
   Users,
+  X,
   XCircle,
 } from 'lucide-react';
 import { apiJson, setAuthToken } from '../api';
+import { DEFAULT_SAAS_PLANS, DEFAULT_SAAS_SETTINGS } from '../defaults/publicCatalogDefaults';
 import { formatMoney, Lang, t } from '../i18n';
+import { buildPublicPath, parsePublicLocation, type PlatformPublicView } from '../routing';
 import type {
   AcademicClass,
   EducationPathway,
@@ -75,105 +79,7 @@ interface PublicSchoolProfileData {
 }
 
 type AuthTab = 'signin' | 'register_parent' | 'setup' | 'forgot_password' | 'reset_password';
-type PublicView =
-  | 'home'
-  | 'about'
-  | 'features'
-  | 'academics'
-  | 'schools'
-  | 'pricing'
-  | 'faq'
-  | 'contact'
-  | 'privacy'
-  | 'terms'
-  | 'payment-policy'
-  | 'verify'
-  | 'developers';
-
-const DEFAULT_SAAS_SETTINGS: SaasPublicSettings = {
-  platform_name: 'KRR GLOBAL',
-  platform_tagline_en: 'Simplifying Education Administration. Connecting Schools, Parents and Students.',
-  platform_tagline_fr: 'Simplifier l’administration scolaire. Connecter écoles, parents et élèves.',
-  company_legal_name: 'KRR GLOBAL Education Systems',
-  support_email: 'support@krrglobal.com',
-  support_phone: '+237 600 000 000',
-  company_address: 'Douala, Cameroon',
-  registration_enabled: true,
-  default_currency: 'XAF',
-  default_duration_days: 365,
-  default_grace_days: 7,
-  trial_policy_note: '',
-  upgrade_policy_note: '',
-  mtn_momo_enabled: true,
-  mtn_momo_number: '+237 670 000 100',
-  mtn_momo_account_name: 'KRR GLOBAL SaaS Subscriptions',
-  mtn_momo_instructions: '',
-  orange_money_enabled: true,
-  orange_money_number: '+237 690 000 200',
-  orange_money_account_name: 'KRR GLOBAL SaaS Subscriptions',
-  orange_money_instructions: '',
-  accepted_currencies: ['XAF'],
-  require_proof_upload: true,
-  require_transaction_ref: true,
-  required_fields: [],
-  required_docs: [],
-  hero_headline_en: 'Clear Admissions, Honest Fee Records & Bilingual School Administration',
-  hero_headline_fr: 'Inscriptions Claires, Suivi Fiable des Frais et Gestion Scolaire Bilingue',
-  hero_subheadline_en:
-    'Built for nursery, primary, secondary, and technical schools: parents apply online, bursars verify MTN MoMo and Orange Money transfers before updating any ledger balance, and families download QR-verified A4 PDF receipts from home.',
-  hero_subheadline_fr:
-    'Conçu pour les écoles maternelles, primaires, secondaires et techniques : les parents inscrivent leurs enfants en ligne, l’économat vérifie chaque transfert MTN MoMo ou Orange Money avant toute validation et les familles téléchargent leur reçu PDF officiel à distance.',
-  overview_title_en: 'Practical Software for School Proprietors, Principals, Bursars & Parents',
-  overview_title_fr: 'Un Outil Pratique pour Fondateurs, Chefs d’Établissement, Économes et Parents',
-  overview_body_en:
-    'Across Cameroon and Central Africa, school offices spend September and January sorting paper admission files, handwritten receipt books, and disputed Mobile Money transfers. KRR GLOBAL replaces stacked spreadsheets and carbon-copy pads with separate, audit-logged workspaces for each school so admissions officers, teachers, bursars, parents, and students work from one verified record.',
-  overview_body_fr:
-    'Chaque rentrée, les secrétariats et économats passent des semaines à trier des dossiers papier, des carnets à souche et des confirmations Mobile Money contestées. KRR GLOBAL remplace les cahiers dispersés par un espace isolé et audité par établissement où direction, enseignants, économat, parents et élèves consultent des données concordantes.',
-  features: [],
-  benefits: [],
-  onboarding_steps: [],
-  payment_explanation_en:
-    'School subscriptions and student tuition fees are never auto-debited or blindly credited. Payers transfer the exact amount to the published MTN Mobile Money or Orange Money account, enter the operator transaction reference ID, and attach the confirmation screenshot or SMS PDF. An authorized administrator checks the actual Mobile Money statement before clicking Approve, which updates the ledger and issues an official receipt.',
-  payment_explanation_fr:
-    'Les abonnements d’établissements et les frais de scolarité ne sont jamais prélevés automatiquement ni crédités sans contrôle. Le payeur effectue le virement vers le numéro officiel MTN Mobile Money ou Orange Money affiché, saisit la référence opérateur et joint la capture de confirmation. L’administrateur habilité vérifie la réception réelle des fonds avant toute validation.',
-  faqs: [],
-  visible_sections: {
-    overview: true,
-    features: true,
-    benefits: true,
-    pricing: true,
-    onboarding: true,
-    payment_guide: true,
-    faq: true,
-    contact: true,
-    verify: true,
-    schools_directory: false,
-  },
-  about_content_en: '',
-  about_content_fr: '',
-  privacy_policy_en: '',
-  privacy_policy_fr: '',
-  terms_content_en: '',
-  terms_content_fr: '',
-  payment_policy_en: '',
-  payment_policy_fr: '',
-  cookie_notice_en: 'Essential session storage is used for authentication security, language, and theme preferences.',
-  cookie_notice_fr: 'Des cookies essentiels sont utilisés pour la sécurité de session, la langue et le thème.',
-  cookie_consent_enabled: true,
-  seo_title: 'KRR GLOBAL – Bilingual School Admissions, Tuition Verification & Academic Portal',
-  seo_meta_description:
-    'Manage online school registration, GCE & BEPC/BAC grading, installment schedules, manual MTN MoMo & Orange Money verification, and QR-verified official PDF receipts.',
-  seo_keywords: 'school management software cameroon, school fees payment, MTN MoMo, Orange Money, bilingual school ERP, KRR GLOBAL',
-  canonical_base_url: '',
-  og_title: 'KRR GLOBAL – Bilingual School Admissions & Verified Fee Administration',
-  og_description: 'Online student admissions, bilingual report cards, installment tracking, and verified Mobile Money receipts.',
-  og_image_url: '',
-  robots_directive: 'index, follow',
-  sitemap_enabled: true,
-  adsense_publisher_id: '',
-  adsense_enabled: false,
-  footer_copyright: 'KRR GLOBAL. All rights reserved.',
-};
+type PublicView = PlatformPublicView;
 
 function upsertMeta(attr: 'name' | 'property', key: string, content: string) {
   let el = document.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
@@ -212,10 +118,11 @@ export function PublicPortal({
   onAuthenticated,
 }: PublicPortalProps) {
   const [saasSettings, setSaasSettings] = useState<SaasPublicSettings>(DEFAULT_SAAS_SETTINGS);
-  const [plans, setPlans] = useState<SaasSubscriptionPlan[]>([]);
+  const [plans, setPlans] = useState<SaasSubscriptionPlan[]>(DEFAULT_SAAS_PLANS);
   const [schools, setSchools] = useState<School[]>([]);
   const [selectedPublicSchool, setSelectedPublicSchool] = useState<PublicSchoolProfileData | null>(null);
   const [activePublicPageSlug, setActivePublicPageSlug] = useState<string>(initialPageSlug || 'home');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const resolvedInitialView: PublicView = (
     [
@@ -318,10 +225,21 @@ export function PublicPortal({
   async function loadSaasPortal() {
     try {
       const data = await apiJson<{ settings: SaasPublicSettings; plans: SaasSubscriptionPlan[] }>('/api/public/saas-portal');
-      setSaasSettings(data.settings);
-      setPlans(data.plans);
+      if (data?.settings) {
+        setSaasSettings((prev) => ({
+          ...prev,
+          ...data.settings,
+          features: data.settings.features?.length ? data.settings.features : prev.features,
+          benefits: data.settings.benefits?.length ? data.settings.benefits : prev.benefits,
+          onboarding_steps: data.settings.onboarding_steps?.length ? data.settings.onboarding_steps : prev.onboarding_steps,
+          faqs: data.settings.faqs?.length ? data.settings.faqs : prev.faqs,
+        }));
+      }
+      if (Array.isArray(data?.plans) && data.plans.length > 0) {
+        setPlans(data.plans);
+      }
     } catch {
-      // non-fatal fallback to defaults
+      // non-fatal fallback to static defaults
     }
   }
 
@@ -337,11 +255,20 @@ export function PublicPortal({
     }
   }
 
-  async function loadSchoolProfile(slug: string, pageSlugOverride?: string) {
+  async function loadSchoolProfile(slug: string, pageSlugOverride?: string, skipPushState = false) {
     try {
       const data = await apiJson<PublicSchoolProfileData>(`/api/public/schools/${encodeURIComponent(slug)}`);
+      const targetPage = pageSlugOverride || initialPageSlug || 'home';
       setSelectedPublicSchool(data);
-      setActivePublicPageSlug(pageSlugOverride || initialPageSlug || 'home');
+      setActivePublicPageSlug(targetPage);
+      setMobileNavOpen(false);
+      if (!skipPushState) {
+        const nextUrl = buildPublicPath({ schoolSlug: data.school.slug, pageSlug: targetPage });
+        if (window.location.pathname + window.location.search !== nextUrl) {
+          window.history.pushState(null, '', nextUrl);
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       if (data.school.seo_title || data.school.name) {
         document.title = data.school.seo_title || `${data.school.name} — ${saasSettings.platform_name}`;
       }
@@ -358,6 +285,17 @@ export function PublicPortal({
     } catch {
       // ignore missing slug
     }
+  }
+
+  function selectSchoolPage(pageSlug: string) {
+    setActivePublicPageSlug(pageSlug);
+    if (selectedPublicSchool) {
+      const nextUrl = buildPublicPath({ schoolSlug: selectedPublicSchool.school.slug, pageSlug });
+      if (window.location.pathname + window.location.search !== nextUrl) {
+        window.history.pushState(null, '', nextUrl);
+      }
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function handleVerifyReceipt(codeOverride?: string) {
@@ -391,8 +329,29 @@ export function PublicPortal({
       handleVerifyReceipt(initialVerifyCode);
     }
     if (initialSchoolSlug) {
-      loadSchoolProfile(initialSchoolSlug);
+      loadSchoolProfile(initialSchoolSlug, initialPageSlug || 'home', true);
     }
+
+    const onPopState = () => {
+      const parsed = parsePublicLocation();
+      setMobileNavOpen(false);
+      if (parsed.schoolSlug) {
+        loadSchoolProfile(parsed.schoolSlug, parsed.pageSlug || 'home', true);
+      } else {
+        setSelectedPublicSchool(null);
+        setPublicView(parsed.view);
+      }
+      if (parsed.modalAction) {
+        setWizardState({ open: true, mode: parsed.modalAction, planId: null });
+      }
+      if (parsed.verifyCode) {
+        setVerifyCode(parsed.verifyCode);
+        handleVerifyReceipt(parsed.verifyCode);
+      }
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   useEffect(() => {
@@ -423,7 +382,7 @@ export function PublicPortal({
         sc.public_description ||
         `${sc.name} school admissions, programmes, fees & verification portal.`;
 
-      const canonicalUrl = `${origin}/?school=${encodeURIComponent(sc.slug)}&page=${encodeURIComponent(activePublicPageSlug)}`;
+      const canonicalUrl = `${origin}${buildPublicPath({ schoolSlug: sc.slug, pageSlug: activePublicPageSlug })}`;
       document.title = fullTitle;
       upsertMeta('name', 'description', desc.slice(0, 160));
       upsertMeta('property', 'og:title', fullTitle);
@@ -470,7 +429,7 @@ export function PublicPortal({
       };
       const title = viewLabelMap[publicView] || saasSettings.seo_title;
       const desc = saasSettings.seo_meta_description || DEFAULT_SAAS_SETTINGS.seo_meta_description;
-      const canonicalUrl = publicView === 'home' ? `${origin}/` : `${origin}/?view=${publicView}`;
+      const canonicalUrl = `${origin}${buildPublicPath({ view: publicView })}`;
 
       document.title = title;
       upsertMeta('name', 'description', desc.slice(0, 160));
@@ -685,6 +644,11 @@ export function PublicPortal({
 
   function navigateSection(view: PublicView, hashId?: string) {
     setSelectedPublicSchool(null);
+    setMobileNavOpen(false);
+    const nextUrl = buildPublicPath({ view, hash: view === 'home' ? hashId : undefined });
+    if (window.location.pathname + window.location.search + window.location.hash !== nextUrl) {
+      window.history.pushState(null, '', nextUrl);
+    }
     if (view === 'home' && hashId) {
       setPublicView('home');
       setTimeout(() => {
@@ -768,7 +732,7 @@ export function PublicPortal({
       <nav aria-label="Breadcrumb" className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1.5">
         <button
           type="button"
-          onClick={() => setPublicView('home')}
+          onClick={() => navigateSection('home')}
           className="font-semibold text-[#0F2942] dark:text-amber-400 hover:underline"
         >
           {saasSettings.platform_name} Home
@@ -1124,7 +1088,7 @@ export function PublicPortal({
         <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-6">
           <button
             type="button"
-            onClick={() => setPublicView('home')}
+            onClick={() => navigateSection('home')}
             className="text-xs font-semibold text-[#0F2942] dark:text-amber-400 hover:underline"
           >
             ← Back to {saasSettings.platform_name} Home
@@ -1213,7 +1177,7 @@ export function PublicPortal({
           <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
             <button
               type="button"
-              onClick={() => setPublicView('home')}
+              onClick={() => navigateSection('home')}
               className="text-xs font-semibold text-[#0F2942] dark:text-amber-400 hover:underline"
             >
               ← Back to Home
@@ -1656,8 +1620,60 @@ export function PublicPortal({
             >
               {t(lang, 'portalSignIn')}
             </button>
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+              aria-label="Toggle navigation menu"
+              className="lg:hidden p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
           </div>
         </div>
+        {mobileNavOpen && (
+          <nav
+            aria-label="Mobile navigation"
+            className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-3 grid grid-cols-2 gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200"
+          >
+            <button type="button" onClick={() => navigateSection('features')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+              Features
+            </button>
+            <button type="button" onClick={() => navigateSection('academics')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+              Academics
+            </button>
+            <button type="button" onClick={() => navigateSection('schools')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+              Schools
+            </button>
+            <button type="button" onClick={() => navigateSection('pricing')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+              Pricing
+            </button>
+            <button type="button" onClick={() => navigateSection('verify')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+              {t(lang, 'navVerify')}
+            </button>
+            <button type="button" onClick={() => navigateSection('contact')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+              Contact
+            </button>
+            <button type="button" onClick={() => navigateSection('developers')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+              Developer API
+            </button>
+            <button type="button" onClick={() => navigateSection('about')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+              About Us
+            </button>
+            <button type="button" onClick={() => navigateSection('faq')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+              FAQ
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileNavOpen(false);
+                openOnboarding(null, 'onboard');
+              }}
+              className="text-left px-3 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600"
+            >
+              Register School
+            </button>
+          </nav>
+        )}
       </header>
 
       {/* Utility Strip */}
@@ -1771,11 +1787,11 @@ export function PublicPortal({
             <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
               <div className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-6">
                 <nav aria-label="Breadcrumb" className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1.5">
-                  <button type="button" onClick={() => setSelectedPublicSchool(null)} className="hover:underline">
+                  <button type="button" onClick={() => navigateSection('home')} className="hover:underline">
                     {saasSettings.platform_name}
                   </button>
                   <span>/</span>
-                  <button type="button" onClick={() => setActivePublicPageSlug('home')} className="hover:underline">
+                  <button type="button" onClick={() => selectSchoolPage('home')} className="hover:underline">
                     {pSchool.name}
                   </button>
                   {activePage && (
@@ -1818,7 +1834,7 @@ export function PublicPortal({
                     </button>
                     <button
                       type="button"
-                      onClick={() => setSelectedPublicSchool(null)}
+                      onClick={() => navigateSection('home')}
                       className="text-xs font-semibold px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700"
                     >
                       Platform Home
@@ -1831,7 +1847,7 @@ export function PublicPortal({
                     <button
                       key={pg.slug}
                       type="button"
-                      onClick={() => setActivePublicPageSlug(pg.slug)}
+                      onClick={() => selectSchoolPage(pg.slug)}
                       className={`px-3 py-1.5 rounded-lg transition-colors ${
                         activePublicPageSlug === pg.slug
                           ? 'bg-[#0F2942] text-white dark:bg-amber-600'
@@ -2011,7 +2027,7 @@ export function PublicPortal({
                   <span>{pSchool.copyright_text || `© ${new Date().getFullYear()} ${pSchool.name}`}</span>
                   <div className="flex flex-wrap gap-3">
                     {footerPages.map((pg) => (
-                      <button key={pg.slug} type="button" onClick={() => setActivePublicPageSlug(pg.slug)} className="hover:underline">
+                      <button key={pg.slug} type="button" onClick={() => selectSchoolPage(pg.slug)} className="hover:underline">
                         {lang === 'fr' ? pg.title_fr || pg.title_en : pg.title_en}
                       </button>
                     ))}
@@ -2307,7 +2323,12 @@ export function PublicPortal({
           plans={plans}
           initialPlanId={wizardState.planId}
           initialMode={wizardState.mode}
-          onClose={() => setWizardState((w) => ({ ...w, open: false }))}
+          onClose={() => {
+            setWizardState((w) => ({ ...w, open: false }));
+            if (window.location.pathname === '/onboard' || window.location.pathname === '/register' || window.location.pathname === '/track') {
+              window.history.replaceState(null, '', '/');
+            }
+          }}
           onOpenSignIn={(prefillEmail) => {
             setWizardState((w) => ({ ...w, open: false }));
             if (prefillEmail) setLoginEmail(prefillEmail);

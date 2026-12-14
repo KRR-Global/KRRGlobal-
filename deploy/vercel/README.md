@@ -18,7 +18,7 @@ Vercel hosts the React/Vite frontend (`dist/`) cleanly at global edge speeds. Co
 6. Redeploy Vercel after saving `VITE_API_BASE_URL` (Vite injects `VITE_*` variables at build time).
 
 ## Method 2: Optional Same-Origin `/api/*` Proxy
-If you prefer calling `/api/*` on your Vercel domain instead of `VITE_API_BASE_URL`, add this rewrite **above** the `/(.*)` catch-all inside `vercel.json`:
+If you prefer calling `/api/*` on your Vercel domain instead of `VITE_API_BASE_URL`, add this rewrite **above** the `/((?!api/).*)` SPA rewrite inside `vercel.json`:
 ```json
 {
   "source": "/api/(.*)",

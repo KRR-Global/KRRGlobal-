@@ -145,8 +145,17 @@ async function main() {
   console.log(`Frontend URL: ${appUrl}`);
   console.log(`Backend API:  ${apiUrl}\n`);
 
-  // 1. Frontend SPA routes
+  // 1. Frontend SPA routes (clean paths + legacy query routes)
   await checkHtmlRoute('/');
+  await checkHtmlRoute('/about');
+  await checkHtmlRoute('/features');
+  await checkHtmlRoute('/academics');
+  await checkHtmlRoute('/schools');
+  await checkHtmlRoute('/pricing');
+  await checkHtmlRoute('/faq');
+  await checkHtmlRoute('/developers');
+  await checkHtmlRoute('/privacy');
+  await checkHtmlRoute('/contact');
   await checkHtmlRoute('/?view=academics');
   await checkHtmlRoute('/?view=schools');
   await checkHtmlRoute('/?view=contact');

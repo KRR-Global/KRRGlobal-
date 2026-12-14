@@ -19,6 +19,8 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { resolveApiUrl } from '../api';
+import { getDefaultDeveloperApiCatalog } from '../defaults/publicCatalogDefaults';
 import { formatMoney, Lang } from '../i18n';
 import type {
   DeveloperAccount,
@@ -130,16 +132,48 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
   } | null>(null);
   const [codeLang, setCodeLang] = useState<CodeLang>('curl');
 
+  const [catalogNotice, setCatalogNotice] = useState('');
+
+  async function parseJsonSafe(res: Response): Promise<{ ok: boolean; status: number; data: Record<string, unknown>; isHtml: boolean }> {
+    const text = await res.text();
+    const trimmed = text.trim();
+    const isHtml = trimmed.startsWith('<!doctype') || trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html') || trimmed.startsWith('<');
+    if (isHtml) {
+      return {
+        ok: false,
+        status: res.status,
+        data: {
+          error:
+            'Backend API is not connected on this domain. Configure VITE_API_BASE_URL to point to your live KRR GLOBAL backend server.',
+        },
+        isHtml: true,
+      };
+    }
+    try {
+      const parsed = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+      return { ok: res.ok, status: res.status, data: parsed, isHtml: false };
+    } catch {
+      return { ok: false, status: res.status, data: { error: text || `Request failed (${res.status})` }, isHtml: false };
+    }
+  }
+
   async function loadCatalog() {
     setLoadingCatalog(true);
     setCatalogError('');
+    setCatalogNotice('');
     try {
-      const res = await fetch('/api/public/developer-api/catalog');
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to load API catalog');
-      setCatalog(data as DeveloperApiCatalog);
-    } catch (err) {
-      setCatalogError((err as Error).message);
+      const res = await fetch(resolveApiUrl('/api/public/developer-api/catalog'));
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) {
+        throw new Error(String(parsed.data.error || 'Failed to load API catalog'));
+      }
+      setCatalog(parsed.data as unknown as DeveloperApiCatalog);
+    } catch {
+      // Static-only frontend host fallback (e.g. Vercel/Netlify before VITE_API_BASE_URL is connected)
+      setCatalog(getDefaultDeveloperApiCatalog(window.location.origin));
+      setCatalogNotice(
+        'Showing published API tier plans and OpenAPI endpoint docs. Connect VITE_API_BASE_URL (or enable the /api/* rewrite in vercel.json) to activate live developer signup, key generation, and playground requests.'
+      );
     } finally {
       setLoadingCatalog(false);
     }
@@ -150,18 +184,18 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
     if (!activeToken) return;
     setLoadingDash(true);
     try {
-      const res = await fetch('/api/developer/dashboard', {
+      const res = await fetch(resolveApiUrl('/api/developer/dashboard'), {
         headers: { Authorization: `Bearer ${activeToken}` },
       });
-      const data = await res.json();
-      if (!res.ok) {
-        if (res.status === 401) {
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) {
+        if (parsed.status === 401) {
           setDevToken('');
           setDashboard(null);
         }
-        throw new Error(data.error || 'Failed to load developer console');
+        throw new Error(String(parsed.data.error || 'Failed to load developer console'));
       }
-      const dash = data as DeveloperDashboardPayload;
+      const dash = parsed.data as unknown as DeveloperDashboardPayload;
       setDashboard(dash);
       const firstActiveSub = dash.subscriptions.find((s) => s.status === 'ACTIVE');
       if (firstActiveSub && !newKeySubId) {
@@ -194,15 +228,16 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
     setAuthBusy(true);
     setAuthError('');
     try {
-      const res = await fetch('/api/developer/register', {
+      const res = await fetch(resolveApiUrl('/api/developer/register'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(regForm),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Registration failed');
-      setDevToken(data.token);
-      await loadDashboard(data.token);
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Registration failed'));
+      const token = String(parsed.data.token || '');
+      setDevToken(token);
+      await loadDashboard(token);
       if (!selectedPlan) setTab('console');
     } catch (err) {
       setAuthError((err as Error).message);
@@ -216,15 +251,16 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
     setAuthBusy(true);
     setAuthError('');
     try {
-      const res = await fetch('/api/developer/login', {
+      const res = await fetch(resolveApiUrl('/api/developer/login'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: loginEmail, password: loginPassword }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Sign in failed');
-      setDevToken(data.token);
-      await loadDashboard(data.token);
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Sign in failed'));
+      const token = String(parsed.data.token || '');
+      setDevToken(token);
+      await loadDashboard(token);
       if (!selectedPlan) setTab('console');
     } catch (err) {
       setAuthError((err as Error).message);
@@ -236,7 +272,7 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
   async function handleLogout() {
     if (devToken) {
       try {
-        await fetch('/api/developer/logout', {
+        await fetch(resolveApiUrl('/api/developer/logout'), {
           method: 'POST',
           headers: { Authorization: `Bearer ${devToken}` },
         });
@@ -266,17 +302,17 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
         fd.append('proofFile', proofFile);
       }
 
-      const res = await fetch('/api/developer/orders', {
+      const res = await fetch(resolveApiUrl('/api/developer/orders'), {
         method: 'POST',
         headers: { Authorization: `Bearer ${devToken}` },
         body: fd,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Order submission failed');
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Order submission failed'));
 
       setOrderMsg({
         type: 'success',
-        text: `Order ${data.orderNumber} submitted for verification. Once approved by Platform Admin, your API license activates automatically.`,
+        text: `Order ${String(parsed.data.orderNumber || '')} submitted for verification. Once approved by Platform Admin, your API license activates automatically.`,
       });
       setOrderForm({
         paymentMethod: orderForm.paymentMethod,
@@ -300,7 +336,7 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
     setKeyBusy(true);
     setKeyMsg(null);
     try {
-      const res = await fetch('/api/developer/keys', {
+      const res = await fetch(resolveApiUrl('/api/developer/keys'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -314,16 +350,17 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
           webhookUrl: newKeyWebhookUrl,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to create API key');
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Failed to create API key'));
 
+      const rawApiKey = String(parsed.data.apiKey || '');
       setRevealedKey({
-        keyName: data.keyName,
-        apiKey: data.apiKey,
-        webhookSecret: data.webhookSecret,
-        notice: data.notice,
+        keyName: String(parsed.data.keyName || newKeyName),
+        apiKey: rawApiKey,
+        webhookSecret: parsed.data.webhookSecret ? String(parsed.data.webhookSecret) : undefined,
+        notice: String(parsed.data.notice || ''),
       });
-      setPlaygroundApiKey(data.apiKey);
+      setPlaygroundApiKey(rawApiKey);
       setNewKeyName('');
       setNewKeyAllowedIps('');
       setNewKeyWebhookUrl('');
@@ -340,18 +377,19 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
     if (!devToken) return;
     setKeyMsg(null);
     try {
-      const res = await fetch(`/api/developer/keys/${keyId}/rotate`, {
+      const res = await fetch(resolveApiUrl(`/api/developer/keys/${keyId}/rotate`), {
         method: 'POST',
         headers: { Authorization: `Bearer ${devToken}` },
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to rotate API key');
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Failed to rotate API key'));
+      const rawApiKey = String(parsed.data.apiKey || '');
       setRevealedKey({
         keyName: label,
-        apiKey: data.apiKey,
-        notice: data.notice,
+        apiKey: rawApiKey,
+        notice: String(parsed.data.notice || ''),
       });
-      setPlaygroundApiKey(data.apiKey);
+      setPlaygroundApiKey(rawApiKey);
       await loadDashboard();
     } catch (err) {
       setKeyMsg({ type: 'error', text: (err as Error).message });
@@ -362,12 +400,12 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
     if (!devToken) return;
     setKeyMsg(null);
     try {
-      const res = await fetch(`/api/developer/keys/${keyId}/revoke`, {
+      const res = await fetch(resolveApiUrl(`/api/developer/keys/${keyId}/revoke`), {
         method: 'POST',
         headers: { Authorization: `Bearer ${devToken}` },
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to revoke API key');
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Failed to revoke API key'));
       setKeyMsg({ type: 'success', text: 'API key permanently revoked.' });
       await loadDashboard();
     } catch (err) {
@@ -397,7 +435,7 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
         },
         ...(activeEndpoint.method === 'POST' ? { body: playgroundBody } : {}),
       };
-      const res = await fetch(resolvedPath, init);
+      const res = await fetch(resolveApiUrl(resolvedPath), init);
       const text = await res.text();
       let formatted = text;
       try {
@@ -481,9 +519,9 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {catalog?.openApiUrl && (
+          {catalog?.openApiUrl && !catalogNotice && (
             <a
-              href="/api/v1/openapi.json"
+              href={resolveApiUrl('/api/v1/openapi.json')}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -534,6 +572,11 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
           <button type="button" onClick={loadCatalog} className="text-xs font-semibold underline">
             Retry
           </button>
+        </div>
+      )}
+      {catalogNotice && (
+        <div className="p-3.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 text-xs text-amber-800 dark:text-amber-300">
+          {catalogNotice}
         </div>
       )}
 
