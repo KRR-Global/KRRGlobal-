@@ -37,9 +37,17 @@ function buildHeaders(extra?: Record<string, string>): Record<string, string> {
 const API_HTML_FALLBACK_MSG =
   'Backend API is not connected on this domain. Configure VITE_API_BASE_URL to point to your live KRR GLOBAL backend server (or enable the /api/* rewrite in vercel.json).';
 
-function isHtmlPayload(text: string): boolean {
+function isUnconnectedStaticResponse(status: number, text: string): boolean {
   const trimmed = text.trim();
-  return trimmed.startsWith('<!doctype') || trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html') || trimmed.startsWith('<');
+  if (
+    trimmed.startsWith('<!doctype') ||
+    trimmed.startsWith('<!DOCTYPE') ||
+    trimmed.startsWith('<html') ||
+    trimmed.startsWith('<')
+  ) {
+    return true;
+  }
+  return status === 404 && (trimmed.startsWith('The page could not be found') || trimmed.includes('NOT_FOUND'));
 }
 
 export async function apiJson<T = unknown>(url: string, options?: RequestInit): Promise<T> {
@@ -57,14 +65,14 @@ export async function apiJson<T = unknown>(url: string, options?: RequestInit): 
     data = text ? JSON.parse(text) : {};
   } catch {
     parsedJson = false;
-    data = { error: isHtmlPayload(text) ? API_HTML_FALLBACK_MSG : text };
+    data = { error: isUnconnectedStaticResponse(resp.status, text) ? API_HTML_FALLBACK_MSG : text };
   }
   if (!resp.ok) {
     const errMsg = (data as { error?: string })?.error || `Request failed (${resp.status})`;
     throw new Error(errMsg);
   }
   if (!parsedJson) {
-    throw new Error(isHtmlPayload(text) ? API_HTML_FALLBACK_MSG : 'Unexpected non-JSON API response received.');
+    throw new Error(isUnconnectedStaticResponse(resp.status, text) ? API_HTML_FALLBACK_MSG : 'Unexpected non-JSON API response received.');
   }
   return data as T;
 }
@@ -84,10 +92,10 @@ export async function apiFormData<T = unknown>(url: string, formData: FormData):
     parsedJson = false;
   }
   if (!resp.ok) {
-    throw new Error(data?.error || (isHtmlPayload(text) ? API_HTML_FALLBACK_MSG : `Upload failed (${resp.status})`));
+    throw new Error(data?.error || (isUnconnectedStaticResponse(resp.status, text) ? API_HTML_FALLBACK_MSG : `Upload failed (${resp.status})`));
   }
   if (!parsedJson) {
-    throw new Error(isHtmlPayload(text) ? API_HTML_FALLBACK_MSG : 'Unexpected non-JSON upload response received.');
+    throw new Error(isUnconnectedStaticResponse(resp.status, text) ? API_HTML_FALLBACK_MSG : 'Unexpected non-JSON upload response received.');
   }
   return data as T;
 }

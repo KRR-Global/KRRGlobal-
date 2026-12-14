@@ -51,8 +51,10 @@ interface DeveloperDashboardPayload {
 
 export function DeveloperApiPortal({ lang, platformName, onBackHome }: DeveloperApiPortalProps) {
   const [tab, setTab] = useState<DevPortalTab>('plans');
-  const [catalog, setCatalog] = useState<DeveloperApiCatalog | null>(null);
-  const [loadingCatalog, setLoadingCatalog] = useState(true);
+  const [catalog, setCatalog] = useState<DeveloperApiCatalog>(() =>
+    getDefaultDeveloperApiCatalog(typeof window !== 'undefined' ? window.location.origin : '')
+  );
+  const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [catalogError, setCatalogError] = useState('');
 
   // Developer auth token kept strictly in memory (never persisted in browser storage)
@@ -137,8 +139,13 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
   async function parseJsonSafe(res: Response): Promise<{ ok: boolean; status: number; data: Record<string, unknown>; isHtml: boolean }> {
     const text = await res.text();
     const trimmed = text.trim();
-    const isHtml = trimmed.startsWith('<!doctype') || trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html') || trimmed.startsWith('<');
-    if (isHtml) {
+    const isStaticFallback =
+      trimmed.startsWith('<!doctype') ||
+      trimmed.startsWith('<!DOCTYPE') ||
+      trimmed.startsWith('<html') ||
+      trimmed.startsWith('<') ||
+      (res.status === 404 && (trimmed.startsWith('The page could not be found') || trimmed.includes('NOT_FOUND')));
+    if (isStaticFallback) {
       return {
         ok: false,
         status: res.status,
@@ -158,7 +165,6 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
   }
 
   async function loadCatalog() {
-    setLoadingCatalog(true);
     setCatalogError('');
     setCatalogNotice('');
     try {
@@ -167,7 +173,14 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
       if (!parsed.ok) {
         throw new Error(String(parsed.data.error || 'Failed to load API catalog'));
       }
-      setCatalog(parsed.data as unknown as DeveloperApiCatalog);
+      const liveCatalog = parsed.data as unknown as DeveloperApiCatalog;
+      setCatalog((prev) => ({
+        ...prev,
+        ...liveCatalog,
+        plans: Array.isArray(liveCatalog.plans) && liveCatalog.plans.length > 0 ? liveCatalog.plans : prev.plans,
+        endpoints:
+          Array.isArray(liveCatalog.endpoints) && liveCatalog.endpoints.length > 0 ? liveCatalog.endpoints : prev.endpoints,
+      }));
     } catch {
       // Static-only frontend host fallback (e.g. Vercel/Netlify before VITE_API_BASE_URL is connected)
       setCatalog(getDefaultDeveloperApiCatalog(window.location.origin));
