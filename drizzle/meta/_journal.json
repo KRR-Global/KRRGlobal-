@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797306808589,
+      "tag": "0000_0001_krr_global_neon_baseline",
+      "breakpoints": true
+    }
+  ]
+}

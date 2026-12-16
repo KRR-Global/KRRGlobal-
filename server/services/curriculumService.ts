@@ -121,7 +121,7 @@ export interface ResolvedCurriculumRow {
   specificity_rank: number;
 }
 
-export function resolveCurriculumForTarget(params: {
+export async function resolveCurriculumForTarget(params: {
   schoolId: number;
   academicYearId: number;
   classId?: number | null;
@@ -129,10 +129,10 @@ export function resolveCurriculumForTarget(params: {
   streamId?: number | null;
   educationSystem?: string;
   pathwayType?: string;
-}): ResolvedCurriculumRow[] {
+}): Promise<ResolvedCurriculumRow[]> {
   const { schoolId, academicYearId, classId, tradeId, streamId, educationSystem, pathwayType } = params;
 
-  const raw = db
+  const raw = (await db
     .prepare(
       `SELECT csa.id AS assignment_id, csa.subject_id, csa.is_compulsory, csa.elective_group_id,
               csa.prerequisite_subject_id, csa.coefficient, csa.credit_hours,
@@ -150,7 +150,7 @@ export function resolveCurriculumForTarget(params: {
        WHERE csa.school_id = ? AND csa.academic_year_id = ? AND csa.is_active = 1 AND COALESCE(s.is_active, 1) = 1
        ORDER BY csa.is_compulsory DESC, s.name ASC`
     )
-    .all(schoolId, academicYearId) as Array<
+    .all(schoolId, academicYearId)) as Array<
     ResolvedCurriculumRow & {
       class_id: number | null;
       trade_id: number | null;
@@ -163,16 +163,12 @@ export function resolveCurriculumForTarget(params: {
   const matchedBySubject = new Map<number, ResolvedCurriculumRow>();
 
   for (const row of raw) {
-    // System/pathway check if declared on assignment
     if (row.education_system && educationSystem && row.education_system !== educationSystem) continue;
     if (row.pathway_type && pathwayType && row.pathway_type !== pathwayType) continue;
-
-    // Trade / stream / class specificity
     if (row.trade_id && row.trade_id !== (tradeId ?? null)) continue;
     if (row.stream_id && row.stream_id !== (streamId ?? null)) continue;
     if (row.class_id && row.class_id !== (classId ?? null)) continue;
 
-    // Must match at least one explicit scope or match general system/pathway if class/trade/stream are null
     let rank = 0;
     if (row.class_id && row.class_id === classId) rank += 4;
     if (row.trade_id && row.trade_id === tradeId) rank += 2;
@@ -196,7 +192,7 @@ export function resolveCurriculumForTarget(params: {
   });
 }
 
-export function enrolStudentIntoCurriculumSubjects(params: {
+export async function enrolStudentIntoCurriculumSubjects(params: {
   schoolId: number;
   studentId: number;
   academicYearId: number;
@@ -206,7 +202,7 @@ export function enrolStudentIntoCurriculumSubjects(params: {
   educationSystem?: string;
   pathwayType?: string;
   selectedElectiveIds?: number[];
-}): { enrolledSubjects: number; rejectedReason?: string } {
+}): Promise<{ enrolledSubjects: number; rejectedReason?: string }> {
   const {
     schoolId,
     studentId,
@@ -219,7 +215,7 @@ export function enrolStudentIntoCurriculumSubjects(params: {
     selectedElectiveIds = [],
   } = params;
 
-  const curriculum = resolveCurriculumForTarget({
+  const curriculum = await resolveCurriculumForTarget({
     schoolId,
     academicYearId,
     classId,
@@ -233,11 +229,10 @@ export function enrolStudentIntoCurriculumSubjects(params: {
     return { enrolledSubjects: 0 };
   }
 
-  // Validate stream elective limits if applicable
   if (streamId && selectedElectiveIds.length > 0) {
-    const stream = db
+    const stream = (await db
       .prepare(`SELECT min_electives, max_electives FROM education_streams WHERE id = ? AND school_id = ?`)
-      .get(streamId, schoolId) as { min_electives: number; max_electives: number } | undefined;
+      .get(streamId, schoolId)) as { min_electives: number; max_electives: number } | undefined;
     if (stream && selectedElectiveIds.length > stream.max_electives) {
       return {
         enrolledSubjects: 0,
@@ -246,7 +241,6 @@ export function enrolStudentIntoCurriculumSubjects(params: {
     }
   }
 
-  // Validate group limits
   const groupCounts = new Map<number, { count: number; min: number; max: number; name: string }>();
   for (const c of curriculum) {
     if (c.is_compulsory === 0 && c.elective_group_id && selectedElectiveIds.includes(c.subject_id)) {
@@ -293,7 +287,7 @@ export function enrolStudentIntoCurriculumSubjects(params: {
     const isSelectedElective = !isCompulsory && selectedElectiveIds.includes(c.subject_id);
     if (!isCompulsory && !isSelectedElective) continue;
 
-    upsert.run(
+    await upsert.run(
       schoolId,
       studentId,
       academicYearId,
@@ -398,7 +392,7 @@ export interface ReportCardRowInput {
   remarks?: string;
 }
 
-export function upsertOfficialReportCardRecord(params: {
+export async function upsertOfficialReportCardRecord(params: {
   schoolId: number;
   studentId: number;
   academicYearId: number | null;
@@ -409,28 +403,28 @@ export function upsertOfficialReportCardRecord(params: {
   rows: ReportCardRowInput[];
   actorUserId?: number | null;
   baseUrl?: string;
-}): {
+}): Promise<{
   recordId: number;
   verificationCode: string;
   qrPayload: string;
   snapshotHash: string;
   status: string;
-} | null {
+} | null> {
   if (!params.academicYearId) return null;
 
-  const existing = db
+  const existing = (await db
     .prepare(
       `SELECT id, verification_code, status FROM report_card_records
        WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND term = ?`
     )
-    .get(params.schoolId, params.studentId, params.academicYearId, params.term) as
+    .get(params.schoolId, params.studentId, params.academicYearId, params.term)) as
     | { id: number; verification_code: string; status: string }
     | undefined;
 
   const verificationCode =
     existing?.verification_code ||
     `KRR-RC-${params.schoolId}-${new Date().getFullYear()}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
-  const cleanBase = (params.baseUrl || process.env.APP_URL || 'https://krr-global.app').replace(/\/$/, '');
+  const cleanBase = (params.baseUrl || process.env.APP_URL || 'https://krrglobal.online').replace(/\/$/, '');
   const qrPayload = `${cleanBase}/?verify=${encodeURIComponent(verificationCode)}`;
 
   const canonicalSnapshot = JSON.stringify({
@@ -456,7 +450,7 @@ export function upsertOfficialReportCardRecord(params: {
   const snapshotHash = crypto.createHash('sha256').update(canonicalSnapshot).digest('hex');
 
   if (existing) {
-    db.prepare(
+    await db.prepare(
       `UPDATE report_card_records SET
          class_id = ?,
          qr_payload = ?,
@@ -485,7 +479,7 @@ export function upsertOfficialReportCardRecord(params: {
     };
   }
 
-  const ins = db
+  const ins = await db
     .prepare(
       `INSERT INTO report_card_records (
         school_id, student_id, academic_year_id, class_id, term, verification_code,
@@ -634,7 +628,6 @@ export async function generateReportCardPdfBuffer(params: {
         y
       );
 
-    // Teacher comments & remarks summary (when provided)
     const remarked = params.rows.filter((r) => r.remarks && r.remarks.trim());
     if (remarked.length > 0) {
       y += 20;
@@ -651,7 +644,6 @@ export async function generateReportCardPdfBuffer(params: {
       }
     }
 
-    // Cryptographic Anti-Fraud Verification + Signatory Block
     if (y > doc.page.height - 140) {
       doc.addPage();
       y = 50;

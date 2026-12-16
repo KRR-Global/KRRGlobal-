@@ -9,35 +9,17 @@ async function runAcceptanceSuite() {
   const origCwd = process.cwd();
   process.chdir(tempRoot);
 
-  const { db, initializeDatabase } = await import(path.join(origCwd, 'server/db.ts'));
+  const { db, getDatabaseAdapter, initializeDatabase, resetDatabaseAdapterForTesting } = await import(
+    path.join(origCwd, 'server/db.ts')
+  );
+  const { createExpressApp } = await import(path.join(origCwd, 'server/app.ts'));
+  const { migrateSqliteToPostgres } = await import(path.join(origCwd, 'server/services/migrationService.ts'));
   const { hashToken } = await import(path.join(origCwd, 'server/security.ts'));
-  const { authAndSchoolsRouter } = await import(path.join(origCwd, 'server/routes/authAndSchools.ts'));
-  const { admissionsAndAcademicsRouter } = await import(path.join(origCwd, 'server/routes/admissionsAndAcademics.ts'));
-  const { paymentsAndReceiptsRouter } = await import(path.join(origCwd, 'server/routes/paymentsAndReceipts.ts'));
-  const { academicAndConfigRouter, getDefaultPublicPagesForSchool } = await import(path.join(origCwd, 'server/routes/academicAndConfig.ts'));
-  const { curriculumAndTradesRouter } = await import(path.join(origCwd, 'server/routes/curriculumAndTrades.ts'));
-  const { reportCardScannerRouter } = await import(path.join(origCwd, 'server/routes/reportCardScanner.ts'));
-  const { operationsAndPortalRouter } = await import(path.join(origCwd, 'server/routes/operationsAndPortal.ts'));
-  const { saasControlRouter } = await import(path.join(origCwd, 'server/routes/saasControl.ts'));
-  const { teacherPortalRouter } = await import(path.join(origCwd, 'server/routes/teacherPortal.ts'));
-  const { developerApiRouter } = await import(path.join(origCwd, 'server/routes/developerApi.ts'));
-  const { wordpressBridgeRouter } = await import(path.join(origCwd, 'server/routes/wordpressBridge.ts'));
+  const { getDefaultPublicPagesForSchool } = await import(path.join(origCwd, 'server/routes/academicAndConfig.ts'));
 
-  initializeDatabase();
+  await initializeDatabase();
 
-  const app = express();
-  app.use(express.json());
-  app.use('/api', authAndSchoolsRouter);
-  app.use('/api', admissionsAndAcademicsRouter);
-  app.use('/api', paymentsAndReceiptsRouter);
-  app.use('/api', academicAndConfigRouter);
-  app.use('/api', curriculumAndTradesRouter);
-  app.use('/api', reportCardScannerRouter);
-  app.use('/api', operationsAndPortalRouter);
-  app.use('/api', saasControlRouter);
-  app.use('/api', teacherPortalRouter);
-  app.use('/api', developerApiRouter);
-  app.use('/api', wordpressBridgeRouter);
+  const app = createExpressApp();
 
   const server = app.listen(0);
   const addr = server.address() as { port: number };
@@ -1424,12 +1406,17 @@ async function runAcceptanceSuite() {
     });
     assert.strictEqual(forgotRes.status, 200);
     assert(!('token' in forgotRes.json) && !('resetToken' in forgotRes.json), 'Forgot-password must never leak raw tokens');
-    const parentUserRow = db.prepare(`SELECT id FROM users WHERE email = ?`).get('jean@parent.test') as { id: number };
-    const storedResetCnt = (db.prepare(`SELECT COUNT(*) AS cnt FROM password_reset_tokens WHERE user_id = ?`).get(parentUserRow.id) as { cnt: number }).cnt;
+    const parentUserRow = (await db.prepare(`SELECT id FROM users WHERE email = ?`).get('jean@parent.test')) as { id: number };
+    const storedResetCnt = (
+      (await db.prepare(`SELECT COUNT(*) AS cnt FROM password_reset_tokens WHERE user_id = ?`).get(parentUserRow.id)) as {
+        cnt: number;
+      }
+    ).cnt;
     assert(storedResetCnt >= 1, 'Hashed reset token must be persisted');
 
     const rawResetSecret = 'reset_test_secret_123456';
-    db.prepare(`INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`)
+    await db
+      .prepare(`INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, datetime('now', '+1 hour'))`)
       .run(parentUserRow.id, hashToken(rawResetSecret));
     const resetRes = await req('/auth/reset-password', {
       method: 'POST',
@@ -2151,7 +2138,7 @@ async function runAcceptanceSuite() {
         ],
       }),
     });
-    assert.strictEqual(saveDraftMarks.status, 201);
+    assert.strictEqual(saveDraftMarks.status, 201, `saveDraftMarks failed: ${saveDraftMarks.text}`);
     assert.strictEqual(saveDraftMarks.json.submissionStatus, 'DRAFT');
 
     // Submit batch to Admin
@@ -2523,10 +2510,946 @@ async function runAcceptanceSuite() {
     assert.strictEqual(superInqUpdate.status, 200);
     assert.strictEqual((superInqUpdate.json.inquiry as { status: string }).status, 'RESOLVED');
 
-    console.log('ALL KRR GLOBAL CRITICAL ACCEPTANCE TESTS PASSED (SECTIONS 1–44 + CONTACT INBOX, WORDPRESS BRIDGE & DEVELOPER API).');
+    // =========================================================================
+    // 45. Unified Multi-Format Cloud Document & Media Vault (/api/files/*)
+    // =========================================================================
+    const sampleFiles: Array<{ name: string; mime: string; content: Buffer; bucket: string }> = [
+      {
+        name: 'official_circular.pdf',
+        mime: 'application/pdf',
+        content: Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n'),
+        bucket: 'school-documents',
+      },
+      {
+        name: 'syllabus.docx',
+        mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        content: Buffer.from('PK\x03\x04\x14\x00[Content_Types].xml word/document.xml', 'latin1'),
+        bucket: 'school-documents',
+      },
+      {
+        name: 'fee_sheet.xlsx',
+        mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        content: Buffer.from('PK\x03\x04\x14\x00[Content_Types].xml xl/workbook.xml', 'latin1'),
+        bucket: 'school-documents',
+      },
+      {
+        name: 'orientation.pptx',
+        mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        content: Buffer.from('PK\x03\x04\x14\x00[Content_Types].xml ppt/presentation.xml', 'latin1'),
+        bucket: 'school-documents',
+      },
+      {
+        name: 'badge.png',
+        mime: 'image/png',
+        content: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]),
+        bucket: 'profile-images',
+      },
+      {
+        name: 'roster.csv',
+        mime: 'text/csv',
+        content: Buffer.from('name,class\nAlice,Form 1\n', 'utf8'),
+        bucket: 'general-attachments',
+      },
+    ];
+
+    const uploadedUuids: string[] = [];
+    for (const sf of sampleFiles) {
+      const fd = new FormData();
+      fd.append('file', new Blob([new Uint8Array(sf.content)], { type: sf.mime }), sf.name);
+      fd.append('bucket', sf.bucket);
+      fd.append('entityType', 'acceptance_test');
+      const upRes = await req('/files/upload', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokenA}` },
+        body: fd,
+      });
+      assert.strictEqual(upRes.status, 201, `Upload failed for ${sf.name}: ${upRes.text}`);
+      const fileRec = upRes.json.file as { file_uuid: string; storage_bucket: string; sha256: string };
+      assert(fileRec.file_uuid && fileRec.sha256.length === 64);
+      uploadedUuids.push(fileRec.file_uuid);
+    }
+
+    // Reject disguised executable payload (.exe MZ header uploaded as .pdf)
+    const badExeFd = new FormData();
+    badExeFd.append('file', new Blob([new Uint8Array(Buffer.from('MZ\x90\x00badbinary'))], { type: 'application/pdf' }), 'malware.pdf');
+    badExeFd.append('bucket', 'school-documents');
+    const badExeRes = await req('/files/upload', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenA}` },
+      body: badExeFd,
+    });
+    assert.strictEqual(badExeRes.status, 400, 'Disguised executable upload must be blocked with 400');
+
+    // Cross-tenant file download & signed-url must be denied (403)
+    const firstFileUuid = uploadedUuids[0];
+    const crossSigned = await req(`/files/${firstFileUuid}/signed-url`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    assert.strictEqual(crossSigned.status, 403, 'School B must not obtain signed URL for School A private file');
+
+    const crossDownload = await req(`/files/${firstFileUuid}/download`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    assert.strictEqual(crossDownload.status, 403, 'School B must not download School A private file');
+
+    // Same-tenant signed URL & download succeed
+    const ownSigned = await req(`/files/${firstFileUuid}/signed-url`, {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    assert.strictEqual(ownSigned.status, 200);
+    assert(typeof ownSigned.json.url === 'string' && ownSigned.json.url.length > 0);
+
+    const ownDownload = await req(`/files/${firstFileUuid}/download`, {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    assert.strictEqual(ownDownload.status, 200);
+    assert(ownDownload.text.includes('%PDF-1.4'));
+
+    // =========================================================================
+    // 46. Infrastructure Control Centre RBAC, Encrypted SMTP, User Suspension,
+    //     Verified Backups, Maintenance Mode & Audit Logging
+    // =========================================================================
+    const nonSuperInfra = await req('/infrastructure/overview', {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    assert.strictEqual(nonSuperInfra.status, 403, 'School owner must be blocked from Infrastructure Control Centre');
+
+    const superInfra = await req('/infrastructure/overview', {
+      headers: { Authorization: `Bearer ${superToken}` },
+    });
+    assert.strictEqual(superInfra.status, 200, 'Platform Super Admin must access Infrastructure overview');
+    assert(superInfra.json.database && superInfra.json.storage && superInfra.json.settings);
+
+    const dbTablesRes = await req('/infrastructure/database/tables', {
+      headers: { Authorization: `Bearer ${superToken}` },
+    });
+    assert.strictEqual(dbTablesRes.status, 200);
+    assert(Number(dbTablesRes.json.tableCount) >= 40, 'All KRR GLOBAL schema tables must be inspected');
+
+    // Store encrypted SMTP override password and verify plaintext is never exposed
+    const secretSmtpPass = 'SuperSecretSmtpPass_2026!';
+    const putInfra = await req('/infrastructure/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({
+        smtp_host_override: 'smtp.example.org',
+        smtp_port_override: 587,
+        smtp_user_override: 'mailer@krrglobal.online',
+        smtp_pass_override: secretSmtpPass,
+        smtp_from_override: 'noreply@krrglobal.online',
+        auth_min_password_length: 8,
+        auth_max_failed_attempts: 6,
+      }),
+    });
+    assert.strictEqual(putInfra.status, 200);
+    assert(!putInfra.text.includes(secretSmtpPass), 'SMTP password must never be echoed back in plaintext');
+    assert.strictEqual((putInfra.json.settings as { smtp_pass_masked: string }).smtp_pass_masked, '••••••••');
+
+    // Trigger verified cloud snapshot backup & download
+    const backupTrigger = await req('/infrastructure/backups/trigger', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({ notes: 'Acceptance Section 46 backup' }),
+    });
+    assert.strictEqual(backupTrigger.status, 201);
+    const backupRec = backupTrigger.json.backup as { backup_id: string; checksum_sha256: string; tables_count: number };
+    assert(backupRec.backup_id.startsWith('bkp_') && backupRec.checksum_sha256.length === 64 && backupRec.tables_count >= 40);
+
+    const backupDownload = await req(`/infrastructure/backups/${backupRec.backup_id}/download`, {
+      headers: { Authorization: `Bearer ${superToken}` },
+    });
+    assert.strictEqual(backupDownload.status, 200);
+    const parsedBackup = JSON.parse(backupDownload.text) as { tables: Record<string, unknown[]> };
+    assert(Array.isArray(parsedBackup.tables?.schools) && parsedBackup.tables.schools.length >= 2);
+
+    // User suspension immediately invalidates sessions, and cannot suspend self
+    const selfSuspend = await req('/infrastructure/auth/users/1/status', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({ isActive: false }),
+    });
+    assert.strictEqual(selfSuspend.status, 400, 'Super Admin must not suspend own active account');
+
+    const toggleParentSuspend = await req(`/infrastructure/auth/users/${parentUserRow.id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({ isActive: false }),
+    });
+    assert.strictEqual(toggleParentSuspend.status, 200);
+
+    const suspendedCheck = await req('/students', { headers: { Authorization: `Bearer ${parentToken2}` } });
+    assert.strictEqual(suspendedCheck.status, 401, 'Suspended user sessions must be immediately rejected');
+
+    await req(`/infrastructure/auth/users/${parentUserRow.id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({ isActive: true }),
+    });
+
+    // Maintenance Mode returns 503 for general traffic while allowing Super Admin & login
+    const maintOn = await req('/infrastructure/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({
+        maintenance_mode: true,
+        maintenance_message: 'Upgrading database to Neon PostgreSQL.',
+      }),
+    });
+    assert.strictEqual(maintOn.status, 200);
+
+    const tenantDuringMaint = await req('/public/schools', { headers: { Authorization: `Bearer ${tokenA}` } });
+    assert.strictEqual(tenantDuringMaint.status, 503, 'Maintenance mode must return 503 to non-super-admin traffic');
+
+    const superDuringMaint = await req('/infrastructure/overview', {
+      headers: { Authorization: `Bearer ${superToken}` },
+    });
+    assert.strictEqual(superDuringMaint.status, 200, 'Super Admin must retain Infrastructure access during maintenance');
+
+    const maintOff = await req('/infrastructure/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({ maintenance_mode: false }),
+    });
+    assert.strictEqual(maintOff.status, 200);
+
+    const auditLogsRes = await req('/infrastructure/audit-logs', {
+      headers: { Authorization: `Bearer ${superToken}` },
+    });
+    assert.strictEqual(auditLogsRes.status, 200);
+    assert(Array.isArray(auditLogsRes.json.logs) && auditLogsRes.json.logs.length >= 3);
+
+    // =========================================================================
+    // 48. Enterprise RBAC Catalog, Role Cloning, Duty Posts, User Provisioning,
+    //     Mandatory First-Login Password Gate & Portal Fallback Alerts
+    // =========================================================================
+    const catalogRes = await req('/rbac/catalog', {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    assert.strictEqual(catalogRes.status, 200, 'School owner must load enterprise RBAC catalog');
+    const catalogRoles = catalogRes.json.roles as Array<{
+      id: number;
+      code: string;
+      school_id: number | null;
+      portal_key: string;
+      permissions: string[];
+    }>;
+    const bursarTemplate = catalogRoles.find((r) => r.code === 'bursar' && r.school_id === null);
+    assert(bursarTemplate, 'Built-in bursar system template must be seeded in RBAC catalog');
+    assert(
+      (catalogRes.json.permissions as Array<{ permission_key: string }>).some(
+        (p) => p.permission_key === 'payroll:manage'
+      ),
+      'Enterprise permission catalog must include payroll:manage'
+    );
+
+    // Non-Platform-Super-Admin must clone global templates instead of editing them directly
+    const directTemplateEdit = await req(`/rbac/roles/${bursarTemplate.id}/permissions`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ permissions: ['dashboard:view'] }),
+    });
+    assert.strictEqual(directTemplateEdit.status, 403, 'School owner must clone global template before modifying permissions');
+
+    const cloneRoleRes = await req(`/rbac/roles/${bursarTemplate.id}/clone`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        code: 'assistant_bursar_custom',
+        nameEn: 'Assistant Bursar (Cashbook)',
+        nameFr: 'Économe Adjoint (Caisse)',
+        portalKey: 'bursar_portal',
+      }),
+    });
+    assert.strictEqual(cloneRoleRes.status, 201, `Role clone failed: ${cloneRoleRes.text}`);
+    const clonedRoleId = Number(cloneRoleRes.json.id);
+
+    // Restrict cloned role permissions: allow finance:view + expenses:manage, withhold payroll:view
+    const updateClonedPerms = await req(`/rbac/roles/${clonedRoleId}/permissions`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        permissions: ['dashboard:view', 'reports:view', 'finance:view', 'expenses:manage', 'students:view'],
+        portalKey: 'bursar_portal',
+      }),
+    });
+    assert.strictEqual(updateClonedPerms.status, 200);
+
+    // Organisational Duty Posts with reporting hierarchy
+    const postsBefore = await req('/org/duty-posts', { headers: { Authorization: `Bearer ${tokenA}` } });
+    assert.strictEqual(postsBefore.status, 200);
+    const bursarPost = (postsBefore.json.dutyPosts as Array<{ id: number; code: string }>).find(
+      (dp) => dp.code === 'BURSAR'
+    );
+    assert(bursarPost, 'School defaults must include BURSAR duty post');
+
+    const createPostRes = await req('/org/duty-posts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        code: 'DEPUTY_BURSAR',
+        titleEn: 'Deputy Bursar',
+        titleFr: 'Économe Adjoint',
+        category: 'FINANCE',
+        defaultRoleId: clonedRoleId,
+        portalKey: 'bursar_portal',
+        reportsToPostId: bursarPost.id,
+        approvalAuthorityLevel: 3,
+      }),
+    });
+    assert.strictEqual(createPostRes.status, 201, `Duty post creation failed: ${createPostRes.text}`);
+    const deputyBursarPostId = Number(createPostRes.json.id);
+
+    const postsAfter = await req('/org/duty-posts', { headers: { Authorization: `Bearer ${tokenA}` } });
+    const createdPostRow = (postsAfter.json.dutyPosts as Array<{ id: number; reports_to_post_id: number | null }>).find(
+      (dp) => dp.id === deputyBursarPostId
+    );
+    assert.strictEqual(createdPostRow?.reports_to_post_id, bursarPost.id, 'Duty post reporting line must persist');
+
+    // Provision staff account via Super Admin User Provisioning Center (auto temporary password -> mandatory change)
+    const provisionRes = await req('/users/provision', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        fullName: 'Grace Ndongo',
+        email: 'grace.bursar@horizon.test',
+        phone: '+237677990011',
+        role: 'assistant_bursar_custom',
+        dutyPostId: deputyBursarPostId,
+        portalKey: 'bursar_portal',
+      }),
+    });
+    assert.strictEqual(provisionRes.status, 201, `User provisioning failed: ${provisionRes.text}`);
+    const provisionedUserId = Number(provisionRes.json.id);
+    const oneTimeTempPassword = String(provisionRes.json.temporaryPassword || '');
+    assert(oneTimeTempPassword.length >= 10, 'Auto-provisioned user must return a one-time temporary password');
+    assert.strictEqual(provisionRes.json.mustChangePassword, true);
+
+    const dbUserCheck = (await db
+      .prepare(`SELECT password_hash, must_change_password FROM users WHERE id = ?`)
+      .get(provisionedUserId)) as { password_hash: string; must_change_password: number };
+    assert(!dbUserCheck.password_hash.includes(oneTimeTempPassword), 'Stored password hash must never contain plaintext temp password');
+    assert.strictEqual(Number(dbUserCheck.must_change_password), 1);
+
+    // Ensure GET /users never leaks password_hash
+    const usersDirectoryRes = await req('/users', { headers: { Authorization: `Bearer ${tokenA}` } });
+    assert.strictEqual(usersDirectoryRes.status, 200);
+    assert(!usersDirectoryRes.text.includes('password_hash'), 'GET /users must never leak password_hash');
+
+    // First-login gate: login returns must_change_password = 1 & assignedPortal = 'bursar_portal'
+    const graceLogin1 = await req('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'grace.bursar@horizon.test', password: oneTimeTempPassword }),
+    });
+    assert.strictEqual(graceLogin1.status, 200);
+    const graceToken1 = String(graceLogin1.json.token);
+    const graceUser1 = graceLogin1.json.user as {
+      must_change_password: number;
+      assignedPortal: string;
+      permissions: string[];
+    };
+    assert.strictEqual(graceUser1.must_change_password, 1);
+    assert.strictEqual(graceUser1.assignedPortal, 'bursar_portal');
+    assert(graceUser1.permissions.includes('expenses:manage') && !graceUser1.permissions.includes('payroll:view'));
+
+    // Live cloned-role RBAC enforcement: Grace can view expenses, blocked from payroll
+    const graceExpRes = await req('/finance/expenses', { headers: { Authorization: `Bearer ${graceToken1}` } });
+    assert.strictEqual(graceExpRes.status, 200);
+    const gracePayRes = await req('/hr/payroll', { headers: { Authorization: `Bearer ${graceToken1}` } });
+    assert.strictEqual(gracePayRes.status, 403, 'Cloned custom role without payroll:view must be denied payroll');
+
+    // Complete mandatory FirstLoginPasswordGate via /auth/change-password
+    const gracePwdChange = await req('/auth/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${graceToken1}` },
+      body: JSON.stringify({ currentPassword: oneTimeTempPassword, newPassword: 'GraceNewPassword!99' }),
+    });
+    assert.strictEqual(gracePwdChange.status, 200);
+    const graceMeAfterPwd = await req('/auth/me', { headers: { Authorization: `Bearer ${graceToken1}` } });
+    assert.strictEqual((graceMeAfterPwd.json.user as { must_change_password: number }).must_change_password, 0);
+
+    // Admin password reset revokes active sessions and re-arms must_change_password
+    const adminResetRes = await req(`/users/${provisionedUserId}/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({}),
+    });
+    assert.strictEqual(adminResetRes.status, 200);
+    const graceResetTempPwd = String(adminResetRes.json.temporaryPassword || '');
+    assert(graceResetTempPwd.length >= 10);
+
+    const graceOldSessionCheck = await req('/auth/me', { headers: { Authorization: `Bearer ${graceToken1}` } });
+    assert.strictEqual(graceOldSessionCheck.status, 401, 'Admin password reset must immediately revoke active sessions');
+
+    const graceLogin2 = await req('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'grace.bursar@horizon.test', password: graceResetTempPwd }),
+    });
+    assert.strictEqual(graceLogin2.status, 200);
+    assert.strictEqual((graceLogin2.json.user as { must_change_password: number }).must_change_password, 1);
+    const graceToken2 = String(graceLogin2.json.token);
+
+    // Account suspension revokes sessions immediately & blocks login until reactivated
+    const suspendGrace = await req(`/users/${provisionedUserId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ isActive: false, suspendedReason: 'End-of-term audit review' }),
+    });
+    assert.strictEqual(suspendGrace.status, 200);
+    const graceSuspendedSession = await req('/auth/me', { headers: { Authorization: `Bearer ${graceToken2}` } });
+    assert.strictEqual(graceSuspendedSession.status, 401, 'Suspending user must revoke active session immediately');
+
+    const graceBlockedLogin = await req('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'grace.bursar@horizon.test', password: graceResetTempPwd }),
+    });
+    assert.strictEqual(graceBlockedLogin.status, 403, 'Suspended user must be blocked at login');
+
+    await req(`/users/${provisionedUserId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ isActive: true }),
+    });
+
+    // Unconfigured portal fallback alert: custom role with non-existent portalKey routes to staff_workspace + creates OPEN alert
+    const customPortalRoleRes = await req('/rbac/roles', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        code: 'campus_chaplain_test',
+        nameEn: 'Campus Chaplain',
+        nameFr: 'Aumônier',
+        portalKey: 'unmapped_chaplain_portal',
+        permissions: ['dashboard:view'],
+      }),
+    });
+    assert.strictEqual(customPortalRoleRes.status, 201);
+
+    const provChaplain = await req('/users/provision', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        fullName: 'Chaplain Paul',
+        email: 'chaplain@horizon.test',
+        password: 'ChaplainPass!123',
+        role: 'campus_chaplain_test',
+        portalKey: 'unmapped_chaplain_portal',
+      }),
+    });
+    assert.strictEqual(provChaplain.status, 201);
+
+    const chaplainLogin = await req('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'chaplain@horizon.test', password: 'ChaplainPass!123' }),
+    });
+    assert.strictEqual(chaplainLogin.status, 200);
+    const chaplainUser = chaplainLogin.json.user as { assignedPortal: string; portalNeedsConfig: boolean };
+    assert.strictEqual(chaplainUser.assignedPortal, 'staff_workspace', 'Unmapped portal must safely fall back to staff_workspace');
+    assert.strictEqual(chaplainUser.portalNeedsConfig, true, 'Unmapped portal must flag portalNeedsConfig');
+
+    const catalogWithAlert = await req('/rbac/catalog', { headers: { Authorization: `Bearer ${tokenA}` } });
+    const portalAlerts = catalogWithAlert.json.portalAlerts as Array<{ id: number; requested_portal_key: string; status: string }>;
+    const openAlert = portalAlerts.find((a) => a.requested_portal_key === 'unmapped_chaplain_portal' && a.status === 'OPEN');
+    assert(openAlert, 'Login to unconfigured portal must raise an OPEN portal_config_alerts notification');
+
+    const resolveAlert = await req(`/rbac/portal-alerts/${openAlert.id}/resolve`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    assert.strictEqual(resolveAlert.status, 200);
+
+    // =========================================================================
+    // 49. Strict Cross-Department Negative RBAC Isolation & Departmental Operations
+    // =========================================================================
+    async function provisionAndLogin(fullName: string, email: string, role: string, portalKey: string) {
+      const pr = await req('/users/provision', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+        body: JSON.stringify({
+          fullName,
+          email,
+          role,
+          portalKey,
+          password: 'DeptPassword!2026',
+          mustChangePassword: false,
+        }),
+      });
+      assert.strictEqual(pr.status, 201, `Failed provisioning ${role}: ${pr.text}`);
+      const lg = await req('/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: 'DeptPassword!2026' }),
+      });
+      assert.strictEqual(lg.status, 200);
+      return {
+        id: Number(pr.json.id),
+        token: String(lg.json.token),
+        user: lg.json.user as { assignedPortal: string; permissions: string[] },
+      };
+    }
+
+    const principalAcc = await provisionAndLogin('Principal Nkeng', 'principal_ops@horizon.test', 'principal', 'principal_portal');
+    const bursarAcc = await provisionAndLogin('Bursar Esther', 'bursar_ops@horizon.test', 'bursar', 'bursar_portal');
+    const hrAcc = await provisionAndLogin('HR Officer Brice', 'hr_ops@horizon.test', 'hr_officer', 'hr_portal');
+    const storeAcc = await provisionAndLogin('Storekeeper Eric', 'store_ops@horizon.test', 'inventory_officer', 'inventory_portal');
+    const secAcc = await provisionAndLogin('Security Guard Leo', 'sec_ops@horizon.test', 'security_personnel', 'security_portal');
+    const secretaryAcc = await provisionAndLogin('Secretary Nadine', 'secr_ops@horizon.test', 'school_secretary', 'secretary_portal');
+
+    assert.strictEqual(principalAcc.user.assignedPortal, 'principal_portal');
+    assert.strictEqual(bursarAcc.user.assignedPortal, 'bursar_portal');
+    assert.strictEqual(hrAcc.user.assignedPortal, 'hr_portal');
+    assert.strictEqual(storeAcc.user.assignedPortal, 'inventory_portal');
+    assert.strictEqual(secAcc.user.assignedPortal, 'security_portal');
+    assert.strictEqual(secretaryAcc.user.assignedPortal, 'secretary_portal');
+
+    // Negative RBAC isolation matrix
+    assert.strictEqual((await req('/finance/expenses', { headers: { Authorization: `Bearer ${teacherToken}` } })).status, 403);
+    assert.strictEqual((await req('/hr/payroll', { headers: { Authorization: `Bearer ${teacherToken}` } })).status, 403);
+    assert.strictEqual((await req('/security/overview', { headers: { Authorization: `Bearer ${teacherToken}` } })).status, 403);
+    assert.strictEqual((await req('/audit-logs', { headers: { Authorization: `Bearer ${teacherToken}` } })).status, 403);
+    assert.strictEqual((await req('/finance/summary-reports', { headers: { Authorization: `Bearer ${secAcc.token}` } })).status, 403);
+    assert.strictEqual((await req('/hr/payroll', { headers: { Authorization: `Bearer ${secAcc.token}` } })).status, 403);
+    assert.strictEqual((await req('/security/overview', { headers: { Authorization: `Bearer ${bursarAcc.token}` } })).status, 403);
+    assert.strictEqual((await req('/welfare/records', { headers: { Authorization: `Bearer ${bursarAcc.token}` } })).status, 403);
+
+    // 49a. Bursar Cashbook Expense & Summary Financial Report
+    const expPost = await req('/finance/expenses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${bursarAcc.token}` },
+      body: JSON.stringify({
+        category: 'UTILITIES',
+        title: 'Campus Generator Diesel Supply',
+        amount: 35000,
+        paymentMethod: 'CASH',
+        payeeName: 'TotalEnergies Douala',
+        expenseDate: '2026-12-10',
+      }),
+    });
+    assert.strictEqual(expPost.status, 201);
+    assert(String(expPost.json.expenseRef).startsWith('EXP-'));
+
+    const finSummary = await req('/finance/summary-reports', {
+      headers: { Authorization: `Bearer ${bursarAcc.token}` },
+    });
+    assert.strictEqual(finSummary.status, 200);
+    const finTotals = finSummary.json.totals as { totalCollected: number; totalExpenses: number; netCashflow: number };
+    assert(finTotals.totalExpenses >= 35000);
+    assert.strictEqual(finTotals.netCashflow, finTotals.totalCollected - finTotals.totalExpenses);
+
+    // 49b. HR & Payroll Batch Generation + Update
+    const genPayroll = await req('/hr/payroll/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hrAcc.token}` },
+      body: JSON.stringify({ payPeriod: '2026-12' }),
+    });
+    assert.strictEqual(genPayroll.status, 201);
+    assert(Number(genPayroll.json.createdCount) >= 1);
+
+    const payrollList = await req('/hr/payroll?payPeriod=2026-12', {
+      headers: { Authorization: `Bearer ${hrAcc.token}` },
+    });
+    assert.strictEqual(payrollList.status, 200);
+    const payrollRows = payrollList.json.payrollRecords as Array<{ id: number }>;
+    assert(payrollRows.length >= 1);
+
+    const payUpdate = await req(`/hr/payroll/${payrollRows[0].id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${hrAcc.token}` },
+      body: JSON.stringify({
+        baseSalary: 180000,
+        allowances: 25000,
+        deductions: 5000,
+        paymentStatus: 'PAID',
+        paymentRef: 'SAL-202612-001',
+      }),
+    });
+    assert.strictEqual(payUpdate.status, 200);
+    assert.strictEqual(payUpdate.json.netPay, 200000);
+    assert.strictEqual(payUpdate.json.paymentStatus, 'PAID');
+
+    // 49c. Inventory, Negative Stock Guard & Procurement Approval
+    const supPost = await req('/inventory/suppliers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${storeAcc.token}` },
+      body: JSON.stringify({ name: 'Cameroon Paper & Lab Supplies', phone: '+237677551122', category: 'STATIONERY' }),
+    });
+    assert.strictEqual(supPost.status, 201);
+
+    const itemPost = await req('/inventory/items', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${storeAcc.token}` },
+      body: JSON.stringify({
+        name: 'A4 Exam Answer Booklets (Pack)',
+        category: 'STATIONERY',
+        unit: 'PACK',
+        quantityOnHand: 20,
+        reorderLevel: 5,
+        unitCost: 4500,
+        supplierId: supPost.json.id,
+      }),
+    });
+    assert.strictEqual(itemPost.status, 201);
+    const invItemId = Number(itemPost.json.id);
+
+    const stockOutOk = await req('/inventory/movements', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${storeAcc.token}` },
+      body: JSON.stringify({ itemId: invItemId, movementType: 'STOCK_OUT', quantity: 5, referenceNote: 'Mock exams' }),
+    });
+    assert.strictEqual(stockOutOk.status, 201);
+    assert.strictEqual(stockOutOk.json.newQty, 15);
+
+    const stockOutOver = await req('/inventory/movements', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${storeAcc.token}` },
+      body: JSON.stringify({ itemId: invItemId, movementType: 'STOCK_OUT', quantity: 50 }),
+    });
+    assert.strictEqual(stockOutOver.status, 400, 'Inventory stock-out cannot drive quantity below zero');
+
+    const prPost = await req('/inventory/purchase-requests', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${storeAcc.token}` },
+      body: JSON.stringify({
+        supplierId: supPost.json.id,
+        title: 'Procurement of 40 Answer Booklet Packs',
+        estimatedTotal: 180000,
+        justification: 'First term official exams stock replenishment',
+      }),
+    });
+    assert.strictEqual(prPost.status, 201);
+    const prId = Number(prPost.json.id);
+
+    // Storekeeper cannot self-approve procurement
+    const storeSelfApprove = await req(`/inventory/purchase-requests/${prId}/review`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${storeAcc.token}` },
+      body: JSON.stringify({ decision: 'APPROVED' }),
+    });
+    assert.strictEqual(storeSelfApprove.status, 403, 'Storekeeper must not approve own procurement request');
+
+    const principalApprovePr = await req(`/inventory/purchase-requests/${prId}/review`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalAcc.token}` },
+      body: JSON.stringify({ decision: 'APPROVED', reviewNote: 'Cleared for exam readiness.' }),
+    });
+    assert.strictEqual(principalApprovePr.status, 200);
+    assert.strictEqual(principalApprovePr.json.status, 'APPROVED');
+
+    // 49d. Campus Security & Gate Control
+    const visIn = await req('/security/visitors', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secAcc.token}` },
+      body: JSON.stringify({
+        visitorName: 'Inspector Mbarga',
+        idDocumentNumber: 'CNI-114422',
+        purpose: 'Regional Ministry Inspection',
+        hostStaffName: 'Principal Nkeng',
+      }),
+    });
+    assert.strictEqual(visIn.status, 201);
+    const visOut = await req(`/security/visitors/${visIn.json.id}/checkout`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${secAcc.token}` },
+    });
+    assert.strictEqual(visOut.status, 200);
+
+    const secInc = await req('/security/incidents', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secAcc.token}` },
+      body: JSON.stringify({
+        location: 'East Perimeter Gate',
+        category: 'ACCESS_CONTROL',
+        severity: 'LOW',
+        description: 'Gate floodlight bulb replacement required',
+      }),
+    });
+    assert.strictEqual(secInc.status, 201);
+    assert.strictEqual(
+      (
+        await req(`/security/incidents/${secInc.json.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secAcc.token}` },
+          body: JSON.stringify({ status: 'RESOLVED', actionTaken: 'Replaced LED floodlight.' }),
+        })
+      ).status,
+      200
+    );
+    assert.strictEqual(
+      (
+        await req('/security/patrols', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secAcc.token}` },
+          body: JSON.stringify({ checkpointName: 'Science Lab Block', status: 'ALL_CLEAR' }),
+        })
+      ).status,
+      201
+    );
+    assert.strictEqual(
+      (
+        await req('/security/pickups', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secAcc.token}` },
+          body: JSON.stringify({ studentId, guardianName: 'Parent Jean', relationship: 'PARENT', idVerified: true }),
+        })
+      ).status,
+      201
+    );
+
+    // 49e. School Secretary Correspondence, Verifiable Certificates & Public Registry Lookup
+    const corrPost = await req('/secretary/correspondence', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secretaryAcc.token}` },
+      body: JSON.stringify({
+        direction: 'OUTGOING',
+        subject: 'Official Term Calendar Circular',
+        senderOrRecipient: 'MINESEC Regional Delegation',
+        category: 'MINISTRY',
+      }),
+    });
+    assert.strictEqual(corrPost.status, 201);
+
+    const certPost = await req('/secretary/certificates', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secretaryAcc.token}` },
+      body: JSON.stringify({
+        studentId,
+        certificateType: 'ENROLLMENT_ATTESTATION',
+        title: 'Official Certificate of School Attendance 2026/2027',
+      }),
+    });
+    assert.strictEqual(certPost.status, 201);
+    const certId = Number(certPost.json.id);
+    const certCode = String(certPost.json.verificationCode);
+    assert(certCode.startsWith('KRR-CERT-'));
+
+    const publicCertValid = await req(`/public/verify-certificate/${certCode}`);
+    assert.strictEqual(publicCertValid.status, 200);
+    assert.strictEqual(publicCertValid.json.verified, true);
+
+    // Parent can view issued certificate for their linked child (re-login after Section 46 suspension reset)
+    const parentReLogin = await req('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'jean@parent.test', password: 'ParentChanged2026!' }),
+    });
+    assert.strictEqual(parentReLogin.status, 200);
+    const parentToken3 = String(parentReLogin.json.token);
+
+    const parentCerts = await req('/secretary/certificates', {
+      headers: { Authorization: `Bearer ${parentToken3}` },
+    });
+    assert.strictEqual(parentCerts.status, 200);
+    assert(
+      (parentCerts.json.certificates as Array<{ verification_code: string }>).some(
+        (c) => c.verification_code === certCode
+      ),
+      'Parent must view issued official certificates for linked child'
+    );
+
+    // Revoking certificate marks public lookup unverified
+    const revokeCert = await req(`/secretary/certificates/${certId}/revoke`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secretaryAcc.token}` },
+      body: JSON.stringify({ reason: 'Superseded by updated class placement certificate' }),
+    });
+    assert.strictEqual(revokeCert.status, 200);
+
+    const publicCertRevoked = await req(`/public/verify-certificate/${certCode}`);
+    assert.strictEqual(publicCertRevoked.status, 200);
+    assert.strictEqual(publicCertRevoked.json.verified, false);
+    assert.strictEqual((publicCertRevoked.json.certificate as { status: string }).status, 'REVOKED');
+
+    // 49f. Student Welfare, Student Lifecycle Promotion & Parent Meeting Requests
+    const welfarePost = await req('/welfare/records', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalAcc.token}` },
+      body: JSON.stringify({
+        studentId,
+        category: 'COUNSELING',
+        summary: 'Study habit coaching & exam confidence check-in',
+        interventionPlan: 'Bi-weekly counselor follow-up',
+      }),
+    });
+    assert.strictEqual(welfarePost.status, 201);
+    assert.strictEqual(
+      (
+        await req(`/welfare/records/${welfarePost.json.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalAcc.token}` },
+          body: JSON.stringify({ status: 'RESOLVED' }),
+        })
+      ).status,
+      200
+    );
+
+    const schoolCfg2 = await req('/school/academics-config', { headers: { Authorization: `Bearer ${principalAcc.token}` } });
+    const allSchoolClasses = schoolCfg2.json.classes as Array<{ id: number }>;
+    const secondClassId = allSchoolClasses.find((c) => c.id !== firstClassId)?.id ?? firstClassId;
+
+    const promoRes = await req(`/students/${studentId}/lifecycle`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalAcc.token}` },
+      body: JSON.stringify({
+        eventType: 'PROMOTED',
+        toClassId: secondClassId,
+        reason: 'Passed end-of-year promotion council',
+      }),
+    });
+    assert.strictEqual(promoRes.status, 201);
+
+    const lifecycleList = await req(`/students/${studentId}/lifecycle`, {
+      headers: { Authorization: `Bearer ${principalAcc.token}` },
+    });
+    assert.strictEqual(lifecycleList.status, 200);
+    assert(
+      (lifecycleList.json.events as Array<{ event_type: string }>).some((e) => e.event_type === 'PROMOTED'),
+      'Student lifecycle timeline must include PROMOTED event'
+    );
+
+    // Parent requests meeting -> Secretary confirms
+    const pMtgPost = await req('/parent-meetings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${parentToken3}` },
+      body: JSON.stringify({
+        studentId,
+        preferredDate: '2026-12-18',
+        preferredTime: '10:30',
+        subject: 'Discuss mid-term study support',
+        notes: 'Available Friday morning',
+      }),
+    });
+    assert.strictEqual(pMtgPost.status, 201);
+
+    const pMtgConfirm = await req(`/parent-meetings/${pMtgPost.json.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secretaryAcc.token}` },
+      body: JSON.stringify({ status: 'CONFIRMED', staffResponse: 'Confirmed for Friday 10:30 AM at Registry Desk.' }),
+    });
+    assert.strictEqual(pMtgConfirm.status, 200);
+
+    // Executive tasks, meetings, executive summary & centralized enterprise audit logs
+    const execTaskPost = await req('/executive/tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalAcc.token}` },
+      body: JSON.stringify({
+        title: 'Finalize First Term Report Card Moderation',
+        priority: 'HIGH',
+        assignedToUserId: secretaryAcc.id,
+      }),
+    });
+    assert.strictEqual(execTaskPost.status, 201);
+    assert.strictEqual(
+      (
+        await req(`/executive/tasks/${execTaskPost.json.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secretaryAcc.token}` },
+          body: JSON.stringify({ status: 'COMPLETED' }),
+        })
+      ).status,
+      200
+    );
+
+    const execSummaryRes = await req('/reports/executive-summary', {
+      headers: { Authorization: `Bearer ${principalAcc.token}` },
+    });
+    assert.strictEqual(execSummaryRes.status, 200);
+    assert(Number(execSummaryRes.json.activeStudents) >= 1 && Number(execSummaryRes.json.activeStaff) >= 6);
+
+    const tenantAuditLogs = await req('/audit-logs', {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    assert.strictEqual(tenantAuditLogs.status, 200);
+    assert(
+      (tenantAuditLogs.json.logs as Array<{ action: string }>).some((l) => l.action === 'CERTIFICATE_ISSUED'),
+      'Centralized enterprise audit log must record CERTIFICATE_ISSUED'
+    );
+
+    // =========================================================================
+    // 47. Production Fail-Closed Neon Guard & SQLite -> PostgreSQL Migration
+    // =========================================================================
+    const wasPostgres = db.isPostgres;
+    const savedEnv = {
+      NODE_ENV: process.env.NODE_ENV,
+      VERCEL: process.env.VERCEL,
+      DB_DRIVER: process.env.DB_DRIVER,
+      DATABASE_URL: process.env.DATABASE_URL,
+    };
+
+    // Close HTTP server and Section 1-46 DB cleanly before testing adapter switching
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await db.close();
+
+    try {
+      // 47a. Production fail-closed guard (no silent SQLite fallback without DATABASE_URL)
+      process.env.NODE_ENV = 'production';
+      process.env.DB_DRIVER = '';
+      process.env.DATABASE_URL = '';
+      resetDatabaseAdapterForTesting();
+      assert.throws(
+        () => getDatabaseAdapter(),
+        /DATABASE_URL.*required in production/,
+        'Production mode without DATABASE_URL must fail closed instead of falling back to SQLite'
+      );
+
+      // 47b. End-to-end SQLite -> PostgreSQL (PGlite) Migration
+      const liveSqlitePath = path.join(tempRoot, 'data', 'krr_global.db');
+      if (wasPostgres || !fs.existsSync(liveSqlitePath)) {
+        process.env.NODE_ENV = 'test';
+        process.env.DB_DRIVER = 'sqlite';
+        process.env.DATABASE_URL = '';
+        resetDatabaseAdapterForTesting();
+        await initializeDatabase();
+        await db
+          .prepare(`INSERT INTO schools (slug, name, country, currency) VALUES (?, ?, 'CM', 'XAF')`)
+          .run('migrated-sqlite-college', 'Migrated SQLite College');
+        await db.close();
+      }
+
+      process.env.NODE_ENV = 'test';
+      process.env.DB_DRIVER = 'pglite';
+      process.env.DATABASE_URL = 'pglite://memory';
+      resetDatabaseAdapterForTesting();
+
+      const pgReport = await migrateSqliteToPostgres({ sourceDbPath: liveSqlitePath, dryRun: false });
+      assert.strictEqual(
+        pgReport.failedTablesCount,
+        0,
+        `SQLite-to-PostgreSQL migration had failures: ${JSON.stringify(pgReport.tables.filter((t: { matched: boolean }) => !t.matched))}`
+      );
+      assert(pgReport.totalSourceRows > 0, 'Migration source must contain rows');
+      assert.strictEqual(pgReport.matchedTablesCount, pgReport.totalTablesChecked);
+
+      // Verify PostgreSQL serial sequence sync allows inserting a brand new school with next ID
+      const nextSchoolRes = await db
+        .prepare(`INSERT INTO schools (slug, name, country, currency) VALUES (?, ?, 'CM', 'XAF')`)
+        .run('post-migration-college', 'Post Migration Bilingual College');
+      assert(Number(nextSchoolRes.lastInsertRowid) > 0, 'PostgreSQL sequence after migration must auto-increment cleanly');
+      await db.close();
+    } finally {
+      process.env.NODE_ENV = savedEnv.NODE_ENV;
+      process.env.VERCEL = savedEnv.VERCEL;
+      process.env.DB_DRIVER = savedEnv.DB_DRIVER;
+      process.env.DATABASE_URL = savedEnv.DATABASE_URL;
+      resetDatabaseAdapterForTesting();
+    }
+
+    console.log(
+      `ALL KRR GLOBAL CRITICAL ACCEPTANCE TESTS PASSED (SECTIONS 1–49: ${wasPostgres ? 'POSTGRESQL' : 'SQLITE'} + ENTERPRISE RBAC + SMIS + MIGRATION).`
+    );
   } finally {
-    server.close();
-    db.close();
+    try {
+      server.close();
+    } catch {
+      // already closed
+    }
+    try {
+      await db.close();
+    } catch {
+      // already closed
+    }
     process.chdir(origCwd);
     fs.rmSync(tempRoot, { recursive: true, force: true });
   }

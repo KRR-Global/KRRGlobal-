@@ -1,9 +1,9 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import crypto from 'crypto';
-import fs from 'fs';
 import { db, logAudit, SCANNER_DIR } from '../db.ts';
-import { resolveSafePrivatePath, validateUploadedFile } from '../security.ts';
+import { validateUploadedFile } from '../security.ts';
 import { isGeminiOcrConfigured } from './ocrService.ts';
+import { uploadCloudObject } from './storageService.ts';
 
 export interface ScannerConfigRow {
   school_id: number;
@@ -58,16 +58,16 @@ interface VisionForensicExtraction {
   summaryNotes: string;
 }
 
-export function getOrInitScannerConfig(schoolId: number): ScannerConfigRow {
-  let row = db
+export async function getOrInitScannerConfig(schoolId: number): Promise<ScannerConfigRow> {
+  let row = (await db
     .prepare(`SELECT * FROM report_card_scanner_configs WHERE school_id = ?`)
-    .get(schoolId) as ScannerConfigRow | undefined;
+    .get(schoolId)) as ScannerConfigRow | undefined;
 
   if (!row) {
-    db.prepare(`INSERT OR IGNORE INTO report_card_scanner_configs (school_id) VALUES (?)`).run(schoolId);
-    row = db
+    await db.prepare(`INSERT OR IGNORE INTO report_card_scanner_configs (school_id) VALUES (?)`).run(schoolId);
+    row = (await db
       .prepare(`SELECT * FROM report_card_scanner_configs WHERE school_id = ?`)
-      .get(schoolId) as ScannerConfigRow;
+      .get(schoolId)) as ScannerConfigRow;
   }
   return row;
 }
@@ -246,7 +246,7 @@ export async function analyzeAndVerifyReportCard(params: {
   aiAnalysisStatus: 'COMPLETED' | 'NOT_CONFIGURED' | 'SKIPPED' | 'ERROR';
   aiAnalysisMessage: string;
 }> {
-  const config = getOrInitScannerConfig(params.schoolId);
+  const config = await getOrInitScannerConfig(params.schoolId);
   if (!config.scanner_enabled) {
     throw new Error('Report Card Scanner is currently disabled in this school’s configuration.');
   }
@@ -284,10 +284,22 @@ export async function analyzeAndVerifyReportCard(params: {
     validatedMime = check.detectedMime;
     fileSha256 = crypto.createHash('sha256').update(params.fileBuffer).digest('hex');
     storedFilename = `scan-${params.schoolId}-${Date.now()}-${crypto.randomBytes(6).toString('hex')}${check.ext}`;
-    const dest = resolveSafePrivatePath(SCANNER_DIR, storedFilename);
-    fs.writeFileSync(dest, params.fileBuffer);
 
-    // Quick PDF plain-text token hint if PDF contains embedded code string
+    await uploadCloudObject({
+      schoolId: params.schoolId,
+      ownerUserId: params.actorUserId,
+      bucket: 'examination-documents',
+      entityType: 'report_card_scan',
+      entityId: params.studentId ?? params.admissionId ?? '',
+      originalFilename: params.originalFilename || storedFilename,
+      buffer: params.fileBuffer,
+      mimeType: check.detectedMime,
+      ext: check.ext,
+      accessLevel: 'PRIVATE',
+      legacyMirrorDir: SCANNER_DIR,
+      legacyStoredFilename: storedFilename,
+    });
+
     if (check.ext === '.pdf') {
       const rawAscii = params.fileBuffer.toString('latin1');
       const foundCode = extractKrrCodeFromText(rawAscii);
@@ -314,7 +326,6 @@ export async function analyzeAndVerifyReportCard(params: {
     }
   }
 
-  // Parse raw QR URL if someone pasted `https://.../verify?verify=KRR-RC-...`
   let rawEnteredCode = String(params.enteredVerificationCode || '').trim();
   const extractedFromUrl = extractKrrCodeFromText(rawEnteredCode);
   if (extractedFromUrl) rawEnteredCode = extractedFromUrl;
@@ -322,11 +333,10 @@ export async function analyzeAndVerifyReportCard(params: {
 
   const candidateCode = rawEnteredCode || extractKrrCodeFromText(extracted.verificationCode) || extracted.verificationCode;
 
-  // Lookup official cryptographic record
   let matchedRecord: Record<string, unknown> | null = null;
   if (candidateCode) {
     matchedRecord =
-      (db
+      ((await db
         .prepare(
           `SELECT rcr.*, st.full_name AS student_name, st.student_reg_no, c.name AS class_name,
                   ay.name AS academic_year_name, sc.name AS school_name
@@ -337,13 +347,12 @@ export async function analyzeAndVerifyReportCard(params: {
            LEFT JOIN academic_years ay ON ay.id = rcr.academic_year_id
            WHERE rcr.verification_code = ?`
         )
-        .get(candidateCode) as Record<string, unknown> | undefined) ?? null;
+        .get(candidateCode)) as Record<string, unknown> | undefined) ?? null;
   }
 
-  // Also match by exact PDF SHA-256 if uploaded file matches an issued PDF bytes
   if (!matchedRecord && fileSha256) {
     matchedRecord =
-      (db
+      ((await db
         .prepare(
           `SELECT rcr.*, st.full_name AS student_name, st.student_reg_no, c.name AS class_name,
                   ay.name AS academic_year_name, sc.name AS school_name
@@ -354,14 +363,13 @@ export async function analyzeAndVerifyReportCard(params: {
            LEFT JOIN academic_years ay ON ay.id = rcr.academic_year_id
            WHERE rcr.document_sha256 = ? AND rcr.document_sha256 != ''`
         )
-        .get(fileSha256) as Record<string, unknown> | undefined) ?? null;
+        .get(fileSha256)) as Record<string, unknown> | undefined) ?? null;
   }
 
   const checks: ScanCheckItem[] = [];
   const fraudFlags: string[] = [];
   let trustScore = matchedRecord ? 92 : 65;
 
-  // 1. Cryptographic Registry / Verification Code Check
   if (matchedRecord) {
     if (String(matchedRecord.status) === 'REVOKED') {
       fraudFlags.push('CODE_REVOKED');
@@ -380,7 +388,6 @@ export async function analyzeAndVerifyReportCard(params: {
         detail: `Matched valid issued record ${matchedRecord.verification_code} for ${matchedRecord.student_name} (${matchedRecord.term} · Avg ${Number(matchedRecord.weighted_average).toFixed(2)}/20).`,
       });
 
-      // Compare extracted student name / average against authoritative snapshot if extracted
       if (extracted.studentName && !namesMatchLikely(extracted.studentName, String(matchedRecord.student_name))) {
         fraudFlags.push('STUDENT_IDENTITY_MISMATCH');
         trustScore -= 45;
@@ -415,7 +422,7 @@ export async function analyzeAndVerifyReportCard(params: {
       detail: `Verification code "${candidateCode}" does not exist in the official KRR ledger.`,
     });
   } else {
-    const school = db.prepare(`SELECT name FROM schools WHERE id = ?`).get(params.schoolId) as { name: string };
+    const school = (await db.prepare(`SELECT name FROM schools WHERE id = ?`).get(params.schoolId)) as { name: string };
     const claimsCurrentSchool =
       extracted.schoolName && namesMatchLikely(extracted.schoolName, school.name);
     if (claimsCurrentSchool && config.require_verification_code_for_internal) {
@@ -437,7 +444,6 @@ export async function analyzeAndVerifyReportCard(params: {
     }
   }
 
-  // 2. Arithmetic Consistency & Subject Score Bounds
   let recomputedAverage: number | null = null;
   if (config.check_arithmetic_consistency && extracted.subjects.length > 0) {
     let weightedSum = 0;
@@ -506,7 +512,6 @@ export async function analyzeAndVerifyReportCard(params: {
     });
   }
 
-  // 3. Visual Tampering Forensics
   if (config.detect_visual_tampering && aiAnalysisStatus === 'COMPLETED') {
     if (extracted.tamperingSignals.length > 0) {
       fraudFlags.push('VISUAL_TAMPERING_SUSPECTED');
@@ -527,7 +532,6 @@ export async function analyzeAndVerifyReportCard(params: {
     }
   }
 
-  // 4. Stamp & Signature Presence
   if (config.require_stamp_and_signature && aiAnalysisStatus === 'COMPLETED') {
     const missingStamp = extracted.hasOfficialStamp === false;
     const missingSig = extracted.hasOfficialSignature === false;
@@ -555,9 +559,8 @@ export async function analyzeAndVerifyReportCard(params: {
     }
   }
 
-  // 5. Duplicate File Hash across Different Admissions/Students
   if (config.detect_duplicate_file_hash && fileSha256) {
-    const prevScan = db
+    const prevScan = (await db
       .prepare(
         `SELECT id, extracted_student_name, admission_id, student_id, created_at
          FROM report_card_scans
@@ -565,7 +568,7 @@ export async function analyzeAndVerifyReportCard(params: {
            AND (COALESCE(admission_id, 0) != COALESCE(?, 0) OR COALESCE(student_id, 0) != COALESCE(?, 0))
          LIMIT 1`
       )
-      .get(params.schoolId, fileSha256, params.admissionId ?? null, params.studentId ?? null) as
+      .get(params.schoolId, fileSha256, params.admissionId ?? null, params.studentId ?? null)) as
       | { id: number; extracted_student_name: string; created_at: string }
       | undefined;
 
@@ -588,16 +591,15 @@ export async function analyzeAndVerifyReportCard(params: {
     }
   }
 
-  // 6. Strict Student Name Match against Linked Admission / Student Record
   if (config.strict_student_name_match && (params.admissionId || params.studentId) && extracted.studentName) {
     let expectedName = '';
     if (params.studentId) {
-      const st = db.prepare(`SELECT full_name FROM students WHERE id = ? AND school_id = ?`).get(params.studentId, params.schoolId) as
+      const st = (await db.prepare(`SELECT full_name FROM students WHERE id = ? AND school_id = ?`).get(params.studentId, params.schoolId)) as
         | { full_name: string }
         | undefined;
       expectedName = st?.full_name || '';
     } else if (params.admissionId) {
-      const adm = db.prepare(`SELECT student_full_name FROM admissions WHERE id = ? AND school_id = ?`).get(params.admissionId, params.schoolId) as
+      const adm = (await db.prepare(`SELECT student_full_name FROM admissions WHERE id = ? AND school_id = ?`).get(params.admissionId, params.schoolId)) as
         | { student_full_name: string }
         | undefined;
       expectedName = adm?.student_full_name || '';
@@ -643,7 +645,7 @@ export async function analyzeAndVerifyReportCard(params: {
     verdict = 'UNVERIFIED_EXTERNAL';
   }
 
-  const ins = db
+  const ins = await db
     .prepare(
       `INSERT INTO report_card_scans (
         school_id, scanned_by_user_id, admission_id, student_id, matched_record_id, scan_source,
@@ -682,7 +684,7 @@ export async function analyzeAndVerifyReportCard(params: {
     );
 
   const scanId = Number(ins.lastInsertRowid);
-  logAudit({
+  await logAudit({
     schoolId: params.schoolId,
     actorUserId: params.actorUserId,
     entityType: 'report_card_scan',

@@ -1,53 +1,83 @@
-import Database from 'better-sqlite3';
-import fs from 'fs';
-import path from 'path';
-
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-if (!fs.existsSync(DATA_DIR)) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-}
-
-export const STORAGE_BASE_DIR = path.resolve(process.cwd(), 'private_storage');
-export const DOCUMENTS_DIR = path.join(STORAGE_BASE_DIR, 'documents');
-export const PROOFS_DIR = path.join(STORAGE_BASE_DIR, 'proofs');
-export const RECEIPTS_DIR = path.join(STORAGE_BASE_DIR, 'receipts');
-export const BRANDING_DIR = path.join(STORAGE_BASE_DIR, 'branding');
-export const SIGNATURES_DIR = path.join(STORAGE_BASE_DIR, 'signatures');
-export const SCANNER_DIR = path.join(STORAGE_BASE_DIR, 'scanner_uploads');
-export const SAAS_PROOFS_DIR = path.join(STORAGE_BASE_DIR, 'saas_proofs');
-export const DEV_PROOFS_DIR = path.join(STORAGE_BASE_DIR, 'dev_proofs');
-
-for (const dir of [
-  STORAGE_BASE_DIR,
+import {
+  applyDrizzlePostgresBaseline,
+  BACKUPS_DIR,
+  BRANDING_DIR,
+  DATA_DIR,
+  DEV_PROOFS_DIR,
   DOCUMENTS_DIR,
+  getDatabaseAdapter,
+  getDatabaseDiagnosticsSummary,
+  getDrizzle,
+  getNeonPool,
+  getSqliteInstance,
+  type KrrDatabaseAdapter,
   PROOFS_DIR,
   RECEIPTS_DIR,
-  BRANDING_DIR,
-  SIGNATURES_DIR,
-  SCANNER_DIR,
+  resetDatabaseAdapterForTesting,
   SAAS_PROOFS_DIR,
+  SCANNER_DIR,
+  SIGNATURES_DIR,
+  STORAGE_BASE_DIR,
+  testDatabaseConnection,
+} from './db/adapter.ts';
+import { seedRbacCatalog, seedSchoolOrganizationDefaults } from './services/rbacService.ts';
+
+export {
+  applyDrizzlePostgresBaseline,
+  BACKUPS_DIR,
+  BRANDING_DIR,
+  DATA_DIR,
   DEV_PROOFS_DIR,
-]) {
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
-  }
-}
+  DOCUMENTS_DIR,
+  getDatabaseAdapter,
+  getDatabaseDiagnosticsSummary,
+  getDrizzle,
+  getNeonPool,
+  getSqliteInstance,
+  PROOFS_DIR,
+  RECEIPTS_DIR,
+  resetDatabaseAdapterForTesting,
+  SAAS_PROOFS_DIR,
+  SCANNER_DIR,
+  SIGNATURES_DIR,
+  STORAGE_BASE_DIR,
+  testDatabaseConnection,
+};
 
-const DB_PATH = path.join(DATA_DIR, 'krr_global.db');
-export const db = new Database(DB_PATH);
+export const db: KrrDatabaseAdapter = {
+  get driver() {
+    return getDatabaseAdapter().driver;
+  },
+  get isPostgres() {
+    return getDatabaseAdapter().isPostgres;
+  },
+  prepare(sql: string) {
+    return getDatabaseAdapter().prepare(sql);
+  },
+  exec(sql: string) {
+    return getDatabaseAdapter().exec(sql);
+  },
+  transaction<T>(fn: () => Promise<T>) {
+    return getDatabaseAdapter().transaction(fn);
+  },
+  close() {
+    return getDatabaseAdapter().close();
+  },
+};
 
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
-
-function ensureColumn(table: string, column: string, definition: string): void {
-  const cols = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+async function ensureColumn(table: string, column: string, definition: string): Promise<void> {
+  const cols = await db.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
   if (!cols.some((c) => c.name === column)) {
-    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    await db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   }
 }
 
-export function initializeDatabase(): void {
-  db.exec(`
+export async function initializeDatabase(): Promise<void> {
+  const adapter = getDatabaseAdapter();
+  if (adapter.isPostgres) {
+    await applyDrizzlePostgresBaseline(adapter);
+  } else {
+    await db.exec(`
     CREATE TABLE IF NOT EXISTS schools (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       slug TEXT NOT NULL UNIQUE,
@@ -102,17 +132,7 @@ export function initializeDatabase(): void {
       email TEXT NOT NULL UNIQUE,
       phone TEXT DEFAULT '',
       password_hash TEXT NOT NULL,
-      role TEXT NOT NULL CHECK (role IN (
-        'platform_super_admin',
-        'school_owner',
-        'principal',
-        'bursar',
-        'accountant',
-        'admissions_officer',
-        'teacher',
-        'parent',
-        'student'
-      )),
+      role TEXT NOT NULL,
       language TEXT NOT NULL DEFAULT 'en' CHECK (language IN ('en', 'fr')),
       mfa_enabled INTEGER NOT NULL DEFAULT 0,
       is_active INTEGER NOT NULL DEFAULT 1,
@@ -282,13 +302,7 @@ export function initializeDatabase(): void {
       nationality TEXT DEFAULT '',
       class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
       academic_year_id INTEGER REFERENCES academic_years(id) ON DELETE SET NULL,
-      status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN (
-        'ACTIVE',
-        'PROMOTED',
-        'REPEATED',
-        'TRANSFERRED',
-        'GRADUATED'
-      )),
+      status TEXT NOT NULL DEFAULT 'ACTIVE',
       photo_document_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       UNIQUE(school_id, student_reg_no)
@@ -1053,129 +1067,129 @@ export function initializeDatabase(): void {
     CREATE INDEX IF NOT EXISTS idx_rc_scans_school ON report_card_scans(school_id, created_at DESC);
   `);
 
-  // Safe incremental column extensions on existing tables (zero data loss)
-  ensureColumn('schools', 'short_name', "TEXT DEFAULT ''");
-  ensureColumn('schools', 'legal_name', "TEXT DEFAULT ''");
-  ensureColumn('schools', 'school_type', "TEXT DEFAULT 'Comprehensive'");
-  ensureColumn('schools', 'education_systems_json', `TEXT DEFAULT '["ANGLOPHONE","FRANCOPHONE"]'`);
-  ensureColumn('schools', 'education_pathways_json', `TEXT DEFAULT '["GENERAL","TECHNICAL"]'`);
-  ensureColumn('schools', 'authorization_ref', "TEXT DEFAULT ''");
-  ensureColumn('schools', 'postal_address', "TEXT DEFAULT ''");
-  ensureColumn('schools', 'division', "TEXT DEFAULT ''");
-  ensureColumn('schools', 'gps_location', "TEXT DEFAULT ''");
-  ensureColumn('schools', 'secondary_phone', "TEXT DEFAULT ''");
-  ensureColumn('schools', 'whatsapp_contact', "TEXT DEFAULT ''");
-  ensureColumn('schools', 'admissions_email', "TEXT DEFAULT ''");
-  ensureColumn('schools', 'finance_email', "TEXT DEFAULT ''");
-  ensureColumn('schools', 'admin_email', "TEXT DEFAULT ''");
-  ensureColumn('schools', 'social_links_json', "TEXT DEFAULT '{}'");
-  ensureColumn('schools', 'opening_hours', "TEXT DEFAULT ''");
-  ensureColumn('schools', 'default_language', "TEXT DEFAULT 'en'");
-  ensureColumn('schools', 'available_languages_json', `TEXT DEFAULT '["en","fr"]'`);
-  ensureColumn('schools', 'copyright_text', "TEXT DEFAULT ''");
-  ensureColumn('schools', 'copyright_year_auto', 'INTEGER NOT NULL DEFAULT 1');
-  ensureColumn('schools', 'footer_description', "TEXT DEFAULT ''");
-  ensureColumn('schools', 'quick_links_json', "TEXT DEFAULT '[]'");
-  ensureColumn('schools', 'main_nav_json', "TEXT DEFAULT '[]'");
-  ensureColumn('schools', 'footer_nav_json', "TEXT DEFAULT '[]'");
-  ensureColumn('schools', 'emergency_contact_info', "TEXT DEFAULT ''");
-  ensureColumn('schools', 'favicon_url', "TEXT DEFAULT ''");
+  // Safe incremental column extensions on existing SQLite tables (zero data loss)
+  await ensureColumn('schools', 'short_name', "TEXT DEFAULT ''");
+  await ensureColumn('schools', 'legal_name', "TEXT DEFAULT ''");
+  await ensureColumn('schools', 'school_type', "TEXT DEFAULT 'Comprehensive'");
+  await ensureColumn('schools', 'education_systems_json', `TEXT DEFAULT '["ANGLOPHONE","FRANCOPHONE"]'`);
+  await ensureColumn('schools', 'education_pathways_json', `TEXT DEFAULT '["GENERAL","TECHNICAL"]'`);
+  await ensureColumn('schools', 'authorization_ref', "TEXT DEFAULT ''");
+  await ensureColumn('schools', 'postal_address', "TEXT DEFAULT ''");
+  await ensureColumn('schools', 'division', "TEXT DEFAULT ''");
+  await ensureColumn('schools', 'gps_location', "TEXT DEFAULT ''");
+  await ensureColumn('schools', 'secondary_phone', "TEXT DEFAULT ''");
+  await ensureColumn('schools', 'whatsapp_contact', "TEXT DEFAULT ''");
+  await ensureColumn('schools', 'admissions_email', "TEXT DEFAULT ''");
+  await ensureColumn('schools', 'finance_email', "TEXT DEFAULT ''");
+  await ensureColumn('schools', 'admin_email', "TEXT DEFAULT ''");
+  await ensureColumn('schools', 'social_links_json', "TEXT DEFAULT '{}'");
+  await ensureColumn('schools', 'opening_hours', "TEXT DEFAULT ''");
+  await ensureColumn('schools', 'default_language', "TEXT DEFAULT 'en'");
+  await ensureColumn('schools', 'available_languages_json', `TEXT DEFAULT '["en","fr"]'`);
+  await ensureColumn('schools', 'copyright_text', "TEXT DEFAULT ''");
+  await ensureColumn('schools', 'copyright_year_auto', 'INTEGER NOT NULL DEFAULT 1');
+  await ensureColumn('schools', 'footer_description', "TEXT DEFAULT ''");
+  await ensureColumn('schools', 'quick_links_json', "TEXT DEFAULT '[]'");
+  await ensureColumn('schools', 'main_nav_json', "TEXT DEFAULT '[]'");
+  await ensureColumn('schools', 'footer_nav_json', "TEXT DEFAULT '[]'");
+  await ensureColumn('schools', 'emergency_contact_info', "TEXT DEFAULT ''");
+  await ensureColumn('schools', 'favicon_url', "TEXT DEFAULT ''");
 
-  ensureColumn('classes', 'education_system', "TEXT DEFAULT 'ANGLOPHONE'");
-  ensureColumn('classes', 'pathway_type', "TEXT DEFAULT 'GENERAL'");
-  ensureColumn('classes', 'pathway_id', 'INTEGER REFERENCES education_pathways(id) ON DELETE SET NULL');
-  ensureColumn('classes', 'trade_id', 'INTEGER REFERENCES technical_trades(id) ON DELETE SET NULL');
-  ensureColumn('classes', 'stream_id', 'INTEGER REFERENCES education_streams(id) ON DELETE SET NULL');
-  ensureColumn('classes', 'level_code', "TEXT DEFAULT ''");
-  ensureColumn('classes', 'name_en', "TEXT DEFAULT ''");
-  ensureColumn('classes', 'name_fr', "TEXT DEFAULT ''");
-  ensureColumn('classes', 'stream', "TEXT DEFAULT ''");
-  ensureColumn('classes', 'capacity', 'INTEGER NOT NULL DEFAULT 60');
-  ensureColumn('classes', 'department', "TEXT DEFAULT ''");
-  ensureColumn('classes', 'class_teacher_user_id', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
-  ensureColumn('classes', 'exam_category', "TEXT DEFAULT ''");
-  ensureColumn('classes', 'next_class_id', 'INTEGER');
-  ensureColumn('classes', 'admission_eligible', 'INTEGER NOT NULL DEFAULT 1');
-  ensureColumn('classes', 'is_active', 'INTEGER NOT NULL DEFAULT 1');
+  await ensureColumn('classes', 'education_system', "TEXT DEFAULT 'ANGLOPHONE'");
+  await ensureColumn('classes', 'pathway_type', "TEXT DEFAULT 'GENERAL'");
+  await ensureColumn('classes', 'pathway_id', 'INTEGER REFERENCES education_pathways(id) ON DELETE SET NULL');
+  await ensureColumn('classes', 'trade_id', 'INTEGER REFERENCES technical_trades(id) ON DELETE SET NULL');
+  await ensureColumn('classes', 'stream_id', 'INTEGER REFERENCES education_streams(id) ON DELETE SET NULL');
+  await ensureColumn('classes', 'level_code', "TEXT DEFAULT ''");
+  await ensureColumn('classes', 'name_en', "TEXT DEFAULT ''");
+  await ensureColumn('classes', 'name_fr', "TEXT DEFAULT ''");
+  await ensureColumn('classes', 'stream', "TEXT DEFAULT ''");
+  await ensureColumn('classes', 'capacity', 'INTEGER NOT NULL DEFAULT 60');
+  await ensureColumn('classes', 'department', "TEXT DEFAULT ''");
+  await ensureColumn('classes', 'class_teacher_user_id', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
+  await ensureColumn('classes', 'exam_category', "TEXT DEFAULT ''");
+  await ensureColumn('classes', 'next_class_id', 'INTEGER');
+  await ensureColumn('classes', 'admission_eligible', 'INTEGER NOT NULL DEFAULT 1');
+  await ensureColumn('classes', 'is_active', 'INTEGER NOT NULL DEFAULT 1');
 
-  ensureColumn('subjects', 'name_en', "TEXT DEFAULT ''");
-  ensureColumn('subjects', 'name_fr', "TEXT DEFAULT ''");
-  ensureColumn('subjects', 'description_en', "TEXT DEFAULT ''");
-  ensureColumn('subjects', 'description_fr', "TEXT DEFAULT ''");
-  ensureColumn('subjects', 'subject_type', "TEXT DEFAULT 'CORE'");
-  ensureColumn('subjects', 'department', "TEXT DEFAULT ''");
-  ensureColumn('subjects', 'default_has_practical', 'INTEGER NOT NULL DEFAULT 0');
-  ensureColumn('subjects', 'is_active', 'INTEGER NOT NULL DEFAULT 1');
+  await ensureColumn('subjects', 'name_en', "TEXT DEFAULT ''");
+  await ensureColumn('subjects', 'name_fr', "TEXT DEFAULT ''");
+  await ensureColumn('subjects', 'description_en', "TEXT DEFAULT ''");
+  await ensureColumn('subjects', 'description_fr', "TEXT DEFAULT ''");
+  await ensureColumn('subjects', 'subject_type', "TEXT DEFAULT 'CORE'");
+  await ensureColumn('subjects', 'department', "TEXT DEFAULT ''");
+  await ensureColumn('subjects', 'default_has_practical', 'INTEGER NOT NULL DEFAULT 0');
+  await ensureColumn('subjects', 'is_active', 'INTEGER NOT NULL DEFAULT 1');
 
-  ensureColumn('teacher_assignments', 'trade_id', 'INTEGER REFERENCES technical_trades(id) ON DELETE SET NULL');
-  ensureColumn('teacher_assignments', 'stream_id', 'INTEGER REFERENCES education_streams(id) ON DELETE SET NULL');
-  ensureColumn('teacher_assignments', 'is_active', 'INTEGER NOT NULL DEFAULT 1');
+  await ensureColumn('teacher_assignments', 'trade_id', 'INTEGER REFERENCES technical_trades(id) ON DELETE SET NULL');
+  await ensureColumn('teacher_assignments', 'stream_id', 'INTEGER REFERENCES education_streams(id) ON DELETE SET NULL');
+  await ensureColumn('teacher_assignments', 'is_active', 'INTEGER NOT NULL DEFAULT 1');
 
-  ensureColumn('fee_structures', 'education_system', "TEXT DEFAULT ''");
-  ensureColumn('fee_structures', 'pathway_type', "TEXT DEFAULT ''");
-  ensureColumn('fee_structures', 'pathway_id', 'INTEGER REFERENCES education_pathways(id) ON DELETE SET NULL');
-  ensureColumn('fee_structures', 'trade_id', 'INTEGER REFERENCES technical_trades(id) ON DELETE SET NULL');
-  ensureColumn('fee_structures', 'stream_id', 'INTEGER REFERENCES education_streams(id) ON DELETE SET NULL');
-  ensureColumn('fee_structures', 'class_ids_json', "TEXT DEFAULT '[]'");
-  ensureColumn('fee_structures', 'description', "TEXT DEFAULT ''");
-  ensureColumn('fee_structures', 'student_category', "TEXT DEFAULT 'ALL'");
-  ensureColumn('fee_structures', 'effective_start_date', "TEXT DEFAULT ''");
-  ensureColumn('fee_structures', 'expiry_date', "TEXT DEFAULT ''");
-  ensureColumn('fee_structures', 'is_active', 'INTEGER NOT NULL DEFAULT 1');
-  ensureColumn('fee_structures', 'schedule_id', 'INTEGER REFERENCES school_fee_schedules(id) ON DELETE SET NULL');
-  ensureColumn('fee_structures', 'created_by', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
-  ensureColumn('fee_structures', 'updated_by', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
-  ensureColumn('fee_structures', 'updated_at', "TEXT DEFAULT ''");
+  await ensureColumn('fee_structures', 'education_system', "TEXT DEFAULT ''");
+  await ensureColumn('fee_structures', 'pathway_type', "TEXT DEFAULT ''");
+  await ensureColumn('fee_structures', 'pathway_id', 'INTEGER REFERENCES education_pathways(id) ON DELETE SET NULL');
+  await ensureColumn('fee_structures', 'trade_id', 'INTEGER REFERENCES technical_trades(id) ON DELETE SET NULL');
+  await ensureColumn('fee_structures', 'stream_id', 'INTEGER REFERENCES education_streams(id) ON DELETE SET NULL');
+  await ensureColumn('fee_structures', 'class_ids_json', "TEXT DEFAULT '[]'");
+  await ensureColumn('fee_structures', 'description', "TEXT DEFAULT ''");
+  await ensureColumn('fee_structures', 'student_category', "TEXT DEFAULT 'ALL'");
+  await ensureColumn('fee_structures', 'effective_start_date', "TEXT DEFAULT ''");
+  await ensureColumn('fee_structures', 'expiry_date', "TEXT DEFAULT ''");
+  await ensureColumn('fee_structures', 'is_active', 'INTEGER NOT NULL DEFAULT 1');
+  await ensureColumn('fee_structures', 'schedule_id', 'INTEGER REFERENCES school_fee_schedules(id) ON DELETE SET NULL');
+  await ensureColumn('fee_structures', 'created_by', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
+  await ensureColumn('fee_structures', 'updated_by', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
+  await ensureColumn('fee_structures', 'updated_at', "TEXT DEFAULT ''");
 
-  ensureColumn('installment_policies', 'class_id', 'INTEGER REFERENCES classes(id) ON DELETE SET NULL');
-  ensureColumn('installment_policies', 'education_system', "TEXT DEFAULT ''");
-  ensureColumn('installment_policies', 'pathway_type', "TEXT DEFAULT ''");
-  ensureColumn('installment_policies', 'first_installment_amount', 'REAL');
-  ensureColumn('installment_policies', 'subsequent_installment_amounts_json', "TEXT DEFAULT '[]'");
-  ensureColumn('installment_policies', 'installment_percentages_json', "TEXT DEFAULT '[]'");
-  ensureColumn('installment_policies', 'payment_deadlines_json', "TEXT DEFAULT '[]'");
-  ensureColumn('installment_policies', 'allow_partial_payments', 'INTEGER NOT NULL DEFAULT 1');
-  ensureColumn('installment_policies', 'registration_paid_separately', 'INTEGER NOT NULL DEFAULT 0');
-  ensureColumn('installment_policies', 'admission_conditional_on_payment', 'INTEGER NOT NULL DEFAULT 0');
-  ensureColumn('installment_policies', 'updated_at', "TEXT DEFAULT ''");
+  await ensureColumn('installment_policies', 'class_id', 'INTEGER REFERENCES classes(id) ON DELETE SET NULL');
+  await ensureColumn('installment_policies', 'education_system', "TEXT DEFAULT ''");
+  await ensureColumn('installment_policies', 'pathway_type', "TEXT DEFAULT ''");
+  await ensureColumn('installment_policies', 'first_installment_amount', 'REAL');
+  await ensureColumn('installment_policies', 'subsequent_installment_amounts_json', "TEXT DEFAULT '[]'");
+  await ensureColumn('installment_policies', 'installment_percentages_json', "TEXT DEFAULT '[]'");
+  await ensureColumn('installment_policies', 'payment_deadlines_json', "TEXT DEFAULT '[]'");
+  await ensureColumn('installment_policies', 'allow_partial_payments', 'INTEGER NOT NULL DEFAULT 1');
+  await ensureColumn('installment_policies', 'registration_paid_separately', 'INTEGER NOT NULL DEFAULT 0');
+  await ensureColumn('installment_policies', 'admission_conditional_on_payment', 'INTEGER NOT NULL DEFAULT 0');
+  await ensureColumn('installment_policies', 'updated_at', "TEXT DEFAULT ''");
 
-  ensureColumn('admissions', 'education_system', "TEXT DEFAULT ''");
-  ensureColumn('admissions', 'pathway_type', "TEXT DEFAULT ''");
-  ensureColumn('admissions', 'trade_id', 'INTEGER REFERENCES technical_trades(id) ON DELETE SET NULL');
-  ensureColumn('admissions', 'stream_id', 'INTEGER REFERENCES education_streams(id) ON DELETE SET NULL');
-  ensureColumn('admissions', 'student_category', "TEXT DEFAULT 'NEW'");
-  ensureColumn('admissions', 'selected_elective_ids_json', "TEXT DEFAULT '[]'");
+  await ensureColumn('admissions', 'education_system', "TEXT DEFAULT ''");
+  await ensureColumn('admissions', 'pathway_type', "TEXT DEFAULT ''");
+  await ensureColumn('admissions', 'trade_id', 'INTEGER REFERENCES technical_trades(id) ON DELETE SET NULL');
+  await ensureColumn('admissions', 'stream_id', 'INTEGER REFERENCES education_streams(id) ON DELETE SET NULL');
+  await ensureColumn('admissions', 'student_category', "TEXT DEFAULT 'NEW'");
+  await ensureColumn('admissions', 'selected_elective_ids_json', "TEXT DEFAULT '[]'");
 
-  ensureColumn('students', 'student_category', "TEXT DEFAULT 'NEW'");
-  ensureColumn('students', 'education_system', "TEXT DEFAULT ''");
-  ensureColumn('students', 'pathway_type', "TEXT DEFAULT ''");
-  ensureColumn('students', 'trade_id', 'INTEGER REFERENCES technical_trades(id) ON DELETE SET NULL');
-  ensureColumn('students', 'stream_id', 'INTEGER REFERENCES education_streams(id) ON DELETE SET NULL');
-  ensureColumn('students', 'curriculum_version_id', 'INTEGER REFERENCES curriculum_versions(id) ON DELETE SET NULL');
-  ensureColumn('students', 'user_id', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
+  await ensureColumn('students', 'student_category', "TEXT DEFAULT 'NEW'");
+  await ensureColumn('students', 'education_system', "TEXT DEFAULT ''");
+  await ensureColumn('students', 'pathway_type', "TEXT DEFAULT ''");
+  await ensureColumn('students', 'trade_id', 'INTEGER REFERENCES technical_trades(id) ON DELETE SET NULL');
+  await ensureColumn('students', 'stream_id', 'INTEGER REFERENCES education_streams(id) ON DELETE SET NULL');
+  await ensureColumn('students', 'curriculum_version_id', 'INTEGER REFERENCES curriculum_versions(id) ON DELETE SET NULL');
+  await ensureColumn('students', 'user_id', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
 
-  ensureColumn('student_fee_snapshots', 'trade_id', 'INTEGER REFERENCES technical_trades(id) ON DELETE SET NULL');
-  ensureColumn('student_fee_snapshots', 'stream_id', 'INTEGER REFERENCES education_streams(id) ON DELETE SET NULL');
+  await ensureColumn('student_fee_snapshots', 'trade_id', 'INTEGER REFERENCES technical_trades(id) ON DELETE SET NULL');
+  await ensureColumn('student_fee_snapshots', 'stream_id', 'INTEGER REFERENCES education_streams(id) ON DELETE SET NULL');
 
-  ensureColumn('academic_results', 'practical_score', 'REAL NOT NULL DEFAULT 0');
-  ensureColumn('academic_results', 'coefficient_snapshot', 'REAL NOT NULL DEFAULT 1.0');
-  ensureColumn('academic_results', 'weighted_score', 'REAL NOT NULL DEFAULT 0');
-  ensureColumn('academic_results', 'curriculum_version_id', 'INTEGER REFERENCES curriculum_versions(id) ON DELETE SET NULL');
-  ensureColumn('academic_results', 'subject_name_snapshot', "TEXT DEFAULT ''");
-  ensureColumn('academic_results', 'ca_weight_pct', 'REAL NOT NULL DEFAULT 30.0');
-  ensureColumn('academic_results', 'practical_weight_pct', 'REAL NOT NULL DEFAULT 0.0');
-  ensureColumn('academic_results', 'exam_weight_pct', 'REAL NOT NULL DEFAULT 70.0');
-  ensureColumn('academic_results', 'exam_format', "TEXT DEFAULT 'WRITTEN'");
+  await ensureColumn('academic_results', 'practical_score', 'REAL NOT NULL DEFAULT 0');
+  await ensureColumn('academic_results', 'coefficient_snapshot', 'REAL NOT NULL DEFAULT 1.0');
+  await ensureColumn('academic_results', 'weighted_score', 'REAL NOT NULL DEFAULT 0');
+  await ensureColumn('academic_results', 'curriculum_version_id', 'INTEGER REFERENCES curriculum_versions(id) ON DELETE SET NULL');
+  await ensureColumn('academic_results', 'subject_name_snapshot', "TEXT DEFAULT ''");
+  await ensureColumn('academic_results', 'ca_weight_pct', 'REAL NOT NULL DEFAULT 30.0');
+  await ensureColumn('academic_results', 'practical_weight_pct', 'REAL NOT NULL DEFAULT 0.0');
+  await ensureColumn('academic_results', 'exam_weight_pct', 'REAL NOT NULL DEFAULT 70.0');
+  await ensureColumn('academic_results', 'exam_format', "TEXT DEFAULT 'WRITTEN'");
 
-  ensureColumn('official_receipts', 'signature_record_id', 'INTEGER');
-  ensureColumn('official_receipts', 'approving_admin_id', 'INTEGER');
-  ensureColumn('official_receipts', 'approving_admin_name', "TEXT DEFAULT ''");
-  ensureColumn('official_receipts', 'approving_admin_designation', "TEXT DEFAULT ''");
-  ensureColumn('official_receipts', 'document_sha256', "TEXT DEFAULT ''");
-  ensureColumn('official_receipts', 'signature_config_version', 'INTEGER DEFAULT 1');
+  await ensureColumn('official_receipts', 'signature_record_id', 'INTEGER');
+  await ensureColumn('official_receipts', 'approving_admin_id', 'INTEGER');
+  await ensureColumn('official_receipts', 'approving_admin_name', "TEXT DEFAULT ''");
+  await ensureColumn('official_receipts', 'approving_admin_designation', "TEXT DEFAULT ''");
+  await ensureColumn('official_receipts', 'document_sha256', "TEXT DEFAULT ''");
+  await ensureColumn('official_receipts', 'signature_config_version', 'INTEGER DEFAULT 1');
 
   // Migration 003: Operations, HR, Timetable, Events, Leave, Discipline, Messaging, Student Portal, and Configurable Campus Modules
-  db.exec(`
+  await db.exec(`
     CREATE TABLE IF NOT EXISTS password_reset_tokens (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1603,26 +1617,879 @@ export function initializeDatabase(): void {
     CREATE INDEX IF NOT EXISTS idx_saas_sub_history_school ON saas_subscription_history(school_id, created_at);
   `);
 
-  ensureColumn('school_subscriptions', 'plan_id', 'INTEGER');
-  ensureColumn('school_subscriptions', 'grace_ends_at', 'TEXT');
-  ensureColumn('school_subscriptions', 'max_staff', 'INTEGER NOT NULL DEFAULT 50');
-  ensureColumn('school_subscriptions', 'storage_limit_mb', 'INTEGER NOT NULL DEFAULT 2048');
-  ensureColumn('school_subscriptions', 'allowed_modules_json', "TEXT DEFAULT '{}'");
-  ensureColumn('school_subscriptions', 'expired_mode', "TEXT NOT NULL DEFAULT 'READ_ONLY'");
-  ensureColumn('school_subscriptions', 'updated_at', "TEXT DEFAULT ''");
+  await ensureColumn('school_subscriptions', 'plan_id', 'INTEGER');
+  await ensureColumn('school_subscriptions', 'grace_ends_at', 'TEXT');
+  await ensureColumn('school_subscriptions', 'max_staff', 'INTEGER NOT NULL DEFAULT 50');
+  await ensureColumn('school_subscriptions', 'storage_limit_mb', 'INTEGER NOT NULL DEFAULT 2048');
+  await ensureColumn('school_subscriptions', 'allowed_modules_json', "TEXT DEFAULT '{}'");
+  await ensureColumn('school_subscriptions', 'expired_mode', "TEXT NOT NULL DEFAULT 'READ_ONLY'");
+  await ensureColumn('school_subscriptions', 'updated_at', "TEXT DEFAULT ''");
 
-  // Seed default SaaS subscription plans ONLY when catalog is empty (preserves any admin customizations)
-  const planCount = (db.prepare(`SELECT COUNT(*) AS cnt FROM saas_subscription_plans`).get() as { cnt: number }).cnt;
+  // Migration 005 SQLite columns + tables
+  await ensureColumn('teacher_assignments', 'term', "TEXT NOT NULL DEFAULT 'ALL'");
+  await ensureColumn('teacher_assignments', 'marks_deadline', "TEXT DEFAULT ''");
+  await ensureColumn('teacher_assignments', 'notes', "TEXT DEFAULT ''");
+  await ensureColumn('staff_profiles', 'qualifications', "TEXT DEFAULT ''");
+  await ensureColumn('staff_profiles', 'specialization', "TEXT DEFAULT ''");
+  await ensureColumn('academic_results', 'assessment_type', "TEXT NOT NULL DEFAULT 'TERM_COMPOSITE'");
+  await ensureColumn('academic_results', 'class_test_score', 'REAL NOT NULL DEFAULT 0');
+  await ensureColumn('academic_results', 'assignment_score', 'REAL NOT NULL DEFAULT 0');
+  await ensureColumn('academic_results', 'max_score', 'REAL NOT NULL DEFAULT 20.0');
+  await ensureColumn('academic_results', 'percentage', 'REAL NOT NULL DEFAULT 0.0');
+  await ensureColumn('academic_results', 'assessment_date', "TEXT DEFAULT ''");
+  await ensureColumn('academic_results', 'submission_status', "TEXT NOT NULL DEFAULT 'DRAFT'");
+  await ensureColumn('academic_results', 'submitted_at', 'TEXT');
+  await ensureColumn('academic_results', 'reviewed_by', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
+  await ensureColumn('academic_results', 'reviewed_at', 'TEXT');
+  await ensureColumn('academic_results', 'review_note', "TEXT DEFAULT ''");
+  await ensureColumn('academic_results', 'updated_at', "TEXT DEFAULT ''");
+
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version TEXT PRIMARY KEY,
+      description TEXT NOT NULL,
+      applied_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS student_assessments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+      academic_year_id INTEGER NOT NULL REFERENCES academic_years(id) ON DELETE CASCADE,
+      class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+      subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+      teacher_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      term TEXT NOT NULL,
+      assessment_type TEXT NOT NULL CHECK (assessment_type IN ('CONTINUOUS_ASSESSMENT','CLASS_TEST','ASSIGNMENT','PRACTICAL','EXAM','TERM_COMPOSITE')),
+      title TEXT NOT NULL DEFAULT '',
+      assessment_date TEXT NOT NULL DEFAULT '',
+      obtained_score REAL NOT NULL DEFAULT 0,
+      max_score REAL NOT NULL DEFAULT 20,
+      percentage REAL NOT NULL DEFAULT 0,
+      grade_letter TEXT NOT NULL DEFAULT '',
+      teacher_comment TEXT DEFAULT '',
+      submission_status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (submission_status IN ('DRAFT','SUBMITTED','APPROVED','RETURNED_FOR_CORRECTION','PUBLISHED')),
+      submitted_at TEXT,
+      reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      reviewed_at TEXT,
+      review_note TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS marks_submission_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+      teacher_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      academic_year_id INTEGER REFERENCES academic_years(id) ON DELETE SET NULL,
+      class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
+      subject_id INTEGER REFERENCES subjects(id) ON DELETE SET NULL,
+      term TEXT NOT NULL DEFAULT '',
+      action TEXT NOT NULL CHECK (action IN ('SAVED_DRAFT','SUBMITTED','APPROVED','RETURNED_FOR_CORRECTION','PUBLISHED')),
+      entries_count INTEGER NOT NULL DEFAULT 0,
+      status_snapshot TEXT NOT NULL DEFAULT 'DRAFT',
+      note TEXT DEFAULT '',
+      actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_stu_assess_scope ON student_assessments(school_id, teacher_user_id, class_id, subject_id, term);
+    CREATE INDEX IF NOT EXISTS idx_marks_logs_school ON marks_submission_logs(school_id, teacher_user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_acad_res_status ON academic_results(school_id, class_id, subject_id, term, submission_status);
+
+    CREATE TABLE IF NOT EXISTS developer_api_plans (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT NOT NULL UNIQUE,
+      name_en TEXT NOT NULL,
+      name_fr TEXT NOT NULL DEFAULT '',
+      description_en TEXT NOT NULL DEFAULT '',
+      description_fr TEXT NOT NULL DEFAULT '',
+      billing_period TEXT NOT NULL DEFAULT 'MONTHLY' CHECK (billing_period IN ('MONTHLY', 'ANNUAL', 'LIFETIME')),
+      duration_days INTEGER NOT NULL DEFAULT 30,
+      price REAL NOT NULL DEFAULT 0,
+      currency TEXT NOT NULL DEFAULT 'XAF',
+      monthly_request_quota INTEGER NOT NULL DEFAULT 25000,
+      rate_limit_per_minute INTEGER NOT NULL DEFAULT 60,
+      max_api_keys INTEGER NOT NULL DEFAULT 2,
+      allowed_scopes_json TEXT NOT NULL DEFAULT '["usage:read","schools:read","academics:read","verify:read"]',
+      features_json TEXT NOT NULL DEFAULT '[]',
+      is_featured INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      sort_order INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS developer_accounts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      full_name TEXT NOT NULL,
+      company_name TEXT NOT NULL DEFAULT '',
+      email TEXT NOT NULL UNIQUE,
+      phone TEXT NOT NULL DEFAULT '',
+      password_hash TEXT NOT NULL,
+      website_url TEXT NOT NULL DEFAULT '',
+      intended_use_case TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'SUSPENDED')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS developer_sessions (
+      token_hash TEXT PRIMARY KEY,
+      developer_id INTEGER NOT NULL REFERENCES developer_accounts(id) ON DELETE CASCADE,
+      expires_at TEXT NOT NULL,
+      ip_address TEXT DEFAULT '',
+      user_agent TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS developer_api_orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_number TEXT NOT NULL UNIQUE,
+      developer_id INTEGER NOT NULL REFERENCES developer_accounts(id) ON DELETE CASCADE,
+      plan_id INTEGER NOT NULL REFERENCES developer_api_plans(id) ON DELETE RESTRICT,
+      school_id INTEGER REFERENCES schools(id) ON DELETE SET NULL,
+      billing_period TEXT NOT NULL DEFAULT 'MONTHLY',
+      amount REAL NOT NULL DEFAULT 0,
+      currency TEXT NOT NULL DEFAULT 'XAF',
+      payment_method TEXT NOT NULL DEFAULT 'MTN_MOMO' CHECK (payment_method IN ('MTN_MOMO', 'ORANGE_MONEY', 'ADMIN_GRANT')),
+      transaction_ref TEXT NOT NULL DEFAULT '',
+      sender_number TEXT NOT NULL DEFAULT '',
+      payment_date TEXT NOT NULL DEFAULT '',
+      proof_stored_filename TEXT NOT NULL DEFAULT '',
+      proof_original_filename TEXT NOT NULL DEFAULT '',
+      proof_mime_type TEXT NOT NULL DEFAULT '',
+      proof_size_bytes INTEGER NOT NULL DEFAULT 0,
+      proof_sha256 TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'PENDING_PAYMENT' CHECK (status IN ('PENDING_PAYMENT','PAYMENT_UNDER_REVIEW','APPROVED','REJECTED')),
+      reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      reviewed_at TEXT,
+      review_note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS developer_api_subscriptions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      developer_id INTEGER NOT NULL REFERENCES developer_accounts(id) ON DELETE CASCADE,
+      plan_id INTEGER NOT NULL REFERENCES developer_api_plans(id) ON DELETE RESTRICT,
+      order_id INTEGER REFERENCES developer_api_orders(id) ON DELETE SET NULL,
+      school_id INTEGER REFERENCES schools(id) ON DELETE SET NULL,
+      status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'EXPIRED', 'SUSPENDED')),
+      starts_at TEXT NOT NULL DEFAULT (datetime('now')),
+      expires_at TEXT NOT NULL,
+      monthly_request_quota INTEGER NOT NULL DEFAULT 25000,
+      rate_limit_per_minute INTEGER NOT NULL DEFAULT 60,
+      max_api_keys INTEGER NOT NULL DEFAULT 2,
+      allowed_scopes_json TEXT NOT NULL DEFAULT '["usage:read","schools:read","academics:read","verify:read"]',
+      requests_used_month INTEGER NOT NULL DEFAULT 0,
+      quota_reset_at TEXT NOT NULL DEFAULT (datetime('now', '+30 days')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS developer_api_keys (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      developer_id INTEGER NOT NULL REFERENCES developer_accounts(id) ON DELETE CASCADE,
+      subscription_id INTEGER NOT NULL REFERENCES developer_api_subscriptions(id) ON DELETE CASCADE,
+      school_id INTEGER REFERENCES schools(id) ON DELETE SET NULL,
+      key_name TEXT NOT NULL,
+      key_prefix TEXT NOT NULL,
+      key_hash TEXT NOT NULL UNIQUE,
+      scopes_json TEXT NOT NULL DEFAULT '["usage:read","schools:read","academics:read","verify:read"]',
+      allowed_ips TEXT NOT NULL DEFAULT '',
+      webhook_url TEXT NOT NULL DEFAULT '',
+      webhook_secret_hash TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'REVOKED', 'EXPIRED')),
+      last_used_at TEXT,
+      total_requests INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      revoked_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS developer_api_usage_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      api_key_id INTEGER NOT NULL REFERENCES developer_api_keys(id) ON DELETE CASCADE,
+      developer_id INTEGER NOT NULL REFERENCES developer_accounts(id) ON DELETE CASCADE,
+      endpoint TEXT NOT NULL,
+      method TEXT NOT NULL,
+      status_code INTEGER NOT NULL,
+      latency_ms INTEGER NOT NULL DEFAULT 0,
+      ip_address TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_dev_orders_status ON developer_api_orders(status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_dev_subs_dev ON developer_api_subscriptions(developer_id, status);
+    CREATE INDEX IF NOT EXISTS idx_dev_keys_hash ON developer_api_keys(key_hash, status);
+    CREATE INDEX IF NOT EXISTS idx_dev_usage_dev ON developer_api_usage_logs(developer_id, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS contact_inquiries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      reference_code TEXT NOT NULL UNIQUE,
+      inquiry_type TEXT NOT NULL DEFAULT 'GENERAL_SUPPORT' CHECK (inquiry_type IN ('GENERAL_SUPPORT','SCHOOL_ONBOARDING','BILLING_MOMO','PARENT_HELP','DEVELOPER_PARTNERSHIP')),
+      full_name TEXT NOT NULL,
+      email TEXT NOT NULL,
+      phone TEXT NOT NULL DEFAULT '',
+      school_name TEXT NOT NULL DEFAULT '',
+      subject TEXT NOT NULL,
+      message TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'NEW' CHECK (status IN ('NEW', 'IN_PROGRESS', 'RESOLVED', 'ARCHIVED')),
+      admin_notes TEXT NOT NULL DEFAULT '',
+      handled_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      handled_at TEXT,
+      ip_address TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_contact_inquiries_status ON contact_inquiries(status, created_at DESC);
+
+    -- Migration 008: Cloud Infrastructure Tables (SQLite Local Dev Parity)
+    CREATE TABLE IF NOT EXISTS cloud_storage_objects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      file_uuid TEXT NOT NULL UNIQUE,
+      school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE,
+      owner_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      entity_type TEXT NOT NULL DEFAULT 'general',
+      entity_id TEXT NOT NULL DEFAULT '',
+      original_filename TEXT NOT NULL,
+      storage_provider TEXT NOT NULL DEFAULT 'LOCAL_PRIVATE',
+      storage_bucket TEXT NOT NULL DEFAULT 'general-attachments',
+      object_key TEXT NOT NULL UNIQUE,
+      cloudinary_public_id TEXT NOT NULL DEFAULT '',
+      cloudinary_url TEXT NOT NULL DEFAULT '',
+      mime_type TEXT NOT NULL,
+      file_ext TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL,
+      sha256 TEXT NOT NULL,
+      access_level TEXT NOT NULL DEFAULT 'PRIVATE',
+      verification_status TEXT NOT NULL DEFAULT 'VERIFIED',
+      retention_status TEXT NOT NULL DEFAULT 'ACTIVE',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_cloud_files_school ON cloud_storage_objects(school_id, storage_bucket);
+    CREATE INDEX IF NOT EXISTS idx_cloud_files_entity ON cloud_storage_objects(entity_type, entity_id);
+
+    CREATE TABLE IF NOT EXISTS infrastructure_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      active_storage_provider TEXT NOT NULL DEFAULT 'AUTO',
+      cloudinary_enabled INTEGER NOT NULL DEFAULT 1,
+      signed_url_expiry_seconds INTEGER NOT NULL DEFAULT 300,
+      max_upload_size_mb INTEGER NOT NULL DEFAULT 15,
+      allowed_mime_types_json TEXT NOT NULL DEFAULT '["application/pdf","image/jpeg","image/png","image/webp","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","text/csv","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation","text/plain","application/rtf","application/zip"]',
+      allowed_extensions_json TEXT NOT NULL DEFAULT '[".pdf",".jpg",".jpeg",".png",".webp",".doc",".docx",".xls",".xlsx",".csv",".ppt",".pptx",".txt",".rtf",".zip"]',
+      retention_days INTEGER NOT NULL DEFAULT 1825,
+      bucket_privacy_json TEXT NOT NULL DEFAULT '{"student-documents":"PRIVATE","teacher-documents":"PRIVATE","parent-documents":"PRIVATE","school-documents":"PRIVATE","certificates":"PRIVATE","examination-documents":"PRIVATE","financial-documents":"PRIVATE","reports":"PRIVATE","generated-pdfs":"PRIVATE","profile-images":"PRIVATE","school-media":"PUBLIC","general-attachments":"PRIVATE","system-backups":"PRIVATE"}',
+      auth_require_email_verification INTEGER NOT NULL DEFAULT 0,
+      auth_min_password_length INTEGER NOT NULL DEFAULT 8,
+      auth_reset_expiry_minutes INTEGER NOT NULL DEFAULT 60,
+      auth_session_expiry_hours INTEGER NOT NULL DEFAULT 168,
+      auth_max_failed_attempts INTEGER NOT NULL DEFAULT 8,
+      auth_lockout_minutes INTEGER NOT NULL DEFAULT 15,
+      smtp_host_override TEXT NOT NULL DEFAULT '',
+      smtp_port_override INTEGER NOT NULL DEFAULT 587,
+      smtp_secure_override INTEGER NOT NULL DEFAULT 0,
+      smtp_user_override TEXT NOT NULL DEFAULT '',
+      smtp_pass_encrypted TEXT NOT NULL DEFAULT '',
+      smtp_from_override TEXT NOT NULL DEFAULT '',
+      smtp_sender_name TEXT NOT NULL DEFAULT 'KRR GLOBAL',
+      rate_limit_max_requests INTEGER NOT NULL DEFAULT 120,
+      rate_limit_window_seconds INTEGER NOT NULL DEFAULT 60,
+      maintenance_mode INTEGER NOT NULL DEFAULT 0,
+      maintenance_message TEXT NOT NULL DEFAULT 'Scheduled platform maintenance is in progress. Please check back shortly.',
+      system_notice_banner TEXT NOT NULL DEFAULT '',
+      db_pool_max INTEGER NOT NULL DEFAULT 10,
+      db_statement_timeout_ms INTEGER NOT NULL DEFAULT 15000,
+      backup_retention_count INTEGER NOT NULL DEFAULT 14,
+      updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS infrastructure_audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      actor_email TEXT NOT NULL DEFAULT '',
+      category TEXT NOT NULL,
+      config_key TEXT NOT NULL,
+      previous_value_json TEXT NOT NULL DEFAULT '{}',
+      new_value_json TEXT NOT NULL DEFAULT '{}',
+      status TEXT NOT NULL DEFAULT 'SUCCESS',
+      reason TEXT NOT NULL DEFAULT '',
+      ip_address TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_infra_audit_created ON infrastructure_audit_logs(created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS system_error_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      severity TEXT NOT NULL DEFAULT 'ERROR',
+      source TEXT NOT NULL DEFAULT 'API',
+      method TEXT NOT NULL DEFAULT '',
+      path TEXT NOT NULL DEFAULT '',
+      status_code INTEGER NOT NULL DEFAULT 500,
+      message TEXT NOT NULL,
+      school_id INTEGER REFERENCES schools(id) ON DELETE SET NULL,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_sys_err_created ON system_error_logs(created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS cloud_backup_records (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      backup_id TEXT NOT NULL UNIQUE,
+      backup_type TEXT NOT NULL DEFAULT 'FULL_SNAPSHOT',
+      storage_provider TEXT NOT NULL DEFAULT 'LOCAL_PRIVATE',
+      storage_bucket TEXT NOT NULL DEFAULT 'system-backups',
+      object_key TEXT NOT NULL DEFAULT '',
+      checksum_sha256 TEXT NOT NULL,
+      size_bytes INTEGER NOT NULL DEFAULT 0,
+      tables_count INTEGER NOT NULL DEFAULT 0,
+      total_rows INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'VERIFIED',
+      notes TEXT NOT NULL DEFAULT '',
+      triggered_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS user_login_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      school_id INTEGER REFERENCES schools(id) ON DELETE SET NULL,
+      email TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT '',
+      outcome TEXT NOT NULL DEFAULT 'SUCCESS',
+      reason TEXT NOT NULL DEFAULT '',
+      ip_address TEXT NOT NULL DEFAULT '',
+      user_agent TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_login_hist_email ON user_login_history(email, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS account_verification_tokens (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at TEXT NOT NULL,
+      verified_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+  `);
+
+    // Upgrade pre-existing local SQLite databases that still carry legacy CHECK constraints on users.role or students.status
+    const sqlite = getSqliteInstance();
+    if (sqlite) {
+      const rebuildIfLegacyCheck = (tableName: 'users' | 'students', pattern: RegExp, replacementSqlFn: (origSql: string) => string) => {
+        const masterRow = sqlite
+          .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`)
+          .get(tableName) as { sql?: string } | undefined;
+        if (!masterRow?.sql || !pattern.test(masterRow.sql)) return;
+        const cols = sqlite.prepare(`PRAGMA table_info(${tableName})`).all() as Array<{ name: string }>;
+        const colList = cols.map((c) => `"${c.name}"`).join(', ');
+        const tempName = `${tableName}__smis_mig`;
+        const newCreateSql = replacementSqlFn(masterRow.sql).replace(
+          new RegExp(`CREATE TABLE\\s+(?:IF NOT EXISTS\\s+)?["'\`]?${tableName}["'\`]?`, 'i'),
+          `CREATE TABLE "${tempName}"`
+        );
+        sqlite.pragma('foreign_keys = OFF');
+        try {
+          sqlite.exec('BEGIN IMMEDIATE');
+          sqlite.exec(newCreateSql);
+          sqlite.exec(`INSERT INTO "${tempName}" (${colList}) SELECT ${colList} FROM "${tableName}"`);
+          sqlite.exec(`DROP TABLE "${tableName}"`);
+          sqlite.exec(`ALTER TABLE "${tempName}" RENAME TO "${tableName}"`);
+          sqlite.exec('COMMIT');
+        } catch (err) {
+          if (sqlite.inTransaction) sqlite.exec('ROLLBACK');
+          throw err;
+        } finally {
+          sqlite.pragma('foreign_keys = ON');
+        }
+      };
+
+      rebuildIfLegacyCheck('users', /CHECK\s*\(\s*role\s+IN\s*\(/i, (sql) =>
+        sql.replace(/role\s+TEXT\s+NOT\s+NULL\s+CHECK\s*\(\s*role\s+IN\s*\([^)]+\)\s*\)/i, 'role TEXT NOT NULL')
+      );
+      rebuildIfLegacyCheck('students', /CHECK\s*\(\s*status\s+IN\s*\(/i, (sql) =>
+        sql.replace(/status\s+TEXT\s+NOT\s+NULL\s+DEFAULT\s+'ACTIVE'\s+CHECK\s*\(\s*status\s+IN\s*\([^)]+\)\s*\)/i, "status TEXT NOT NULL DEFAULT 'ACTIVE'")
+      );
+    }
+
+    // Migration 009 SQLite column extensions
+    await ensureColumn('users', 'duty_post_id', 'INTEGER');
+    await ensureColumn('users', 'department_id', 'INTEGER');
+    await ensureColumn('users', 'portal_key', "TEXT DEFAULT ''");
+    await ensureColumn('users', 'must_change_password', 'INTEGER NOT NULL DEFAULT 0');
+    await ensureColumn('users', 'last_password_changed_at', "TEXT DEFAULT ''");
+    await ensureColumn('users', 'suspended_reason', "TEXT DEFAULT ''");
+
+    await ensureColumn('students', 'emergency_contact', "TEXT DEFAULT ''");
+    await ensureColumn('students', 'medical_notes', "TEXT DEFAULT ''");
+    await ensureColumn('students', 'admission_date', "TEXT DEFAULT ''");
+    await ensureColumn('students', 'previous_school', "TEXT DEFAULT ''");
+    await ensureColumn('students', 'boarding_status', "TEXT DEFAULT 'DAY'");
+    await ensureColumn('students', 'transport_status', "TEXT DEFAULT 'NONE'");
+    await ensureColumn('students', 'photo_file_uuid', "TEXT DEFAULT ''");
+
+    await ensureColumn('school_module_settings', 'inventory_enabled', 'INTEGER NOT NULL DEFAULT 1');
+    await ensureColumn('school_module_settings', 'security_enabled', 'INTEGER NOT NULL DEFAULT 1');
+    await ensureColumn('school_module_settings', 'discipline_enabled', 'INTEGER NOT NULL DEFAULT 1');
+    await ensureColumn('school_module_settings', 'hr_payroll_enabled', 'INTEGER NOT NULL DEFAULT 1');
+    await ensureColumn('school_module_settings', 'certificates_enabled', 'INTEGER NOT NULL DEFAULT 1');
+    await ensureColumn('school_module_settings', 'welfare_enabled', 'INTEGER NOT NULL DEFAULT 1');
+    await ensureColumn('school_module_settings', 'secretary_enabled', 'INTEGER NOT NULL DEFAULT 1');
+
+    await ensureColumn('staff_profiles', 'staff_category', "TEXT DEFAULT 'TEACHING'");
+    await ensureColumn('staff_profiles', 'duty_post_id', 'INTEGER');
+    await ensureColumn('staff_profiles', 'contract_type', "TEXT DEFAULT 'PERMANENT'");
+    await ensureColumn('staff_profiles', 'emergency_contact', "TEXT DEFAULT ''");
+    await ensureColumn('staff_profiles', 'residential_address', "TEXT DEFAULT ''");
+    await ensureColumn('staff_profiles', 'date_of_birth', "TEXT DEFAULT ''");
+    await ensureColumn('staff_profiles', 'gender', "TEXT DEFAULT ''");
+    await ensureColumn('staff_profiles', 'national_id_number', "TEXT DEFAULT ''");
+    await ensureColumn('staff_profiles', 'base_salary', 'REAL NOT NULL DEFAULT 0');
+    await ensureColumn('staff_profiles', 'salary_currency', "TEXT DEFAULT 'XAF'");
+    await ensureColumn('staff_profiles', 'bank_or_momo_account', "TEXT DEFAULT ''");
+    await ensureColumn('staff_profiles', 'photo_file_uuid', "TEXT DEFAULT ''");
+    await ensureColumn('staff_profiles', 'appraisal_notes', "TEXT DEFAULT ''");
+
+    // Migration 009 SQLite Enterprise RBAC, Duty Posts, Portals & Departmental SMIS Tables
+    await db.exec(`
+      CREATE TABLE IF NOT EXISTS rbac_roles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE,
+        code TEXT NOT NULL,
+        name_en TEXT NOT NULL,
+        name_fr TEXT DEFAULT '',
+        description TEXT DEFAULT '',
+        portal_key TEXT NOT NULL DEFAULT 'staff_workspace',
+        hierarchy_level INTEGER NOT NULL DEFAULT 50,
+        is_system INTEGER NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        cloned_from_role_id INTEGER,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_rbac_roles_school ON rbac_roles(school_id, code);
+
+      CREATE TABLE IF NOT EXISTS rbac_permissions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        permission_key TEXT NOT NULL UNIQUE,
+        module_key TEXT NOT NULL,
+        action_key TEXT NOT NULL,
+        label_en TEXT NOT NULL,
+        label_fr TEXT DEFAULT '',
+        description TEXT DEFAULT '',
+        is_sensitive INTEGER NOT NULL DEFAULT 0
+      );
+
+      CREATE TABLE IF NOT EXISTS rbac_role_permissions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        role_id INTEGER NOT NULL REFERENCES rbac_roles(id) ON DELETE CASCADE,
+        permission_key TEXT NOT NULL,
+        granted INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(role_id, permission_key)
+      );
+
+      CREATE TABLE IF NOT EXISTS duty_posts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        code TEXT NOT NULL,
+        title_en TEXT NOT NULL,
+        title_fr TEXT DEFAULT '',
+        category TEXT NOT NULL DEFAULT 'ADMINISTRATIVE',
+        department_id INTEGER REFERENCES departments(id) ON DELETE SET NULL,
+        default_role_id INTEGER REFERENCES rbac_roles(id) ON DELETE SET NULL,
+        portal_key TEXT NOT NULL DEFAULT '',
+        reports_to_post_id INTEGER,
+        approval_authority_level INTEGER NOT NULL DEFAULT 1,
+        responsibilities TEXT DEFAULT '',
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(school_id, code)
+      );
+
+      CREATE TABLE IF NOT EXISTS user_role_assignments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        role_id INTEGER NOT NULL REFERENCES rbac_roles(id) ON DELETE CASCADE,
+        is_primary INTEGER NOT NULL DEFAULT 0,
+        assigned_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(user_id, role_id)
+      );
+
+      CREATE TABLE IF NOT EXISTS portal_configurations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE,
+        portal_key TEXT NOT NULL,
+        title_en TEXT NOT NULL,
+        title_fr TEXT DEFAULT '',
+        description TEXT DEFAULT '',
+        allowed_modules_json TEXT NOT NULL DEFAULT '[]',
+        allowed_widgets_json TEXT NOT NULL DEFAULT '[]',
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_portal_cfg_school ON portal_configurations(school_id, portal_key);
+
+      CREATE TABLE IF NOT EXISTS portal_config_alerts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE,
+        user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        duty_post_id INTEGER REFERENCES duty_posts(id) ON DELETE SET NULL,
+        requested_portal_key TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'OPEN',
+        note TEXT DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        resolved_at TEXT,
+        resolved_by INTEGER REFERENCES users(id) ON DELETE SET NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS approval_workflows (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        workflow_key TEXT NOT NULL,
+        name_en TEXT NOT NULL,
+        required_role_code TEXT NOT NULL DEFAULT 'principal',
+        min_authority_level INTEGER NOT NULL DEFAULT 2,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(school_id, workflow_key)
+      );
+
+      CREATE TABLE IF NOT EXISTS approval_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        workflow_key TEXT NOT NULL,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        summary TEXT DEFAULT '',
+        payload_json TEXT NOT NULL DEFAULT '{}',
+        amount REAL NOT NULL DEFAULT 0,
+        requested_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        review_note TEXT DEFAULT '',
+        reviewed_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_approval_requests_school ON approval_requests(school_id, status);
+
+      CREATE TABLE IF NOT EXISTS school_expenses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        expense_ref TEXT NOT NULL UNIQUE,
+        category TEXT NOT NULL DEFAULT 'SUPPLIES',
+        title TEXT NOT NULL,
+        description TEXT DEFAULT '',
+        amount REAL NOT NULL,
+        currency TEXT NOT NULL DEFAULT 'XAF',
+        payment_method TEXT NOT NULL DEFAULT 'CASH',
+        payee_name TEXT DEFAULT '',
+        expense_date TEXT NOT NULL,
+        receipt_ref TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'RECORDED',
+        recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_school_expenses_school ON school_expenses(school_id, expense_date);
+
+      CREATE TABLE IF NOT EXISTS staff_payroll_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        staff_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        pay_period TEXT NOT NULL,
+        base_salary REAL NOT NULL DEFAULT 0,
+        allowances REAL NOT NULL DEFAULT 0,
+        deductions REAL NOT NULL DEFAULT 0,
+        net_pay REAL NOT NULL DEFAULT 0,
+        currency TEXT NOT NULL DEFAULT 'XAF',
+        payment_status TEXT NOT NULL DEFAULT 'DRAFT',
+        payment_ref TEXT DEFAULT '',
+        paid_at TEXT,
+        notes TEXT DEFAULT '',
+        prepared_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(school_id, staff_user_id, pay_period)
+      );
+
+      CREATE TABLE IF NOT EXISTS inventory_suppliers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        contact_person TEXT DEFAULT '',
+        phone TEXT DEFAULT '',
+        email TEXT DEFAULT '',
+        address TEXT DEFAULT '',
+        category TEXT DEFAULT 'GENERAL',
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS inventory_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        item_code TEXT NOT NULL,
+        name TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'CONSUMABLE',
+        unit TEXT NOT NULL DEFAULT 'PCS',
+        quantity_on_hand REAL NOT NULL DEFAULT 0,
+        reorder_level REAL NOT NULL DEFAULT 5,
+        unit_cost REAL NOT NULL DEFAULT 0,
+        location TEXT DEFAULT '',
+        supplier_id INTEGER REFERENCES inventory_suppliers(id) ON DELETE SET NULL,
+        status TEXT NOT NULL DEFAULT 'ACTIVE',
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(school_id, item_code)
+      );
+
+      CREATE TABLE IF NOT EXISTS inventory_stock_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        item_id INTEGER NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
+        movement_type TEXT NOT NULL,
+        quantity REAL NOT NULL,
+        previous_qty REAL NOT NULL DEFAULT 0,
+        new_qty REAL NOT NULL DEFAULT 0,
+        issued_to_department_id INTEGER REFERENCES departments(id) ON DELETE SET NULL,
+        issued_to_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        reference_note TEXT DEFAULT '',
+        recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS purchase_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        request_number TEXT NOT NULL UNIQUE,
+        department_id INTEGER REFERENCES departments(id) ON DELETE SET NULL,
+        supplier_id INTEGER REFERENCES inventory_suppliers(id) ON DELETE SET NULL,
+        title TEXT NOT NULL,
+        items_json TEXT NOT NULL DEFAULT '[]',
+        estimated_total REAL NOT NULL DEFAULT 0,
+        currency TEXT NOT NULL DEFAULT 'XAF',
+        justification TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        requested_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        approved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        reviewed_at TEXT,
+        review_note TEXT DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS security_visitors (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        visitor_name TEXT NOT NULL,
+        id_document_type TEXT DEFAULT 'NATIONAL_ID',
+        id_document_number TEXT DEFAULT '',
+        phone TEXT DEFAULT '',
+        organization TEXT DEFAULT '',
+        purpose TEXT NOT NULL,
+        host_staff_name TEXT DEFAULT '',
+        student_id INTEGER REFERENCES students(id) ON DELETE SET NULL,
+        badge_number TEXT DEFAULT '',
+        vehicle_plate TEXT DEFAULT '',
+        check_in_at TEXT NOT NULL DEFAULT (datetime('now')),
+        check_out_at TEXT,
+        status TEXT NOT NULL DEFAULT 'CHECKED_IN',
+        recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        notes TEXT DEFAULT ''
+      );
+      CREATE INDEX IF NOT EXISTS idx_security_visitors_school ON security_visitors(school_id, status);
+
+      CREATE TABLE IF NOT EXISTS security_incidents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        incident_ref TEXT NOT NULL UNIQUE,
+        incident_date TEXT NOT NULL,
+        incident_time TEXT DEFAULT '',
+        location TEXT DEFAULT '',
+        category TEXT NOT NULL DEFAULT 'SAFETY_HAZARD',
+        severity TEXT NOT NULL DEFAULT 'MEDIUM',
+        description TEXT NOT NULL,
+        action_taken TEXT DEFAULT '',
+        escalated_to_role TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'OPEN',
+        reported_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        resolved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        resolved_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS security_patrols (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        guard_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        shift_name TEXT NOT NULL DEFAULT 'DAY_SHIFT',
+        checkpoint_name TEXT NOT NULL,
+        patrol_time TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'ALL_CLEAR',
+        notes TEXT DEFAULT '',
+        recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS student_pickups (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+        guardian_name TEXT NOT NULL,
+        relationship TEXT DEFAULT 'PARENT',
+        guardian_phone TEXT DEFAULT '',
+        id_verified INTEGER NOT NULL DEFAULT 1,
+        pickup_time TEXT NOT NULL DEFAULT (datetime('now')),
+        authorized_by_parent INTEGER NOT NULL DEFAULT 1,
+        status TEXT NOT NULL DEFAULT 'COMPLETED',
+        recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        notes TEXT DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS official_correspondence (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        reference_number TEXT NOT NULL UNIQUE,
+        direction TEXT NOT NULL DEFAULT 'INCOMING',
+        subject TEXT NOT NULL,
+        sender_or_recipient TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'GENERAL',
+        correspondence_date TEXT NOT NULL,
+        summary TEXT DEFAULT '',
+        file_uuid TEXT DEFAULT '',
+        assigned_to_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        status TEXT NOT NULL DEFAULT 'LOGGED',
+        recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS issued_certificates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        certificate_number TEXT NOT NULL UNIQUE,
+        verification_code TEXT NOT NULL UNIQUE,
+        student_id INTEGER REFERENCES students(id) ON DELETE SET NULL,
+        staff_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        certificate_type TEXT NOT NULL DEFAULT 'ENROLLMENT_ATTESTATION',
+        title TEXT NOT NULL,
+        academic_year_id INTEGER REFERENCES academic_years(id) ON DELETE SET NULL,
+        issued_date TEXT NOT NULL,
+        notes TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'VALID',
+        issued_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        revoked_reason TEXT DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS executive_tasks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        description TEXT DEFAULT '',
+        priority TEXT NOT NULL DEFAULT 'MEDIUM',
+        due_date TEXT DEFAULT '',
+        assigned_to_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        department_id INTEGER REFERENCES departments(id) ON DELETE SET NULL,
+        status TEXT NOT NULL DEFAULT 'OPEN',
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        completed_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS management_meetings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        title TEXT NOT NULL,
+        meeting_type TEXT NOT NULL DEFAULT 'EXECUTIVE',
+        meeting_date TEXT NOT NULL,
+        location TEXT DEFAULT '',
+        agenda TEXT DEFAULT '',
+        minutes_summary TEXT DEFAULT '',
+        attendees_json TEXT NOT NULL DEFAULT '[]',
+        status TEXT NOT NULL DEFAULT 'SCHEDULED',
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS student_welfare_records (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+        record_date TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'COUNSELING',
+        is_confidential INTEGER NOT NULL DEFAULT 1,
+        summary TEXT NOT NULL,
+        intervention_plan TEXT DEFAULT '',
+        follow_up_date TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'OPEN',
+        recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS student_lifecycle_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+        event_type TEXT NOT NULL,
+        from_class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
+        to_class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
+        academic_year_id INTEGER REFERENCES academic_years(id) ON DELETE SET NULL,
+        effective_date TEXT NOT NULL,
+        reason TEXT DEFAULT '',
+        document_ref TEXT DEFAULT '',
+        recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS parent_meeting_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        parent_id INTEGER NOT NULL REFERENCES parents(id) ON DELETE CASCADE,
+        student_id INTEGER REFERENCES students(id) ON DELETE SET NULL,
+        target_staff_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        preferred_date TEXT NOT NULL,
+        preferred_time TEXT DEFAULT '09:00',
+        subject TEXT NOT NULL,
+        notes TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'REQUESTED',
+        staff_response TEXT DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS audit_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE,
+        actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        actor_email TEXT DEFAULT '',
+        actor_role TEXT DEFAULT '',
+        module_key TEXT NOT NULL DEFAULT 'SYSTEM',
+        action TEXT NOT NULL,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL DEFAULT '',
+        before_json TEXT NOT NULL DEFAULT '{}',
+        after_json TEXT NOT NULL DEFAULT '{}',
+        correlation_id TEXT DEFAULT '',
+        ip_address TEXT DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_audit_logs_school ON audit_logs(school_id, created_at);
+      CREATE INDEX IF NOT EXISTS idx_audit_logs_module ON audit_logs(module_key, action);
+    `);
+  }
+
+  // Seed default SaaS subscription plans ONLY when catalog is empty (works identically on Neon PostgreSQL & SQLite)
+  const planCountRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM saas_subscription_plans`).get<{ cnt: number }>();
+  const planCount = Number(planCountRow?.cnt ?? 0);
   if (planCount === 0) {
-    const insertPlan = db.prepare(
-      `INSERT INTO saas_subscription_plans (
+    const insertPlanSql = `INSERT INTO saas_subscription_plans (
         code, name_en, name_fr, description_en, description_fr, billing_period, duration_days,
         price, currency, max_students, max_staff, storage_limit_mb, allowed_modules_json,
         features_json, trial_enabled, trial_days, grace_period_days, expired_mode,
         allow_upgrade, allow_downgrade, is_featured, is_active, sort_order
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-    insertPlan.run(
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+    await db.prepare(insertPlanSql).run(
       'STARTER',
       'Starter Campus',
       'Forfait Démarrage',
@@ -1653,7 +2520,7 @@ export function initializeDatabase(): void {
       1,
       1
     );
-    insertPlan.run(
+    await db.prepare(insertPlanSql).run(
       'STANDARD_BILINGUAL',
       'Standard Bilingual',
       'Standard Bilingue',
@@ -1684,7 +2551,7 @@ export function initializeDatabase(): void {
       1,
       2
     );
-    insertPlan.run(
+    await db.prepare(insertPlanSql).run(
       'ENTERPRISE',
       'Enterprise Multi-Campus',
       'Entreprise Multi-Campus',
@@ -1717,15 +2584,16 @@ export function initializeDatabase(): void {
     );
   }
 
-  // Ensure singleton SaaS platform settings row exists and initialize default rich content once
-  db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
-  const settingsRow = db
+  // Ensure singleton SaaS platform settings & infrastructure settings rows exist
+  await db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
+  await db.prepare(`INSERT OR IGNORE INTO infrastructure_settings (id) VALUES (1)`).run();
+  const settingsRow = (await db
     .prepare(
       `SELECT features_json, faqs_json, hero_headline_en, hero_subheadline_en, overview_body_en,
               about_content_en, privacy_policy_en, terms_content_en, payment_policy_en
        FROM saas_platform_settings WHERE id = 1`
     )
-    .get() as {
+    .get()) as {
     features_json: string;
     faqs_json: string;
     hero_headline_en: string;
@@ -1789,7 +2657,7 @@ export function initializeDatabase(): void {
   ];
 
   if (!settingsRow.features_json || settingsRow.features_json === '[]') {
-    db.prepare(
+    await db.prepare(
       `UPDATE saas_platform_settings SET
         features_json = ?,
         benefits_json = ?,
@@ -1910,7 +2778,7 @@ export function initializeDatabase(): void {
   for (const [col, legacyVal, upgradedVal] of legacyUpgrades) {
     const current = String((settingsRow as Record<string, unknown>)[col] ?? '');
     if (!current || current === legacyVal) {
-      db.prepare(`UPDATE saas_platform_settings SET ${col} = ? WHERE id = 1`).run(upgradedVal);
+      await db.prepare(`UPDATE saas_platform_settings SET ${col} = ? WHERE id = 1`).run(upgradedVal);
     }
   }
   try {
@@ -1918,280 +2786,22 @@ export function initializeDatabase(): void {
     if (Array.isArray(parsedFaqs) && parsedFaqs.length <= 4) {
       const hasFirstDefault = parsedFaqs.length === 0 || parsedFaqs[0]?.q_en === defaultFaqs[0].q_en;
       if (hasFirstDefault) {
-        db.prepare(`UPDATE saas_platform_settings SET faqs_json = ? WHERE id = 1`).run(JSON.stringify(defaultFaqs));
+        await db.prepare(`UPDATE saas_platform_settings SET faqs_json = ? WHERE id = 1`).run(JSON.stringify(defaultFaqs));
       }
     }
   } catch {
     // preserve custom FAQ payload if non-standard
   }
 
-  // Non-destructive migration version ledger (never truncates or resets existing tables)
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS schema_migrations (
-      version TEXT PRIMARY KEY,
-      description TEXT NOT NULL,
-      applied_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-  `);
-  const recordMigration = db.prepare(
-    `INSERT OR IGNORE INTO schema_migrations (version, description) VALUES (?, ?)`
-  );
-  recordMigration.run(
-    '001_core_multi_tenant_schema',
-    'Core schools, users, admissions, invoices, installments, Mobile Money verification, receipts, and reminders'
-  );
-  recordMigration.run(
-    '002_expanded_academics_fees_branding_scanner',
-    'Bilingual Anglophone/Francophone pathways, trades, streams, curriculum, fee snapshots, signatures, branding, public CMS, and anti-fraud report card scanner'
-  );
-  recordMigration.run(
-    '003_operations_hr_portal_modules',
-    'Password reset tokens, HR departments/staff/attendance, leave requests, timetable, events, discipline, messaging, student portal user linkage, and configurable campus modules'
-  );
-  recordMigration.run(
-    '004_saas_subscriptions_onboarding',
-    'SaaS subscription plan catalog, singleton platform/SEO/payment configuration, 7-step school onboarding applications, manual Mobile Money proof verification, subscription history, and tenant limit enforcement'
-  );
-
-  // Migration 005: Teacher Management, Assessment Components, Submission Workflow & Digital Report Cards
-  ensureColumn('teacher_assignments', 'term', "TEXT NOT NULL DEFAULT 'ALL'");
-  ensureColumn('teacher_assignments', 'marks_deadline', "TEXT DEFAULT ''");
-  ensureColumn('teacher_assignments', 'notes', "TEXT DEFAULT ''");
-
-  ensureColumn('staff_profiles', 'qualifications', "TEXT DEFAULT ''");
-  ensureColumn('staff_profiles', 'specialization', "TEXT DEFAULT ''");
-
-  ensureColumn('academic_results', 'assessment_type', "TEXT NOT NULL DEFAULT 'TERM_COMPOSITE'");
-  ensureColumn('academic_results', 'class_test_score', 'REAL NOT NULL DEFAULT 0');
-  ensureColumn('academic_results', 'assignment_score', 'REAL NOT NULL DEFAULT 0');
-  ensureColumn('academic_results', 'max_score', 'REAL NOT NULL DEFAULT 20.0');
-  ensureColumn('academic_results', 'percentage', 'REAL NOT NULL DEFAULT 0.0');
-  ensureColumn('academic_results', 'assessment_date', "TEXT DEFAULT ''");
-  ensureColumn('academic_results', 'submission_status', "TEXT NOT NULL DEFAULT 'DRAFT'");
-  ensureColumn('academic_results', 'submitted_at', 'TEXT');
-  ensureColumn('academic_results', 'reviewed_by', 'INTEGER REFERENCES users(id) ON DELETE SET NULL');
-  ensureColumn('academic_results', 'reviewed_at', 'TEXT');
-  ensureColumn('academic_results', 'review_note', "TEXT DEFAULT ''");
-  ensureColumn('academic_results', 'updated_at', "TEXT DEFAULT ''");
-
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS student_assessments (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
-      student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
-      academic_year_id INTEGER NOT NULL REFERENCES academic_years(id) ON DELETE CASCADE,
-      class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
-      subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
-      teacher_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      term TEXT NOT NULL,
-      assessment_type TEXT NOT NULL CHECK (assessment_type IN (
-        'CONTINUOUS_ASSESSMENT',
-        'CLASS_TEST',
-        'ASSIGNMENT',
-        'PRACTICAL',
-        'EXAM',
-        'TERM_COMPOSITE'
-      )),
-      title TEXT NOT NULL DEFAULT '',
-      assessment_date TEXT NOT NULL DEFAULT '',
-      obtained_score REAL NOT NULL DEFAULT 0,
-      max_score REAL NOT NULL DEFAULT 20,
-      percentage REAL NOT NULL DEFAULT 0,
-      grade_letter TEXT NOT NULL DEFAULT '',
-      teacher_comment TEXT DEFAULT '',
-      submission_status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (submission_status IN (
-        'DRAFT',
-        'SUBMITTED',
-        'APPROVED',
-        'RETURNED_FOR_CORRECTION',
-        'PUBLISHED'
-      )),
-      submitted_at TEXT,
-      reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
-      reviewed_at TEXT,
-      review_note TEXT DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS marks_submission_logs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
-      teacher_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-      academic_year_id INTEGER REFERENCES academic_years(id) ON DELETE SET NULL,
-      class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
-      subject_id INTEGER REFERENCES subjects(id) ON DELETE SET NULL,
-      term TEXT NOT NULL DEFAULT '',
-      action TEXT NOT NULL CHECK (action IN (
-        'SAVED_DRAFT',
-        'SUBMITTED',
-        'APPROVED',
-        'RETURNED_FOR_CORRECTION',
-        'PUBLISHED'
-      )),
-      entries_count INTEGER NOT NULL DEFAULT 0,
-      status_snapshot TEXT NOT NULL DEFAULT 'DRAFT',
-      note TEXT DEFAULT '',
-      actor_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_stu_assess_scope ON student_assessments(school_id, teacher_user_id, class_id, subject_id, term);
-    CREATE INDEX IF NOT EXISTS idx_marks_logs_school ON marks_submission_logs(school_id, teacher_user_id, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_acad_res_status ON academic_results(school_id, class_id, subject_id, term, submission_status);
-  `);
-
-  recordMigration.run(
-    '005_teacher_management_assessments',
-    'Teacher provisioning extensions, multi-component student assessments, marks draft/submission/review workflow, and digital report card metadata'
-  );
-
-  // Migration 006: Commercial Developer API Marketplace, Scoped API Keys, Orders & Usage Telemetry
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS developer_api_plans (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      code TEXT NOT NULL UNIQUE,
-      name_en TEXT NOT NULL,
-      name_fr TEXT NOT NULL DEFAULT '',
-      description_en TEXT NOT NULL DEFAULT '',
-      description_fr TEXT NOT NULL DEFAULT '',
-      billing_period TEXT NOT NULL DEFAULT 'MONTHLY' CHECK (billing_period IN ('MONTHLY', 'ANNUAL', 'LIFETIME')),
-      duration_days INTEGER NOT NULL DEFAULT 30,
-      price REAL NOT NULL DEFAULT 0,
-      currency TEXT NOT NULL DEFAULT 'XAF',
-      monthly_request_quota INTEGER NOT NULL DEFAULT 25000,
-      rate_limit_per_minute INTEGER NOT NULL DEFAULT 60,
-      max_api_keys INTEGER NOT NULL DEFAULT 2,
-      allowed_scopes_json TEXT NOT NULL DEFAULT '["usage:read","schools:read","academics:read","verify:read"]',
-      features_json TEXT NOT NULL DEFAULT '[]',
-      is_featured INTEGER NOT NULL DEFAULT 0,
-      is_active INTEGER NOT NULL DEFAULT 1,
-      sort_order INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS developer_accounts (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      full_name TEXT NOT NULL,
-      company_name TEXT NOT NULL DEFAULT '',
-      email TEXT NOT NULL UNIQUE,
-      phone TEXT NOT NULL DEFAULT '',
-      password_hash TEXT NOT NULL,
-      website_url TEXT NOT NULL DEFAULT '',
-      intended_use_case TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'SUSPENDED')),
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS developer_sessions (
-      token_hash TEXT PRIMARY KEY,
-      developer_id INTEGER NOT NULL REFERENCES developer_accounts(id) ON DELETE CASCADE,
-      expires_at TEXT NOT NULL,
-      ip_address TEXT DEFAULT '',
-      user_agent TEXT DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS developer_api_orders (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      order_number TEXT NOT NULL UNIQUE,
-      developer_id INTEGER NOT NULL REFERENCES developer_accounts(id) ON DELETE CASCADE,
-      plan_id INTEGER NOT NULL REFERENCES developer_api_plans(id) ON DELETE RESTRICT,
-      school_id INTEGER REFERENCES schools(id) ON DELETE SET NULL,
-      billing_period TEXT NOT NULL DEFAULT 'MONTHLY',
-      amount REAL NOT NULL DEFAULT 0,
-      currency TEXT NOT NULL DEFAULT 'XAF',
-      payment_method TEXT NOT NULL DEFAULT 'MTN_MOMO' CHECK (payment_method IN ('MTN_MOMO', 'ORANGE_MONEY', 'ADMIN_GRANT')),
-      transaction_ref TEXT NOT NULL DEFAULT '',
-      sender_number TEXT NOT NULL DEFAULT '',
-      payment_date TEXT NOT NULL DEFAULT '',
-      proof_stored_filename TEXT NOT NULL DEFAULT '',
-      proof_original_filename TEXT NOT NULL DEFAULT '',
-      proof_mime_type TEXT NOT NULL DEFAULT '',
-      proof_size_bytes INTEGER NOT NULL DEFAULT 0,
-      proof_sha256 TEXT NOT NULL DEFAULT '',
-      notes TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'PENDING_PAYMENT' CHECK (status IN (
-        'PENDING_PAYMENT',
-        'PAYMENT_UNDER_REVIEW',
-        'APPROVED',
-        'REJECTED'
-      )),
-      reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
-      reviewed_at TEXT,
-      review_note TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS developer_api_subscriptions (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      developer_id INTEGER NOT NULL REFERENCES developer_accounts(id) ON DELETE CASCADE,
-      plan_id INTEGER NOT NULL REFERENCES developer_api_plans(id) ON DELETE RESTRICT,
-      order_id INTEGER REFERENCES developer_api_orders(id) ON DELETE SET NULL,
-      school_id INTEGER REFERENCES schools(id) ON DELETE SET NULL,
-      status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'EXPIRED', 'SUSPENDED')),
-      starts_at TEXT NOT NULL DEFAULT (datetime('now')),
-      expires_at TEXT NOT NULL,
-      monthly_request_quota INTEGER NOT NULL DEFAULT 25000,
-      rate_limit_per_minute INTEGER NOT NULL DEFAULT 60,
-      max_api_keys INTEGER NOT NULL DEFAULT 2,
-      allowed_scopes_json TEXT NOT NULL DEFAULT '["usage:read","schools:read","academics:read","verify:read"]',
-      requests_used_month INTEGER NOT NULL DEFAULT 0,
-      quota_reset_at TEXT NOT NULL DEFAULT (datetime('now', '+30 days')),
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS developer_api_keys (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      developer_id INTEGER NOT NULL REFERENCES developer_accounts(id) ON DELETE CASCADE,
-      subscription_id INTEGER NOT NULL REFERENCES developer_api_subscriptions(id) ON DELETE CASCADE,
-      school_id INTEGER REFERENCES schools(id) ON DELETE SET NULL,
-      key_name TEXT NOT NULL,
-      key_prefix TEXT NOT NULL,
-      key_hash TEXT NOT NULL UNIQUE,
-      scopes_json TEXT NOT NULL DEFAULT '["usage:read","schools:read","academics:read","verify:read"]',
-      allowed_ips TEXT NOT NULL DEFAULT '',
-      webhook_url TEXT NOT NULL DEFAULT '',
-      webhook_secret_hash TEXT NOT NULL DEFAULT '',
-      status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'REVOKED', 'EXPIRED')),
-      last_used_at TEXT,
-      total_requests INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      revoked_at TEXT
-    );
-
-    CREATE TABLE IF NOT EXISTS developer_api_usage_logs (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      api_key_id INTEGER NOT NULL REFERENCES developer_api_keys(id) ON DELETE CASCADE,
-      developer_id INTEGER NOT NULL REFERENCES developer_accounts(id) ON DELETE CASCADE,
-      endpoint TEXT NOT NULL,
-      method TEXT NOT NULL,
-      status_code INTEGER NOT NULL,
-      latency_ms INTEGER NOT NULL DEFAULT 0,
-      ip_address TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_dev_orders_status ON developer_api_orders(status, created_at DESC);
-    CREATE INDEX IF NOT EXISTS idx_dev_subs_dev ON developer_api_subscriptions(developer_id, status);
-    CREATE INDEX IF NOT EXISTS idx_dev_keys_hash ON developer_api_keys(key_hash, status);
-    CREATE INDEX IF NOT EXISTS idx_dev_usage_dev ON developer_api_usage_logs(developer_id, created_at DESC);
-  `);
-
-  const devPlansCount = (db.prepare(`SELECT COUNT(*) AS cnt FROM developer_api_plans`).get() as { cnt: number }).cnt;
-  if (devPlansCount === 0) {
-    const insDevPlan = db.prepare(
-      `INSERT INTO developer_api_plans (
+  // Seed default Developer API plans when catalog is empty
+  const devPlansCountRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM developer_api_plans`).get<{ cnt: number }>();
+  if (Number(devPlansCountRow?.cnt ?? 0) === 0) {
+    const insDevPlanSql = `INSERT INTO developer_api_plans (
         code, name_en, name_fr, description_en, description_fr, billing_period, duration_days,
         price, currency, monthly_request_quota, rate_limit_per_minute, max_api_keys,
         allowed_scopes_json, features_json, is_featured, is_active, sort_order
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
-    );
-
-    insDevPlan.run(
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`;
+    await db.prepare(insDevPlanSql).run(
       'DEV_STARTER',
       'Starter Integrator API',
       'API Intégrateur Débutant',
@@ -2214,8 +2824,7 @@ export function initializeDatabase(): void {
       0,
       1
     );
-
-    insDevPlan.run(
+    await db.prepare(insDevPlanSql).run(
       'DEV_PRO',
       'Growth EdTech API',
       'API EdTech Croissance',
@@ -2238,8 +2847,7 @@ export function initializeDatabase(): void {
       1,
       2
     );
-
-    insDevPlan.run(
+    await db.prepare(insDevPlanSql).run(
       'DEV_ENTERPRISE',
       'Enterprise Partner Suite',
       'Suite Partenaire Entreprise',
@@ -2264,48 +2872,54 @@ export function initializeDatabase(): void {
     );
   }
 
-  recordMigration.run(
+  // Non-destructive migration version ledger
+  const recMigSql = `INSERT OR IGNORE INTO schema_migrations (version, description) VALUES (?, ?)`;
+  await db.prepare(recMigSql).run(
+    '001_core_multi_tenant_schema',
+    'Core schools, users, admissions, invoices, installments, Mobile Money verification, receipts, and reminders'
+  );
+  await db.prepare(recMigSql).run(
+    '002_expanded_academics_fees_branding_scanner',
+    'Bilingual Anglophone/Francophone pathways, trades, streams, curriculum, fee snapshots, signatures, branding, public CMS, and anti-fraud report card scanner'
+  );
+  await db.prepare(recMigSql).run(
+    '003_operations_hr_portal_modules',
+    'Password reset tokens, HR departments/staff/attendance, leave requests, timetable, events, discipline, messaging, student portal user linkage, and configurable campus modules'
+  );
+  await db.prepare(recMigSql).run(
+    '004_saas_subscriptions_onboarding',
+    'SaaS subscription plan catalog, singleton platform/SEO/payment configuration, 7-step school onboarding applications, manual Mobile Money proof verification, subscription history, and tenant limit enforcement'
+  );
+  await db.prepare(recMigSql).run(
+    '005_teacher_management_assessments',
+    'Teacher provisioning extensions, multi-component student assessments, marks draft/submission/review workflow, and digital report card metadata'
+  );
+  await db.prepare(recMigSql).run(
     '006_commercial_developer_api',
     'Commercial developer API plans, developer accounts, purchase orders, scoped API keys, and request usage telemetry'
   );
-
-  // Migration 007: Public Contact & Support Inquiries Ledger
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS contact_inquiries (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      reference_code TEXT NOT NULL UNIQUE,
-      inquiry_type TEXT NOT NULL DEFAULT 'GENERAL_SUPPORT' CHECK (inquiry_type IN (
-        'GENERAL_SUPPORT',
-        'SCHOOL_ONBOARDING',
-        'BILLING_MOMO',
-        'PARENT_HELP',
-        'DEVELOPER_PARTNERSHIP'
-      )),
-      full_name TEXT NOT NULL,
-      email TEXT NOT NULL,
-      phone TEXT NOT NULL DEFAULT '',
-      school_name TEXT NOT NULL DEFAULT '',
-      subject TEXT NOT NULL,
-      message TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'NEW' CHECK (status IN ('NEW', 'IN_PROGRESS', 'RESOLVED', 'ARCHIVED')),
-      admin_notes TEXT NOT NULL DEFAULT '',
-      handled_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
-      handled_at TEXT,
-      ip_address TEXT NOT NULL DEFAULT '',
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE INDEX IF NOT EXISTS idx_contact_inquiries_status ON contact_inquiries(status, created_at DESC);
-  `);
-
-  recordMigration.run(
+  await db.prepare(recMigSql).run(
     '007_contact_inquiries_and_portability',
     'Persistent public contact and support inquiries ledger with Super Admin inbox workflow'
   );
+  await db.prepare(recMigSql).run(
+    '008_cloud_neon_drizzle_supabase_infrastructure',
+    'Neon PostgreSQL Drizzle ORM schema, Supabase/Cloudinary unified file storage metadata, infrastructure control centre settings, backup ledger, login history, error tracking, and audit logs'
+  );
+  await db.prepare(recMigSql).run(
+    '009_smis_enterprise_rbac_portals',
+    'Dynamic RBAC roles/permissions, duty posts & reporting hierarchy, configurable duty portals, user provisioning, expenses, restricted payroll, inventory & procurement, campus security, secretary & verifiable certificates, welfare, student lifecycle, parent meetings, and centralized audit logs'
+  );
+
+  // Seed enterprise RBAC catalog & default organizational structure for active schools
+  await seedRbacCatalog();
+  const activeSchools = (await db.prepare(`SELECT id FROM schools WHERE is_active = 1`).all()) as Array<{ id: number }>;
+  for (const s of activeSchools) {
+    await seedSchoolOrganizationDefaults(s.id);
+  }
 }
 
-export function logAudit(params: {
+export async function logAudit(params: {
   schoolId: number | null;
   actorUserId: number | null;
   entityType: string;
@@ -2313,17 +2927,103 @@ export function logAudit(params: {
   action: string;
   details?: Record<string, unknown>;
   ipAddress?: string;
-}): void {
-  db.prepare(
-    `INSERT INTO payment_audit_logs (school_id, actor_user_id, entity_type, entity_id, action, details_json, ip_address)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    params.schoolId,
-    params.actorUserId,
-    params.entityType,
-    String(params.entityId),
-    params.action,
-    JSON.stringify(params.details ?? {}),
-    params.ipAddress ?? ''
-  );
+}): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO payment_audit_logs (school_id, actor_user_id, entity_type, entity_id, action, details_json, ip_address)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      params.schoolId,
+      params.actorUserId,
+      params.entityType,
+      String(params.entityId),
+      params.action,
+      JSON.stringify(params.details ?? {}),
+      params.ipAddress ?? ''
+    );
+  try {
+    await db
+      .prepare(
+        `INSERT INTO audit_logs (school_id, actor_user_id, module_key, action, entity_type, entity_id, after_json, ip_address)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        params.schoolId,
+        params.actorUserId,
+        String(params.entityType || 'SYSTEM').toUpperCase(),
+        params.action,
+        params.entityType,
+        String(params.entityId),
+        JSON.stringify(params.details ?? {}),
+        params.ipAddress ?? ''
+      );
+  } catch {
+    // non-fatal mirror into enterprise audit_logs
+  }
+}
+
+export async function logInfrastructureAudit(params: {
+  actorUserId: number | null;
+  actorEmail?: string;
+  category: string;
+  configKey: string;
+  previousValue?: unknown;
+  newValue?: unknown;
+  status?: 'SUCCESS' | 'FAILED';
+  reason?: string;
+  ipAddress?: string;
+}): Promise<void> {
+  try {
+    await db
+      .prepare(
+        `INSERT INTO infrastructure_audit_logs (
+          actor_user_id, actor_email, category, config_key, previous_value_json, new_value_json, status, reason, ip_address
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        params.actorUserId,
+        params.actorEmail ?? '',
+        params.category,
+        params.configKey,
+        JSON.stringify(params.previousValue ?? {}),
+        JSON.stringify(params.newValue ?? {}),
+        params.status ?? 'SUCCESS',
+        params.reason ?? '',
+        params.ipAddress ?? ''
+      );
+  } catch (err) {
+    console.error('Failed to persist infrastructure audit log:', err);
+  }
+}
+
+export async function logSystemError(params: {
+  severity?: 'WARN' | 'ERROR' | 'CRITICAL';
+  source?: string;
+  method?: string;
+  path?: string;
+  statusCode?: number;
+  message: string;
+  schoolId?: number | null;
+  userId?: number | null;
+}): Promise<void> {
+  try {
+    await db
+      .prepare(
+        `INSERT INTO system_error_logs (severity, source, method, path, status_code, message, school_id, user_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        params.severity ?? 'ERROR',
+        params.source ?? 'API',
+        params.method ?? '',
+        params.path ?? '',
+        params.statusCode ?? 500,
+        params.message.slice(0, 1000),
+        params.schoolId ?? null,
+        params.userId ?? null
+      );
+  } catch {
+    // Never throw inside error logger
+  }
 }

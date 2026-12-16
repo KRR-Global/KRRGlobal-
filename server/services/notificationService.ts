@@ -1,6 +1,69 @@
 import nodemailer from 'nodemailer';
 import { db } from '../db.ts';
-import { escapeHtml } from '../security.ts';
+import { decryptInfraSecret, escapeHtml } from '../security.ts';
+
+interface ResolvedSmtpConfig {
+  configured: boolean;
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+  from: string;
+  senderName: string;
+  source: 'ENV' | 'INFRA_SETTINGS' | 'UNCONFIGURED';
+}
+
+export async function getResolvedSmtpConfig(): Promise<ResolvedSmtpConfig> {
+  const envHost = process.env.SMTP_HOST?.trim() || '';
+  const envUser = process.env.SMTP_USER?.trim() || '';
+  const envPass = process.env.SMTP_PASS?.trim() || '';
+  const envPort = Number(process.env.SMTP_PORT || 587);
+  const envSecure = process.env.SMTP_SECURE === 'true';
+  const envFrom = process.env.SMTP_FROM?.trim() || '';
+
+  let ov:
+    | {
+        smtp_host_override: string;
+        smtp_port_override: number;
+        smtp_secure_override: number;
+        smtp_user_override: string;
+        smtp_pass_encrypted: string;
+        smtp_from_override: string;
+        smtp_sender_name: string;
+      }
+    | undefined;
+
+  try {
+    ov = await db
+      .prepare(
+        `SELECT smtp_host_override, smtp_port_override, smtp_secure_override,
+                smtp_user_override, smtp_pass_encrypted, smtp_from_override, smtp_sender_name
+         FROM infrastructure_settings WHERE id = 1`
+      )
+      .get();
+  } catch {
+    ov = undefined;
+  }
+
+  const host = ov?.smtp_host_override?.trim() || envHost;
+  const user = ov?.smtp_user_override?.trim() || envUser;
+  const decryptedOvPass = ov?.smtp_pass_encrypted ? decryptInfraSecret(ov.smtp_pass_encrypted) : '';
+  const pass = decryptedOvPass || envPass;
+  const port = ov?.smtp_host_override?.trim() ? Number(ov.smtp_port_override || 587) : envPort;
+  const secure = ov?.smtp_host_override?.trim() ? ov.smtp_secure_override === 1 : envSecure;
+  const from = ov?.smtp_from_override?.trim() || envFrom || user;
+  const senderName = ov?.smtp_sender_name?.trim() || 'KRR GLOBAL';
+
+  const configured = Boolean(host && user && pass);
+  const source: ResolvedSmtpConfig['source'] = !configured
+    ? 'UNCONFIGURED'
+    : ov?.smtp_host_override?.trim() || decryptedOvPass
+      ? 'INFRA_SETTINGS'
+      : 'ENV';
+
+  return { configured, host, port, secure, user, pass, from, senderName, source };
+}
 
 export function isSmtpConfigured(): boolean {
   return Boolean(process.env.SMTP_HOST?.trim() && process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim());
@@ -10,14 +73,14 @@ export function isWhatsAppConfigured(): boolean {
   return Boolean(process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() && process.env.WHATSAPP_ACCESS_TOKEN?.trim());
 }
 
-function createTransporter() {
+function createTransporter(cfg: ResolvedSmtpConfig) {
   return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: process.env.SMTP_SECURE === 'true',
+    host: cfg.host,
+    port: cfg.port,
+    secure: cfg.secure,
     auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
+      user: cfg.user,
+      pass: cfg.pass,
     },
   });
 }
@@ -25,16 +88,22 @@ function createTransporter() {
 export async function testSmtpConnection(): Promise<{
   status: 'OPERATIONAL' | 'NOT_CONFIGURED' | 'CONNECTION_FAILED';
   detail: string;
+  source?: string;
 }> {
-  if (!isSmtpConfigured()) {
-    return { status: 'NOT_CONFIGURED', detail: 'SMTP_HOST, SMTP_USER, or SMTP_PASS is not configured.' };
+  const cfg = await getResolvedSmtpConfig();
+  if (!cfg.configured) {
+    return {
+      status: 'NOT_CONFIGURED',
+      detail: 'SMTP_HOST, SMTP_USER, or SMTP_PASS is not configured.',
+      source: cfg.source,
+    };
   }
   try {
-    const transporter = createTransporter();
+    const transporter = createTransporter(cfg);
     await transporter.verify();
-    return { status: 'OPERATIONAL', detail: `Connected to ${process.env.SMTP_HOST}` };
+    return { status: 'OPERATIONAL', detail: `Connected to ${cfg.host}:${cfg.port}`, source: cfg.source };
   } catch (err) {
-    return { status: 'CONNECTION_FAILED', detail: (err as Error).message };
+    return { status: 'CONNECTION_FAILED', detail: (err as Error).message, source: cfg.source };
   }
 }
 
@@ -73,11 +142,14 @@ export async function sendEmailNotification(params: {
   html: string;
   category: string;
 }): Promise<{ sent: boolean; status: string; detail: string }> {
-  if (!isSmtpConfigured()) {
-    db.prepare(
-      `INSERT INTO email_logs (school_id, recipient_email, subject, category, status, provider_response)
-       VALUES (?, ?, ?, ?, 'QUEUED_NO_SMTP', 'SMTP credentials not configured in server environment.')`
-    ).run(params.schoolId, params.to, params.subject, params.category);
+  const cfg = await getResolvedSmtpConfig();
+  if (!cfg.configured) {
+    await db
+      .prepare(
+        `INSERT INTO email_logs (school_id, recipient_email, subject, category, status, provider_response)
+         VALUES (?, ?, ?, ?, 'QUEUED_NO_SMTP', 'SMTP credentials not configured in server environment.')`
+      )
+      .run(params.schoolId, params.to, params.subject, params.category);
 
     return {
       sent: false,
@@ -87,24 +159,28 @@ export async function sendEmailNotification(params: {
   }
 
   try {
-    const transporter = createTransporter();
+    const transporter = createTransporter(cfg);
     const info = await transporter.sendMail({
-      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+      from: cfg.from.includes('<') ? cfg.from : `"${cfg.senderName}" <${cfg.from}>`,
       to: params.to,
       subject: params.subject,
       html: params.html,
     });
-    db.prepare(
-      `INSERT INTO email_logs (school_id, recipient_email, subject, category, status, provider_response)
-       VALUES (?, ?, ?, ?, 'SENT', ?)`
-    ).run(params.schoolId, params.to, params.subject, params.category, info.messageId || 'Accepted');
+    await db
+      .prepare(
+        `INSERT INTO email_logs (school_id, recipient_email, subject, category, status, provider_response)
+         VALUES (?, ?, ?, ?, 'SENT', ?)`
+      )
+      .run(params.schoolId, params.to, params.subject, params.category, info.messageId || 'Accepted');
     return { sent: true, status: 'SENT', detail: info.messageId || 'Sent' };
   } catch (err) {
     const msg = (err as Error).message;
-    db.prepare(
-      `INSERT INTO email_logs (school_id, recipient_email, subject, category, status, provider_response)
-       VALUES (?, ?, ?, ?, 'FAILED', ?)`
-    ).run(params.schoolId, params.to, params.subject, params.category, msg);
+    await db
+      .prepare(
+        `INSERT INTO email_logs (school_id, recipient_email, subject, category, status, provider_response)
+         VALUES (?, ?, ?, ?, 'FAILED', ?)`
+      )
+      .run(params.schoolId, params.to, params.subject, params.category, msg);
     return { sent: false, status: 'FAILED', detail: msg };
   }
 }
@@ -121,10 +197,12 @@ export async function sendWhatsAppNotification(params: {
     return { sent: false, status: 'FAILED', detail: 'No valid WhatsApp telephone number.' };
   }
   if (!isWhatsAppConfigured()) {
-    db.prepare(
-      `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
-       VALUES (?, ?, ?, ?, 'QUEUED_NO_WHATSAPP', 'WhatsApp Cloud API credentials awaiting configuration.')`
-    ).run(params.schoolId, cleanPhone, params.templateName, params.category);
+    await db
+      .prepare(
+        `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
+         VALUES (?, ?, ?, ?, 'QUEUED_NO_WHATSAPP', 'WhatsApp Cloud API credentials awaiting configuration.')`
+      )
+      .run(params.schoolId, cleanPhone, params.templateName, params.category);
 
     return {
       sent: false,
@@ -153,38 +231,44 @@ export async function sendWhatsAppNotification(params: {
     );
     const jsonText = await resp.text();
     if (!resp.ok) {
-      db.prepare(
-        `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
-         VALUES (?, ?, ?, ?, 'FAILED', ?)`
-      ).run(params.schoolId, cleanPhone, params.templateName, params.category, jsonText.slice(0, 400));
+      await db
+        .prepare(
+          `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
+           VALUES (?, ?, ?, ?, 'FAILED', ?)`
+        )
+        .run(params.schoolId, cleanPhone, params.templateName, params.category, jsonText.slice(0, 400));
       return { sent: false, status: 'FAILED', detail: jsonText.slice(0, 160) };
     }
-    db.prepare(
-      `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
-       VALUES (?, ?, ?, ?, 'SENT', ?)`
-    ).run(params.schoolId, cleanPhone, params.templateName, params.category, jsonText.slice(0, 400));
+    await db
+      .prepare(
+        `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
+         VALUES (?, ?, ?, ?, 'SENT', ?)`
+      )
+      .run(params.schoolId, cleanPhone, params.templateName, params.category, jsonText.slice(0, 400));
     return { sent: true, status: 'SENT', detail: 'Delivered to WhatsApp Cloud API' };
   } catch (err) {
     const msg = (err as Error).message;
-    db.prepare(
-      `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
-       VALUES (?, ?, ?, ?, 'FAILED', ?)`
-    ).run(params.schoolId, cleanPhone, params.templateName, params.category, msg);
+    await db
+      .prepare(
+        `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
+         VALUES (?, ?, ?, ?, 'FAILED', ?)`
+      )
+      .run(params.schoolId, cleanPhone, params.templateName, params.category, msg);
     return { sent: false, status: 'FAILED', detail: msg };
   }
 }
 
-export function scheduleInstallmentReminders(params: {
+export async function scheduleInstallmentReminders(params: {
   schoolId: number;
   planId: number;
   studentId: number;
   parentId: number;
   reminderOffsetsDays?: number[];
-}): void {
+}): Promise<void> {
   const offsets = params.reminderOffsetsDays ?? [30, 14, 7, 3, 1, 0, -1, -7];
-  const schedules = db
+  const schedules = (await db
     .prepare(`SELECT id, due_date, status FROM installment_schedules WHERE plan_id = ? AND school_id = ?`)
-    .all(params.planId, params.schoolId) as Array<{ id: number; due_date: string; status: string }>;
+    .all(params.planId, params.schoolId)) as Array<{ id: number; due_date: string; status: string }>;
 
   const insertStmt = db.prepare(
     `INSERT OR IGNORE INTO scheduled_reminders (
@@ -206,7 +290,7 @@ export function scheduleInstallmentReminders(params: {
             ? 'DUE_TODAY'
             : `OVERDUE_${Math.abs(daysBefore)}_DAYS`;
 
-      insertStmt.run(
+      await insertStmt.run(
         params.schoolId,
         sched.id,
         params.studentId,
@@ -215,7 +299,7 @@ export function scheduleInstallmentReminders(params: {
         triggerType,
         targetIso
       );
-      insertStmt.run(
+      await insertStmt.run(
         params.schoolId,
         sched.id,
         params.studentId,
@@ -228,16 +312,18 @@ export function scheduleInstallmentReminders(params: {
   }
 }
 
-export function cancelRemindersForSchedule(installmentScheduleId: number): void {
-  db.prepare(
-    `UPDATE scheduled_reminders
-     SET status = 'CANCELLED'
-     WHERE installment_schedule_id = ? AND status IN ('SCHEDULED', 'AWAITING_CREDENTIALS')`
-  ).run(installmentScheduleId);
+export async function cancelRemindersForSchedule(installmentScheduleId: number): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE scheduled_reminders
+       SET status = 'CANCELLED'
+       WHERE installment_schedule_id = ? AND status IN ('SCHEDULED', 'AWAITING_CREDENTIALS')`
+    )
+    .run(installmentScheduleId);
 }
 
 export async function processDueReminders(): Promise<{ processed: number; sent: number; cancelled: number }> {
-  const dueRows = db
+  const dueRows = (await db
     .prepare(
       `SELECT sr.*,
               isc.amount_due, isc.amount_paid, isc.due_date, isc.status AS sched_status,
@@ -253,7 +339,7 @@ export async function processDueReminders(): Promise<{ processed: number; sent: 
        WHERE sr.status = 'SCHEDULED' AND sr.scheduled_for <= datetime('now') AND sr.attempts < 3
        LIMIT 50`
     )
-    .all() as Array<{
+    .all()) as Array<{
     id: number;
     school_id: number;
     installment_schedule_id: number;
@@ -286,7 +372,7 @@ export async function processDueReminders(): Promise<{ processed: number; sent: 
     processed++;
     const remaining = Math.max(0, row.amount_due - row.amount_paid);
     if (row.sched_status === 'PAID' || row.sched_status === 'WAIVED' || remaining <= 0) {
-      db.prepare(`UPDATE scheduled_reminders SET status = 'CANCELLED' WHERE id = ?`).run(row.id);
+      await db.prepare(`UPDATE scheduled_reminders SET status = 'CANCELLED' WHERE id = ?`).run(row.id);
       cancelled++;
       continue;
     }
@@ -295,7 +381,9 @@ export async function processDueReminders(): Promise<{ processed: number; sent: 
 
     if (row.channel === 'EMAIL') {
       if (!row.email_opt_in) {
-        db.prepare(`UPDATE scheduled_reminders SET status = 'CANCELLED', last_error = 'Parent opted out of email reminders' WHERE id = ?`).run(row.id);
+        await db
+          .prepare(`UPDATE scheduled_reminders SET status = 'CANCELLED', last_error = 'Parent opted out of email reminders' WHERE id = ?`)
+          .run(row.id);
         cancelled++;
         continue;
       }
@@ -317,15 +405,21 @@ export async function processDueReminders(): Promise<{ processed: number; sent: 
         `,
       });
       if (res.sent) {
-        db.prepare(`UPDATE scheduled_reminders SET status = 'SENT', sent_at = datetime('now'), attempts = attempts + 1 WHERE id = ?`).run(row.id);
+        await db
+          .prepare(`UPDATE scheduled_reminders SET status = 'SENT', sent_at = datetime('now'), attempts = attempts + 1 WHERE id = ?`)
+          .run(row.id);
         sent++;
       } else {
         const nextStatus = res.status === 'QUEUED_NO_SMTP' ? 'AWAITING_CREDENTIALS' : row.attempts + 1 >= 3 ? 'FAILED' : 'SCHEDULED';
-        db.prepare(`UPDATE scheduled_reminders SET status = ?, attempts = attempts + 1, last_error = ? WHERE id = ?`).run(nextStatus, res.detail, row.id);
+        await db
+          .prepare(`UPDATE scheduled_reminders SET status = ?, attempts = attempts + 1, last_error = ? WHERE id = ?`)
+          .run(nextStatus, res.detail, row.id);
       }
     } else {
       if (!row.whatsapp_opt_in) {
-        db.prepare(`UPDATE scheduled_reminders SET status = 'CANCELLED', last_error = 'Parent opted out of WhatsApp reminders' WHERE id = ?`).run(row.id);
+        await db
+          .prepare(`UPDATE scheduled_reminders SET status = 'CANCELLED', last_error = 'Parent opted out of WhatsApp reminders' WHERE id = ?`)
+          .run(row.id);
         cancelled++;
         continue;
       }
@@ -338,11 +432,15 @@ export async function processDueReminders(): Promise<{ processed: number; sent: 
         bodyText: `${row.school_name}: Reminder for ${row.student_name}. Installment of ${remaining.toLocaleString()} ${row.currency} is due on ${row.due_date}. Pay via school MTN MoMo or Orange Money and upload proof in KRR GLOBAL. Contact: ${row.school_phone}.`,
       });
       if (res.sent) {
-        db.prepare(`UPDATE scheduled_reminders SET status = 'SENT', sent_at = datetime('now'), attempts = attempts + 1 WHERE id = ?`).run(row.id);
+        await db
+          .prepare(`UPDATE scheduled_reminders SET status = 'SENT', sent_at = datetime('now'), attempts = attempts + 1 WHERE id = ?`)
+          .run(row.id);
         sent++;
       } else {
         const nextStatus = res.status === 'QUEUED_NO_WHATSAPP' ? 'AWAITING_CREDENTIALS' : row.attempts + 1 >= 3 ? 'FAILED' : 'SCHEDULED';
-        db.prepare(`UPDATE scheduled_reminders SET status = ?, attempts = attempts + 1, last_error = ? WHERE id = ?`).run(nextStatus, res.detail, row.id);
+        await db
+          .prepare(`UPDATE scheduled_reminders SET status = ?, attempts = attempts + 1, last_error = ? WHERE id = ?`)
+          .run(nextStatus, res.detail, row.id);
       }
     }
   }

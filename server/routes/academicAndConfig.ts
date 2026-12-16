@@ -1,16 +1,16 @@
 import crypto from 'crypto';
 import { Router } from 'express';
-import fs from 'fs';
 import multer from 'multer';
 import path from 'path';
 import { BRANDING_DIR, db, logAudit, SIGNATURES_DIR } from '../db.ts';
 import {
   authenticate,
-  requireRoles,
+  requireAnyPermission,
+  requirePermission,
   requireSchoolContext,
-  resolveSafePrivatePath,
   validateBrandingAssetFile,
   validateUploadedFile,
+  wrapRouterAsync,
 } from '../security.ts';
 import {
   CAMEROON_PATHWAY_PRESETS,
@@ -20,8 +20,9 @@ import {
   resolveApplicableFeesForClass,
   seedEducationPreset,
 } from '../services/feeSnapshotService.ts';
+import { readLegacyOrCloudBuffer, uploadCloudObject } from '../services/storageService.ts';
 
-export const academicAndConfigRouter = Router();
+export const academicAndConfigRouter = wrapRouterAsync(Router());
 
 const uploadBranding = multer({
   storage: multer.memoryStorage(),
@@ -48,18 +49,18 @@ const SIGNATURE_ADMIN_ROLES = ['platform_super_admin', 'school_owner', 'principa
 // 1. SECTION 16 — MULTI-SYSTEM ACADEMIC STRUCTURE & CAMEROON PATHWAYS
 // ---------------------------------------------------------------------------
 
-academicAndConfigRouter.get('/school/academic-structure', authenticate, requireSchoolContext, (req, res) => {
+academicAndConfigRouter.get('/school/academic-structure', authenticate, requireSchoolContext, async (req, res) => {
   const sid = req.effectiveSchoolId!;
-  const academicYears = db
+  const academicYears = await db
     .prepare(`SELECT * FROM academic_years WHERE school_id = ? ORDER BY start_date DESC`)
     .all(sid);
-  const educationSystems = db
+  const educationSystems = await db
     .prepare(`SELECT * FROM education_systems WHERE school_id = ? ORDER BY code ASC`)
     .all(sid);
-  const pathways = db
+  const pathways = await db
     .prepare(`SELECT * FROM education_pathways WHERE school_id = ? ORDER BY system_code ASC, pathway_type ASC, id ASC`)
     .all(sid);
-  const classes = db
+  const classes = await db
     .prepare(
       `SELECT c.*, ay.name AS academic_year_name,
               nc.name AS next_class_name,
@@ -80,10 +81,10 @@ academicAndConfigRouter.get('/school/academic-structure', authenticate, requireS
     )
     .all(sid);
 
-  const trades = db
+  const trades = await db
     .prepare(`SELECT * FROM technical_trades WHERE school_id = ? ORDER BY system_code ASC, name_en ASC`)
     .all(sid);
-  const streams = db
+  const streams = await db
     .prepare(`SELECT * FROM education_streams WHERE school_id = ? ORDER BY system_code ASC, name_en ASC`)
     .all(sid);
 
@@ -110,8 +111,8 @@ academicAndConfigRouter.post(
   '/school/pathways',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const { systemCode, pathwayType, code, nameEn, nameFr, descriptionEn, descriptionFr } = req.body ?? {};
     const sys = String(systemCode || '').toUpperCase();
     const pType = String(pathwayType || '').toUpperCase();
@@ -125,7 +126,7 @@ academicAndConfigRouter.post(
       .toUpperCase()
       .replace(/[^A-Z0-9_-]/g, '_');
 
-    db.prepare(
+    await db.prepare(
       `INSERT OR IGNORE INTO education_systems (school_id, code, name_en, name_fr, is_active)
        VALUES (?, ?, ?, ?, 1)`
     ).run(
@@ -136,7 +137,7 @@ academicAndConfigRouter.post(
     );
 
     try {
-      const insert = db
+      const insert = await db
         .prepare(
           `INSERT INTO education_pathways (
             school_id, system_code, pathway_type, code, name_en, name_fr, description_en, description_fr, is_active
@@ -163,9 +164,9 @@ academicAndConfigRouter.patch(
   '/school/pathways/:id',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
-    const existing = db
+  requirePermission('academics:manage'),
+  async (req, res) => {
+    const existing = await db
       .prepare(`SELECT * FROM education_pathways WHERE id = ? AND school_id = ?`)
       .get(Number(req.params.id), req.effectiveSchoolId);
     if (!existing) {
@@ -174,7 +175,7 @@ academicAndConfigRouter.patch(
     }
 
     const { nameEn, nameFr, descriptionEn, descriptionFr, isActive } = req.body ?? {};
-    db.prepare(
+    await db.prepare(
       `UPDATE education_pathways SET
         name_en = COALESCE(?, name_en),
         name_fr = COALESCE(?, name_fr),
@@ -199,8 +200,8 @@ academicAndConfigRouter.post(
   '/school/pathways/preset',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const { presetKey, academicYearId } = req.body ?? {};
     if (!presetKey || !(presetKey in CAMEROON_PATHWAY_PRESETS)) {
       res.status(400).json({ error: 'Valid presetKey is required (ANGLOPHONE_TECHNICAL, FRANCOPHONE_TECHNICAL, ANGLOPHONE_GENERAL, FRANCOPHONE_GENERAL).' });
@@ -209,9 +210,9 @@ academicAndConfigRouter.post(
 
     let targetYearId = academicYearId ? Number(academicYearId) : 0;
     if (!targetYearId) {
-      const yr = db
+      const yr = (await db
         .prepare(`SELECT id FROM academic_years WHERE school_id = ? ORDER BY is_current DESC, start_date DESC LIMIT 1`)
-        .get(req.effectiveSchoolId) as { id: number } | undefined;
+        .get(req.effectiveSchoolId)) as { id: number } | undefined;
       if (!yr) {
         res.status(400).json({ error: 'Create an academic year before seeding pathway classes.' });
         return;
@@ -219,13 +220,13 @@ academicAndConfigRouter.post(
       targetYearId = yr.id;
     }
 
-    const result = seedEducationPreset({
+    const result = await seedEducationPreset({
       schoolId: req.effectiveSchoolId!,
       academicYearId: targetYearId,
       presetKey: presetKey as PresetKey,
     });
 
-    logAudit({
+    await logAudit({
       schoolId: req.effectiveSchoolId!,
       actorUserId: req.user!.id,
       entityType: 'education_pathway',
@@ -243,9 +244,9 @@ academicAndConfigRouter.patch(
   '/school/classes/:id',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
-    const cls = db
+  requirePermission('academics:manage'),
+  async (req, res) => {
+    const cls = await db
       .prepare(`SELECT * FROM classes WHERE id = ? AND school_id = ?`)
       .get(Number(req.params.id), req.effectiveSchoolId);
     if (!cls) {
@@ -276,7 +277,7 @@ academicAndConfigRouter.patch(
       isActive,
     } = req.body ?? {};
 
-    db.prepare(
+    await db.prepare(
       `UPDATE classes SET
         name = COALESCE(?, name),
         name_en = COALESCE(?, name_en),
@@ -332,11 +333,11 @@ academicAndConfigRouter.delete(
   '/school/classes/:id',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const classId = Number(req.params.id);
     const sid = req.effectiveSchoolId!;
-    const cls = db.prepare(`SELECT id, name FROM classes WHERE id = ? AND school_id = ?`).get(classId, sid) as
+    const cls = (await db.prepare(`SELECT id, name FROM classes WHERE id = ? AND school_id = ?`).get(classId, sid)) as
       | { id: number; name: string }
       | undefined;
     if (!cls) {
@@ -344,10 +345,10 @@ academicAndConfigRouter.delete(
       return;
     }
 
-    const stuCnt = (db.prepare(`SELECT COUNT(*) AS c FROM students WHERE class_id = ? AND school_id = ?`).get(classId, sid) as { c: number }).c;
-    const admCnt = (db.prepare(`SELECT COUNT(*) AS c FROM admissions WHERE requested_class_id = ? AND school_id = ?`).get(classId, sid) as { c: number }).c;
-    const feeSnapCnt = (db.prepare(`SELECT COUNT(*) AS c FROM student_fee_snapshots WHERE class_id = ? AND school_id = ?`).get(classId, sid) as { c: number }).c;
-    const feeCnt = (db.prepare(`SELECT COUNT(*) AS c FROM fee_structures WHERE class_id = ? AND school_id = ?`).get(classId, sid) as { c: number }).c;
+    const stuCnt = Number(((await db.prepare(`SELECT COUNT(*) AS c FROM students WHERE class_id = ? AND school_id = ?`).get(classId, sid)) as { c: number }).c);
+    const admCnt = Number(((await db.prepare(`SELECT COUNT(*) AS c FROM admissions WHERE requested_class_id = ? AND school_id = ?`).get(classId, sid)) as { c: number }).c);
+    const feeSnapCnt = Number(((await db.prepare(`SELECT COUNT(*) AS c FROM student_fee_snapshots WHERE class_id = ? AND school_id = ?`).get(classId, sid)) as { c: number }).c);
+    const feeCnt = Number(((await db.prepare(`SELECT COUNT(*) AS c FROM fee_structures WHERE class_id = ? AND school_id = ?`).get(classId, sid)) as { c: number }).c);
 
     if (stuCnt > 0 || admCnt > 0 || feeSnapCnt > 0 || feeCnt > 0) {
       res.status(409).json({
@@ -356,7 +357,7 @@ academicAndConfigRouter.delete(
       return;
     }
 
-    db.prepare(`DELETE FROM classes WHERE id = ? AND school_id = ?`).run(classId, sid);
+    await db.prepare(`DELETE FROM classes WHERE id = ? AND school_id = ?`).run(classId, sid);
     res.json({ ok: true });
   }
 );
@@ -369,11 +370,11 @@ academicAndConfigRouter.patch(
   '/school/fee-structures/:id',
   authenticate,
   requireSchoolContext,
-  requireRoles(...FINANCE_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('finance:configure'),
+  async (req, res) => {
     const feeId = Number(req.params.id);
     const sid = req.effectiveSchoolId!;
-    const existing = db.prepare(`SELECT * FROM fee_structures WHERE id = ? AND school_id = ?`).get(feeId, sid);
+    const existing = await db.prepare(`SELECT * FROM fee_structures WHERE id = ? AND school_id = ?`).get(feeId, sid);
     if (!existing) {
       res.status(404).json({ error: 'Fee item not found.' });
       return;
@@ -404,7 +405,7 @@ academicAndConfigRouter.patch(
     }
 
     // Note: updating fee_structures only affects future enrollments; student_invoices and student_fee_snapshots remain untouched!
-    db.prepare(
+    await db.prepare(
       `UPDATE fee_structures SET
         class_id = ?,
         class_ids_json = COALESCE(?, class_ids_json),
@@ -447,7 +448,7 @@ academicAndConfigRouter.patch(
       sid
     );
 
-    logAudit({
+    await logAudit({
       schoolId: sid,
       actorUserId: req.user!.id,
       entityType: 'fee_structure',
@@ -465,39 +466,36 @@ academicAndConfigRouter.delete(
   '/school/fee-structures/:id',
   authenticate,
   requireSchoolContext,
-  requireRoles(...FINANCE_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('finance:configure'),
+  async (req, res) => {
     const feeId = Number(req.params.id);
     const sid = req.effectiveSchoolId!;
-    const existing = db.prepare(`SELECT id FROM fee_structures WHERE id = ? AND school_id = ?`).get(feeId, sid);
+    const existing = await db.prepare(`SELECT id FROM fee_structures WHERE id = ? AND school_id = ?`).get(feeId, sid);
     if (!existing) {
       res.status(404).json({ error: 'Fee item not found.' });
       return;
     }
 
-    // Soft-deactivate if referenced in any student fee snapshot, else delete cleanly
-    const usedInSnapshot = db
+    const usedInSnapshot = await db
       .prepare(`SELECT id FROM student_fee_snapshots WHERE school_id = ? AND fee_items_json LIKE ? LIMIT 1`)
       .get(sid, `%"feeId":${feeId},%`);
 
     if (usedInSnapshot) {
-      db.prepare(`UPDATE fee_structures SET is_active = 0, updated_by = ?, updated_at = datetime('now') WHERE id = ? AND school_id = ?`).run(
-        req.user!.id,
-        feeId,
-        sid
-      );
+      await db
+        .prepare(`UPDATE fee_structures SET is_active = 0, updated_by = ?, updated_at = datetime('now') WHERE id = ? AND school_id = ?`)
+        .run(req.user!.id, feeId, sid);
       res.json({ ok: true, archived: true });
       return;
     }
 
-    db.prepare(`DELETE FROM fee_structures WHERE id = ? AND school_id = ?`).run(feeId, sid);
+    await db.prepare(`DELETE FROM fee_structures WHERE id = ? AND school_id = ?`).run(feeId, sid);
     res.json({ ok: true, deleted: true });
   }
 );
 
-academicAndConfigRouter.get('/school/fee-schedules', authenticate, requireSchoolContext, (req, res) => {
+academicAndConfigRouter.get('/school/fee-schedules', authenticate, requireSchoolContext, async (req, res) => {
   const sid = req.effectiveSchoolId!;
-  const schedules = db
+  const schedules = await db
     .prepare(
       `SELECT sfs.*, ay.name AS academic_year_name, u.full_name AS published_by_name
        FROM school_fee_schedules sfs
@@ -514,8 +512,8 @@ academicAndConfigRouter.post(
   '/school/fee-schedules',
   authenticate,
   requireSchoolContext,
-  requireRoles(...FINANCE_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('finance:configure'),
+  async (req, res) => {
     const sid = req.effectiveSchoolId!;
     const { academicYearId, title, notes, publishNow } = req.body ?? {};
     if (!academicYearId) {
@@ -523,30 +521,32 @@ academicAndConfigRouter.post(
       return;
     }
 
-    const ay = db
+    const ay = (await db
       .prepare(`SELECT * FROM academic_years WHERE id = ? AND school_id = ?`)
-      .get(Number(academicYearId), sid) as { id: number; name: string } | undefined;
+      .get(Number(academicYearId), sid)) as { id: number; name: string } | undefined;
     if (!ay) {
       res.status(404).json({ error: 'Academic year not found.' });
       return;
     }
 
-    const classes = db
+    const classes = (await db
       .prepare(`SELECT id, name, section, education_system, pathway_type FROM classes WHERE school_id = ? AND academic_year_id = ? AND is_active = 1 ORDER BY level_order ASC`)
-      .all(sid, ay.id) as Array<{ id: number; name: string; section: string; education_system: string; pathway_type: string }>;
+      .all(sid, ay.id)) as Array<{ id: number; name: string; section: string; education_system: string; pathway_type: string }>;
 
-    const perClassBreakdown = classes.map((cls) => {
-      const mandatory = resolveApplicableFeesForClass({
+    const optionalAll = (await db
+      .prepare(`SELECT * FROM fee_structures WHERE school_id = ? AND academic_year_id = ? AND COALESCE(is_active,1)=1 AND is_mandatory = 0`)
+      .all(sid, ay.id)) as Array<{ id: number; title: string; category: string; amount: number; class_id: number | null; class_ids_json: string; education_system: string; pathway_type: string }>;
+
+    const perClassBreakdown: Array<Record<string, unknown>> = [];
+    for (const cls of classes) {
+      const mandatory = await resolveApplicableFeesForClass({
         schoolId: sid,
         academicYearId: ay.id,
         classRow: cls,
         studentCategory: 'NEW',
       });
-      const optional = db
-        .prepare(`SELECT * FROM fee_structures WHERE school_id = ? AND academic_year_id = ? AND COALESCE(is_active,1)=1 AND is_mandatory = 0`)
-        .all(sid, ay.id) as Array<{ id: number; title: string; category: string; amount: number; class_id: number | null; class_ids_json: string; education_system: string; pathway_type: string }>;
 
-      const applicableOptional = optional.filter((o) => {
+      const applicableOptional = optionalAll.filter((o) => {
         let multi: number[] = [];
         try {
           multi = JSON.parse(o.class_ids_json || '[]');
@@ -559,7 +559,7 @@ academicAndConfigRouter.post(
         return true;
       });
 
-      return {
+      perClassBreakdown.push({
         classId: cls.id,
         className: cls.name,
         section: cls.section,
@@ -568,23 +568,22 @@ academicAndConfigRouter.post(
         mandatoryTotal: mandatory.reduce((s, f) => s + Number(f.amount), 0),
         fees: mandatory.map((f) => ({ id: f.id, category: f.category, title: f.title, amount: f.amount, dueDate: f.due_date, mandatory: true })),
         optionalFees: applicableOptional.map((f) => ({ id: f.id, category: f.category, title: f.title, amount: f.amount, mandatory: false })),
-      };
-    });
+      });
+    }
 
-    const versionRow = db
+    const versionRow = (await db
       .prepare(`SELECT COALESCE(MAX(version), 0) AS max_ver FROM school_fee_schedules WHERE school_id = ? AND academic_year_id = ?`)
-      .get(sid, ay.id) as { max_ver: number };
-    const nextVersion = versionRow.max_ver + 1;
+      .get(sid, ay.id)) as { max_ver: number };
+    const nextVersion = Number(versionRow.max_ver) + 1;
     const status = publishNow ? 'PUBLISHED' : 'DRAFT';
 
-    const insert = db.transaction(() => {
+    const insert = await db.transaction(async () => {
       if (publishNow) {
-        db.prepare(`UPDATE school_fee_schedules SET status = 'ARCHIVED' WHERE school_id = ? AND academic_year_id = ? AND status = 'PUBLISHED'`).run(
-          sid,
-          ay.id
-        );
+        await db
+          .prepare(`UPDATE school_fee_schedules SET status = 'ARCHIVED' WHERE school_id = ? AND academic_year_id = ? AND status = 'PUBLISHED'`)
+          .run(sid, ay.id);
       }
-      const r = db
+      const r = await db
         .prepare(
           `INSERT INTO school_fee_schedules (
             school_id, academic_year_id, title, version, status, snapshot_json, notes, published_at, published_by, created_by
@@ -603,9 +602,9 @@ academicAndConfigRouter.post(
           req.user!.id
         );
       return Number(r.lastInsertRowid);
-    })();
+    });
 
-    logAudit({
+    await logAudit({
       schoolId: sid,
       actorUserId: req.user!.id,
       entityType: 'fee_schedule',
@@ -623,23 +622,33 @@ academicAndConfigRouter.get('/school/fee-schedules/export', authenticate, requir
   const sid = req.effectiveSchoolId!;
   const format = String(req.query.format || 'pdf').toLowerCase();
   const ay = req.query.academicYearId
-    ? (db.prepare(`SELECT * FROM academic_years WHERE id = ? AND school_id = ?`).get(Number(req.query.academicYearId), sid) as
+    ? ((await db.prepare(`SELECT * FROM academic_years WHERE id = ? AND school_id = ?`).get(Number(req.query.academicYearId), sid)) as
         | { id: number; name: string }
         | undefined)
-    : (db.prepare(`SELECT * FROM academic_years WHERE school_id = ? ORDER BY is_current DESC, start_date DESC LIMIT 1`).get(sid) as
+    : ((await db.prepare(`SELECT * FROM academic_years WHERE school_id = ? ORDER BY is_current DESC, start_date DESC LIMIT 1`).get(sid)) as
         | { id: number; name: string }
         | undefined);
 
-  const school = db.prepare(`SELECT name, currency FROM schools WHERE id = ?`).get(sid) as { name: string; currency: string };
-  const fees = db
-    .prepare(
-      `SELECT fs.*, c.name AS class_name
-       FROM fee_structures fs
-       LEFT JOIN classes c ON c.id = fs.class_id
-       WHERE fs.school_id = ? AND (? IS NULL OR fs.academic_year_id = ?) AND COALESCE(fs.is_active,1) = 1
-       ORDER BY c.level_order ASC, fs.due_date ASC`
-    )
-    .all(sid, ay?.id ?? null, ay?.id ?? null) as Array<Record<string, unknown>>;
+  const school = (await db.prepare(`SELECT name, currency FROM schools WHERE id = ?`).get(sid)) as { name: string; currency: string };
+  const fees = (ay?.id
+    ? await db
+        .prepare(
+          `SELECT fs.*, c.name AS class_name
+           FROM fee_structures fs
+           LEFT JOIN classes c ON c.id = fs.class_id
+           WHERE fs.school_id = ? AND fs.academic_year_id = ? AND COALESCE(fs.is_active,1) = 1
+           ORDER BY c.level_order ASC, fs.due_date ASC`
+        )
+        .all(sid, ay.id)
+    : await db
+        .prepare(
+          `SELECT fs.*, c.name AS class_name
+           FROM fee_structures fs
+           LEFT JOIN classes c ON c.id = fs.class_id
+           WHERE fs.school_id = ? AND COALESCE(fs.is_active,1) = 1
+           ORDER BY c.level_order ASC, fs.due_date ASC`
+        )
+        .all(sid)) as Array<Record<string, unknown>>;
 
   if (format === 'csv') {
     const header = 'ID,Scope,System,Pathway,Category,Title,Student Category,Amount,Currency,Due Date,Mandatory\n';
@@ -693,11 +702,11 @@ academicAndConfigRouter.patch(
   '/installments/policies/:id',
   authenticate,
   requireSchoolContext,
-  requireRoles(...FINANCE_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('finance:configure'),
+  async (req, res) => {
     const pid = Number(req.params.id);
     const sid = req.effectiveSchoolId!;
-    const existing = db.prepare(`SELECT * FROM installment_policies WHERE id = ? AND school_id = ?`).get(pid, sid);
+    const existing = await db.prepare(`SELECT * FROM installment_policies WHERE id = ? AND school_id = ?`).get(pid, sid);
     if (!existing) {
       res.status(404).json({ error: 'Installment policy not found.' });
       return;
@@ -725,7 +734,7 @@ academicAndConfigRouter.patch(
       isActive,
     } = req.body ?? {};
 
-    db.prepare(
+    await db.prepare(
       `UPDATE installment_policies SET
         name = COALESCE(?, name),
         class_id = ?,
@@ -780,9 +789,9 @@ academicAndConfigRouter.get(
   '/school/discounts',
   authenticate,
   requireSchoolContext,
-  requireRoles(...FINANCE_ADMIN_ROLES),
-  (req, res) => {
-    const discounts = db
+  requirePermission('finance:configure'),
+  async (req, res) => {
+    const discounts = await db
       .prepare(`SELECT * FROM fee_discounts WHERE school_id = ? ORDER BY created_at DESC`)
       .all(req.effectiveSchoolId);
     res.json({ discounts });
@@ -793,14 +802,14 @@ academicAndConfigRouter.post(
   '/school/discounts',
   authenticate,
   requireSchoolContext,
-  requireRoles(...FINANCE_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('finance:configure'),
+  async (req, res) => {
     const { name, discountType, valueType, valueAmount, appliesToCategory, description } = req.body ?? {};
     if (!name || !discountType || !valueType || valueAmount === undefined) {
       res.status(400).json({ error: 'Name, discountType, valueType, and valueAmount are required.' });
       return;
     }
-    const r = db
+    const r = await db
       .prepare(
         `INSERT INTO fee_discounts (school_id, name, discount_type, value_type, value_amount, applies_to_category, description, created_by)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
@@ -823,10 +832,10 @@ academicAndConfigRouter.patch(
   '/school/discounts/:id',
   authenticate,
   requireSchoolContext,
-  requireRoles(...FINANCE_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('finance:configure'),
+  async (req, res) => {
     const { isActive } = req.body ?? {};
-    db.prepare(`UPDATE fee_discounts SET is_active = ? WHERE id = ? AND school_id = ?`).run(
+    await db.prepare(`UPDATE fee_discounts SET is_active = ? WHERE id = ? AND school_id = ?`).run(
       isActive ? 1 : 0,
       Number(req.params.id),
       req.effectiveSchoolId
@@ -839,9 +848,9 @@ academicAndConfigRouter.get(
   '/school/fee-adjustments',
   authenticate,
   requireSchoolContext,
-  requireRoles(...FINANCE_ADMIN_ROLES),
-  (req, res) => {
-    const adjustments = db
+  requirePermission('finance:configure'),
+  async (req, res) => {
+    const adjustments = await db
       .prepare(
         `SELECT fa.*, st.full_name AS student_name, st.student_reg_no,
                 inv.invoice_number, inv.title AS invoice_title,
@@ -862,8 +871,8 @@ academicAndConfigRouter.post(
   '/school/fee-adjustments',
   authenticate,
   requireSchoolContext,
-  requireRoles(...FINANCE_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('finance:configure'),
+  async (req, res) => {
     const sid = req.effectiveSchoolId!;
     const { studentId, invoiceId, discountId, adjustmentType, amountDelta, reason, effectiveDate } = req.body ?? {};
     const cleanReason = String(reason || '').trim();
@@ -879,9 +888,9 @@ academicAndConfigRouter.post(
       return;
     }
 
-    const inv = db
+    const inv = (await db
       .prepare(`SELECT * FROM student_invoices WHERE id = ? AND student_id = ? AND school_id = ?`)
-      .get(Number(invoiceId), Number(studentId), sid) as
+      .get(Number(invoiceId), Number(studentId), sid)) as
       | { id: number; total_amount: number; confirmed_paid: number; status: string; invoice_number: string }
       | undefined;
 
@@ -895,17 +904,17 @@ academicAndConfigRouter.post(
     const newTotal = Math.max(inv.confirmed_paid, inv.total_amount + signedDelta);
     const actualDelta = newTotal - inv.total_amount;
 
-    const adjId = db.transaction(() => {
+    const adjId = await db.transaction(async () => {
       const nextStatus =
         inv.confirmed_paid >= newTotal ? 'PAID' : inv.confirmed_paid > 0 ? 'PARTIALLY_PAID' : 'UNPAID';
 
-      db.prepare(`UPDATE student_invoices SET total_amount = ?, status = ? WHERE id = ?`).run(
+      await db.prepare(`UPDATE student_invoices SET total_amount = ?, status = ? WHERE id = ?`).run(
         newTotal,
         nextStatus,
         inv.id
       );
 
-      const ins = db
+      const ins = await db
         .prepare(
           `INSERT INTO fee_adjustments (
             school_id, student_id, invoice_id, discount_id, adjustment_type, amount_delta,
@@ -927,7 +936,7 @@ academicAndConfigRouter.post(
           req.user!.id
         );
 
-      logAudit({
+      await logAudit({
         schoolId: sid,
         actorUserId: req.user!.id,
         entityType: 'fee_adjustment',
@@ -944,18 +953,18 @@ academicAndConfigRouter.post(
       });
 
       return Number(ins.lastInsertRowid);
-    })();
+    });
 
     res.status(201).json({ id: adjId, previousTotal: inv.total_amount, newTotal, delta: actualDelta });
   }
 );
 
-academicAndConfigRouter.get('/students/:id/fee-snapshot', authenticate, requireSchoolContext, (req, res) => {
+academicAndConfigRouter.get('/students/:id/fee-snapshot', authenticate, requireSchoolContext, async (req, res) => {
   const sid = req.effectiveSchoolId!;
   const studentId = Number(req.params.id);
-  const student = db
+  const student = (await db
     .prepare(`SELECT st.*, p.user_id AS parent_user_id FROM students st JOIN parents p ON p.id = st.parent_id WHERE st.id = ? AND st.school_id = ?`)
-    .get(studentId, sid) as { id: number; parent_user_id: number } | undefined;
+    .get(studentId, sid)) as { id: number; parent_user_id: number } | undefined;
 
   if (!student) {
     res.status(404).json({ error: 'Student not found.' });
@@ -970,10 +979,10 @@ academicAndConfigRouter.get('/students/:id/fee-snapshot', authenticate, requireS
     return;
   }
 
-  const snapshots = db
+  const snapshots = await db
     .prepare(`SELECT * FROM student_fee_snapshots WHERE student_id = ? AND school_id = ? ORDER BY created_at DESC`)
     .all(studentId, sid);
-  const adjustments = db
+  const adjustments = await db
     .prepare(
       `SELECT fa.*, inv.invoice_number, inv.title AS invoice_title
        FROM fee_adjustments fa
@@ -990,8 +999,8 @@ academicAndConfigRouter.get('/students/:id/fee-snapshot', authenticate, requireS
 // 3. SECTION 19 — INSTITUTIONAL BRANDING ASSETS
 // ---------------------------------------------------------------------------
 
-academicAndConfigRouter.get('/school/branding-assets', authenticate, requireSchoolContext, (req, res) => {
-  const assets = db
+academicAndConfigRouter.get('/school/branding-assets', authenticate, requireSchoolContext, async (req, res) => {
+  const assets = await db
     .prepare(`SELECT * FROM school_branding_assets WHERE school_id = ? ORDER BY created_at DESC`)
     .all(req.effectiveSchoolId);
   res.json({ assets });
@@ -1001,9 +1010,9 @@ academicAndConfigRouter.post(
   '/school/branding-assets',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
+  requirePermission('settings:manage'),
   uploadBranding.single('asset'),
-  (req, res) => {
+  async (req, res) => {
     const assetType = String(req.body?.assetType || '').toUpperCase();
     if (!ASSET_TYPES.includes(assetType as (typeof ASSET_TYPES)[number])) {
       res.status(400).json({ error: `assetType must be one of: ${ASSET_TYPES.join(', ')}` });
@@ -1022,17 +1031,31 @@ academicAndConfigRouter.post(
     }
 
     const storedName = `brand_${req.effectiveSchoolId}_${assetType.toLowerCase()}_${crypto.randomUUID()}${check.ext}`;
-    const destPath = resolveSafePrivatePath(BRANDING_DIR, storedName);
     const dataToWrite = check.sanitizedBuffer ?? req.file.buffer;
-    fs.writeFileSync(destPath, dataToWrite);
     const sha256 = crypto.createHash('sha256').update(dataToWrite).digest('hex');
 
-    const assetId = db.transaction(() => {
-      db.prepare(`UPDATE school_branding_assets SET is_active = 0 WHERE school_id = ? AND asset_type = ?`).run(
+    await uploadCloudObject({
+      schoolId: req.effectiveSchoolId!,
+      ownerUserId: req.user!.id,
+      bucket: 'school-media',
+      entityType: 'branding_asset',
+      entityId: assetType,
+      originalFilename: path.basename(req.file.originalname).slice(0, 180),
+      buffer: dataToWrite,
+      mimeType: check.detectedMime,
+      ext: check.ext,
+      isImageMedia: check.ext !== '.svg',
+      accessLevel: 'PUBLIC',
+      legacyMirrorDir: BRANDING_DIR,
+      legacyStoredFilename: storedName,
+    });
+
+    const assetId = await db.transaction(async () => {
+      await db.prepare(`UPDATE school_branding_assets SET is_active = 0 WHERE school_id = ? AND asset_type = ?`).run(
         req.effectiveSchoolId,
         assetType
       );
-      const r = db
+      const r = await db
         .prepare(
           `INSERT INTO school_branding_assets (
             school_id, asset_type, stored_filename, original_filename, mime_type, size_bytes, sha256, is_active, uploaded_by
@@ -1050,13 +1073,13 @@ academicAndConfigRouter.post(
         );
 
       if (assetType === 'FAVICON') {
-        db.prepare(`UPDATE schools SET favicon_url = ? WHERE id = ?`).run(
+        await db.prepare(`UPDATE schools SET favicon_url = ? WHERE id = ?`).run(
           `/api/public/branding-assets/${Number(r.lastInsertRowid)}`,
           req.effectiveSchoolId
         );
       }
 
-      logAudit({
+      await logAudit({
         schoolId: req.effectiveSchoolId!,
         actorUserId: req.user!.id,
         entityType: 'branding_asset',
@@ -1066,7 +1089,7 @@ academicAndConfigRouter.post(
         ipAddress: req.ip,
       });
       return Number(r.lastInsertRowid);
-    })();
+    });
 
     res.status(201).json({
       id: assetId,
@@ -1080,75 +1103,75 @@ academicAndConfigRouter.patch(
   '/school/branding-assets/:id',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
-    const asset = db
+  requirePermission('settings:manage'),
+  async (req, res) => {
+    const asset = (await db
       .prepare(`SELECT * FROM school_branding_assets WHERE id = ? AND school_id = ?`)
-      .get(Number(req.params.id), req.effectiveSchoolId) as { id: number; asset_type: string } | undefined;
+      .get(Number(req.params.id), req.effectiveSchoolId)) as { id: number; asset_type: string } | undefined;
     if (!asset) {
       res.status(404).json({ error: 'Branding asset not found.' });
       return;
     }
 
     const activate = req.body?.isActive !== false;
-    db.transaction(() => {
+    await db.transaction(async () => {
       if (activate) {
-        db.prepare(`UPDATE school_branding_assets SET is_active = 0 WHERE school_id = ? AND asset_type = ?`).run(
+        await db.prepare(`UPDATE school_branding_assets SET is_active = 0 WHERE school_id = ? AND asset_type = ?`).run(
           req.effectiveSchoolId,
           asset.asset_type
         );
       }
-      db.prepare(`UPDATE school_branding_assets SET is_active = ? WHERE id = ?`).run(activate ? 1 : 0, asset.id);
+      await db.prepare(`UPDATE school_branding_assets SET is_active = ? WHERE id = ?`).run(activate ? 1 : 0, asset.id);
       if (asset.asset_type === 'FAVICON' && activate) {
-        db.prepare(`UPDATE schools SET favicon_url = ? WHERE id = ?`).run(
+        await db.prepare(`UPDATE schools SET favicon_url = ? WHERE id = ?`).run(
           `/api/public/branding-assets/${asset.id}`,
           req.effectiveSchoolId
         );
       }
-    })();
+    });
 
     res.json({ ok: true });
   }
 );
 
-academicAndConfigRouter.get('/public/branding-assets/:id', (req, res) => {
-  const asset = db
+academicAndConfigRouter.get('/public/branding-assets/:id', async (req, res) => {
+  const asset = (await db
     .prepare(`SELECT * FROM school_branding_assets WHERE id = ?`)
-    .get(Number(req.params.id)) as
-    | { stored_filename: string; mime_type: string; original_filename: string }
+    .get(Number(req.params.id))) as
+    | { school_id: number; stored_filename: string; mime_type: string; original_filename: string }
     | undefined;
   if (!asset) {
     res.status(404).json({ error: 'Asset not found.' });
     return;
   }
   try {
-    const filePath = resolveSafePrivatePath(BRANDING_DIR, asset.stored_filename);
-    if (!fs.existsSync(filePath)) {
-      res.status(404).json({ error: 'Asset file missing.' });
-      return;
-    }
+    const { buffer } = await readLegacyOrCloudBuffer({
+      storedFilename: asset.stored_filename,
+      schoolId: asset.school_id,
+      legacyDir: BRANDING_DIR,
+    });
     res.setHeader('Content-Type', asset.mime_type);
     res.setHeader('Cache-Control', 'public, max-age=3600');
     if (asset.mime_type === 'image/svg+xml') {
       res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     }
-    res.sendFile(filePath);
+    res.send(buffer);
   } catch {
-    res.status(400).json({ error: 'Invalid asset path.' });
+    res.status(404).json({ error: 'Asset file missing.' });
   }
 });
 
-academicAndConfigRouter.get('/public/schools/:slug/branding/:assetType', (req, res) => {
-  const school = db.prepare(`SELECT id FROM schools WHERE slug = ? AND is_active = 1`).get(req.params.slug) as
+academicAndConfigRouter.get('/public/schools/:slug/branding/:assetType', async (req, res) => {
+  const school = (await db.prepare(`SELECT id FROM schools WHERE slug = ? AND is_active = 1`).get(req.params.slug)) as
     | { id: number }
     | undefined;
   if (!school) {
     res.status(404).json({ error: 'School not found.' });
     return;
   }
-  const asset = db
+  const asset = (await db
     .prepare(`SELECT * FROM school_branding_assets WHERE school_id = ? AND asset_type = ? AND is_active = 1 ORDER BY id DESC LIMIT 1`)
-    .get(school.id, String(req.params.assetType).toUpperCase()) as
+    .get(school.id, String(req.params.assetType).toUpperCase())) as
     | { stored_filename: string; mime_type: string }
     | undefined;
   if (!asset) {
@@ -1156,18 +1179,18 @@ academicAndConfigRouter.get('/public/schools/:slug/branding/:assetType', (req, r
     return;
   }
   try {
-    const filePath = resolveSafePrivatePath(BRANDING_DIR, asset.stored_filename);
-    if (!fs.existsSync(filePath)) {
-      res.status(404).json({ error: 'Asset missing.' });
-      return;
-    }
+    const { buffer } = await readLegacyOrCloudBuffer({
+      storedFilename: asset.stored_filename,
+      schoolId: school.id,
+      legacyDir: BRANDING_DIR,
+    });
     res.setHeader('Content-Type', asset.mime_type);
     if (asset.mime_type === 'image/svg+xml') {
       res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     }
-    res.sendFile(filePath);
+    res.send(buffer);
   } catch {
-    res.status(400).json({ error: 'Invalid asset path.' });
+    res.status(404).json({ error: 'Asset missing.' });
   }
 });
 
@@ -1179,12 +1202,12 @@ academicAndConfigRouter.get(
   '/school/signatures',
   authenticate,
   requireSchoolContext,
-  requireRoles(...FINANCE_ADMIN_ROLES),
-  (req, res) => {
-    const signatures = db
+  requirePermission('finance:view'),
+  async (req, res) => {
+    const signatures = await db
       .prepare(`SELECT * FROM administrator_signatures WHERE school_id = ? ORDER BY version DESC, created_at DESC`)
       .all(req.effectiveSchoolId);
-    const stamps = db
+    const stamps = await db
       .prepare(`SELECT id, original_filename, mime_type, is_active, created_at FROM school_branding_assets WHERE school_id = ? AND asset_type = 'STAMP' ORDER BY created_at DESC`)
       .all(req.effectiveSchoolId);
     res.json({ signatures, stamps });
@@ -1195,9 +1218,9 @@ academicAndConfigRouter.post(
   '/school/signatures',
   authenticate,
   requireSchoolContext,
-  requireRoles(...SIGNATURE_ADMIN_ROLES),
+  requireAnyPermission(['finance:configure', 'settings:manage']),
   uploadBranding.single('signature'),
-  (req, res) => {
+  async (req, res) => {
     const sid = req.effectiveSchoolId!;
     const { adminFullName, officialDesignation, signatureMode, signatureDataUrl, stampAssetId, signatureDate } =
       req.body ?? {};
@@ -1241,22 +1264,36 @@ academicAndConfigRouter.post(
     }
 
     const storedName = `sig_${sid}_${crypto.randomUUID()}${ext}`;
-    const destPath = resolveSafePrivatePath(SIGNATURES_DIR, storedName);
-    fs.writeFileSync(destPath, fileBuffer);
     const sha256 = crypto.createHash('sha256').update(fileBuffer).digest('hex');
 
-    const created = db.transaction(() => {
-      const maxRow = db
+    await uploadCloudObject({
+      schoolId: sid,
+      ownerUserId: req.user!.id,
+      bucket: 'school-documents',
+      entityType: 'administrator_signature',
+      entityId: req.user!.id,
+      originalFilename: req.file ? path.basename(req.file.originalname).slice(0, 180) : `signature_drawn${ext}`,
+      buffer: fileBuffer,
+      mimeType: detectedMime,
+      ext,
+      isImageMedia: true,
+      accessLevel: 'PRIVATE',
+      legacyMirrorDir: SIGNATURES_DIR,
+      legacyStoredFilename: storedName,
+    });
+
+    const created = await db.transaction(async () => {
+      const maxRow = (await db
         .prepare(`SELECT COALESCE(MAX(version), 0) AS max_ver FROM administrator_signatures WHERE school_id = ?`)
-        .get(sid) as { max_ver: number };
-      const nextVersion = maxRow.max_ver + 1;
+        .get(sid)) as { max_ver: number };
+      const nextVersion = Number(maxRow.max_ver) + 1;
 
       // Deactivate previous signatures without deleting historical files
-      db.prepare(
+      await db.prepare(
         `UPDATE administrator_signatures SET is_active = 0, deactivated_at = datetime('now') WHERE school_id = ? AND is_active = 1`
       ).run(sid);
 
-      const ins = db
+      const ins = await db
         .prepare(
           `INSERT INTO administrator_signatures (
             school_id, admin_user_id, admin_full_name, official_designation, signature_mode,
@@ -1278,11 +1315,11 @@ academicAndConfigRouter.post(
           req.user!.id
         );
 
-      db.prepare(
+      await db.prepare(
         `UPDATE schools SET authorized_signatory_name = ?, authorized_signatory_title = ? WHERE id = ?`
       ).run(String(adminFullName).trim(), String(officialDesignation).trim(), sid);
 
-      logAudit({
+      await logAudit({
         schoolId: sid,
         actorUserId: req.user!.id,
         entityType: 'administrator_signature',
@@ -1293,7 +1330,7 @@ academicAndConfigRouter.post(
       });
 
       return { id: Number(ins.lastInsertRowid), version: nextVersion };
-    })();
+    });
 
     res.status(201).json(created);
   }
@@ -1303,28 +1340,28 @@ academicAndConfigRouter.patch(
   '/school/signatures/:id',
   authenticate,
   requireSchoolContext,
-  requireRoles(...SIGNATURE_ADMIN_ROLES),
-  (req, res) => {
+  requireAnyPermission(['finance:configure', 'settings:manage']),
+  async (req, res) => {
     const sid = req.effectiveSchoolId!;
-    const sig = db
+    const sig = (await db
       .prepare(`SELECT * FROM administrator_signatures WHERE id = ? AND school_id = ?`)
-      .get(Number(req.params.id), sid) as { id: number; admin_full_name: string; official_designation: string } | undefined;
+      .get(Number(req.params.id), sid)) as { id: number; admin_full_name: string; official_designation: string } | undefined;
     if (!sig) {
       res.status(404).json({ error: 'Signature record not found.' });
       return;
     }
     const activate = req.body?.isActive !== false;
-    db.transaction(() => {
+    await db.transaction(async () => {
       if (activate) {
-        db.prepare(`UPDATE administrator_signatures SET is_active = 0, deactivated_at = datetime('now') WHERE school_id = ? AND is_active = 1`).run(sid);
-        db.prepare(`UPDATE schools SET authorized_signatory_name = ?, authorized_signatory_title = ? WHERE id = ?`).run(
+        await db.prepare(`UPDATE administrator_signatures SET is_active = 0, deactivated_at = datetime('now') WHERE school_id = ? AND is_active = 1`).run(sid);
+        await db.prepare(`UPDATE schools SET authorized_signatory_name = ?, authorized_signatory_title = ? WHERE id = ?`).run(
           sig.admin_full_name,
           sig.official_designation,
           sid
         );
       }
-      db.prepare(`UPDATE administrator_signatures SET is_active = ? WHERE id = ?`).run(activate ? 1 : 0, sig.id);
-    })();
+      await db.prepare(`UPDATE administrator_signatures SET is_active = ? WHERE id = ?`).run(activate ? 1 : 0, sig.id);
+    });
     res.json({ ok: true });
   }
 );
@@ -1333,11 +1370,11 @@ academicAndConfigRouter.get(
   '/school/signatures/:id/image',
   authenticate,
   requireSchoolContext,
-  requireRoles(...FINANCE_ADMIN_ROLES),
-  (req, res) => {
-    const sig = db
+  requireAnyPermission(['finance:view', 'settings:manage', 'secretary:view']),
+  async (req, res) => {
+    const sig = (await db
       .prepare(`SELECT * FROM administrator_signatures WHERE id = ? AND school_id = ?`)
-      .get(Number(req.params.id), req.effectiveSchoolId) as
+      .get(Number(req.params.id), req.effectiveSchoolId)) as
       | { stored_filename: string; mime_type: string }
       | undefined;
     if (!sig) {
@@ -1345,15 +1382,15 @@ academicAndConfigRouter.get(
       return;
     }
     try {
-      const filePath = resolveSafePrivatePath(SIGNATURES_DIR, sig.stored_filename);
-      if (!fs.existsSync(filePath)) {
-        res.status(404).json({ error: 'Signature image missing.' });
-        return;
-      }
+      const { buffer } = await readLegacyOrCloudBuffer({
+        storedFilename: sig.stored_filename,
+        schoolId: req.effectiveSchoolId,
+        legacyDir: SIGNATURES_DIR,
+      });
       res.setHeader('Content-Type', sig.mime_type);
-      res.sendFile(filePath);
+      res.send(buffer);
     } catch {
-      res.status(400).json({ error: 'Invalid signature path.' });
+      res.status(404).json({ error: 'Signature image missing.' });
     }
   }
 );
@@ -1721,12 +1758,12 @@ export function getDefaultPublicPagesForSchool(school: Record<string, unknown>) 
   ];
 }
 
-academicAndConfigRouter.get('/school/public-pages', authenticate, requireSchoolContext, (req, res) => {
+academicAndConfigRouter.get('/school/public-pages', authenticate, requireSchoolContext, async (req, res) => {
   const sid = req.effectiveSchoolId!;
-  const school = db.prepare(`SELECT * FROM schools WHERE id = ?`).get(sid) as Record<string, unknown>;
-  const saved = db
+  const school = (await db.prepare(`SELECT * FROM schools WHERE id = ?`).get(sid)) as Record<string, unknown>;
+  const saved = (await db
     .prepare(`SELECT * FROM school_public_pages WHERE school_id = ? ORDER BY sort_order ASC, id ASC`)
-    .all(sid) as Array<Record<string, unknown>>;
+    .all(sid)) as Array<Record<string, unknown>>;
 
   const defaults = getDefaultPublicPagesForSchool(school);
   const bySlug = new Map(saved.map((p) => [String(p.slug), p]));
@@ -1746,8 +1783,8 @@ academicAndConfigRouter.put(
   '/school/public-pages/:slug',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('settings:manage'),
+  async (req, res) => {
     const sid = req.effectiveSchoolId!;
     const cleanSlug = String(req.params.slug || '')
       .toLowerCase()
@@ -1785,7 +1822,7 @@ academicAndConfigRouter.put(
       ? String(status || 'PUBLISHED').toUpperCase()
       : 'PUBLISHED';
 
-    db.prepare(
+    await db.prepare(
       `INSERT INTO school_public_pages (
         school_id, slug, page_type, title_en, title_fr, summary_en, summary_fr, body_en, body_fr,
         seo_title, seo_description, status, scheduled_at, show_in_nav, show_in_footer, sort_order, updated_by, updated_at
@@ -1827,7 +1864,7 @@ academicAndConfigRouter.put(
       req.user!.id
     );
 
-    logAudit({
+    await logAudit({
       schoolId: sid,
       actorUserId: req.user!.id,
       entityType: 'public_page',
@@ -1841,8 +1878,8 @@ academicAndConfigRouter.put(
   }
 );
 
-academicAndConfigRouter.get('/school/website-ads', authenticate, requireSchoolContext, (req, res) => {
-  const settings = db
+academicAndConfigRouter.get('/school/website-ads', authenticate, requireSchoolContext, async (req, res) => {
+  const settings = await db
     .prepare(`SELECT * FROM website_advertising_settings WHERE school_id = ?`)
     .get(req.effectiveSchoolId);
   res.json({
@@ -1865,8 +1902,8 @@ academicAndConfigRouter.put(
   '/school/website-ads',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('settings:manage'),
+  async (req, res) => {
     const sid = req.effectiveSchoolId!;
     const {
       adsensePublisherId,
@@ -1886,7 +1923,7 @@ academicAndConfigRouter.put(
       return;
     }
 
-    db.prepare(
+    await db.prepare(
       `INSERT INTO website_advertising_settings (
         school_id, adsense_publisher_id, auto_ads_enabled, ads_enabled, ad_units_json,
         placements_json, show_desktop, show_mobile, ads_txt_content, cookie_consent_enabled, updated_by, updated_at
@@ -1917,7 +1954,7 @@ academicAndConfigRouter.put(
       req.user!.id
     );
 
-    logAudit({
+    await logAudit({
       schoolId: sid,
       actorUserId: req.user!.id,
       entityType: 'website_ads',
@@ -1931,21 +1968,21 @@ academicAndConfigRouter.put(
   }
 );
 
-academicAndConfigRouter.get('/school/website-readiness', authenticate, requireSchoolContext, (req, res) => {
+academicAndConfigRouter.get('/school/website-readiness', authenticate, requireSchoolContext, async (req, res) => {
   const sid = req.effectiveSchoolId!;
-  const school = db.prepare(`SELECT * FROM schools WHERE id = ?`).get(sid) as Record<string, unknown>;
-  const ads = db.prepare(`SELECT * FROM website_advertising_settings WHERE school_id = ?`).get(sid) as
+  const school = (await db.prepare(`SELECT * FROM schools WHERE id = ?`).get(sid)) as Record<string, unknown>;
+  const ads = (await db.prepare(`SELECT * FROM website_advertising_settings WHERE school_id = ?`).get(sid)) as
     | Record<string, unknown>
     | undefined;
-  const logo = db
+  const logo = await db
     .prepare(`SELECT id FROM school_branding_assets WHERE school_id = ? AND asset_type = 'MAIN_LOGO' AND is_active = 1 LIMIT 1`)
     .get(sid);
-  const favicon = db
+  const favicon = await db
     .prepare(`SELECT id FROM school_branding_assets WHERE school_id = ? AND asset_type = 'FAVICON' AND is_active = 1 LIMIT 1`)
     .get(sid);
-  const publishedPages = db
+  const publishedPages = (await db
     .prepare(`SELECT slug, title_en, body_en FROM school_public_pages WHERE school_id = ? AND status = 'PUBLISHED'`)
-    .all(sid) as Array<{ slug: string; title_en: string; body_en: string }>;
+    .all(sid)) as Array<{ slug: string; title_en: string; body_en: string }>;
 
   const defaults = getDefaultPublicPagesForSchool(school);
   const effectivePages = defaults.map((d) => {

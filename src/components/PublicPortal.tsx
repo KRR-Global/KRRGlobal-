@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   ArrowRight,
-  Building2,
   CheckCircle2,
   ChevronDown,
   FileCheck2,
@@ -183,9 +182,10 @@ export function PublicPortal({
   const [verifyResult, setVerifyResult] = useState<{
     checked: boolean;
     verified: boolean;
-    kind?: 'receipt' | 'report_card';
+    kind?: 'receipt' | 'report_card' | 'certificate';
     receipt?: Record<string, unknown>;
     reportCard?: Record<string, unknown>;
+    certificate?: Record<string, unknown>;
     error?: string;
   } | null>(null);
 
@@ -301,6 +301,17 @@ export function PublicPortal({
   async function handleVerifyReceipt(codeOverride?: string) {
     const code = (codeOverride ?? verifyCode).trim();
     if (!code) return;
+    if (/^(KRR-CERT-|CERT-)/i.test(code)) {
+      try {
+        const data = await apiJson<{ verified: boolean; certificate: Record<string, unknown> }>(
+          `/api/public/verify-certificate/${encodeURIComponent(code)}`
+        );
+        setVerifyResult({ checked: true, verified: data.verified, kind: 'certificate', certificate: data.certificate });
+      } catch (err) {
+        setVerifyResult({ checked: true, verified: false, kind: 'certificate', error: (err as Error).message });
+      }
+      return;
+    }
     if (/^KRR-RC-/i.test(code)) {
       try {
         const data = await apiJson<{ verified: boolean; reportCard: Record<string, unknown> }>(
@@ -431,15 +442,22 @@ export function PublicPortal({
       const desc = saasSettings.seo_meta_description || DEFAULT_SAAS_SETTINGS.seo_meta_description;
       const canonicalUrl = `${origin}${buildPublicPath({ view: publicView })}`;
 
+      const ogImageRaw = saasSettings.og_image_url || '/assets/aistudio/KRR_Global_Education_Branding_Suite_3039b553.png';
+      const resolvedOgImage = /^https?:\/\//i.test(ogImageRaw)
+        ? ogImageRaw
+        : `${origin}${ogImageRaw.startsWith('/') ? '' : '/'}${ogImageRaw}`;
+
       document.title = title;
       upsertMeta('name', 'description', desc.slice(0, 160));
       if (saasSettings.seo_keywords) upsertMeta('name', 'keywords', saasSettings.seo_keywords);
       upsertMeta('property', 'og:title', saasSettings.og_title || title);
       upsertMeta('property', 'og:description', (saasSettings.og_description || desc).slice(0, 200));
       upsertMeta('property', 'og:url', canonicalUrl);
+      upsertMeta('property', 'og:image', resolvedOgImage);
       upsertMeta('name', 'twitter:title', title);
       upsertMeta('name', 'twitter:description', desc.slice(0, 160));
-      if (saasSettings.og_image_url) upsertMeta('property', 'og:image', saasSettings.og_image_url);
+      upsertMeta('name', 'twitter:image', resolvedOgImage);
+      upsertLink('icon', '/favicon.ico');
       upsertLink('canonical', canonicalUrl);
       upsertLink('alternate', canonicalUrl, 'en');
       upsertLink('alternate', canonicalUrl, 'fr');
@@ -452,9 +470,11 @@ export function PublicPortal({
         operatingSystem: 'Web',
         description: desc,
         url: origin,
+        image: resolvedOgImage,
         provider: {
           '@type': 'Organization',
           name: saasSettings.company_legal_name || saasSettings.platform_name,
+          logo: `${origin}/assets/aistudio/KRR_Global_Education_Emblem_fc14f529.png`,
           email: saasSettings.support_email,
           telephone: saasSettings.support_phone,
         },
@@ -770,8 +790,8 @@ export function PublicPortal({
                 type="text"
                 value={verifyCode}
                 onChange={(e) => setVerifyCode(e.target.value)}
-                placeholder="KRRV-..., RCP-..., or KRR-RC-... (Report Card)"
-                aria-label="Receipt or Report Card Verification Code"
+                placeholder="KRRV-... (Receipt), KRR-RC-... (Report Card), or KRR-CERT-... (Certificate)"
+                aria-label="Receipt, Report Card, or Certificate Verification Code"
                 className="w-full pl-10 pr-4 py-2.5 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#0F2942]"
               />
             </div>
@@ -785,7 +805,47 @@ export function PublicPortal({
 
           {verifyResult && (
             <div className="mt-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-5">
-              {verifyResult.kind === 'report_card' && verifyResult.reportCard ? (
+              {verifyResult.kind === 'certificate' && verifyResult.certificate ? (
+                <div className="space-y-3">
+                  <div
+                    className={`flex items-center gap-2 font-semibold text-sm ${
+                      verifyResult.verified ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
+                    }`}
+                  >
+                    {verifyResult.verified ? <CheckCircle2 className="w-4 h-4" /> : <XCircle className="w-4 h-4" />}
+                    <span>
+                      {verifyResult.verified
+                        ? `Authentic Official Certificate · Status: ${String(verifyResult.certificate.status)}`
+                        : `REVOKED Certificate · ${String(verifyResult.certificate.revoked_reason || 'Invalidated by school')}`}
+                    </span>
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-3 text-sm pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <div>
+                      <span className="text-slate-500 dark:text-slate-400 block text-xs">School</span>
+                      <span className="font-semibold">{String(verifyResult.certificate.school_name)}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 dark:text-slate-400 block text-xs">Certificate &amp; Verification Code</span>
+                      <span className="font-mono font-semibold">
+                        {String(verifyResult.certificate.certificate_number)} · {String(verifyResult.certificate.verification_code)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 dark:text-slate-400 block text-xs">Recipient</span>
+                      <span className="font-semibold">
+                        {String(verifyResult.certificate.recipient_name)}
+                        {verifyResult.certificate.student_reg_no ? ` (${String(verifyResult.certificate.student_reg_no)})` : ''}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 dark:text-slate-400 block text-xs">Document Title &amp; Issued Date</span>
+                      <span className="font-semibold">
+                        {String(verifyResult.certificate.title)} ({String(verifyResult.certificate.issued_date)})
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : verifyResult.kind === 'report_card' && verifyResult.reportCard ? (
                 <div className="space-y-3">
                   <div
                     className={`flex items-center gap-2 font-semibold text-sm ${
@@ -910,6 +970,15 @@ export function PublicPortal({
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 sm:p-10 space-y-5">
             <p className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">{doc.subtitle}</p>
             <h1 className="font-display text-3xl font-bold text-slate-900 dark:text-white">{doc.title}</h1>
+            {publicView === 'about' && (
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white p-4 sm:p-6 flex items-center justify-center">
+                <img
+                  src="/assets/aistudio/KRR_Global_Education_Branding_Suite_3039b553.png"
+                  alt="KRR GLOBAL – Learn, Grow, Achieve"
+                  className="max-h-56 w-auto object-contain"
+                />
+              </div>
+            )}
             <div className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line space-y-4">
               {doc.body}
             </div>
@@ -1557,9 +1626,13 @@ export function PublicPortal({
           <button
             type="button"
             onClick={() => navigateSection('home', 'top')}
-            className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 flex items-center gap-2"
+            className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 flex items-center gap-2.5"
           >
-            <Building2 className="w-5 h-5 text-[#0F2942] dark:text-amber-400" />
+            <img
+              src="/assets/aistudio/KRR_Global_Education_Emblem_fc14f529.png"
+              alt="KRR GLOBAL Emblem"
+              className="w-9 h-9 rounded-lg object-contain shrink-0 shadow-xs"
+            />
             <span>{saasSettings.platform_name}</span>
           </button>
 
@@ -2247,8 +2320,15 @@ export function PublicPortal({
       {/* 10. COMMERCIAL SAAS FOOTER */}
       <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 py-10 text-xs text-slate-600 dark:text-slate-400">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 grid sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-8 border-b border-slate-200 dark:border-slate-800">
-          <div className="space-y-2">
-            <p className="font-display text-sm font-bold text-slate-900 dark:text-white">{saasSettings.platform_name}</p>
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/assets/aistudio/KRR_Global_Education_Emblem_fc14f529.png"
+                alt="KRR GLOBAL Emblem"
+                className="w-8 h-8 rounded-lg object-contain shrink-0"
+              />
+              <p className="font-display text-sm font-bold text-slate-900 dark:text-white">{saasSettings.platform_name}</p>
+            </div>
             <p className="leading-relaxed">
               {lang === 'fr' ? saasSettings.platform_tagline_fr : saasSettings.platform_tagline_en}
             </p>
@@ -2342,9 +2422,16 @@ export function PublicPortal({
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 my-8">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
-              <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-                {saasSettings.platform_name} Portal Access
-              </h2>
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/assets/aistudio/KRR_Global_Education_Emblem_fc14f529.png"
+                  alt="KRR GLOBAL Emblem"
+                  className="w-8 h-8 rounded-lg object-contain shrink-0"
+                />
+                <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                  {saasSettings.platform_name} Portal Access
+                </h2>
+              </div>
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(false)}

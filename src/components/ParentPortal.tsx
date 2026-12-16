@@ -29,8 +29,10 @@ import type {
   EducationStream,
   FeeAdjustment,
   InstallmentPolicy,
+  IssuedCertificateRecord,
   LeaveRequestRecord,
   OfficialReceipt,
+  ParentMeetingRequestRecord,
   PaymentAccount,
   PaymentSubmission,
   PortalMessage,
@@ -188,6 +190,16 @@ export function ParentPortal({
   const [messages, setMessages] = useState<PortalMessage[]>([]);
   const [contacts, setContacts] = useState<Array<{ id: number; full_name: string; role: string }>>([]);
   const [msgForm, setMsgForm] = useState({ recipientUserId: '', studentId: '', subject: '', body: '' });
+  const [parentMeetings, setParentMeetings] = useState<ParentMeetingRequestRecord[]>([]);
+  const [meetingForm, setMeetingForm] = useState({
+    studentId: '',
+    targetStaffUserId: '',
+    preferredDate: new Date().toISOString().slice(0, 10),
+    preferredTime: '10:00',
+    subject: '',
+    notes: '',
+  });
+  const [certificates, setCertificates] = useState<IssuedCertificateRecord[]>([]);
   const [transcriptView, setTranscriptView] = useState<{
     student: Student;
     cumulativeAverage: number;
@@ -198,24 +210,43 @@ export function ParentPortal({
   async function loadAll() {
     setLoading(true);
     try {
-      const [stRes, admRes, invRes, accRes, subRes, recRes, cfgRes, polRes, meRes, attRes, ttRes, evRes, lrRes, msgRes, cntRes] =
-        await Promise.all([
-          apiJson<{ students: Student[] }>('/api/students'),
-          apiJson<{ admissions: Admission[] }>('/api/admissions'),
-          apiJson<{ invoices: StudentInvoice[]; summary: typeof summary }>('/api/invoices'),
-          apiJson<{ accounts: PaymentAccount[] }>('/api/parent/payment-accounts'),
-          apiJson<{ submissions: PaymentSubmission[] }>('/api/payments/submissions'),
-          apiJson<{ receipts: OfficialReceipt[] }>('/api/receipts'),
-          apiJson<{ classes: AcademicClass[]; trades?: TechnicalTrade[]; streams?: EducationStream[] }>('/api/school/academics-config'),
-          apiJson<{ policies: InstallmentPolicy[] }>('/api/installments/policies'),
-          apiJson<{ preferences: Record<string, number> | null }>('/api/auth/me'),
-          apiJson<{ records: AttendanceRecord[] }>('/api/school/attendance'),
-          apiJson<{ slots: TimetableSlot[] }>('/api/school/timetable'),
-          apiJson<{ events: SchoolEvent[] }>('/api/school/events'),
-          apiJson<{ requests: LeaveRequestRecord[] }>('/api/school/leave-requests'),
-          apiJson<{ messages: PortalMessage[] }>('/api/messages'),
-          apiJson<{ contacts: Array<{ id: number; full_name: string; role: string }> }>('/api/messages/contacts'),
-        ]);
+      const [
+        stRes,
+        admRes,
+        invRes,
+        accRes,
+        subRes,
+        recRes,
+        cfgRes,
+        polRes,
+        meRes,
+        attRes,
+        ttRes,
+        evRes,
+        lrRes,
+        msgRes,
+        cntRes,
+        mtgRes,
+        certRes,
+      ] = await Promise.all([
+        apiJson<{ students: Student[] }>('/api/students'),
+        apiJson<{ admissions: Admission[] }>('/api/admissions'),
+        apiJson<{ invoices: StudentInvoice[]; summary: typeof summary }>('/api/invoices'),
+        apiJson<{ accounts: PaymentAccount[] }>('/api/parent/payment-accounts'),
+        apiJson<{ submissions: PaymentSubmission[] }>('/api/payments/submissions'),
+        apiJson<{ receipts: OfficialReceipt[] }>('/api/receipts'),
+        apiJson<{ classes: AcademicClass[]; trades?: TechnicalTrade[]; streams?: EducationStream[] }>('/api/school/academics-config'),
+        apiJson<{ policies: InstallmentPolicy[] }>('/api/installments/policies'),
+        apiJson<{ preferences: Record<string, number> | null }>('/api/auth/me'),
+        apiJson<{ records: AttendanceRecord[] }>('/api/school/attendance'),
+        apiJson<{ slots: TimetableSlot[] }>('/api/school/timetable'),
+        apiJson<{ events: SchoolEvent[] }>('/api/school/events'),
+        apiJson<{ requests: LeaveRequestRecord[] }>('/api/school/leave-requests'),
+        apiJson<{ messages: PortalMessage[] }>('/api/messages'),
+        apiJson<{ contacts: Array<{ id: number; full_name: string; role: string }> }>('/api/messages/contacts'),
+        apiJson<{ meetings: ParentMeetingRequestRecord[] }>('/api/parent-meetings').catch(() => ({ meetings: [] })),
+        apiJson<{ certificates: IssuedCertificateRecord[] }>('/api/secretary/certificates').catch(() => ({ certificates: [] })),
+      ]);
 
       setStudents(stRes.students);
       setAdmissions(admRes.admissions);
@@ -237,6 +268,8 @@ export function ParentPortal({
       setLeaveRequests(lrRes.requests);
       setMessages(msgRes.messages);
       setContacts(cntRes.contacts);
+      setParentMeetings(mtgRes.meetings || []);
+      setCertificates(certRes.certificates || []);
       if (stRes.students.length > 0 && !leaveForm.studentId) {
         setLeaveForm((p) => ({ ...p, studentId: String(stRes.students[0].id) }));
       }
@@ -545,7 +578,14 @@ export function ParentPortal({
       {/* Sidebar */}
       <aside className="lg:w-64 lg:shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
-          <span className="font-display font-bold text-base tracking-tight whitespace-nowrap">KRR GLOBAL</span>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="/assets/aistudio/KRR_Global_Education_Emblem_fc14f529.png"
+              alt="KRR GLOBAL Emblem"
+              className="w-8 h-8 rounded-lg object-contain shrink-0"
+            />
+            <span className="font-display font-bold text-base tracking-tight whitespace-nowrap truncate">KRR GLOBAL</span>
+          </div>
           <button
             type="button"
             onClick={() => setMobileNavOpen(!mobileNavOpen)}
@@ -770,6 +810,38 @@ export function ParentPortal({
                     </div>
                   )}
                 </div>
+
+                {certificates.length > 0 && (
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-3 text-xs">
+                    <h2 className="font-display text-base font-bold">
+                      {lang === 'fr' ? 'Attestations & Certificats Officiels' : 'Issued Official Certificates & Attestations'} ({certificates.length})
+                    </h2>
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {certificates.map((cert) => (
+                        <div key={cert.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="font-semibold text-sm">
+                              {cert.title} · <span className="font-mono text-xs">{cert.certificate_number}</span>
+                            </p>
+                            <p className="text-slate-500 font-mono">
+                              {cert.student_name || 'Student'} · {cert.certificate_type} · Issued {cert.issued_date} · Verify:{' '}
+                              <strong>{cert.verification_code}</strong>
+                            </p>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded border font-mono font-semibold ${
+                              cert.status === 'VALID'
+                                ? 'border-emerald-300 text-emerald-700 dark:border-emerald-800 dark:text-emerald-400'
+                                : 'border-rose-300 text-rose-700 dark:border-rose-800 dark:text-rose-400'
+                            }`}
+                          >
+                            {cert.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 {transcriptView && (
                   <div className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 space-y-3 text-xs">
@@ -2161,6 +2233,113 @@ export function ParentPortal({
                         <p className="text-slate-700 dark:text-slate-300 whitespace-pre-line">{m.body}</p>
                       </div>
                     ))
+                  )}
+                </div>
+
+                {/* Parent-School Meeting Requests */}
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+                  <h2 className="font-display text-base font-bold">
+                    {lang === 'fr' ? 'Demandes de Rendez-vous avec l’École' : 'Request a School / Teacher Meeting'}
+                  </h2>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      try {
+                        await apiJson('/api/parent-meetings', {
+                          method: 'POST',
+                          body: JSON.stringify({
+                            studentId: meetingForm.studentId ? Number(meetingForm.studentId) : null,
+                            targetStaffUserId: meetingForm.targetStaffUserId ? Number(meetingForm.targetStaffUserId) : null,
+                            preferredDate: meetingForm.preferredDate,
+                            preferredTime: meetingForm.preferredTime,
+                            subject: meetingForm.subject,
+                            notes: meetingForm.notes,
+                          }),
+                        });
+                        setBannerSuccess('Meeting request submitted to the school secretariat.');
+                        setMeetingForm((p) => ({ ...p, subject: '', notes: '' }));
+                        await loadAll();
+                      } catch (err) {
+                        setBannerError((err as Error).message);
+                      }
+                    }}
+                    className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2"
+                  >
+                    <select
+                      value={meetingForm.studentId}
+                      onChange={(e) => setMeetingForm({ ...meetingForm, studentId: e.target.value })}
+                      className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    >
+                      <option value="">Child (optional)</option>
+                      {students.map((st) => (
+                        <option key={st.id} value={st.id}>
+                          {st.full_name}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={meetingForm.targetStaffUserId}
+                      onChange={(e) => setMeetingForm({ ...meetingForm, targetStaffUserId: e.target.value })}
+                      className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    >
+                      <option value="">Administration / Principal</option>
+                      {contacts.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.full_name} ({c.role.replace(/_/g, ' ')})
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      required
+                      type="date"
+                      value={meetingForm.preferredDate}
+                      onChange={(e) => setMeetingForm({ ...meetingForm, preferredDate: e.target.value })}
+                      className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                    <input
+                      type="time"
+                      value={meetingForm.preferredTime}
+                      onChange={(e) => setMeetingForm({ ...meetingForm, preferredTime: e.target.value })}
+                      className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                    <input
+                      required
+                      placeholder="Meeting Topic *"
+                      value={meetingForm.subject}
+                      onChange={(e) => setMeetingForm({ ...meetingForm, subject: e.target.value })}
+                      className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                    <input
+                      placeholder="Notes or agenda (optional)"
+                      value={meetingForm.notes}
+                      onChange={(e) => setMeetingForm({ ...meetingForm, notes: e.target.value })}
+                      className="sm:col-span-2 lg:col-span-4 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                    <button type="submit" className="px-4 py-2 rounded-lg bg-[#0F2942] text-white font-semibold">
+                      Book Appointment
+                    </button>
+                  </form>
+
+                  {parentMeetings.length > 0 && (
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800 pt-2">
+                      {parentMeetings.map((pm) => (
+                        <div key={pm.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="font-semibold">
+                              {pm.subject} · <span className="font-mono">{pm.preferred_date} {pm.preferred_time}</span>
+                            </p>
+                            <p className="text-slate-500">
+                              {pm.student_name ? `${pm.student_name} · ` : ''}
+                              {pm.staff_name || 'School Administration'}
+                              {pm.staff_response ? ` · Response: ${pm.staff_response}` : ''}
+                            </p>
+                          </div>
+                          <span className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 font-mono font-semibold">
+                            {pm.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>

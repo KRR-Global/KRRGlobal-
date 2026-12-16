@@ -1,0 +1,463 @@
+import dotenv from 'dotenv';
+import express from 'express';
+import fs from 'fs';
+import path from 'path';
+import {
+  db,
+  getDatabaseDiagnosticsSummary,
+  initializeDatabase,
+  logSystemError,
+  STORAGE_BASE_DIR,
+  testDatabaseConnection,
+} from './db.ts';
+import { academicAndConfigRouter, getDefaultPublicPagesForSchool } from './routes/academicAndConfig.ts';
+import { admissionsAndAcademicsRouter } from './routes/admissionsAndAcademics.ts';
+import { authAndSchoolsRouter } from './routes/authAndSchools.ts';
+import { curriculumAndTradesRouter } from './routes/curriculumAndTrades.ts';
+import { departmentalOperationsRouter } from './routes/departmentalOperations.ts';
+import { developerApiRouter } from './routes/developerApi.ts';
+import { infrastructureAndFilesRouter } from './routes/infrastructureAndFiles.ts';
+import { operationsAndPortalRouter } from './routes/operationsAndPortal.ts';
+import { paymentsAndReceiptsRouter } from './routes/paymentsAndReceipts.ts';
+import { rbacAndProvisioningRouter } from './routes/rbacAndProvisioning.ts';
+import { reportCardScannerRouter } from './routes/reportCardScanner.ts';
+import { saasControlRouter } from './routes/saasControl.ts';
+import { teacherPortalRouter } from './routes/teacherPortal.ts';
+import { wordpressBridgeRouter } from './routes/wordpressBridge.ts';
+import { hashToken, isAllowedSuperAdminEmail } from './security.ts';
+import { backfillCompleteClassesForAllSchools } from './services/feeSnapshotService.ts';
+import { getPlatformSettings } from './services/saasService.ts';
+
+dotenv.config();
+
+let initPromise: Promise<void> | null = null;
+
+export async function ensureAppInitialized(): Promise<void> {
+  if (!initPromise) {
+    initPromise = (async () => {
+      await initializeDatabase();
+      await backfillCompleteClassesForAllSchools();
+    })().catch((err) => {
+      initPromise = null;
+      throw err;
+    });
+  }
+  return initPromise;
+}
+
+const MAINTENANCE_BYPASS_PREFIXES = [
+  '/health',
+  '/system/health',
+  '/auth/login',
+  '/auth/logout',
+  '/auth/me',
+  '/auth/bootstrap-status',
+  '/auth/setup',
+  '/infrastructure',
+];
+
+async function isActiveSuperAdminBearer(authHeader: string | undefined): Promise<boolean> {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return false;
+  const token = authHeader.slice(7).trim();
+  if (!token) return false;
+  try {
+    const row = (await db
+      .prepare(
+        `SELECT u.email, u.role, u.is_active, s.expires_at
+         FROM sessions s
+         JOIN users u ON u.id = s.user_id
+         WHERE s.token_hash = ?`
+      )
+      .get(hashToken(token))) as
+      | { email: string; role: string; is_active: number; expires_at: string }
+      | undefined;
+
+    if (!row || !row.is_active || row.role !== 'platform_super_admin') return false;
+    if (new Date(row.expires_at).getTime() < Date.now()) return false;
+    return isAllowedSuperAdminEmail(row.email);
+  } catch {
+    return false;
+  }
+}
+
+export function createExpressApp(options?: { attachErrorHandlerImmediately?: boolean }): express.Express {
+  const app = express();
+  app.set('trust proxy', 1);
+  app.use(express.json({ limit: '5mb' }));
+
+  // Ensure DB & Drizzle baseline are initialized on cold serverless invocations too
+  app.use((_req, _res, next) => {
+    ensureAppInitialized().then(() => next()).catch(next);
+  });
+
+  // Security headers (compatible with AI Studio iframe preview & Vercel custom domain)
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    next();
+  });
+
+  // Strict origin allowlist when decoupled frontends call /api/*
+  const defaultOfficialOrigin = (process.env.APP_URL || 'https://krrglobal.online').replace(/\/+$/, '');
+  const allowedOrigins = new Set(
+    [
+      defaultOfficialOrigin,
+      'https://krrglobal.online',
+      'https://www.krrglobal.online',
+      ...String(process.env.CORS_ALLOWED_ORIGINS || '')
+        .split(',')
+        .map((s) => s.trim().replace(/\/+$/, ''))
+        .filter(Boolean),
+    ]
+  );
+
+  app.use('/api', (req, res, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    const origin = req.headers.origin;
+    const normalizedOrigin = origin ? origin.replace(/\/+$/, '') : '';
+    const isAllowed =
+      Boolean(normalizedOrigin) &&
+      (allowedOrigins.has(normalizedOrigin) ||
+        /^https:\/\/[a-z0-9-]+\.(netlify\.app|vercel\.app)$/i.test(normalizedOrigin));
+    if (isAllowed && origin) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-School-Id, X-API-Key, X-Requested-With, Accept');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
+  // Platform Maintenance Mode gate controlled by Platform Super Admin in Infrastructure Control Centre
+  app.use('/api', async (req, res, next) => {
+    try {
+      const p = req.path || '/';
+      if (MAINTENANCE_BYPASS_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`))) {
+        next();
+        return;
+      }
+      const cfg = (await db
+        .prepare(`SELECT maintenance_mode, maintenance_message FROM infrastructure_settings WHERE id = 1`)
+        .get()) as { maintenance_mode?: number; maintenance_message?: string } | undefined;
+
+      if (Number(cfg?.maintenance_mode ?? 0) === 1) {
+        const isSuper = await isActiveSuperAdminBearer(req.headers.authorization);
+        if (!isSuper) {
+          res.status(503).json({
+            maintenanceMode: true,
+            error:
+              cfg?.maintenance_message?.trim() ||
+              'KRR GLOBAL is temporarily undergoing scheduled maintenance. Please try again shortly.',
+          });
+          return;
+        }
+      }
+      next();
+    } catch {
+      next();
+    }
+  });
+
+  // Dynamic XML Sitemap (ONLY public SaaS pages, published school pages & active school profiles)
+  app.get('/sitemap.xml', async (req, res, next) => {
+    try {
+      const saasCfg = await getPlatformSettings();
+      if (!saasCfg.sitemap_enabled) {
+        res.status(404).send('Sitemap disabled by platform administrator.');
+        return;
+      }
+
+      const baseUrl =
+        saasCfg.canonical_base_url?.replace(/\/$/, '') ||
+        process.env.APP_URL?.replace(/\/$/, '') ||
+        `${req.protocol}://${req.get('host')}`;
+      const schools = (await db
+        .prepare(`SELECT * FROM schools WHERE is_active = 1`)
+        .all()) as Array<Record<string, unknown> & { id: number; slug: string; created_at: string }>;
+
+      const pageUrls: string[] = [];
+      for (const s of schools) {
+        pageUrls.push(
+          `<url><loc>${baseUrl}/?school=${encodeURIComponent(s.slug)}</loc><lastmod>${String(s.created_at).slice(0, 10)}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`
+        );
+        const savedPages = (await db
+          .prepare(`SELECT slug, status, updated_at FROM school_public_pages WHERE school_id = ?`)
+          .all(s.id)) as Array<{ slug: string; status: string; updated_at: string }>;
+        const bySlug = new Map(savedPages.map((p) => [p.slug, p]));
+        const defaults = getDefaultPublicPagesForSchool(s);
+        const seenSlugs = new Set<string>();
+
+        for (const def of defaults) {
+          const override = bySlug.get(def.slug);
+          if (override && override.status !== 'PUBLISHED') continue;
+          seenSlugs.add(def.slug);
+          const lastMod = String(override?.updated_at || s.created_at).slice(0, 10);
+          pageUrls.push(
+            `<url><loc>${baseUrl}/?school=${encodeURIComponent(s.slug)}&amp;page=${encodeURIComponent(def.slug)}</loc><lastmod>${lastMod}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>`
+          );
+        }
+
+        for (const p of savedPages) {
+          if (p.status !== 'PUBLISHED' || seenSlugs.has(p.slug)) continue;
+          pageUrls.push(
+            `<url><loc>${baseUrl}/?school=${encodeURIComponent(s.slug)}&amp;page=${encodeURIComponent(p.slug)}</loc><lastmod>${String(p.updated_at || s.created_at).slice(0, 10)}</lastmod><changefreq>weekly</changefreq><priority>0.7</priority></url>`
+          );
+        }
+      }
+
+      const platformViews = ['about', 'features', 'academics', 'schools', 'pricing', 'faq', 'contact', 'privacy', 'terms', 'payment-policy', 'verify'];
+      const urls = [
+        `<url><loc>${baseUrl}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
+        ...platformViews.map(
+          (v) => `<url><loc>${baseUrl}/?view=${v}</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`
+        ),
+        ...pageUrls,
+      ];
+
+      res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      res.send(
+        `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`
+      );
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Robots.txt
+  app.get('/robots.txt', async (req, res, next) => {
+    try {
+      const saasCfg = await getPlatformSettings();
+      const baseUrl =
+        saasCfg.canonical_base_url?.replace(/\/$/, '') ||
+        process.env.APP_URL?.replace(/\/$/, '') ||
+        `${req.protocol}://${req.get('host')}`;
+      const noindex = String(saasCfg.robots_directive || '').toLowerCase().includes('noindex');
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.send(
+        noindex
+          ? `User-agent: *\nDisallow: /\n`
+          : `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /private_storage/\n${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml\n` : ''}`
+      );
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Dynamic ads.txt
+  app.get('/ads.txt', async (_req, res, next) => {
+    try {
+      const saasCfg = await getPlatformSettings();
+      const rows = (await db
+        .prepare(
+          `SELECT DISTINCT adsense_publisher_id, ads_txt_content
+           FROM website_advertising_settings
+           WHERE ads_enabled = 1 AND adsense_publisher_id != ''`
+        )
+        .all()) as Array<{ adsense_publisher_id: string; ads_txt_content: string }>;
+
+      const lines = new Set<string>();
+      if (saasCfg.adsense_enabled && saasCfg.adsense_publisher_id) {
+        const pubId = saasCfg.adsense_publisher_id.replace(/^ca-/, '');
+        lines.add(`google.com, ${pubId}, DIRECT, f08c47fec0942fa0`);
+      }
+      for (const r of rows) {
+        if (r.ads_txt_content?.trim()) {
+          for (const l of r.ads_txt_content.split('\n')) {
+            const t = l.trim();
+            if (t) lines.add(t);
+          }
+        } else if (r.adsense_publisher_id) {
+          const pubId = r.adsense_publisher_id.replace(/^ca-/, '');
+          lines.add(`google.com, ${pubId}, DIRECT, f08c47fec0942fa0`);
+        }
+      }
+
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.send(
+        lines.size > 0
+          ? Array.from(lines).join('\n') + '\n'
+          : '# KRR GLOBAL ads.txt — No AdSense publisher currently active\n'
+      );
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  // Lightweight readiness & DB connectivity probe
+  app.get('/api/health', async (_req, res) => {
+    try {
+      const summary = getDatabaseDiagnosticsSummary();
+      const conn = await testDatabaseConnection();
+      if (!conn.ok) {
+        res.status(503).json({
+          ok: false,
+          database: 'CONNECTION_FAILED',
+          driver: summary.driver,
+          error: conn.error || summary.error || 'Database probe failed.',
+        });
+        return;
+      }
+
+      const migRow = (await db
+        .prepare('SELECT COUNT(*) AS cnt FROM schema_migrations')
+        .get()) as { cnt: number };
+
+      let storageWritable = false;
+      try {
+        fs.accessSync(STORAGE_BASE_DIR, fs.constants.W_OK);
+        storageWritable = true;
+      } catch {
+        storageWritable = false;
+      }
+
+      res.json({
+        ok: true,
+        database: 'OPERATIONAL',
+        driver: summary.driver,
+        isPostgres: summary.isPostgres,
+        isNeon: summary.isNeon,
+        latencyMs: conn.latencyMs,
+        appliedMigrations: Number(migRow?.cnt ?? 0),
+        privateStorage: storageWritable ? 'OPERATIONAL' : 'NOT_WRITABLE',
+      });
+    } catch (err) {
+      res.status(503).json({ ok: false, database: 'CONNECTION_FAILED', error: (err as Error).message });
+    }
+  });
+
+  // API routes (All 14 routers)
+  app.use('/api', authAndSchoolsRouter);
+  app.use('/api', rbacAndProvisioningRouter);
+  app.use('/api', departmentalOperationsRouter);
+  app.use('/api', saasControlRouter);
+  app.use('/api', admissionsAndAcademicsRouter);
+  app.use('/api', paymentsAndReceiptsRouter);
+  app.use('/api', academicAndConfigRouter);
+  app.use('/api', curriculumAndTradesRouter);
+  app.use('/api', reportCardScannerRouter);
+  app.use('/api', operationsAndPortalRouter);
+  app.use('/api', teacherPortalRouter);
+  app.use('/api', developerApiRouter);
+  app.use('/api', wordpressBridgeRouter);
+  app.use('/api', infrastructureAndFilesRouter);
+
+  // Deployment deliverables inventory endpoint
+  app.get('/api/deployment/deliverables', (_req, res) => {
+    const targets = [
+      {
+        id: 'vercel-neon-supabase',
+        name: 'Vercel Full-Stack Serverless + Neon PostgreSQL + Supabase Storage',
+        path: 'api/[...route].ts · vercel.json',
+        notes: 'Official krrglobal.online production topology: Vercel Vite SPA + Serverless Node Express API (/api/[...route].ts + /api/cron/reminders.ts), Neon PostgreSQL via Drizzle ORM, Supabase Storage (13 private/public buckets), and Cloudinary media optimization.',
+      },
+      {
+        id: 'drizzle-migrations',
+        name: 'Drizzle ORM PostgreSQL Schema & SQLite-to-Neon Migrator',
+        path: 'server/db/schema.ts · scripts/migrate_sqlite_to_neon.ts',
+        notes: 'Versioned PostgreSQL baseline DDL, sequence synchronization, and transactional SQLite-to-Neon migration with verified pre-upgrade backups.',
+      },
+      {
+        id: 'php-core',
+        name: 'Core PHP 8.2+ Modular Backend & ApiRouter (Migrations 001–007)',
+        path: 'php-core/',
+        notes: 'PDO MySQL/PostgreSQL (Migrations 001–007), portable ApiRouter for auth/onboarding/contact/admissions/Mobile Money, Authorization Bearer passthrough, Tenant Isolation, and Cron Scheduler.',
+      },
+      {
+        id: 'install-wizard',
+        name: 'PHP Installation & Compatibility Wizard',
+        path: 'php-core/public/install.php',
+        notes: 'Verifies live PHP 8.2+, PDO extensions, DB tables (001–007), private_storage permissions, SSL, CSRF-protected DB probe, and one-click installer lock.',
+      },
+      {
+        id: 'wordpress',
+        name: 'KRR GLOBAL WordPress Theme, Core Plugin & Virtual Builder Suite (v2.0.1)',
+        path: 'KRR-GLOBAL-WORDPRESS/',
+        notes: 'Installable ZIPs: krr-global-theme.zip, krr-global-school-management.zip (Migrations 001–008), krr-global-virtual-builder.zip, krr-global-virtual-campus-suite.zip, krr-global-report-card-scanner.zip, and krr-global-bridge.zip.',
+      },
+      {
+        id: 'cpanel',
+        name: 'All Registrars cPanel Hosting Package (PHP & Node.js)',
+        path: 'deploy/cpanel/',
+        notes: 'GoDaddy, Namecheap, Bluehost, Hostinger, SiteGround, DirectAdmin, Plesk: FastCGI Authorization passthrough, proxy-safe SSL, private storage deny rules, and cron.',
+      },
+      {
+        id: 'infinityfree',
+        name: 'InfinityFree Self-Contained htdocs Package',
+        path: 'deploy/infinityfree/',
+        notes: 'open_basedir-safe htdocs/krr_core layout, MySQL 001–007 import guide, and Bearer-secured HTTP external cron endpoint (/api/cron/reminders).',
+      },
+      {
+        id: 'netlify',
+        name: 'Netlify Static Frontend + External API',
+        path: 'netlify.toml',
+        notes: 'Root netlify.toml + deploy/netlify/netlify.toml with Node 22 build, immutable asset caching, security headers, and clean SPA routing.',
+      },
+      {
+        id: 'vps',
+        name: 'Linux VPS (Nginx + PHP-FPM / Node.js)',
+        path: 'deploy/vps/',
+        notes: 'Nginx server block blocking /private_storage, PHP-FPM pool config, graceful DB shutdown, and cron reminders.',
+      },
+      {
+        id: 'github-ci',
+        name: 'GitHub CI/CD & Multi-Host Packager',
+        path: '.github/workflows/ci.yml',
+        notes: 'Automated TypeScript lint, Vite build, PostgreSQL & SQLite acceptance tests, PHP 8.2 syntax lint, and npm run package:deployments bundler.',
+      },
+    ];
+    res.json({ targets, packagerCommand: 'npm run package:deployments' });
+  });
+
+  // Never allow unmatched /api/* routes to fall through to SPA HTML
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  if (options?.attachErrorHandlerImmediately !== false) {
+    attachErrorHandler(app);
+  }
+
+  return app;
+}
+
+export function attachErrorHandler(app: express.Express): void {
+  app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    const e = err as { name?: string; code?: string; status?: number; message?: string };
+    if (e?.name === 'MulterError') {
+      const msg =
+        e.code === 'LIMIT_FILE_SIZE'
+          ? 'Uploaded file exceeds the maximum allowed size.'
+          : e.message || 'Invalid file upload request.';
+      res.status(400).json({ error: msg });
+      return;
+    }
+    const status = typeof e?.status === 'number' && e.status >= 400 && e.status < 600 ? e.status : 500;
+    console.error(`[API Error] ${req.method} ${req.path}:`, err);
+
+    if (status >= 500) {
+      void logSystemError({
+        severity: 'CRITICAL',
+        source: 'EXPRESS_API',
+        method: req.method,
+        path: req.path,
+        statusCode: status,
+        message: e?.message || 'Unexpected server error',
+        schoolId: req.effectiveSchoolId ?? null,
+        userId: req.user?.id ?? null,
+      });
+    }
+
+    res.status(status).json({
+      error: status >= 500 ? 'An unexpected server error occurred. Please try again.' : e?.message || 'Request failed.',
+    });
+  });
+}

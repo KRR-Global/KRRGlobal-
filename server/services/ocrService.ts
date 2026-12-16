@@ -1,7 +1,6 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import fs from 'fs';
 import { db, DOCUMENTS_DIR } from '../db.ts';
-import { resolveSafePrivatePath } from '../security.ts';
+import { readLegacyOrCloudBuffer } from './storageService.ts';
 
 export interface OcrSubjectItem {
   subject: string;
@@ -46,9 +45,9 @@ export async function runReportCardOcr(params: {
     };
   }
 
-  const doc = db
+  const doc = (await db
     .prepare(`SELECT * FROM documents WHERE id = ? AND school_id = ?`)
-    .get(params.documentId, params.schoolId) as
+    .get(params.documentId, params.schoolId)) as
     | {
         id: number;
         stored_filename: string;
@@ -61,18 +60,18 @@ export async function runReportCardOcr(params: {
     return { ok: false, status: 'ERROR', error: 'Document not found for this school.' };
   }
 
-  let filePath: string;
+  let fileBytes: Buffer;
   try {
-    filePath = resolveSafePrivatePath(DOCUMENTS_DIR, doc.stored_filename);
+    const loaded = await readLegacyOrCloudBuffer({
+      storedFilename: doc.stored_filename,
+      schoolId: params.schoolId,
+      legacyDir: DOCUMENTS_DIR,
+    });
+    fileBytes = loaded.buffer;
   } catch (err) {
     return { ok: false, status: 'ERROR', error: (err as Error).message };
   }
 
-  if (!fs.existsSync(filePath)) {
-    return { ok: false, status: 'ERROR', error: 'Stored document file is missing on disk.' };
-  }
-
-  const fileBytes = fs.readFileSync(filePath);
   const base64Data = fileBytes.toString('base64');
 
   const ai = new GoogleGenAI({
@@ -174,7 +173,7 @@ export async function runReportCardOcr(params: {
       normalized.uncertainFlags.push('Overall average could not be clearly determined from document.');
     }
 
-    const insert = db
+    const insert = await db
       .prepare(
         `INSERT INTO ocr_extractions (
           school_id, document_id, admission_id, student_id, provider, raw_json,

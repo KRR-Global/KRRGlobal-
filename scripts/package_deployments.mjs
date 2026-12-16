@@ -99,12 +99,14 @@ function main() {
   // 6. Full VPS / Node.js + PHP Bundle (zero secrets or live DB data included)
   const vpsDir = path.join(OUT_ROOT, 'vps-full');
   ensureDir(vpsDir);
-  for (const file of ['package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts', 'server.ts', 'index.html', 'metadata.json', '.env.example']) {
+  for (const file of ['package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts', 'drizzle.config.ts', 'server.ts', 'index.html', 'metadata.json', '.env.example']) {
     if (fs.existsSync(path.join(ROOT, file))) {
       fs.copyFileSync(path.join(ROOT, file), path.join(vpsDir, file));
     }
   }
   copyTree(DIST_DIR, path.join(vpsDir, 'dist'));
+  copyTree(path.join(ROOT, 'api'), path.join(vpsDir, 'api'));
+  copyTree(path.join(ROOT, 'drizzle'), path.join(vpsDir, 'drizzle'));
   copyTree(path.join(ROOT, 'server'), path.join(vpsDir, 'server'));
   copyTree(path.join(ROOT, 'scripts'), path.join(vpsDir, 'scripts'));
   copyTree(path.join(ROOT, 'php-core/src'), path.join(vpsDir, 'php-core/src'));

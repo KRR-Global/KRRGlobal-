@@ -90,16 +90,16 @@ export const CAMEROON_PATHWAY_PRESETS = {
 
 export type PresetKey = keyof typeof CAMEROON_PATHWAY_PRESETS;
 
-export function seedEducationPreset(params: {
+export async function seedEducationPreset(params: {
   schoolId: number;
   academicYearId: number;
   presetKey: PresetKey;
-}): { pathwayId: number; createdCount: number; classes: Array<{ id: number; name: string }> } {
+}): Promise<{ pathwayId: number; createdCount: number; classes: Array<{ id: number; name: string }> }> {
   const { schoolId, academicYearId, presetKey } = params;
   const preset = CAMEROON_PATHWAY_PRESETS[presetKey];
 
-  return db.transaction(() => {
-    db.prepare(
+  return db.transaction(async () => {
+    await db.prepare(
       `INSERT OR IGNORE INTO education_systems (school_id, code, name_en, name_fr, is_active)
        VALUES (?, ?, ?, ?, 1)`
     ).run(
@@ -109,14 +109,14 @@ export function seedEducationPreset(params: {
       preset.systemCode === 'ANGLOPHONE' ? 'Système Éducatif Anglophone' : 'Système Éducatif Francophone'
     );
 
-    db.prepare(
+    await db.prepare(
       `INSERT OR IGNORE INTO education_pathways (school_id, system_code, pathway_type, code, name_en, name_fr, is_active)
        VALUES (?, ?, ?, ?, ?, ?, 1)`
     ).run(schoolId, preset.systemCode, preset.pathwayType, preset.code, preset.nameEn, preset.nameFr);
 
-    const pathway = db
+    const pathway = (await db
       .prepare(`SELECT id FROM education_pathways WHERE school_id = ? AND code = ?`)
-      .get(schoolId, preset.code) as { id: number };
+      .get(schoolId, preset.code)) as { id: number };
 
     let createdCount = 0;
     const insertedOrExisting: Array<{ id: number; name: string }> = [];
@@ -133,7 +133,7 @@ export function seedEducationPreset(params: {
 
     for (const lvl of preset.levels) {
       const displayName = preset.systemCode === 'FRANCOPHONE' ? lvl.nameFr : lvl.nameEn;
-      const res = insertCls.run(
+      const res = await insertCls.run(
         schoolId,
         academicYearId,
         displayName,
@@ -149,9 +149,9 @@ export function seedEducationPreset(params: {
       );
       if (res.changes > 0) createdCount += 1;
 
-      const row = db
+      const row = (await db
         .prepare(`SELECT id, name FROM classes WHERE school_id = ? AND academic_year_id = ? AND name = ? AND section = ?`)
-        .get(schoolId, academicYearId, displayName, lvl.section) as { id: number; name: string } | undefined;
+        .get(schoolId, academicYearId, displayName, lvl.section)) as { id: number; name: string } | undefined;
 
       if (row) {
         createdByCode.set(lvl.code, row.id);
@@ -159,24 +159,21 @@ export function seedEducationPreset(params: {
       }
     }
 
-    // Link progression rules sequentially where not already set
     for (let i = 0; i < preset.levels.length - 1; i += 1) {
       const currId = createdByCode.get(preset.levels[i].code);
       const nextId = createdByCode.get(preset.levels[i + 1].code);
       if (currId && nextId) {
-        db.prepare(`UPDATE classes SET next_class_id = COALESCE(next_class_id, ?) WHERE id = ? AND school_id = ?`).run(
-          nextId,
-          currId,
-          schoolId
-        );
+        await db
+          .prepare(`UPDATE classes SET next_class_id = COALESCE(next_class_id, ?) WHERE id = ? AND school_id = ?`)
+          .run(nextId, currId, schoolId);
       }
     }
 
     return { pathwayId: pathway.id, createdCount, classes: insertedOrExisting };
-  })();
+  });
 }
 
-export function ensureCompleteCameroonClassesForSchool(schoolId: number, academicYearId: number): number {
+export async function ensureCompleteCameroonClassesForSchool(schoolId: number, academicYearId: number): Promise<number> {
   const presets: PresetKey[] = [
     'ANGLOPHONE_TECHNICAL',
     'ANGLOPHONE_GENERAL',
@@ -185,24 +182,24 @@ export function ensureCompleteCameroonClassesForSchool(schoolId: number, academi
   ];
   let totalAdded = 0;
   for (const presetKey of presets) {
-    const res = seedEducationPreset({ schoolId, academicYearId, presetKey });
+    const res = await seedEducationPreset({ schoolId, academicYearId, presetKey });
     totalAdded += res.createdCount;
   }
   return totalAdded;
 }
 
-export function backfillCompleteClassesForAllSchools(): { schoolsUpdated: number; classesAdded: number } {
-  const schools = db.prepare(`SELECT id FROM schools WHERE is_active = 1`).all() as Array<{ id: number }>;
+export async function backfillCompleteClassesForAllSchools(): Promise<{ schoolsUpdated: number; classesAdded: number }> {
+  const schools = (await db.prepare(`SELECT id FROM schools WHERE is_active = 1`).all()) as Array<{ id: number }>;
   let schoolsUpdated = 0;
   let classesAdded = 0;
 
   for (const sc of schools) {
-    let yearRow = db
+    let yearRow = (await db
       .prepare(`SELECT id FROM academic_years WHERE school_id = ? ORDER BY is_current DESC, start_date DESC LIMIT 1`)
-      .get(sc.id) as { id: number } | undefined;
+      .get(sc.id)) as { id: number } | undefined;
 
     if (!yearRow) {
-      const yRes = db
+      const yRes = await db
         .prepare(
           `INSERT INTO academic_years (school_id, name, start_date, end_date, is_current)
            VALUES (?, '2026-2027', '2026-09-01', '2027-06-30', 1)`
@@ -211,7 +208,7 @@ export function backfillCompleteClassesForAllSchools(): { schoolsUpdated: number
       yearRow = { id: Number(yRes.lastInsertRowid) };
     }
 
-    const added = ensureCompleteCameroonClassesForSchool(sc.id, yearRow.id);
+    const added = await ensureCompleteCameroonClassesForSchool(sc.id, yearRow.id);
     if (added > 0) {
       schoolsUpdated += 1;
       classesAdded += added;
@@ -244,7 +241,7 @@ export interface FeeStructureRow {
   is_active: number;
 }
 
-export function resolveApplicableFeesForClass(params: {
+export async function resolveApplicableFeesForClass(params: {
   schoolId: number;
   academicYearId: number;
   classRow: {
@@ -259,7 +256,7 @@ export function resolveApplicableFeesForClass(params: {
   studentCategory?: string;
   optionalFeeIds?: number[];
   asOfDate?: string;
-}): FeeStructureRow[] {
+}): Promise<FeeStructureRow[]> {
   const {
     schoolId,
     academicYearId,
@@ -274,27 +271,23 @@ export function resolveApplicableFeesForClass(params: {
   const effectiveTradeId = tradeId ?? classRow.trade_id ?? null;
   const effectiveStreamId = streamId ?? classRow.stream_id ?? null;
 
-  const candidates = db
+  const candidates = (await db
     .prepare(
       `SELECT * FROM fee_structures
        WHERE school_id = ? AND academic_year_id = ? AND COALESCE(is_active, 1) = 1`
     )
-    .all(schoolId, academicYearId) as FeeStructureRow[];
+    .all(schoolId, academicYearId)) as FeeStructureRow[];
 
   return candidates.filter((fee) => {
-    // Effective dates
     if (fee.effective_start_date && fee.effective_start_date > checkDate) return false;
     if (fee.expiry_date && fee.expiry_date < checkDate) return false;
 
-    // Student category match
     const feeStuCat = String(fee.student_category || 'ALL').toUpperCase();
     if (feeStuCat !== 'ALL' && feeStuCat !== studentCategory.toUpperCase()) return false;
 
-    // Trade / stream filtering (applies even if combined with class targeting)
     if (fee.trade_id && fee.trade_id !== effectiveTradeId) return false;
     if (fee.stream_id && fee.stream_id !== effectiveStreamId) return false;
 
-    // Class / pathway targeting
     let multiClassIds: number[] = [];
     try {
       const parsed = JSON.parse(fee.class_ids_json || '[]');
@@ -310,7 +303,6 @@ export function resolveApplicableFeesForClass(params: {
     if (hasExplicitClassScope) {
       if (!targetsSpecificClass) return false;
     } else {
-      // School-wide, trade-wide, stream-wide, or pathway-wide fee
       if (fee.education_system && classRow.education_system && fee.education_system !== classRow.education_system) {
         return false;
       }
@@ -319,13 +311,12 @@ export function resolveApplicableFeesForClass(params: {
       }
     }
 
-    // Mandatory vs Optional: never auto-bill optional charges unless explicitly selected
     if (fee.is_mandatory === 1) return true;
     return optionalFeeIds.includes(fee.id);
   });
 }
 
-export function createStudentFeeSnapshotAndInvoices(params: {
+export async function createStudentFeeSnapshotAndInvoices(params: {
   schoolId: number;
   studentId: number;
   academicYearId: number;
@@ -343,7 +334,7 @@ export function createStudentFeeSnapshotAndInvoices(params: {
   studentCategory?: string;
   optionalFeeIds?: number[];
   actorUserId: number;
-}): { invoiceCount: number; totalBilled: number; snapshotId: number } {
+}): Promise<{ invoiceCount: number; totalBilled: number; snapshotId: number }> {
   const {
     schoolId,
     studentId,
@@ -358,7 +349,7 @@ export function createStudentFeeSnapshotAndInvoices(params: {
   const effectiveTradeId = tradeId ?? classRow.trade_id ?? null;
   const effectiveStreamId = streamId ?? classRow.stream_id ?? null;
 
-  const fees = resolveApplicableFeesForClass({
+  const fees = await resolveApplicableFeesForClass({
     schoolId,
     academicYearId,
     classRow,
@@ -368,16 +359,15 @@ export function createStudentFeeSnapshotAndInvoices(params: {
     optionalFeeIds,
   });
 
-  // Snapshot matching installment policy (class-specific first, fallback to school-wide)
   const matchingPolicy =
-    db
+    (await db
       .prepare(
         `SELECT * FROM installment_policies
          WHERE school_id = ? AND academic_year_id = ? AND is_active = 1
            AND (class_id = ? OR class_id IS NULL)
          ORDER BY CASE WHEN class_id = ? THEN 0 ELSE 1 END, id DESC LIMIT 1`
       )
-      .get(schoolId, academicYearId, classRow.id, classRow.id) || {};
+      .get(schoolId, academicYearId, classRow.id, classRow.id)) || {};
 
   let runningBalance = 0;
   const billedItems: Array<{
@@ -393,7 +383,7 @@ export function createStudentFeeSnapshotAndInvoices(params: {
 
   for (const fee of fees) {
     const invNo = `INV-${schoolId}-${studentId}-${fee.id}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
-    db.prepare(
+    await db.prepare(
       `INSERT INTO student_invoices (
         school_id, student_id, academic_year_id, invoice_number, title, category, total_amount, confirmed_paid, status, due_date
       ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'UNPAID', ?)`
@@ -401,7 +391,7 @@ export function createStudentFeeSnapshotAndInvoices(params: {
 
     const prev = runningBalance;
     runningBalance += fee.amount;
-    db.prepare(
+    await db.prepare(
       `INSERT INTO financial_ledger (
         school_id, student_id, transaction_id, entry_type, amount, previous_balance, new_balance, reference, description, created_by
       ) VALUES (?, ?, NULL, 'INVOICE_DEBIT', ?, ?, ?, ?, ?, ?)`
@@ -419,7 +409,7 @@ export function createStudentFeeSnapshotAndInvoices(params: {
     });
   }
 
-  const snapRes = db
+  const snapRes = await db
     .prepare(
       `INSERT INTO student_fee_snapshots (
         school_id, student_id, academic_year_id, class_id, education_system, pathway_type,

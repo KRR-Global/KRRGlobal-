@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { db, logAudit } from '../db.ts';
 import { ensureCompleteCameroonClassesForSchool } from './feeSnapshotService.ts';
+import { seedSchoolOrganizationDefaults } from './rbacService.ts';
 
 export function slugify(input: string): string {
   return input
@@ -11,8 +12,8 @@ export function slugify(input: string): string {
     .slice(0, 60);
 }
 
-export function seedStandardSchoolStructure(schoolId: number, currency: string): void {
-  const yearRes = db
+export async function seedStandardSchoolStructure(schoolId: number, currency: string): Promise<void> {
+  const yearRes = await db
     .prepare(
       `INSERT INTO academic_years (school_id, name, start_date, end_date, is_current)
        VALUES (?, '2026-2027', '2026-09-01', '2027-06-30', 1)`
@@ -20,8 +21,7 @@ export function seedStandardSchoolStructure(schoolId: number, currency: string):
     .run(schoolId);
   const academicYearId = Number(yearRes.lastInsertRowid);
 
-  // Seed complete Anglophone (Technical Year 1–7, General Form 1–Upper Sixth) and Francophone levels
-  ensureCompleteCameroonClassesForSchool(schoolId, academicYearId);
+  await ensureCompleteCameroonClassesForSchool(schoolId, academicYearId);
 
   const subjectDefs = [
     ['Mathematics', 'MATH', 4.0],
@@ -36,23 +36,25 @@ export function seedStandardSchoolStructure(schoolId: number, currency: string):
     `INSERT INTO subjects (school_id, name, code, coefficient) VALUES (?, ?, ?, ?)`
   );
   for (const [name, code, coef] of subjectDefs) {
-    insertSubject.run(schoolId, name, code, coef);
+    await insertSubject.run(schoolId, name, code, coef);
   }
 
   const defaultTuition = currency === 'XAF' ? 150000 : 450;
   const defaultReg = currency === 'XAF' ? 25000 : 60;
-  db.prepare(
+  await db.prepare(
     `INSERT INTO fee_structures (school_id, academic_year_id, class_id, category, title, amount, currency, due_date, is_mandatory)
      VALUES (?, ?, NULL, 'REGISTRATION', 'Annual Registration & Enrollment Fee', ?, ?, '2026-09-15', 1),
             (?, ?, NULL, 'TUITION', 'Annual Tuition Fee', ?, ?, '2027-03-31', 1)`
   ).run(schoolId, academicYearId, defaultReg, currency, schoolId, academicYearId, defaultTuition, currency);
 
-  db.prepare(
+  await db.prepare(
     `INSERT INTO installment_policies (
       school_id, academic_year_id, name, min_initial_payment_pct, num_installments,
       min_installment_amount, max_period_days, grace_days, allow_custom_dates, is_active
     ) VALUES (?, ?, 'Standard 3-Tranche School Fee Plan', 30, 3, ?, 210, 5, 1, 1)`
   ).run(schoolId, academicYearId, currency === 'XAF' ? 15000 : 50);
+
+  await seedSchoolOrganizationDefaults(schoolId);
 }
 
 export class SaasLimitError extends Error {
@@ -168,9 +170,11 @@ export interface SaasPlatformSettings {
   updated_at: string;
 }
 
-export function getPlatformSettings(): SaasPlatformSettings {
-  db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
-  return db.prepare(`SELECT * FROM saas_platform_settings WHERE id = 1`).get() as SaasPlatformSettings;
+export async function getPlatformSettings(): Promise<SaasPlatformSettings> {
+  await db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
+  return (await db
+    .prepare(`SELECT * FROM saas_platform_settings WHERE id = 1`)
+    .get()) as SaasPlatformSettings;
 }
 
 export function parseJsonSafe<T>(raw: string | null | undefined, fallback: T): T {
@@ -193,10 +197,10 @@ export function computeEndDates(durationDays: number, graceDays: number, fromDat
   };
 }
 
-export function syncModuleSettingsFromPlan(schoolId: number, allowedModulesJson: string): void {
+export async function syncModuleSettingsFromPlan(schoolId: number, allowedModulesJson: string): Promise<void> {
   const mods = parseJsonSafe<Record<string, boolean>>(allowedModulesJson, {});
-  db.prepare(`INSERT OR IGNORE INTO school_module_settings (school_id) VALUES (?)`).run(schoolId);
-  db.prepare(
+  await db.prepare(`INSERT OR IGNORE INTO school_module_settings (school_id) VALUES (?)`).run(schoolId);
+  await db.prepare(
     `UPDATE school_module_settings SET
       library_enabled = CASE WHEN ? = 0 THEN 0 ELSE library_enabled END,
       resources_enabled = CASE WHEN ? = 0 THEN 0 ELSE resources_enabled END,
@@ -219,15 +223,17 @@ export function syncModuleSettingsFromPlan(schoolId: number, allowedModulesJson:
   );
 }
 
-export function getEffectiveSchoolSubscription(schoolId: number) {
-  const settings = getPlatformSettings();
-  const school = db.prepare(`SELECT id, name, subscription_plan, subscription_status, is_active FROM schools WHERE id = ?`).get(
-    schoolId
-  ) as { id: number; name: string; subscription_plan: string; subscription_status: string; is_active: number } | undefined;
+export async function getEffectiveSchoolSubscription(schoolId: number) {
+  const settings = await getPlatformSettings();
+  const school = (await db
+    .prepare(`SELECT id, name, subscription_plan, subscription_status, is_active FROM schools WHERE id = ?`)
+    .get(schoolId)) as
+    | { id: number; name: string; subscription_plan: string; subscription_status: string; is_active: number }
+    | undefined;
 
-  const sub = db
+  const sub = (await db
     .prepare(`SELECT * FROM school_subscriptions WHERE school_id = ? ORDER BY id DESC LIMIT 1`)
-    .get(schoolId) as
+    .get(schoolId)) as
     | {
         id: number;
         school_id: number;
@@ -248,7 +254,7 @@ export function getEffectiveSchoolSubscription(schoolId: number) {
     | undefined;
 
   const plan = sub?.plan_id
-    ? (db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(sub.plan_id) as SaasPlanRow | undefined)
+    ? ((await db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(sub.plan_id)) as SaasPlanRow | undefined)
     : undefined;
 
   let effectiveStatus = String(sub?.status || school?.subscription_status || 'ACTIVE').toUpperCase();
@@ -263,9 +269,9 @@ export function getEffectiveSchoolSubscription(schoolId: number) {
   if (sub && settings.auto_expire_enabled && ['ACTIVE', 'TRIAL', 'GRACE_PERIOD'].includes(effectiveStatus)) {
     if (Number.isFinite(graceMs) && nowMs > graceMs) {
       if (sub.status !== 'EXPIRED') {
-        db.prepare(`UPDATE school_subscriptions SET status = 'EXPIRED', updated_at = datetime('now') WHERE id = ?`).run(sub.id);
-        db.prepare(`UPDATE schools SET subscription_status = 'EXPIRED' WHERE id = ?`).run(schoolId);
-        db.prepare(
+        await db.prepare(`UPDATE school_subscriptions SET status = 'EXPIRED', updated_at = datetime('now') WHERE id = ?`).run(sub.id);
+        await db.prepare(`UPDATE schools SET subscription_status = 'EXPIRED' WHERE id = ?`).run(schoolId);
+        await db.prepare(
           `INSERT INTO saas_subscription_history (school_id, plan_id, action, ends_at, notes)
            VALUES (?, ?, 'EXPIRED', ?, 'Automatic expiry after end of grace period')`
         ).run(schoolId, sub.plan_id, sub.ends_at);
@@ -273,8 +279,8 @@ export function getEffectiveSchoolSubscription(schoolId: number) {
       effectiveStatus = 'EXPIRED';
     } else if (Number.isFinite(endsMs) && nowMs > endsMs) {
       if (sub.status !== 'GRACE_PERIOD') {
-        db.prepare(`UPDATE school_subscriptions SET status = 'GRACE_PERIOD', updated_at = datetime('now') WHERE id = ?`).run(sub.id);
-        db.prepare(`UPDATE schools SET subscription_status = 'GRACE_PERIOD' WHERE id = ?`).run(schoolId);
+        await db.prepare(`UPDATE school_subscriptions SET status = 'GRACE_PERIOD', updated_at = datetime('now') WHERE id = ?`).run(sub.id);
+        await db.prepare(`UPDATE schools SET subscription_status = 'GRACE_PERIOD' WHERE id = ?`).run(schoolId);
       }
       effectiveStatus = 'GRACE_PERIOD';
     }
@@ -284,18 +290,17 @@ export function getEffectiveSchoolSubscription(schoolId: number) {
     effectiveStatus = 'SUSPENDED';
   }
 
-  const studentCount = (
-    db.prepare(`SELECT COUNT(*) AS cnt FROM students WHERE school_id = ? AND status = 'ACTIVE'`).get(schoolId) as {
-      cnt: number;
-    }
-  ).cnt;
-  const staffCount = (
-    db
-      .prepare(
-        `SELECT COUNT(*) AS cnt FROM users WHERE school_id = ? AND is_active = 1 AND role NOT IN ('parent', 'student')`
-      )
-      .get(schoolId) as { cnt: number }
-  ).cnt;
+  const studentCountRow = (await db
+    .prepare(`SELECT COUNT(*) AS cnt FROM students WHERE school_id = ? AND status = 'ACTIVE'`)
+    .get(schoolId)) as { cnt: number };
+  const staffCountRow = (await db
+    .prepare(
+      `SELECT COUNT(*) AS cnt FROM users WHERE school_id = ? AND is_active = 1 AND role NOT IN ('parent', 'student')`
+    )
+    .get(schoolId)) as { cnt: number };
+
+  const studentCount = Number(studentCountRow.cnt);
+  const staffCount = Number(staffCountRow.cnt);
 
   const maxStudents = sub?.max_students || plan?.max_students || 1000;
   const maxStaff = sub?.max_staff || plan?.max_staff || 50;
@@ -335,15 +340,15 @@ export function getEffectiveSchoolSubscription(schoolId: number) {
   };
 }
 
-export function assertTenantQuota(
+export async function assertTenantQuota(
   schoolId: number,
   check: {
     kind: 'mutation' | 'student' | 'staff' | 'module';
     additionalCount?: number;
     moduleKey?: string;
   }
-): void {
-  const status = getEffectiveSchoolSubscription(schoolId);
+): Promise<void> {
+  const status = await getEffectiveSchoolSubscription(schoolId);
 
   if (status.isSuspendedBlocked) {
     throw new SaasLimitError(
@@ -393,20 +398,20 @@ export function assertTenantQuota(
   }
 }
 
-export function activateSchoolFromApplication(params: {
+export async function activateSchoolFromApplication(params: {
   applicationId: number;
   paymentSubmissionId?: number | null;
   confirmedAmount?: number;
   reviewerId: number;
   adminNotes?: string;
   ipAddress?: string;
-}): { schoolId: number; slug: string; subscriptionId: number; ownerUserId: number } {
+}): Promise<{ schoolId: number; slug: string; subscriptionId: number; ownerUserId: number }> {
   const { applicationId, paymentSubmissionId, confirmedAmount, reviewerId, adminNotes = '', ipAddress = '' } = params;
 
-  return db.transaction(() => {
-    const app = db
+  return db.transaction(async () => {
+    const app = (await db
       .prepare(`SELECT * FROM saas_school_applications WHERE id = ?`)
-      .get(applicationId) as Record<string, unknown> | undefined;
+      .get(applicationId)) as Record<string, unknown> | undefined;
 
     if (!app) {
       throw new SaasLimitError(404, 'APP_NOT_FOUND', 'School onboarding application not found.');
@@ -419,15 +424,15 @@ export function activateSchoolFromApplication(params: {
       );
     }
 
-    const plan = db
+    const plan = (await db
       .prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`)
-      .get(app.plan_id) as SaasPlanRow | undefined;
+      .get(app.plan_id)) as SaasPlanRow | undefined;
     if (!plan) {
       throw new SaasLimitError(404, 'PLAN_NOT_FOUND', 'Selected subscription plan no longer exists.');
     }
 
     const cleanEmail = String(app.admin_email).trim().toLowerCase();
-    if (db.prepare(`SELECT id FROM users WHERE email = ?`).get(cleanEmail)) {
+    if (await db.prepare(`SELECT id FROM users WHERE email = ?`).get(cleanEmail)) {
       throw new SaasLimitError(
         409,
         'EMAIL_IN_USE',
@@ -435,17 +440,17 @@ export function activateSchoolFromApplication(params: {
       );
     }
 
-    let baseSlug = slugify(String(app.school_name)) || 'school';
+    const baseSlug = slugify(String(app.school_name)) || 'school';
     let slug = baseSlug;
     let counter = 1;
-    while (db.prepare(`SELECT id FROM schools WHERE slug = ?`).get(slug)) {
+    while (await db.prepare(`SELECT id FROM schools WHERE slug = ?`).get(slug)) {
       counter += 1;
       slug = `${baseSlug}-${counter}`;
     }
 
     const cleanCurrency = String(app.currency || plan.currency || 'XAF').toUpperCase().slice(0, 6);
     const schoolName = String(app.school_name).trim();
-    const sRes = db
+    const sRes = await db
       .prepare(
         `INSERT INTO schools (
           slug, name, school_type, registration_number, country, currency, city, address,
@@ -471,7 +476,7 @@ export function activateSchoolFromApplication(params: {
     const createdSchoolId = Number(sRes.lastInsertRowid);
 
     const { startsAt, endsAt, graceEndsAt } = computeEndDates(plan.duration_days, plan.grace_period_days);
-    const subRes = db
+    const subRes = await db
       .prepare(
         `INSERT INTO school_subscriptions (
           school_id, plan_id, plan_name, billing_cycle, status, starts_at, ends_at, grace_ends_at,
@@ -494,9 +499,9 @@ export function activateSchoolFromApplication(params: {
       );
     const subscriptionId = Number(subRes.lastInsertRowid);
 
-    syncModuleSettingsFromPlan(createdSchoolId, plan.allowed_modules_json);
+    await syncModuleSettingsFromPlan(createdSchoolId, plan.allowed_modules_json);
 
-    const uRes = db
+    const uRes = await db
       .prepare(
         `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language, is_active)
          VALUES (?, ?, ?, ?, ?, 'school_owner', ?, 1)`
@@ -511,14 +516,14 @@ export function activateSchoolFromApplication(params: {
       );
     const ownerUserId = Number(uRes.lastInsertRowid);
 
-    seedStandardSchoolStructure(createdSchoolId, cleanCurrency);
+    await seedStandardSchoolStructure(createdSchoolId, cleanCurrency);
 
     if (paymentSubmissionId) {
-      const subRow = db
+      const subRow = (await db
         .prepare(`SELECT id, amount_submitted FROM saas_payment_submissions WHERE id = ? AND application_id = ?`)
-        .get(paymentSubmissionId, applicationId) as { id: number; amount_submitted: number } | undefined;
+        .get(paymentSubmissionId, applicationId)) as { id: number; amount_submitted: number } | undefined;
       if (subRow) {
-        db.prepare(
+        await db.prepare(
           `UPDATE saas_payment_submissions SET
             school_id = ?,
             status = 'APPROVED',
@@ -537,7 +542,7 @@ export function activateSchoolFromApplication(params: {
       }
     }
 
-    db.prepare(
+    await db.prepare(
       `UPDATE saas_school_applications SET
         status = 'ACTIVE',
         assigned_school_id = ?,
@@ -549,7 +554,7 @@ export function activateSchoolFromApplication(params: {
        WHERE id = ?`
     ).run(createdSchoolId, adminNotes, reviewerId, applicationId);
 
-    db.prepare(
+    await db.prepare(
       `INSERT INTO saas_subscription_history (school_id, plan_id, action, starts_at, ends_at, notes, actor_user_id)
        VALUES (?, ?, 'ACTIVATED', ?, ?, ?, ?)`
     ).run(
@@ -561,7 +566,7 @@ export function activateSchoolFromApplication(params: {
       reviewerId
     );
 
-    logAudit({
+    await logAudit({
       schoolId: createdSchoolId,
       actorUserId: reviewerId,
       entityType: 'saas_application',
@@ -577,7 +582,7 @@ export function activateSchoolFromApplication(params: {
     });
 
     return { schoolId: createdSchoolId, slug, subscriptionId, ownerUserId };
-  })();
+  });
 }
 
 export function generateSaasAppNumber(): string {

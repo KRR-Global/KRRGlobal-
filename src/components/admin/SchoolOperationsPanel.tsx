@@ -977,23 +977,30 @@ export function SchoolOperationsPanel({
       {canAdmin && modules && (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
           <h2 className="font-display text-base font-bold">Configurable Module Controls</h2>
-          <div className="grid sm:grid-cols-4 gap-3">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {(
               [
                 ['libraryEnabled', 'library_enabled', 'Library'],
-                ['resourcesEnabled', 'resources_enabled', 'Resources'],
+                ['resourcesEnabled', 'resources_enabled', 'Learning Resources'],
                 ['transportEnabled', 'transport_enabled', 'Transport'],
                 ['boardingEnabled', 'boarding_enabled', 'Boarding'],
                 ['messagingEnabled', 'messaging_enabled', 'Messaging'],
                 ['timetableEnabled', 'timetable_enabled', 'Timetable'],
                 ['hrAttendanceEnabled', 'hr_attendance_enabled', 'Staff HR Attendance'],
+                ['inventoryEnabled', 'inventory_enabled', 'Inventory & Procurement'],
+                ['securityEnabled', 'security_enabled', 'Campus Security & Gate'],
+                ['disciplineEnabled', 'discipline_enabled', 'Discipline & Conduct'],
+                ['hrPayrollEnabled', 'hr_payroll_enabled', 'HR Payroll'],
+                ['certificatesEnabled', 'certificates_enabled', 'Certificates & Attestations'],
+                ['welfareEnabled', 'welfare_enabled', 'Student Welfare'],
+                ['secretaryEnabled', 'secretary_enabled', 'Secretariat & Registry'],
               ] as const
             ).map(([bodyKey, stateKey, label]) => (
               <label key={bodyKey} className="flex items-center justify-between p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 cursor-pointer">
                 <span className="font-semibold">{label}</span>
                 <input
                   type="checkbox"
-                  checked={Boolean(modules[stateKey])}
+                  checked={Boolean(modules[stateKey] ?? 1)}
                   onChange={async (e) => {
                     try {
                       const res = await apiJson<{ modules: SchoolModuleSettings }>('/api/school/modules', {

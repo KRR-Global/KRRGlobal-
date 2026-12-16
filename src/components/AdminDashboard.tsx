@@ -8,20 +8,26 @@ import {
   Building2,
   CalendarDays,
   CheckCircle2,
+  ClipboardCheck,
   CreditCard,
+  DollarSign,
   Download,
   FileCheck2,
   Globe,
+  HeartHandshake,
   KeyRound,
   LayoutGrid,
   LogOut,
   Menu,
   MessageSquare,
   Moon,
+  Package,
   PenTool,
   Plus,
   RefreshCw,
   ScanSearch,
+  Server,
+  Shield,
   ShieldAlert,
   ShieldCheck,
   Smartphone,
@@ -60,12 +66,25 @@ import type {
 import { ChangePasswordCard } from './ChangePasswordCard';
 import { AcademicStructurePanel } from './admin/AcademicStructurePanel';
 import { BrandingAndSignaturePanel } from './admin/BrandingAndSignaturePanel';
+import {
+  AuditLogsView,
+  ExecutiveApprovalsView,
+  ExpensesCashbookView,
+  HrPayrollView,
+  InventoryProcurementView,
+  SecretaryCertificatesView,
+  SecurityGateView,
+  WelfareLifecycleView,
+} from './admin/DepartmentalModulesPanel';
 import { FeeManagementPanel } from './admin/FeeManagementPanel';
+import { InfrastructureControlPanel } from './admin/InfrastructureControlPanel';
+import { RbacAndOrgPanel } from './admin/RbacAndOrgPanel';
 import { ReportCardScannerPanel } from './admin/ReportCardScannerPanel';
 import { SaasPlatformPanel } from './admin/SaasPlatformPanel';
 import { SchoolOperationsPanel } from './admin/SchoolOperationsPanel';
 import { TeacherManagementPanel } from './admin/TeacherManagementPanel';
 import { TradesStreamsSubjectsPanel } from './admin/TradesStreamsSubjectsPanel';
+import { UserProvisioningPanel } from './admin/UserProvisioningPanel';
 import { WebsiteAndAdsensePanel } from './admin/WebsiteAndAdsensePanel';
 
 interface AdminDashboardProps {
@@ -80,16 +99,24 @@ interface AdminDashboardProps {
 
 type AdminTab =
   | 'saas_control'
+  | 'infrastructure_cloud'
   | 'overview'
   | 'subscription'
   | 'verify_payments'
+  | 'expenses_cashbook'
   | 'momo_config'
   | 'fees_config'
   | 'admissions_ocr'
   | 'academics'
+  | 'welfare_lifecycle'
   | 'teachers_marks'
   | 'operations'
   | 'hr_staff'
+  | 'hr_payroll'
+  | 'inventory_procurement'
+  | 'security_gate'
+  | 'secretary_certificates'
+  | 'executive_approvals'
   | 'messaging'
   | 'modules_resources'
   | 'academic_structure'
@@ -98,6 +125,9 @@ type AdminTab =
   | 'reminders'
   | 'branding_signatures'
   | 'website_adsense'
+  | 'rbac_org'
+  | 'user_provisioning'
+  | 'audit_logs'
   | 'security'
   | 'health_deploy';
 
@@ -111,11 +141,34 @@ export function AdminDashboard({
   onLogout,
 }: AdminDashboardProps) {
   const isSuperAdmin = user.role === 'platform_super_admin';
-  const canFinance = ['platform_super_admin', 'school_owner', 'principal', 'bursar', 'accountant'].includes(user.role);
-  const canAdmissions = ['platform_super_admin', 'school_owner', 'principal', 'admissions_officer'].includes(user.role);
-  const canAcademics = ['platform_super_admin', 'school_owner', 'principal', 'teacher'].includes(user.role);
-  const canSettings = ['platform_super_admin', 'school_owner', 'principal'].includes(user.role);
-  const canSignature = ['platform_super_admin', 'school_owner', 'principal', 'bursar', 'accountant'].includes(user.role);
+  const hasPerm = (key: string) =>
+    isSuperAdmin || Boolean(user.permissions?.includes('*') || user.permissions?.includes(key));
+
+  const canFinance =
+    ['platform_super_admin', 'school_owner', 'school_administrator', 'principal', 'bursar', 'accountant'].includes(user.role) ||
+    hasPerm('finance:view');
+  const canAdmissions =
+    ['platform_super_admin', 'school_owner', 'school_administrator', 'principal', 'admissions_officer'].includes(user.role) ||
+    hasPerm('admissions:view');
+  const canAcademics =
+    ['platform_super_admin', 'school_owner', 'school_administrator', 'principal', 'teacher'].includes(user.role) ||
+    hasPerm('students:view') ||
+    hasPerm('academics:manage');
+  const canSettings =
+    ['platform_super_admin', 'school_owner', 'school_administrator', 'principal'].includes(user.role) ||
+    hasPerm('settings:manage');
+  const canSignature =
+    ['platform_super_admin', 'school_owner', 'school_administrator', 'principal', 'bursar', 'accountant'].includes(user.role) ||
+    hasPerm('finance:manage');
+  const canRbac = isSuperAdmin || ['school_owner', 'school_administrator'].includes(user.role) || hasPerm('rbac:manage');
+  const canProvision = isSuperAdmin || ['school_owner', 'school_administrator', 'principal'].includes(user.role) || hasPerm('users:manage');
+  const canPayroll = canSettings || hasPerm('payroll:view') || hasPerm('payroll:manage');
+  const canInventory = canSettings || hasPerm('inventory:view') || hasPerm('inventory:manage');
+  const canSecurityGate = canSettings || hasPerm('security:view') || hasPerm('security:manage');
+  const canSecretary = canSettings || canAdmissions || hasPerm('secretary:view') || hasPerm('secretary:manage');
+  const canExecutive = canSettings || hasPerm('approvals:manage') || hasPerm('tasks:manage');
+  const canWelfare = canAcademics || hasPerm('welfare:view') || hasPerm('welfare:manage');
+  const canAuditLogs = isSuperAdmin || ['school_owner', 'school_administrator', 'principal'].includes(user.role) || hasPerm('audit:view');
 
   const defaultTab: AdminTab = isSuperAdmin
     ? 'saas_control'
@@ -288,6 +341,7 @@ export function AdminDashboard({
   // Health & Deployment
   const [health, setHealth] = useState<{
     checkedAt: string;
+    databaseSummary?: { driver?: string; environment?: string; isNeon?: boolean };
     services: Record<string, { status: string; detail: string }>;
   } | null>(null);
   const [deliverables, setDeliverables] = useState<Array<{ id: string; name: string; path: string; notes: string }>>([]);
@@ -1136,16 +1190,26 @@ export function AdminDashboard({
 
   const navItems: Array<{ id: AdminTab; label: string; icon: typeof Activity; show: boolean }> = [
     { id: 'saas_control', label: 'SaaS Platform Control', icon: ShieldCheck, show: isSuperAdmin },
+    { id: 'infrastructure_cloud', label: 'Infrastructure & Cloud', icon: Server, show: isSuperAdmin },
     { id: 'overview', label: 'Overview & Ledger', icon: Activity, show: true },
+    { id: 'executive_approvals', label: 'Tasks, Meetings & Approvals', icon: ClipboardCheck, show: canExecutive && Boolean(school) },
+    { id: 'rbac_org', label: 'Roles, Duty Posts & Portals', icon: Shield, show: canRbac && Boolean(school) },
+    { id: 'user_provisioning', label: 'User Provisioning Center', icon: UserPlus, show: canProvision && Boolean(school) },
     { id: 'subscription', label: 'Plan & Renewal', icon: CreditCard, show: canSettings && Boolean(school) },
     { id: 'verify_payments', label: 'Payment Verification', icon: FileCheck2, show: canFinance },
+    { id: 'expenses_cashbook', label: 'Expenses & Finance Reports', icon: DollarSign, show: canFinance && Boolean(school) },
     { id: 'fees_config', label: 'Fees & Installments', icon: Wallet, show: canFinance },
     { id: 'momo_config', label: 'Mobile Money Setup', icon: Smartphone, show: canFinance },
     { id: 'admissions_ocr', label: 'Admissions & OCR', icon: Award, show: canAdmissions },
     { id: 'academics', label: 'Students & Staff', icon: Users, show: canAcademics },
+    { id: 'welfare_lifecycle', label: 'Welfare & Lifecycle', icon: HeartHandshake, show: canWelfare && Boolean(school) },
     { id: 'teachers_marks', label: 'Teachers & Marks Review', icon: FileCheck2, show: canSettings },
     { id: 'operations', label: 'Operations & Attendance', icon: CalendarDays, show: canAcademics || canSettings },
     { id: 'hr_staff', label: 'HR & Departments', icon: Briefcase, show: canSettings },
+    { id: 'hr_payroll', label: 'Payroll & Compensation', icon: Wallet, show: canPayroll && Boolean(school) },
+    { id: 'inventory_procurement', label: 'Inventory & Procurement', icon: Package, show: canInventory && Boolean(school) },
+    { id: 'security_gate', label: 'Campus Security & Gate', icon: ShieldAlert, show: canSecurityGate && Boolean(school) },
+    { id: 'secretary_certificates', label: 'Secretariat & Certificates', icon: Building2, show: canSecretary && Boolean(school) },
     { id: 'messaging', label: 'Messages & Notices', icon: MessageSquare, show: canAcademics || canAdmissions || canSettings },
     { id: 'modules_resources', label: 'Modules & Campus', icon: ToggleLeft, show: canSettings || canAcademics },
     { id: 'academic_structure', label: 'Academic Systems', icon: BookOpen, show: canSettings || canAdmissions },
@@ -1154,6 +1218,7 @@ export function AdminDashboard({
     { id: 'reminders', label: 'Reminders & Logs', icon: Bell, show: canFinance },
     { id: 'branding_signatures', label: 'Branding & Signatures', icon: PenTool, show: canSettings || canSignature },
     { id: 'website_adsense', label: 'Website & AdSense', icon: LayoutGrid, show: canSettings },
+    { id: 'audit_logs', label: 'Enterprise Audit Logs', icon: ShieldCheck, show: canAuditLogs && Boolean(school) },
     { id: 'security', label: 'Account Security', icon: KeyRound, show: true },
     { id: 'health_deploy', label: 'Health & PHP Packages', icon: Building2, show: true },
   ];
@@ -1163,7 +1228,14 @@ export function AdminDashboard({
       {/* Sidebar */}
       <aside className="lg:w-68 lg:shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
-          <span className="font-display font-bold text-base tracking-tight">KRR GLOBAL</span>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src="/assets/aistudio/KRR_Global_Education_Emblem_fc14f529.png"
+              alt="KRR GLOBAL Emblem"
+              className="w-8 h-8 rounded-lg object-contain shrink-0"
+            />
+            <span className="font-display font-bold text-base tracking-tight truncate">KRR GLOBAL</span>
+          </div>
           <button
             type="button"
             onClick={() => setMobileNavOpen(!mobileNavOpen)}
@@ -1292,7 +1364,7 @@ export function AdminDashboard({
           </div>
         )}
 
-        {!school && isSuperAdmin && tab !== 'health_deploy' && tab !== 'saas_control' ? (
+        {!school && isSuperAdmin && tab !== 'health_deploy' && tab !== 'saas_control' && tab !== 'infrastructure_cloud' ? (
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center space-y-3">
             <h2 className="font-display text-lg font-bold">No Active Schools Selected</h2>
             <p className="text-sm text-slate-600 dark:text-slate-400">
@@ -1309,6 +1381,20 @@ export function AdminDashboard({
           </div>
         ) : (
           <>
+            {tab === 'infrastructure_cloud' && isSuperAdmin && (
+              <InfrastructureControlPanel
+                onNotify={(type, msg) => {
+                  if (type === 'success') {
+                    setBannerError('');
+                    setBannerSuccess(msg);
+                  } else {
+                    setBannerSuccess('');
+                    setBannerError(msg);
+                  }
+                }}
+              />
+            )}
+
             {tab === 'saas_control' && isSuperAdmin && (
               <SaasPlatformPanel
                 lang={lang}
@@ -2952,6 +3038,155 @@ export function AdminDashboard({
               />
             )}
 
+            {tab === 'rbac_org' && canRbac && (
+              <RbacAndOrgPanel
+                user={user}
+                lang={lang}
+                onSuccess={(msg) => {
+                  setBannerError('');
+                  setBannerSuccess(msg);
+                }}
+                onError={(msg) => {
+                  setBannerSuccess('');
+                  setBannerError(msg);
+                }}
+              />
+            )}
+
+            {tab === 'user_provisioning' && canProvision && (
+              <UserProvisioningPanel
+                user={user}
+                lang={lang}
+                onSuccess={(msg) => {
+                  setBannerError('');
+                  setBannerSuccess(msg);
+                }}
+                onError={(msg) => {
+                  setBannerSuccess('');
+                  setBannerError(msg);
+                }}
+              />
+            )}
+
+            {tab === 'expenses_cashbook' && canFinance && (
+              <ExpensesCashbookView
+                user={user}
+                currency={currency}
+                lang={lang}
+                onSuccess={(msg) => {
+                  setBannerError('');
+                  setBannerSuccess(msg);
+                }}
+                onError={(msg) => {
+                  setBannerSuccess('');
+                  setBannerError(msg);
+                }}
+              />
+            )}
+
+            {tab === 'hr_payroll' && canPayroll && (
+              <HrPayrollView
+                user={user}
+                currency={currency}
+                lang={lang}
+                onSuccess={(msg) => {
+                  setBannerError('');
+                  setBannerSuccess(msg);
+                }}
+                onError={(msg) => {
+                  setBannerSuccess('');
+                  setBannerError(msg);
+                }}
+              />
+            )}
+
+            {tab === 'inventory_procurement' && canInventory && (
+              <InventoryProcurementView
+                user={user}
+                currency={currency}
+                lang={lang}
+                onSuccess={(msg) => {
+                  setBannerError('');
+                  setBannerSuccess(msg);
+                }}
+                onError={(msg) => {
+                  setBannerSuccess('');
+                  setBannerError(msg);
+                }}
+              />
+            )}
+
+            {tab === 'security_gate' && canSecurityGate && (
+              <SecurityGateView
+                user={user}
+                lang={lang}
+                onSuccess={(msg) => {
+                  setBannerError('');
+                  setBannerSuccess(msg);
+                }}
+                onError={(msg) => {
+                  setBannerSuccess('');
+                  setBannerError(msg);
+                }}
+              />
+            )}
+
+            {tab === 'secretary_certificates' && canSecretary && (
+              <SecretaryCertificatesView
+                user={user}
+                lang={lang}
+                onSuccess={(msg) => {
+                  setBannerError('');
+                  setBannerSuccess(msg);
+                }}
+                onError={(msg) => {
+                  setBannerSuccess('');
+                  setBannerError(msg);
+                }}
+              />
+            )}
+
+            {tab === 'executive_approvals' && canExecutive && (
+              <ExecutiveApprovalsView
+                user={user}
+                currency={currency}
+                lang={lang}
+                onSuccess={(msg) => {
+                  setBannerError('');
+                  setBannerSuccess(msg);
+                }}
+                onError={(msg) => {
+                  setBannerSuccess('');
+                  setBannerError(msg);
+                }}
+              />
+            )}
+
+            {tab === 'welfare_lifecycle' && canWelfare && (
+              <WelfareLifecycleView
+                user={user}
+                lang={lang}
+                onSuccess={(msg) => {
+                  setBannerError('');
+                  setBannerSuccess(msg);
+                }}
+                onError={(msg) => {
+                  setBannerSuccess('');
+                  setBannerError(msg);
+                }}
+              />
+            )}
+
+            {tab === 'audit_logs' && canAuditLogs && (
+              <AuditLogsView
+                user={user}
+                onError={(msg) => {
+                  setBannerSuccess('');
+                  setBannerError(msg);
+                }}
+              />
+            )}
+
             {tab === 'security' && (
               <ChangePasswordCard
                 lang={lang}
@@ -2970,9 +3205,10 @@ export function AdminDashboard({
               <div className="space-y-8">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <h1 className="font-display text-2xl font-bold">System Health &amp; Multi-Platform PHP Packages</h1>
+                    <h1 className="font-display text-2xl font-bold">System Health &amp; Cloud Deployment Packages</h1>
                     <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
                       Live connectivity diagnostics never display green unless the underlying service is actually configured and verified.
+                      {health?.databaseSummary?.driver ? ` Active DB Engine: ${health.databaseSummary.driver}.` : ''}
                     </p>
                   </div>
                   <button

@@ -1,35 +1,39 @@
 import crypto from 'crypto';
 import { Router } from 'express';
-import fs from 'fs';
 import multer from 'multer';
 import path from 'path';
 import { db, DOCUMENTS_DIR, logAudit } from '../db.ts';
 import {
   authenticate,
   escapeHtml,
+  getAuthPolicySettings,
   hashPassword,
-  requireRoles,
+  requireAnyPermission,
+  requirePermission,
   requireSchoolContext,
-  resolveSafePrivatePath,
   validateUploadedFile,
+  wrapRouterAsync,
 } from '../security.ts';
-import { sendEmailNotification } from '../services/notificationService.ts';
 import { createStudentFeeSnapshotAndInvoices } from '../services/feeSnapshotService.ts';
 import { enrolStudentIntoCurriculumSubjects } from '../services/curriculumService.ts';
+import { sendEmailNotification } from '../services/notificationService.ts';
 import { runReportCardOcr } from '../services/ocrService.ts';
 import { assertTenantQuota, SaasLimitError } from '../services/saasService.ts';
+import { readLegacyOrCloudBuffer, uploadCloudObject } from '../services/storageService.ts';
 
-export const admissionsAndAcademicsRouter = Router();
+export const admissionsAndAcademicsRouter = wrapRouterAsync(Router());
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
 });
 
-function getParentForUser(schoolId: number, userId: number) {
-  return db
+async function getParentForUser(schoolId: number, userId: number) {
+  return (await db
     .prepare(`SELECT * FROM parents WHERE school_id = ? AND user_id = ?`)
-    .get(schoolId, userId) as { id: number; full_name: string; email: string; phone: string } | undefined;
+    .get(schoolId, userId)) as
+    | { id: number; full_name: string; email: string; phone: string }
+    | undefined;
 }
 
 class HttpRouteError extends Error {
@@ -40,7 +44,7 @@ class HttpRouteError extends Error {
   }
 }
 
-function enrollStudentRecords(params: {
+async function enrollStudentRecords(params: {
   schoolId: number;
   parentId: number;
   admissionId: number | null;
@@ -64,14 +68,14 @@ function enrollStudentRecords(params: {
   selectedElectiveIds?: number[];
   actorUserId: number;
   historyNote: string;
-}): {
+}): Promise<{
   studentId: number;
   studentRegNo: string;
   invoiceCount: number;
   totalBilled: number;
   snapshotId: number;
   enrolledSubjects: number;
-} {
+}> {
   const {
     schoolId,
     parentId,
@@ -93,11 +97,13 @@ function enrollStudentRecords(params: {
   const effectiveTradeId = tradeId !== undefined ? tradeId : classRow.trade_id ?? null;
   const effectiveStreamId = streamId !== undefined ? streamId : classRow.stream_id ?? null;
 
-  const seq =
-    (db.prepare(`SELECT COUNT(*) AS cnt FROM students WHERE school_id = ?`).get(schoolId) as { cnt: number }).cnt + 1;
+  const seqRow = (await db
+    .prepare(`SELECT COUNT(*) AS cnt FROM students WHERE school_id = ?`)
+    .get(schoolId)) as { cnt: number };
+  const seq = Number(seqRow?.cnt ?? 0) + 1;
   const studentRegNo = `KRR-${schoolId}-${new Date().getFullYear()}-${String(seq).padStart(4, '0')}`;
 
-  const stRes = db
+  const stRes = await db
     .prepare(
       `INSERT INTO students (
         school_id, parent_id, admission_id, student_reg_no, full_name, date_of_birth,
@@ -124,12 +130,14 @@ function enrollStudentRecords(params: {
     );
   const sid = Number(stRes.lastInsertRowid);
 
-  db.prepare(
-    `INSERT INTO academic_history (school_id, student_id, academic_year_id, from_class_id, to_class_id, action, notes, recorded_by)
-     VALUES (?, ?, ?, NULL, ?, 'ENROLLED', ?, ?)`
-  ).run(schoolId, sid, classRow.academic_year_id, classRow.id, historyNote, actorUserId);
+  await db
+    .prepare(
+      `INSERT INTO academic_history (school_id, student_id, academic_year_id, from_class_id, to_class_id, action, notes, recorded_by)
+       VALUES (?, ?, ?, NULL, ?, 'ENROLLED', ?, ?)`
+    )
+    .run(schoolId, sid, classRow.academic_year_id, classRow.id, historyNote, actorUserId);
 
-  const billed = createStudentFeeSnapshotAndInvoices({
+  const billed = await createStudentFeeSnapshotAndInvoices({
     schoolId,
     studentId: sid,
     academicYearId: classRow.academic_year_id,
@@ -141,7 +149,7 @@ function enrollStudentRecords(params: {
     actorUserId,
   });
 
-  const subjectEnrolment = enrolStudentIntoCurriculumSubjects({
+  const subjectEnrolment = await enrolStudentIntoCurriculumSubjects({
     schoolId,
     studentId: sid,
     academicYearId: classRow.academic_year_id,
@@ -166,17 +174,17 @@ function enrollStudentRecords(params: {
   };
 }
 
-admissionsAndAcademicsRouter.get('/admissions', authenticate, requireSchoolContext, (req, res) => {
+admissionsAndAcademicsRouter.get('/admissions', authenticate, requireSchoolContext, async (req, res) => {
   const user = req.user!;
-  let rows: unknown[];
+  let rows: Array<Record<string, unknown>>;
 
   if (user.role === 'parent') {
-    const parent = getParentForUser(req.effectiveSchoolId!, user.id);
+    const parent = await getParentForUser(req.effectiveSchoolId!, user.id);
     if (!parent) {
       res.json({ admissions: [] });
       return;
     }
-    rows = db
+    rows = (await db
       .prepare(
         `SELECT a.*, c.name AS requested_class_name, c.section AS requested_class_section,
                 COALESCE(a.trade_id, c.trade_id) AS effective_trade_id,
@@ -190,11 +198,11 @@ admissionsAndAcademicsRouter.get('/admissions', authenticate, requireSchoolConte
          WHERE a.school_id = ? AND a.parent_id = ?
          ORDER BY a.updated_at DESC`
       )
-      .all(req.effectiveSchoolId, parent.id);
+      .all(req.effectiveSchoolId, parent.id)) as Array<Record<string, unknown>>;
   } else if (
     ['platform_super_admin', 'school_owner', 'principal', 'admissions_officer'].includes(user.role)
   ) {
-    rows = db
+    rows = (await db
       .prepare(
         `SELECT a.*, c.name AS requested_class_name, c.section AS requested_class_section,
                 COALESCE(a.trade_id, c.trade_id) AS effective_trade_id,
@@ -208,21 +216,26 @@ admissionsAndAcademicsRouter.get('/admissions', authenticate, requireSchoolConte
          WHERE a.school_id = ?
          ORDER BY a.updated_at DESC`
       )
-      .all(req.effectiveSchoolId);
+      .all(req.effectiveSchoolId)) as Array<Record<string, unknown>>;
   } else {
     res.status(403).json({ error: 'Admissions records are restricted.' });
     return;
   }
 
-  const admissionsWithDocs = (rows as Array<Record<string, unknown>>).map((adm) => {
-    const docs = db
-      .prepare(`SELECT id, doc_type, original_filename, mime_type, size_bytes, created_at FROM documents WHERE admission_id = ? AND school_id = ?`)
-      .all(adm.id, req.effectiveSchoolId);
-    const ocrs = db
-      .prepare(`SELECT * FROM ocr_extractions WHERE admission_id = ? AND school_id = ? ORDER BY created_at DESC`)
-      .all(adm.id, req.effectiveSchoolId);
-    return { ...adm, documents: docs, ocrExtractions: ocrs };
-  });
+  const admissionsWithDocs = await Promise.all(
+    rows.map(async (adm) => {
+      const docs = await db
+        .prepare(
+          `SELECT id, doc_type, original_filename, mime_type, size_bytes, created_at
+           FROM documents WHERE admission_id = ? AND school_id = ?`
+        )
+        .all(adm.id, req.effectiveSchoolId);
+      const ocrs = await db
+        .prepare(`SELECT * FROM ocr_extractions WHERE admission_id = ? AND school_id = ? ORDER BY created_at DESC`)
+        .all(adm.id, req.effectiveSchoolId);
+      return { ...adm, documents: docs, ocrExtractions: ocrs };
+    })
+  );
 
   res.json({ admissions: admissionsWithDocs });
 });
@@ -231,8 +244,8 @@ admissionsAndAcademicsRouter.post(
   '/admissions',
   authenticate,
   requireSchoolContext,
-  requireRoles('parent', 'admissions_officer', 'school_owner', 'principal', 'platform_super_admin'),
-  (req, res) => {
+  requirePermission('admissions:view', 'parent'),
+  async (req, res) => {
     const {
       studentFullName,
       dateOfBirth,
@@ -263,7 +276,7 @@ admissionsAndAcademicsRouter.post(
 
     let parentId: number;
     if (req.user!.role === 'parent') {
-      const p = getParentForUser(req.effectiveSchoolId!, req.user!.id);
+      const p = await getParentForUser(req.effectiveSchoolId!, req.user!.id);
       if (!p) {
         res.status(400).json({ error: 'Parent profile not found for this school.' });
         return;
@@ -288,7 +301,7 @@ admissionsAndAcademicsRouter.post(
       },
     ];
 
-    const insert = db
+    const insert = await db
       .prepare(
         `INSERT INTO admissions (
           school_id, parent_id, application_number, status, student_full_name,
@@ -325,7 +338,7 @@ admissionsAndAcademicsRouter.post(
         JSON.stringify(history)
       );
 
-    logAudit({
+    await logAudit({
       schoolId: req.effectiveSchoolId!,
       actorUserId: req.user!.id,
       entityType: 'admission',
@@ -339,17 +352,17 @@ admissionsAndAcademicsRouter.post(
   }
 );
 
-admissionsAndAcademicsRouter.patch('/admissions/:id', authenticate, requireSchoolContext, (req, res) => {
-  const adm = db
+admissionsAndAcademicsRouter.patch('/admissions/:id', authenticate, requireSchoolContext, async (req, res) => {
+  const adm = (await db
     .prepare(`SELECT * FROM admissions WHERE id = ? AND school_id = ?`)
-    .get(Number(req.params.id), req.effectiveSchoolId) as Record<string, unknown> | undefined;
+    .get(Number(req.params.id), req.effectiveSchoolId)) as Record<string, unknown> | undefined;
   if (!adm) {
     res.status(404).json({ error: 'Application not found.' });
     return;
   }
 
   if (req.user!.role === 'parent') {
-    const p = getParentForUser(req.effectiveSchoolId!, req.user!.id);
+    const p = await getParentForUser(req.effectiveSchoolId!, req.user!.id);
     if (!p || p.id !== adm.parent_id) {
       res.status(403).json({ error: 'Access denied to this application.' });
       return;
@@ -372,56 +385,58 @@ admissionsAndAcademicsRouter.patch('/admissions/:id', authenticate, requireSchoo
     note: req.body.submitNow ? 'Application submitted/resubmitted.' : 'Draft updated.',
   });
 
-  db.prepare(
-    `UPDATE admissions SET
-      student_full_name = COALESCE(?, student_full_name),
-      date_of_birth = COALESCE(?, date_of_birth),
-      gender = COALESCE(?, gender),
-      nationality = COALESCE(?, nationality),
-      previous_school = COALESCE(?, previous_school),
-      previous_academic_year = COALESCE(?, previous_academic_year),
-      previous_class = COALESCE(?, previous_class),
-      requested_class_id = COALESCE(?, requested_class_id),
-      education_system = COALESCE(?, education_system),
-      pathway_type = COALESCE(?, pathway_type),
-      trade_id = COALESCE(?, trade_id),
-      stream_id = COALESCE(?, stream_id),
-      student_category = COALESCE(?, student_category),
-      selected_elective_ids_json = COALESCE(?, selected_elective_ids_json),
-      parent_full_name = COALESCE(?, parent_full_name),
-      telephone = COALESCE(?, telephone),
-      email = COALESCE(?, email),
-      residential_address = COALESCE(?, residential_address),
-      emergency_contact = COALESCE(?, emergency_contact),
-      status = ?,
-      history_json = ?,
-      updated_at = datetime('now')
-     WHERE id = ? AND school_id = ?`
-  ).run(
-    req.body.studentFullName ?? null,
-    req.body.dateOfBirth ?? null,
-    req.body.gender ?? null,
-    req.body.nationality ?? null,
-    req.body.previousSchool ?? null,
-    req.body.previousAcademicYear ?? null,
-    req.body.previousClass ?? null,
-    req.body.requestedClassId ? Number(req.body.requestedClassId) : null,
-    req.body.educationSystem ?? null,
-    req.body.pathwayType ?? null,
-    req.body.tradeId !== undefined ? (req.body.tradeId ? Number(req.body.tradeId) : null) : null,
-    req.body.streamId !== undefined ? (req.body.streamId ? Number(req.body.streamId) : null) : null,
-    req.body.studentCategory ? String(req.body.studentCategory).toUpperCase() : null,
-    Array.isArray(req.body.selectedElectiveIds) ? JSON.stringify(req.body.selectedElectiveIds.map(Number)) : null,
-    req.body.parentFullName ?? null,
-    req.body.telephone ?? null,
-    req.body.email ?? null,
-    req.body.residentialAddress ?? null,
-    req.body.emergencyContact ?? null,
-    nextStatus,
-    JSON.stringify(prevHistory),
-    Number(req.params.id),
-    req.effectiveSchoolId
-  );
+  await db
+    .prepare(
+      `UPDATE admissions SET
+        student_full_name = COALESCE(?, student_full_name),
+        date_of_birth = COALESCE(?, date_of_birth),
+        gender = COALESCE(?, gender),
+        nationality = COALESCE(?, nationality),
+        previous_school = COALESCE(?, previous_school),
+        previous_academic_year = COALESCE(?, previous_academic_year),
+        previous_class = COALESCE(?, previous_class),
+        requested_class_id = COALESCE(?, requested_class_id),
+        education_system = COALESCE(?, education_system),
+        pathway_type = COALESCE(?, pathway_type),
+        trade_id = COALESCE(?, trade_id),
+        stream_id = COALESCE(?, stream_id),
+        student_category = COALESCE(?, student_category),
+        selected_elective_ids_json = COALESCE(?, selected_elective_ids_json),
+        parent_full_name = COALESCE(?, parent_full_name),
+        telephone = COALESCE(?, telephone),
+        email = COALESCE(?, email),
+        residential_address = COALESCE(?, residential_address),
+        emergency_contact = COALESCE(?, emergency_contact),
+        status = ?,
+        history_json = ?,
+        updated_at = datetime('now')
+       WHERE id = ? AND school_id = ?`
+    )
+    .run(
+      req.body.studentFullName ?? null,
+      req.body.dateOfBirth ?? null,
+      req.body.gender ?? null,
+      req.body.nationality ?? null,
+      req.body.previousSchool ?? null,
+      req.body.previousAcademicYear ?? null,
+      req.body.previousClass ?? null,
+      req.body.requestedClassId ? Number(req.body.requestedClassId) : null,
+      req.body.educationSystem ?? null,
+      req.body.pathwayType ?? null,
+      req.body.tradeId !== undefined ? (req.body.tradeId ? Number(req.body.tradeId) : null) : null,
+      req.body.streamId !== undefined ? (req.body.streamId ? Number(req.body.streamId) : null) : null,
+      req.body.studentCategory ? String(req.body.studentCategory).toUpperCase() : null,
+      Array.isArray(req.body.selectedElectiveIds) ? JSON.stringify(req.body.selectedElectiveIds.map(Number)) : null,
+      req.body.parentFullName ?? null,
+      req.body.telephone ?? null,
+      req.body.email ?? null,
+      req.body.residentialAddress ?? null,
+      req.body.emergencyContact ?? null,
+      nextStatus,
+      JSON.stringify(prevHistory),
+      Number(req.params.id),
+      req.effectiveSchoolId
+    );
 
   res.json({ ok: true, status: nextStatus });
 });
@@ -432,16 +447,16 @@ admissionsAndAcademicsRouter.post(
   requireSchoolContext,
   upload.single('file'),
   async (req, res) => {
-    const adm = db
+    const adm = (await db
       .prepare(`SELECT * FROM admissions WHERE id = ? AND school_id = ?`)
-      .get(Number(req.params.id), req.effectiveSchoolId) as Record<string, unknown> | undefined;
+      .get(Number(req.params.id), req.effectiveSchoolId)) as Record<string, unknown> | undefined;
     if (!adm) {
       res.status(404).json({ error: 'Application not found.' });
       return;
     }
 
     if (req.user!.role === 'parent') {
-      const p = getParentForUser(req.effectiveSchoolId!, req.user!.id);
+      const p = await getParentForUser(req.effectiveSchoolId!, req.user!.id);
       if (!p || p.id !== adm.parent_id) {
         res.status(403).json({ error: 'Access denied.' });
         return;
@@ -467,11 +482,26 @@ admissionsAndAcademicsRouter.post(
       : 'ADMISSION_EXTRA';
 
     const storedName = `doc_${crypto.randomUUID()}${check.ext}`;
-    const destPath = resolveSafePrivatePath(DOCUMENTS_DIR, storedName);
-    fs.writeFileSync(destPath, req.file.buffer);
+    const originalClean = path.basename(req.file.originalname).slice(0, 180);
     const sha256 = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
 
-    const insert = db
+    await uploadCloudObject({
+      schoolId: req.effectiveSchoolId!,
+      ownerUserId: req.user!.id,
+      bucket: docType === 'STUDENT_PHOTO' ? 'profile-images' : 'student-documents',
+      entityType: 'admission_document',
+      entityId: Number(req.params.id),
+      originalFilename: originalClean,
+      buffer: req.file.buffer,
+      mimeType: check.detectedMime,
+      ext: check.ext,
+      isImageMedia: check.detectedMime.startsWith('image/'),
+      accessLevel: 'PRIVATE',
+      legacyMirrorDir: DOCUMENTS_DIR,
+      legacyStoredFilename: storedName,
+    });
+
+    const insert = await db
       .prepare(
         `INSERT INTO documents (
           school_id, admission_id, owner_user_id, doc_type, original_filename, stored_filename, mime_type, size_bytes, sha256
@@ -482,7 +512,7 @@ admissionsAndAcademicsRouter.post(
         Number(req.params.id),
         req.user!.id,
         docType,
-        path.basename(req.file.originalname).slice(0, 180),
+        originalClean,
         storedName,
         check.detectedMime,
         req.file.buffer.length,
@@ -493,9 +523,9 @@ admissionsAndAcademicsRouter.post(
     let ocrResult = null;
     if (docType === 'REPORT_CARD' && req.body.runOcr !== 'false') {
       const cls = adm.requested_class_id
-        ? (db
+        ? ((await db
             .prepare(`SELECT min_promotion_average FROM classes WHERE id = ? AND school_id = ?`)
-            .get(adm.requested_class_id, req.effectiveSchoolId) as { min_promotion_average: number } | undefined)
+            .get(adm.requested_class_id, req.effectiveSchoolId)) as { min_promotion_average: number } | undefined)
         : undefined;
       ocrResult = await runReportCardOcr({
         documentId,
@@ -509,10 +539,10 @@ admissionsAndAcademicsRouter.post(
   }
 );
 
-admissionsAndAcademicsRouter.get('/documents/:id/download', authenticate, requireSchoolContext, (req, res) => {
-  const doc = db
+admissionsAndAcademicsRouter.get('/documents/:id/download', authenticate, requireSchoolContext, async (req, res) => {
+  const doc = (await db
     .prepare(`SELECT * FROM documents WHERE id = ? AND school_id = ?`)
-    .get(Number(req.params.id), req.effectiveSchoolId) as
+    .get(Number(req.params.id), req.effectiveSchoolId)) as
     | {
         id: number;
         school_id: number;
@@ -539,16 +569,21 @@ admissionsAndAcademicsRouter.get('/documents/:id/download', authenticate, requir
   }
 
   try {
-    const filePath = resolveSafePrivatePath(DOCUMENTS_DIR, doc.stored_filename);
-    if (!fs.existsSync(filePath)) {
-      res.status(404).json({ error: 'Document file not found on storage.' });
-      return;
-    }
+    const { buffer } = await readLegacyOrCloudBuffer({
+      storedFilename: doc.stored_filename,
+      schoolId: doc.school_id,
+      legacyDir: DOCUMENTS_DIR,
+    });
     res.setHeader('Content-Type', doc.mime_type);
     res.setHeader('Content-Disposition', `inline; filename="${doc.original_filename.replace(/"/g, '')}"`);
-    res.sendFile(filePath);
-  } catch {
-    res.status(400).json({ error: 'Invalid document path.' });
+    res.send(buffer);
+  } catch (err) {
+    const msg = (err as Error).message || '';
+    if (msg.includes('traversal')) {
+      res.status(400).json({ error: 'Invalid document path.' });
+      return;
+    }
+    res.status(404).json({ error: 'Document file not found on storage.' });
   }
 });
 
@@ -557,9 +592,9 @@ admissionsAndAcademicsRouter.post(
   authenticate,
   requireSchoolContext,
   async (req, res) => {
-    const doc = db
+    const doc = (await db
       .prepare(`SELECT * FROM documents WHERE id = ? AND school_id = ?`)
-      .get(Number(req.params.documentId), req.effectiveSchoolId) as
+      .get(Number(req.params.documentId), req.effectiveSchoolId)) as
       | { id: number; admission_id: number | null; student_id: number | null; owner_user_id: number }
       | undefined;
 
@@ -588,9 +623,9 @@ admissionsAndAcademicsRouter.get(
   '/ocr/extractions',
   authenticate,
   requireSchoolContext,
-  requireRoles('platform_super_admin', 'school_owner', 'principal', 'admissions_officer'),
-  (req, res) => {
-    const extractions = db
+  requirePermission('admissions:view'),
+  async (req, res) => {
+    const extractions = await db
       .prepare(
         `SELECT oe.*, d.original_filename, d.mime_type, a.application_number, a.student_full_name AS app_student_name
          FROM ocr_extractions oe
@@ -608,15 +643,15 @@ admissionsAndAcademicsRouter.patch(
   '/ocr/extractions/:id/verify',
   authenticate,
   requireSchoolContext,
-  requireRoles('platform_super_admin', 'school_owner', 'principal', 'admissions_officer'),
-  (req, res) => {
+  requirePermission('admissions:manage'),
+  async (req, res) => {
     const { verificationStatus, correctedData, promotionEligible, comparisonNotes } = req.body ?? {};
     if (!['VERIFIED', 'REJECTED', 'CLARIFICATION_REQUESTED'].includes(verificationStatus)) {
       res.status(400).json({ error: 'Invalid verification status.' });
       return;
     }
 
-    const existing = db
+    const existing = await db
       .prepare(`SELECT * FROM ocr_extractions WHERE id = ? AND school_id = ?`)
       .get(Number(req.params.id), req.effectiveSchoolId);
     if (!existing) {
@@ -624,26 +659,28 @@ admissionsAndAcademicsRouter.patch(
       return;
     }
 
-    db.prepare(
-      `UPDATE ocr_extractions SET
-        verification_status = ?,
-        corrected_json = ?,
-        promotion_eligible = COALESCE(?, promotion_eligible),
-        comparison_notes = COALESCE(?, comparison_notes),
-        verified_by = ?,
-        verified_at = datetime('now')
-       WHERE id = ? AND school_id = ?`
-    ).run(
-      verificationStatus,
-      JSON.stringify(correctedData ?? {}),
-      promotionEligible === true ? 1 : promotionEligible === false ? 0 : null,
-      comparisonNotes ?? null,
-      req.user!.id,
-      Number(req.params.id),
-      req.effectiveSchoolId
-    );
+    await db
+      .prepare(
+        `UPDATE ocr_extractions SET
+          verification_status = ?,
+          corrected_json = ?,
+          promotion_eligible = COALESCE(?, promotion_eligible),
+          comparison_notes = COALESCE(?, comparison_notes),
+          verified_by = ?,
+          verified_at = datetime('now')
+         WHERE id = ? AND school_id = ?`
+      )
+      .run(
+        verificationStatus,
+        JSON.stringify(correctedData ?? {}),
+        promotionEligible === true ? 1 : promotionEligible === false ? 0 : null,
+        comparisonNotes ?? null,
+        req.user!.id,
+        Number(req.params.id),
+        req.effectiveSchoolId
+      );
 
-    logAudit({
+    await logAudit({
       schoolId: req.effectiveSchoolId!,
       actorUserId: req.user!.id,
       entityType: 'ocr_extraction',
@@ -660,7 +697,7 @@ admissionsAndAcademicsRouter.post(
   '/admissions/:id/review',
   authenticate,
   requireSchoolContext,
-  requireRoles('platform_super_admin', 'school_owner', 'principal', 'admissions_officer'),
+  requirePermission('admissions:manage'),
   async (req, res) => {
     const { action, assignedClassId, reasonOrNote } = req.body ?? {};
     if (!['UNDER_REVIEW', 'REQUEST_CORRECTION', 'APPROVE', 'REJECT'].includes(action)) {
@@ -668,9 +705,9 @@ admissionsAndAcademicsRouter.post(
       return;
     }
 
-    const adm = db
+    const adm = (await db
       .prepare(`SELECT * FROM admissions WHERE id = ? AND school_id = ?`)
-      .get(Number(req.params.id), req.effectiveSchoolId) as
+      .get(Number(req.params.id), req.effectiveSchoolId)) as
       | {
           id: number;
           school_id: number;
@@ -702,7 +739,9 @@ admissionsAndAcademicsRouter.post(
       return;
     }
 
-    const school = db.prepare(`SELECT name, currency FROM schools WHERE id = ?`).get(req.effectiveSchoolId) as {
+    const school = (await db
+      .prepare(`SELECT name, currency FROM schools WHERE id = ?`)
+      .get(req.effectiveSchoolId)) as {
       name: string;
       currency: string;
     };
@@ -717,7 +756,7 @@ admissionsAndAcademicsRouter.post(
       }
 
       try {
-        assertTenantQuota(req.effectiveSchoolId!, { kind: 'student', additionalCount: 1 });
+        await assertTenantQuota(req.effectiveSchoolId!, { kind: 'student', additionalCount: 1 });
       } catch (err) {
         if (err instanceof SaasLimitError) {
           res.status(err.status).json({ error: err.message, code: err.code });
@@ -732,12 +771,12 @@ admissionsAndAcademicsRouter.post(
         return;
       }
 
-      const classRow = db
+      const classRow = (await db
         .prepare(
           `SELECT id, academic_year_id, name, education_system, pathway_type, trade_id, stream_id
            FROM classes WHERE id = ? AND school_id = ?`
         )
-        .get(targetClassId, req.effectiveSchoolId) as
+        .get(targetClassId, req.effectiveSchoolId)) as
         | {
             id: number;
             academic_year_id: number;
@@ -762,16 +801,22 @@ admissionsAndAcademicsRouter.post(
       const electiveIds = Array.isArray(req.body?.selectedElectiveIds)
         ? req.body.selectedElectiveIds.map(Number)
         : storedElectives;
-      const effectiveTradeId = req.body?.tradeId !== undefined
-        ? (req.body.tradeId ? Number(req.body.tradeId) : null)
-        : adm.trade_id ?? classRow.trade_id ?? null;
-      const effectiveStreamId = req.body?.streamId !== undefined
-        ? (req.body.streamId ? Number(req.body.streamId) : null)
-        : adm.stream_id ?? classRow.stream_id ?? null;
+      const effectiveTradeId =
+        req.body?.tradeId !== undefined
+          ? req.body.tradeId
+            ? Number(req.body.tradeId)
+            : null
+          : adm.trade_id ?? classRow.trade_id ?? null;
+      const effectiveStreamId =
+        req.body?.streamId !== undefined
+          ? req.body.streamId
+            ? Number(req.body.streamId)
+            : null
+          : adm.stream_id ?? classRow.stream_id ?? null;
 
       try {
-        const result = db.transaction(() => {
-          const enrolled = enrollStudentRecords({
+        const result = await db.transaction(async () => {
+          const enrolled = await enrollStudentRecords({
             schoolId: req.effectiveSchoolId!,
             parentId: adm.parent_id,
             admissionId: adm.id,
@@ -800,12 +845,14 @@ admissionsAndAcademicsRouter.post(
             note: `Approved and enrolled into ${classRow.name} (${studentRegNo}).`,
           });
 
-          db.prepare(
-            `UPDATE admissions SET status = 'ENROLLED', reviewed_by = ?, reviewed_at = datetime('now'), history_json = ?, updated_at = datetime('now')
-             WHERE id = ?`
-          ).run(req.user!.id, JSON.stringify(history), adm.id);
+          await db
+            .prepare(
+              `UPDATE admissions SET status = 'ENROLLED', reviewed_by = ?, reviewed_at = datetime('now'), history_json = ?, updated_at = datetime('now')
+               WHERE id = ?`
+            )
+            .run(req.user!.id, JSON.stringify(history), adm.id);
 
-          logAudit({
+          await logAudit({
             schoolId: req.effectiveSchoolId!,
             actorUserId: req.user!.id,
             entityType: 'admission',
@@ -823,7 +870,7 @@ admissionsAndAcademicsRouter.post(
           });
 
           return enrolled.studentId;
-        })();
+        });
 
         createdStudentId = result;
       } catch (err) {
@@ -859,29 +906,31 @@ admissionsAndAcademicsRouter.post(
         note: reasonOrNote || '',
       });
 
-      db.prepare(
-        `UPDATE admissions SET
-          status = ?,
-          rejection_reason = CASE WHEN ? = 'REJECTED' THEN ? ELSE rejection_reason END,
-          correction_note = CASE WHEN ? = 'CORRECTION_REQUESTED' THEN ? ELSE correction_note END,
-          reviewed_by = ?,
-          reviewed_at = datetime('now'),
-          history_json = ?,
-          updated_at = datetime('now')
-         WHERE id = ? AND school_id = ?`
-      ).run(
-        nextStatus,
-        nextStatus,
-        reasonOrNote || '',
-        nextStatus,
-        reasonOrNote || '',
-        req.user!.id,
-        JSON.stringify(history),
-        adm.id,
-        req.effectiveSchoolId
-      );
+      await db
+        .prepare(
+          `UPDATE admissions SET
+            status = ?,
+            rejection_reason = CASE WHEN ? = 'REJECTED' THEN ? ELSE rejection_reason END,
+            correction_note = CASE WHEN ? = 'CORRECTION_REQUESTED' THEN ? ELSE correction_note END,
+            reviewed_by = ?,
+            reviewed_at = datetime('now'),
+            history_json = ?,
+            updated_at = datetime('now')
+           WHERE id = ? AND school_id = ?`
+        )
+        .run(
+          nextStatus,
+          nextStatus,
+          reasonOrNote || '',
+          nextStatus,
+          reasonOrNote || '',
+          req.user!.id,
+          JSON.stringify(history),
+          adm.id,
+          req.effectiveSchoolId
+        );
 
-      logAudit({
+      await logAudit({
         schoolId: req.effectiveSchoolId!,
         actorUserId: req.user!.id,
         entityType: 'admission',
@@ -908,17 +957,17 @@ admissionsAndAcademicsRouter.post(
   }
 );
 
-admissionsAndAcademicsRouter.get('/students', authenticate, requireSchoolContext, (req, res) => {
+admissionsAndAcademicsRouter.get('/students', authenticate, requireSchoolContext, async (req, res) => {
   const user = req.user!;
   let students: unknown[] = [];
 
   if (user.role === 'parent') {
-    const parent = getParentForUser(req.effectiveSchoolId!, user.id);
+    const parent = await getParentForUser(req.effectiveSchoolId!, user.id);
     if (!parent) {
       res.json({ students: [] });
       return;
     }
-    students = db
+    students = await db
       .prepare(
         `SELECT st.*, c.name AS class_name, c.section AS class_section, ay.name AS academic_year_name,
                 p.full_name AS parent_name, p.phone AS parent_phone, p.email AS parent_email,
@@ -935,7 +984,7 @@ admissionsAndAcademicsRouter.get('/students', authenticate, requireSchoolContext
       )
       .all(req.effectiveSchoolId, parent.id);
   } else if (user.role === 'teacher') {
-    students = db
+    students = await db
       .prepare(
         `SELECT DISTINCT st.*, c.name AS class_name, c.section AS class_section, ay.name AS academic_year_name,
                 p.full_name AS parent_name, p.phone AS parent_phone, p.email AS parent_email,
@@ -953,7 +1002,7 @@ admissionsAndAcademicsRouter.get('/students', authenticate, requireSchoolContext
       )
       .all(req.effectiveSchoolId, user.id);
   } else if (user.role === 'student') {
-    students = db
+    students = await db
       .prepare(
         `SELECT st.*, c.name AS class_name, c.section AS class_section, ay.name AS academic_year_name,
                 p.full_name AS parent_name, p.phone AS parent_phone, p.email AS parent_email,
@@ -968,8 +1017,10 @@ admissionsAndAcademicsRouter.get('/students', authenticate, requireSchoolContext
          WHERE st.school_id = ? AND st.user_id = ?`
       )
       .all(req.effectiveSchoolId, user.id);
-  } else if (['platform_super_admin', 'school_owner', 'principal', 'bursar', 'accountant', 'admissions_officer'].includes(user.role)) {
-    students = db
+  } else if (
+    ['platform_super_admin', 'school_owner', 'principal', 'bursar', 'accountant', 'admissions_officer'].includes(user.role)
+  ) {
+    students = await db
       .prepare(
         `SELECT st.*, c.name AS class_name, c.section AS class_section, ay.name AS academic_year_name,
                 p.full_name AS parent_name, p.phone AS parent_phone, p.email AS parent_email,
@@ -997,9 +1048,9 @@ admissionsAndAcademicsRouter.get(
   '/parents',
   authenticate,
   requireSchoolContext,
-  requireRoles('platform_super_admin', 'school_owner', 'principal', 'admissions_officer', 'bursar', 'accountant'),
-  (req, res) => {
-    const parents = db
+  requireAnyPermission(['students:manage', 'admissions:view', 'finance:view', 'secretary:view']),
+  async (req, res) => {
+    const parents = await db
       .prepare(
         `SELECT p.id, p.user_id, p.full_name, p.phone, p.whatsapp_number, p.email, p.address, p.emergency_contact,
                 (SELECT COUNT(*) FROM students st WHERE st.parent_id = p.id AND st.school_id = p.school_id) AS child_count
@@ -1012,7 +1063,7 @@ admissionsAndAcademicsRouter.get(
   }
 );
 
-function resolveOrCreateParentForEnrollment(params: {
+async function resolveOrCreateParentForEnrollment(params: {
   schoolId: number;
   existingParentId?: unknown;
   parentFullName?: unknown;
@@ -1023,13 +1074,13 @@ function resolveOrCreateParentForEnrollment(params: {
   emergencyContact?: unknown;
   parentPassword?: unknown;
   rowLabel?: string;
-}): {
+}): Promise<{
   parentId: number;
   parentFullName: string;
   parentEmail: string;
   parentPhone: string;
   parentCreated: boolean;
-} {
+}> {
   const {
     schoolId,
     existingParentId,
@@ -1045,9 +1096,9 @@ function resolveOrCreateParentForEnrollment(params: {
   const prefix = rowLabel ? `${rowLabel}: ` : '';
 
   if (existingParentId !== undefined && existingParentId !== null && String(existingParentId).trim() !== '') {
-    const existing = db
+    const existing = (await db
       .prepare(`SELECT id, full_name, email, phone FROM parents WHERE id = ? AND school_id = ?`)
-      .get(Number(existingParentId), schoolId) as
+      .get(Number(existingParentId), schoolId)) as
       | { id: number; full_name: string; email: string; phone: string }
       | undefined;
     if (!existing) {
@@ -1069,9 +1120,9 @@ function resolveOrCreateParentForEnrollment(params: {
     throw new HttpRouteError(400, `${prefix}Parent full name and email are required (or select an existing parent).`);
   }
 
-  const existingUser = db
+  const existingUser = (await db
     .prepare(`SELECT id, school_id, role, full_name, phone FROM users WHERE email = ?`)
-    .get(cleanEmail) as
+    .get(cleanEmail)) as
     | { id: number; school_id: number | null; role: string; full_name: string; phone: string }
     | undefined;
 
@@ -1082,9 +1133,9 @@ function resolveOrCreateParentForEnrollment(params: {
         `${prefix}An account with email ${cleanEmail} already exists under another school or staff role.`
       );
     }
-    const existingParent = db
+    const existingParent = (await db
       .prepare(`SELECT id, full_name, email, phone FROM parents WHERE school_id = ? AND user_id = ?`)
-      .get(schoolId, existingUser.id) as { id: number; full_name: string; email: string; phone: string } | undefined;
+      .get(schoolId, existingUser.id)) as { id: number; full_name: string; email: string; phone: string } | undefined;
 
     if (existingParent) {
       return {
@@ -1096,7 +1147,7 @@ function resolveOrCreateParentForEnrollment(params: {
       };
     }
 
-    const pInsert = db
+    const pInsert = await db
       .prepare(
         `INSERT INTO parents (school_id, user_id, full_name, phone, whatsapp_number, email, address, emergency_contact)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
@@ -1120,14 +1171,15 @@ function resolveOrCreateParentForEnrollment(params: {
     };
   }
 
-  if (!parentPassword || String(parentPassword).length < 8) {
+  const minPwLen = Math.max(8, (await getAuthPolicySettings()).auth_min_password_length);
+  if (!parentPassword || String(parentPassword).length < minPwLen) {
     throw new HttpRouteError(
       400,
-      `${prefix}A parent portal password of at least 8 characters is required for new parent ${cleanEmail}.`
+      `${prefix}A parent portal password of at least ${minPwLen} characters is required for new parent ${cleanEmail}.`
     );
   }
 
-  const userRes = db
+  const userRes = await db
     .prepare(
       `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language)
        VALUES (?, ?, ?, ?, ?, 'parent', 'en')`
@@ -1135,7 +1187,7 @@ function resolveOrCreateParentForEnrollment(params: {
     .run(schoolId, cleanName, cleanEmail, cleanPhone, hashPassword(String(parentPassword)));
   const newUserId = Number(userRes.lastInsertRowid);
 
-  const parentRes = db
+  const parentRes = await db
     .prepare(
       `INSERT INTO parents (school_id, user_id, full_name, phone, whatsapp_number, email, address, emergency_contact)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
@@ -1164,7 +1216,7 @@ admissionsAndAcademicsRouter.post(
   '/students/enroll',
   authenticate,
   requireSchoolContext,
-  requireRoles('platform_super_admin', 'school_owner', 'principal', 'admissions_officer'),
+  requireAnyPermission(['students:manage', 'admissions:manage']),
   async (req, res) => {
     const {
       studentFullName,
@@ -1192,12 +1244,12 @@ admissionsAndAcademicsRouter.post(
       return;
     }
 
-    const classRow = db
+    const classRow = (await db
       .prepare(
         `SELECT id, academic_year_id, name, education_system, pathway_type, trade_id, stream_id
          FROM classes WHERE id = ? AND school_id = ?`
       )
-      .get(Number(classId), req.effectiveSchoolId) as
+      .get(Number(classId), req.effectiveSchoolId)) as
       | {
           id: number;
           academic_year_id: number;
@@ -1217,9 +1269,9 @@ admissionsAndAcademicsRouter.post(
     const effectiveStreamId = streamId !== undefined ? (streamId ? Number(streamId) : null) : classRow.stream_id ?? null;
 
     try {
-      assertTenantQuota(req.effectiveSchoolId!, { kind: 'student', additionalCount: 1 });
-      const outcome = db.transaction(() => {
-        const parentInfo = resolveOrCreateParentForEnrollment({
+      await assertTenantQuota(req.effectiveSchoolId!, { kind: 'student', additionalCount: 1 });
+      const outcome = await db.transaction(async () => {
+        const parentInfo = await resolveOrCreateParentForEnrollment({
           schoolId: req.effectiveSchoolId!,
           existingParentId,
           parentFullName,
@@ -1241,7 +1293,7 @@ admissionsAndAcademicsRouter.post(
           },
         ];
 
-        const admRes = db
+        const admRes = await db
           .prepare(
             `INSERT INTO admissions (
               school_id, parent_id, application_number, status, student_full_name,
@@ -1275,7 +1327,7 @@ admissionsAndAcademicsRouter.post(
           );
         const admissionId = Number(admRes.lastInsertRowid);
 
-        const enrolled = enrollStudentRecords({
+        const enrolled = await enrollStudentRecords({
           schoolId: req.effectiveSchoolId!,
           parentId: parentInfo.parentId,
           admissionId,
@@ -1293,7 +1345,7 @@ admissionsAndAcademicsRouter.post(
           historyNote: `Direct administrator enrollment (${appNo})`,
         });
 
-        logAudit({
+        await logAudit({
           schoolId: req.effectiveSchoolId!,
           actorUserId: req.user!.id,
           entityType: 'student',
@@ -1312,9 +1364,11 @@ admissionsAndAcademicsRouter.post(
         });
 
         return { ...enrolled, parentInfo };
-      })();
+      });
 
-      const school = db.prepare(`SELECT name FROM schools WHERE id = ?`).get(req.effectiveSchoolId) as { name: string };
+      const school = (await db
+        .prepare(`SELECT name FROM schools WHERE id = ?`)
+        .get(req.effectiveSchoolId)) as { name: string };
       await sendEmailNotification({
         schoolId: req.effectiveSchoolId!,
         to: outcome.parentInfo.parentEmail,
@@ -1348,8 +1402,8 @@ admissionsAndAcademicsRouter.post(
   '/students/enroll-batch',
   authenticate,
   requireSchoolContext,
-  requireRoles('platform_super_admin', 'school_owner', 'principal', 'admissions_officer'),
-  (req, res) => {
+  requireAnyPermission(['students:manage', 'admissions:manage']),
+  async (req, res) => {
     const entries = req.body?.entries;
     if (!Array.isArray(entries) || entries.length === 0 || entries.length > 100) {
       res.status(400).json({ error: 'Provide between 1 and 100 student enrollment rows.' });
@@ -1357,8 +1411,8 @@ admissionsAndAcademicsRouter.post(
     }
 
     try {
-      assertTenantQuota(req.effectiveSchoolId!, { kind: 'student', additionalCount: entries.length });
-      const enrolledStudents = db.transaction(() => {
+      await assertTenantQuota(req.effectiveSchoolId!, { kind: 'student', additionalCount: entries.length });
+      const enrolledStudents = await db.transaction(async () => {
         const results: Array<{
           studentId: number;
           studentRegNo: string;
@@ -1378,12 +1432,12 @@ admissionsAndAcademicsRouter.post(
             throw new HttpRouteError(400, `${rowLabel}: Student full name and class are required.`);
           }
 
-          const classRow = db
+          const classRow = (await db
             .prepare(
               `SELECT id, academic_year_id, name, education_system, pathway_type, trade_id, stream_id
                FROM classes WHERE id = ? AND school_id = ?`
             )
-            .get(cid, req.effectiveSchoolId) as
+            .get(cid, req.effectiveSchoolId)) as
             | {
                 id: number;
                 academic_year_id: number;
@@ -1403,7 +1457,7 @@ admissionsAndAcademicsRouter.post(
           const effectiveStreamId =
             entry.streamId !== undefined ? (entry.streamId ? Number(entry.streamId) : null) : classRow.stream_id ?? null;
 
-          const parentInfo = resolveOrCreateParentForEnrollment({
+          const parentInfo = await resolveOrCreateParentForEnrollment({
             schoolId: req.effectiveSchoolId!,
             existingParentId: entry.existingParentId,
             parentFullName: entry.parentFullName,
@@ -1424,7 +1478,7 @@ admissionsAndAcademicsRouter.post(
             },
           ];
 
-          const admRes = db
+          const admRes = await db
             .prepare(
               `INSERT INTO admissions (
                 school_id, parent_id, application_number, status, student_full_name,
@@ -1454,7 +1508,7 @@ admissionsAndAcademicsRouter.post(
               JSON.stringify(history)
             );
 
-          const enrolled = enrollStudentRecords({
+          const enrolled = await enrollStudentRecords({
             schoolId: req.effectiveSchoolId!,
             parentId: parentInfo.parentId,
             admissionId: Number(admRes.lastInsertRowid),
@@ -1472,7 +1526,7 @@ admissionsAndAcademicsRouter.post(
             historyNote: `Batch administrator enrollment (${appNo})`,
           });
 
-          logAudit({
+          await logAudit({
             schoolId: req.effectiveSchoolId!,
             actorUserId: req.user!.id,
             entityType: 'student',
@@ -1493,7 +1547,7 @@ admissionsAndAcademicsRouter.post(
         }
 
         return results;
-      })();
+      });
 
       res.status(201).json({
         ok: true,
@@ -1510,8 +1564,8 @@ admissionsAndAcademicsRouter.post(
   }
 );
 
-admissionsAndAcademicsRouter.get('/students/:id/academics', authenticate, requireSchoolContext, (req, res) => {
-  const student = db
+admissionsAndAcademicsRouter.get('/students/:id/academics', authenticate, requireSchoolContext, async (req, res) => {
+  const student = (await db
     .prepare(
       `SELECT st.*, c.name AS class_name, c.section AS class_section, ay.name AS academic_year_name,
               tt.code AS trade_code, tt.name_en AS trade_name, tt.name_fr AS trade_name_fr,
@@ -1523,7 +1577,7 @@ admissionsAndAcademicsRouter.get('/students/:id/academics', authenticate, requir
        LEFT JOIN education_streams es ON es.id = COALESCE(st.stream_id, c.stream_id)
        WHERE st.id = ? AND st.school_id = ?`
     )
-    .get(Number(req.params.id), req.effectiveSchoolId) as Record<string, unknown> | undefined;
+    .get(Number(req.params.id), req.effectiveSchoolId)) as Record<string, unknown> | undefined;
 
   if (!student) {
     res.status(404).json({ error: 'Student not found.' });
@@ -1531,7 +1585,7 @@ admissionsAndAcademicsRouter.get('/students/:id/academics', authenticate, requir
   }
 
   if (req.user!.role === 'parent') {
-    const p = getParentForUser(req.effectiveSchoolId!, req.user!.id);
+    const p = await getParentForUser(req.effectiveSchoolId!, req.user!.id);
     if (!p || p.id !== student.parent_id) {
       res.status(403).json({ error: 'Access denied.' });
       return;
@@ -1543,7 +1597,7 @@ admissionsAndAcademicsRouter.get('/students/:id/academics', authenticate, requir
     }
   } else if (req.user!.role === 'teacher') {
     const assigned = student.class_id
-      ? db
+      ? await db
           .prepare(
             `SELECT id FROM teacher_assignments WHERE school_id = ? AND teacher_user_id = ? AND class_id = ? AND COALESCE(is_active, 1) = 1`
           )
@@ -1558,9 +1612,8 @@ admissionsAndAcademicsRouter.get('/students/:id/academics', authenticate, requir
     return;
   }
 
-  // Parents only see published results; authorized staff/teachers see all results
   const onlyPublished = req.user!.role === 'parent' || req.user!.role === 'student';
-  const results = db
+  const results = await db
     .prepare(
       `SELECT ar.*,
               COALESCE(NULLIF(ar.subject_name_snapshot, ''), s.name) AS subject_name,
@@ -1573,7 +1626,7 @@ admissionsAndAcademicsRouter.get('/students/:id/academics', authenticate, requir
     )
     .all(student.id, req.effectiveSchoolId);
 
-  const enrolments = db
+  const enrolments = await db
     .prepare(
       `SELECT sse.*, s.name AS live_subject_name, s.code AS live_subject_code
        FROM student_subject_enrolments sse
@@ -1583,7 +1636,7 @@ admissionsAndAcademicsRouter.get('/students/:id/academics', authenticate, requir
     )
     .all(student.id, req.effectiveSchoolId);
 
-  const practicalAssessments = db
+  const practicalAssessments = await db
     .prepare(
       `SELECT pa.*, s.name AS subject_name, s.code AS subject_code
        FROM practical_assessments pa
@@ -1593,11 +1646,11 @@ admissionsAndAcademicsRouter.get('/students/:id/academics', authenticate, requir
     )
     .all(student.id, req.effectiveSchoolId);
 
-  const attendance = db
+  const attendance = await db
     .prepare(`SELECT * FROM attendance WHERE student_id = ? AND school_id = ? ORDER BY attendance_date DESC LIMIT 60`)
     .all(student.id, req.effectiveSchoolId);
 
-  const history = db
+  const history = await db
     .prepare(
       `SELECT ah.*, fc.name AS from_class_name, tc.name AS to_class_name, ay.name AS academic_year_name
        FROM academic_history ah
@@ -1616,15 +1669,15 @@ admissionsAndAcademicsRouter.post(
   '/academic-results',
   authenticate,
   requireSchoolContext,
-  requireRoles('platform_super_admin', 'school_owner', 'principal', 'teacher'),
-  (req, res) => {
+  requireAnyPermission(['marks:enter', 'marks:review']),
+  async (req, res) => {
     const { studentId, subjectId, term, caScore, practicalScore, examScore, remarks, isPublished } = req.body ?? {};
     const sidNum = Number(subjectId);
     const termStr = String(term || 'Term 1').trim();
 
-    const student = db
+    const student = (await db
       .prepare(`SELECT * FROM students WHERE id = ? AND school_id = ?`)
-      .get(Number(studentId), req.effectiveSchoolId) as
+      .get(Number(studentId), req.effectiveSchoolId)) as
       | { id: number; class_id: number | null; academic_year_id: number | null }
       | undefined;
     if (!student || !student.class_id || !student.academic_year_id) {
@@ -1633,7 +1686,7 @@ admissionsAndAcademicsRouter.post(
     }
 
     if (req.user!.role === 'teacher') {
-      const assigned = db
+      const assigned = await db
         .prepare(
           `SELECT id FROM teacher_assignments
            WHERE school_id = ? AND teacher_user_id = ? AND class_id = ? AND subject_id = ? AND COALESCE(is_active, 1) = 1`
@@ -1645,12 +1698,12 @@ admissionsAndAcademicsRouter.post(
       }
     }
 
-    const activeEnrolments = db
+    const activeEnrolments = (await db
       .prepare(
         `SELECT * FROM student_subject_enrolments
          WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND status = 'ACTIVE'`
       )
-      .all(req.effectiveSchoolId, student.id, student.academic_year_id) as Array<{
+      .all(req.effectiveSchoolId, student.id, student.academic_year_id)) as Array<{
       id: number;
       subject_id: number;
       curriculum_version_id: number | null;
@@ -1661,12 +1714,12 @@ admissionsAndAcademicsRouter.post(
       exam_weight_pct: number;
     }>;
 
-    const existingResult = db
+    const existingResult = (await db
       .prepare(
         `SELECT * FROM academic_results
          WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND subject_id = ? AND term = ?`
       )
-      .get(req.effectiveSchoolId, student.id, student.academic_year_id, sidNum, termStr) as
+      .get(req.effectiveSchoolId, student.id, student.academic_year_id, sidNum, termStr)) as
       | {
           id: number;
           coefficient_snapshot: number;
@@ -1684,30 +1737,39 @@ admissionsAndAcademicsRouter.post(
       return;
     }
 
-    const subjectRow = db
+    const subjectRow = (await db
       .prepare(`SELECT id, name, coefficient FROM subjects WHERE id = ? AND school_id = ?`)
-      .get(sidNum, req.effectiveSchoolId) as { id: number; name: string; coefficient: number } | undefined;
+      .get(sidNum, req.effectiveSchoolId)) as { id: number; name: string; coefficient: number } | undefined;
     if (!subjectRow) {
       res.status(404).json({ error: 'Subject not found in this school.' });
       return;
     }
 
-    // Preserve historical result snapshot weights when updating an already recorded result;
-    // otherwise snapshot from student's registered subject enrolment or legacy 50/0/50 weights.
-    const caWeight = existingResult?.ca_weight_pct && existingResult.ca_weight_pct + (existingResult.practical_weight_pct || 0) + (existingResult.exam_weight_pct || 0) === 100
-      ? existingResult.ca_weight_pct
-      : matchedEnrolment?.ca_weight_pct ?? 50;
-    const pracWeight = existingResult?.ca_weight_pct && existingResult.ca_weight_pct + (existingResult.practical_weight_pct || 0) + (existingResult.exam_weight_pct || 0) === 100
-      ? existingResult.practical_weight_pct
-      : matchedEnrolment?.practical_weight_pct ?? 0;
-    const examWeight = existingResult?.ca_weight_pct && existingResult.ca_weight_pct + (existingResult.practical_weight_pct || 0) + (existingResult.exam_weight_pct || 0) === 100
-      ? existingResult.exam_weight_pct
-      : matchedEnrolment?.exam_weight_pct ?? 50;
+    const caWeight =
+      existingResult?.ca_weight_pct &&
+      existingResult.ca_weight_pct + (existingResult.practical_weight_pct || 0) + (existingResult.exam_weight_pct || 0) ===
+        100
+        ? existingResult.ca_weight_pct
+        : matchedEnrolment?.ca_weight_pct ?? 50;
+    const pracWeight =
+      existingResult?.ca_weight_pct &&
+      existingResult.ca_weight_pct + (existingResult.practical_weight_pct || 0) + (existingResult.exam_weight_pct || 0) ===
+        100
+        ? existingResult.practical_weight_pct
+        : matchedEnrolment?.practical_weight_pct ?? 0;
+    const examWeight =
+      existingResult?.ca_weight_pct &&
+      existingResult.ca_weight_pct + (existingResult.practical_weight_pct || 0) + (existingResult.exam_weight_pct || 0) ===
+        100
+        ? existingResult.exam_weight_pct
+        : matchedEnrolment?.exam_weight_pct ?? 50;
 
-    const coefSnapshot = existingResult?.coefficient_snapshot && existingResult.coefficient_snapshot > 0
-      ? existingResult.coefficient_snapshot
-      : matchedEnrolment?.coefficient_snapshot ?? Number(subjectRow.coefficient || 1);
-    const subjectNameSnapshot = existingResult?.subject_name_snapshot || matchedEnrolment?.subject_name_snapshot || subjectRow.name;
+    const coefSnapshot =
+      existingResult?.coefficient_snapshot && existingResult.coefficient_snapshot > 0
+        ? existingResult.coefficient_snapshot
+        : matchedEnrolment?.coefficient_snapshot ?? Number(subjectRow.coefficient || 1);
+    const subjectNameSnapshot =
+      existingResult?.subject_name_snapshot || matchedEnrolment?.subject_name_snapshot || subjectRow.name;
     const versionIdSnapshot = existingResult?.curriculum_version_id ?? matchedEnrolment?.curriculum_version_id ?? null;
 
     const ca = Number(caScore ?? 0);
@@ -1717,52 +1779,54 @@ admissionsAndAcademicsRouter.post(
     const weighted = Number((total * coefSnapshot).toFixed(2));
     const grade = total >= 16 ? 'A' : total >= 14 ? 'B' : total >= 12 ? 'C' : total >= 10 ? 'D' : 'F';
 
-    db.prepare(
-      `INSERT INTO academic_results (
-        school_id, student_id, academic_year_id, class_id, subject_id, term,
-        ca_score, practical_score, exam_score, total_score, coefficient_snapshot, weighted_score,
-        curriculum_version_id, subject_name_snapshot, ca_weight_pct, practical_weight_pct, exam_weight_pct,
-        grade_letter, remarks, is_published, recorded_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(school_id, student_id, academic_year_id, subject_id, term) DO UPDATE SET
-        ca_score = excluded.ca_score,
-        practical_score = excluded.practical_score,
-        exam_score = excluded.exam_score,
-        total_score = excluded.total_score,
-        coefficient_snapshot = excluded.coefficient_snapshot,
-        weighted_score = excluded.weighted_score,
-        curriculum_version_id = COALESCE(academic_results.curriculum_version_id, excluded.curriculum_version_id),
-        subject_name_snapshot = COALESCE(NULLIF(academic_results.subject_name_snapshot, ''), excluded.subject_name_snapshot),
-        ca_weight_pct = excluded.ca_weight_pct,
-        practical_weight_pct = excluded.practical_weight_pct,
-        exam_weight_pct = excluded.exam_weight_pct,
-        grade_letter = excluded.grade_letter,
-        remarks = excluded.remarks,
-        is_published = excluded.is_published,
-        recorded_by = excluded.recorded_by`
-    ).run(
-      req.effectiveSchoolId,
-      student.id,
-      student.academic_year_id,
-      student.class_id,
-      sidNum,
-      termStr,
-      ca,
-      practical,
-      exam,
-      total,
-      coefSnapshot,
-      weighted,
-      versionIdSnapshot,
-      subjectNameSnapshot,
-      caWeight,
-      pracWeight,
-      examWeight,
-      grade,
-      String(remarks || '').trim(),
-      isPublished ? 1 : 0,
-      req.user!.id
-    );
+    await db
+      .prepare(
+        `INSERT INTO academic_results (
+          school_id, student_id, academic_year_id, class_id, subject_id, term,
+          ca_score, practical_score, exam_score, total_score, coefficient_snapshot, weighted_score,
+          curriculum_version_id, subject_name_snapshot, ca_weight_pct, practical_weight_pct, exam_weight_pct,
+          grade_letter, remarks, is_published, recorded_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(school_id, student_id, academic_year_id, subject_id, term) DO UPDATE SET
+          ca_score = excluded.ca_score,
+          practical_score = excluded.practical_score,
+          exam_score = excluded.exam_score,
+          total_score = excluded.total_score,
+          coefficient_snapshot = excluded.coefficient_snapshot,
+          weighted_score = excluded.weighted_score,
+          curriculum_version_id = COALESCE(academic_results.curriculum_version_id, excluded.curriculum_version_id),
+          subject_name_snapshot = COALESCE(NULLIF(academic_results.subject_name_snapshot, ''), excluded.subject_name_snapshot),
+          ca_weight_pct = excluded.ca_weight_pct,
+          practical_weight_pct = excluded.practical_weight_pct,
+          exam_weight_pct = excluded.exam_weight_pct,
+          grade_letter = excluded.grade_letter,
+          remarks = excluded.remarks,
+          is_published = excluded.is_published,
+          recorded_by = excluded.recorded_by`
+      )
+      .run(
+        req.effectiveSchoolId,
+        student.id,
+        student.academic_year_id,
+        student.class_id,
+        sidNum,
+        termStr,
+        ca,
+        practical,
+        exam,
+        total,
+        coefSnapshot,
+        weighted,
+        versionIdSnapshot,
+        subjectNameSnapshot,
+        caWeight,
+        pracWeight,
+        examWeight,
+        grade,
+        String(remarks || '').trim(),
+        isPublished ? 1 : 0,
+        req.user!.id
+      );
 
     res.status(201).json({
       ok: true,
@@ -1778,13 +1842,15 @@ admissionsAndAcademicsRouter.patch(
   '/academic-results/publish',
   authenticate,
   requireSchoolContext,
-  requireRoles('platform_super_admin', 'school_owner', 'principal'),
-  (req, res) => {
+  requirePermission('marks:review'),
+  async (req, res) => {
     const { classId, term, publish } = req.body ?? {};
-    db.prepare(
-      `UPDATE academic_results SET is_published = ?
-       WHERE school_id = ? AND class_id = ? AND term = ?`
-    ).run(publish === false ? 0 : 1, req.effectiveSchoolId, Number(classId), String(term));
+    await db
+      .prepare(
+        `UPDATE academic_results SET is_published = ?
+         WHERE school_id = ? AND class_id = ? AND term = ?`
+      )
+      .run(publish === false ? 0 : 1, req.effectiveSchoolId, Number(classId), String(term));
     res.json({ ok: true });
   }
 );
@@ -1793,39 +1859,41 @@ admissionsAndAcademicsRouter.post(
   '/attendance',
   authenticate,
   requireSchoolContext,
-  requireRoles('platform_super_admin', 'school_owner', 'principal', 'teacher'),
-  (req, res) => {
+  requireAnyPermission(['marks:enter', 'discipline:manage', 'academics:manage']),
+  async (req, res) => {
     const { studentId, attendanceDate, status, note } = req.body ?? {};
     if (!['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'].includes(status)) {
       res.status(400).json({ error: 'Invalid attendance status.' });
       return;
     }
-    const student = db
+    const student = (await db
       .prepare(`SELECT id, class_id, academic_year_id FROM students WHERE id = ? AND school_id = ?`)
-      .get(Number(studentId), req.effectiveSchoolId) as
+      .get(Number(studentId), req.effectiveSchoolId)) as
       | { id: number; class_id: number; academic_year_id: number }
       | undefined;
     if (!student) {
       res.status(404).json({ error: 'Student not found.' });
       return;
     }
-    db.prepare(
-      `INSERT INTO attendance (school_id, student_id, class_id, academic_year_id, attendance_date, status, note, recorded_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(school_id, student_id, attendance_date) DO UPDATE SET
-         status = excluded.status,
-         note = excluded.note,
-         recorded_by = excluded.recorded_by`
-    ).run(
-      req.effectiveSchoolId,
-      student.id,
-      student.class_id,
-      student.academic_year_id,
-      attendanceDate || new Date().toISOString().slice(0, 10),
-      status,
-      String(note || '').trim(),
-      req.user!.id
-    );
+    await db
+      .prepare(
+        `INSERT INTO attendance (school_id, student_id, class_id, academic_year_id, attendance_date, status, note, recorded_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(school_id, student_id, attendance_date) DO UPDATE SET
+           status = excluded.status,
+           note = excluded.note,
+           recorded_by = excluded.recorded_by`
+      )
+      .run(
+        req.effectiveSchoolId,
+        student.id,
+        student.class_id,
+        student.academic_year_id,
+        attendanceDate || new Date().toISOString().slice(0, 10),
+        status,
+        String(note || '').trim(),
+        req.user!.id
+      );
     res.status(201).json({ ok: true });
   }
 );
@@ -1834,17 +1902,18 @@ admissionsAndAcademicsRouter.post(
   '/students/:id/transition',
   authenticate,
   requireSchoolContext,
-  requireRoles('platform_super_admin', 'school_owner', 'principal'),
-  (req, res) => {
-    const { action, toClassId, academicYearId, tradeId, streamId, selectedElectiveIds, averageScore, notes } = req.body ?? {};
+  requirePermission('students:manage'),
+  async (req, res) => {
+    const { action, toClassId, academicYearId, tradeId, streamId, selectedElectiveIds, averageScore, notes } =
+      req.body ?? {};
     if (!['PROMOTED', 'REPEATED', 'TRANSFERRED', 'GRADUATED'].includes(action)) {
       res.status(400).json({ error: 'Invalid transition action.' });
       return;
     }
 
-    const student = db
+    const student = (await db
       .prepare(`SELECT * FROM students WHERE id = ? AND school_id = ?`)
-      .get(Number(req.params.id), req.effectiveSchoolId) as
+      .get(Number(req.params.id), req.effectiveSchoolId)) as
       | {
           id: number;
           class_id: number | null;
@@ -1863,9 +1932,9 @@ admissionsAndAcademicsRouter.post(
     const targetClassId = toClassId ? Number(toClassId) : student.class_id;
     const targetYearId = Number(academicYearId || student.academic_year_id);
     const targetClassRow = targetClassId
-      ? (db
+      ? ((await db
           .prepare(`SELECT id, education_system, pathway_type, trade_id, stream_id FROM classes WHERE id = ? AND school_id = ?`)
-          .get(targetClassId, req.effectiveSchoolId) as
+          .get(targetClassId, req.effectiveSchoolId)) as
           | {
               id: number;
               education_system?: string;
@@ -1876,51 +1945,57 @@ admissionsAndAcademicsRouter.post(
           | undefined)
       : undefined;
 
-    const effectiveTradeId = tradeId !== undefined ? (tradeId ? Number(tradeId) : null) : targetClassRow?.trade_id ?? student.trade_id ?? null;
-    const effectiveStreamId = streamId !== undefined ? (streamId ? Number(streamId) : null) : targetClassRow?.stream_id ?? student.stream_id ?? null;
+    const effectiveTradeId =
+      tradeId !== undefined ? (tradeId ? Number(tradeId) : null) : targetClassRow?.trade_id ?? student.trade_id ?? null;
+    const effectiveStreamId =
+      streamId !== undefined ? (streamId ? Number(streamId) : null) : targetClassRow?.stream_id ?? student.stream_id ?? null;
 
-    db.transaction(() => {
+    await db.transaction(async () => {
       const nextStatus = action === 'TRANSFERRED' ? 'TRANSFERRED' : action === 'GRADUATED' ? 'GRADUATED' : 'ACTIVE';
-      db.prepare(
-        `UPDATE students SET
-          class_id = COALESCE(?, class_id),
-          academic_year_id = COALESCE(?, academic_year_id),
-          trade_id = ?,
-          stream_id = ?,
-          education_system = COALESCE(NULLIF(?, ''), education_system),
-          pathway_type = COALESCE(NULLIF(?, ''), pathway_type),
-          status = ?
-         WHERE id = ? AND school_id = ?`
-      ).run(
-        toClassId ? Number(toClassId) : null,
-        academicYearId ? Number(academicYearId) : null,
-        effectiveTradeId,
-        effectiveStreamId,
-        targetClassRow?.education_system || '',
-        targetClassRow?.pathway_type || '',
-        nextStatus,
-        student.id,
-        req.effectiveSchoolId
-      );
+      await db
+        .prepare(
+          `UPDATE students SET
+            class_id = COALESCE(?, class_id),
+            academic_year_id = COALESCE(?, academic_year_id),
+            trade_id = ?,
+            stream_id = ?,
+            education_system = COALESCE(NULLIF(?, ''), education_system),
+            pathway_type = COALESCE(NULLIF(?, ''), pathway_type),
+            status = ?
+           WHERE id = ? AND school_id = ?`
+        )
+        .run(
+          toClassId ? Number(toClassId) : null,
+          academicYearId ? Number(academicYearId) : null,
+          effectiveTradeId,
+          effectiveStreamId,
+          targetClassRow?.education_system || '',
+          targetClassRow?.pathway_type || '',
+          nextStatus,
+          student.id,
+          req.effectiveSchoolId
+        );
 
-      db.prepare(
-        `INSERT INTO academic_history (
-          school_id, student_id, academic_year_id, from_class_id, to_class_id, action, average_score, notes, recorded_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        req.effectiveSchoolId,
-        student.id,
-        targetYearId,
-        student.class_id,
-        targetClassId,
-        action,
-        averageScore !== undefined ? Number(averageScore) : null,
-        String(notes || '').trim(),
-        req.user!.id
-      );
+      await db
+        .prepare(
+          `INSERT INTO academic_history (
+            school_id, student_id, academic_year_id, from_class_id, to_class_id, action, average_score, notes, recorded_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          req.effectiveSchoolId,
+          student.id,
+          targetYearId,
+          student.class_id,
+          targetClassId,
+          action,
+          averageScore !== undefined ? Number(averageScore) : null,
+          String(notes || '').trim(),
+          req.user!.id
+        );
 
       if (nextStatus === 'ACTIVE' && targetClassId && targetYearId) {
-        enrolStudentIntoCurriculumSubjects({
+        await enrolStudentIntoCurriculumSubjects({
           schoolId: req.effectiveSchoolId!,
           studentId: student.id,
           academicYearId: targetYearId,
@@ -1932,7 +2007,7 @@ admissionsAndAcademicsRouter.post(
           selectedElectiveIds: Array.isArray(selectedElectiveIds) ? selectedElectiveIds.map(Number) : [],
         });
       }
-    })();
+    });
 
     res.json({ ok: true });
   }

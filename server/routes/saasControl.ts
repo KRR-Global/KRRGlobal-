@@ -1,6 +1,5 @@
 import crypto from 'crypto';
 import { Router } from 'express';
-import fs from 'fs';
 import multer from 'multer';
 import path from 'path';
 import { db, logAudit, SAAS_PROOFS_DIR } from '../db.ts';
@@ -8,13 +7,14 @@ import {
   authenticate,
   escapeHtml,
   getAllowedSuperAdminEmails,
+  getAuthPolicySettings,
   hashPassword,
   isAllowedSuperAdminEmail,
   rateLimit,
   requireRoles,
   requireSchoolContext,
-  resolveSafePrivatePath,
   validateUploadedFile,
+  wrapRouterAsync,
 } from '../security.ts';
 import { sendEmailNotification } from '../services/notificationService.ts';
 import {
@@ -27,17 +27,19 @@ import {
   parseJsonSafe,
   SaasLimitError,
   SaasPlanRow,
+  SaasPlatformSettings,
   syncModuleSettingsFromPlan,
 } from '../services/saasService.ts';
+import { readLegacyOrCloudBuffer, uploadCloudObject } from '../services/storageService.ts';
 
-export const saasControlRouter = Router();
+export const saasControlRouter = wrapRouterAsync(Router());
 
 const uploadProof = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 },
 });
 
-function sanitizePublicSettings(raw: ReturnType<typeof getPlatformSettings>) {
+function sanitizePublicSettings(raw: SaasPlatformSettings) {
   return {
     platform_name: raw.platform_name,
     platform_tagline_en: raw.platform_tagline_en,
@@ -135,11 +137,11 @@ function renderTemplate(tpl: string, vars: Record<string, string>): string {
 // 1. PUBLIC COMMERCIAL SAAS PORTAL & 7-STEP ONBOARDING ENDPOINTS
 // ===========================================================================
 
-saasControlRouter.get('/public/saas-portal', (_req, res) => {
-  const settings = getPlatformSettings();
-  const plans = db
+saasControlRouter.get('/public/saas-portal', async (_req, res) => {
+  const settings = await getPlatformSettings();
+  const plans = (await db
     .prepare(`SELECT * FROM saas_subscription_plans WHERE is_active = 1 ORDER BY sort_order ASC, id ASC`)
-    .all() as SaasPlanRow[];
+    .all()) as SaasPlanRow[];
 
   res.json({
     settings: sanitizePublicSettings(settings),
@@ -153,7 +155,7 @@ saasControlRouter.get('/public/saas-portal', (_req, res) => {
 
 // Step 2 & 3: Submit school onboarding application -> PENDING_PAYMENT (never activates immediately!)
 saasControlRouter.post('/public/school-applications', rateLimit(15, 60_000), async (req, res) => {
-  const settings = getPlatformSettings();
+  const settings = await getPlatformSettings();
   if (!settings.registration_enabled) {
     res.status(403).json({
       error: 'New school registrations are currently paused by platform administration. Contact support for assistance.',
@@ -181,17 +183,20 @@ saasControlRouter.post('/public/school-applications', rateLimit(15, 60_000), asy
     saveDraft,
   } = req.body ?? {};
 
-  const plan = db
+  const plan = (await db
     .prepare(`SELECT * FROM saas_subscription_plans WHERE id = ? AND is_active = 1`)
-    .get(Number(planId)) as SaasPlanRow | undefined;
+    .get(Number(planId))) as SaasPlanRow | undefined;
   if (!plan) {
     res.status(400).json({ error: 'Please select an active subscription plan.' });
     return;
   }
 
-  if (!schoolName || !adminFullName || !adminEmail || !password || String(password).length < 8) {
+  const authPolicy = await getAuthPolicySettings();
+  const minPwLen = Math.max(8, authPolicy.auth_min_password_length);
+
+  if (!schoolName || !adminFullName || !adminEmail || !password || String(password).length < minPwLen) {
     res.status(400).json({
-      error: 'School name, administrator full name, email, and password (min 8 chars) are required.',
+      error: `School name, administrator full name, email, and password (min ${minPwLen} chars) are required.`,
     });
     return;
   }
@@ -222,18 +227,18 @@ saasControlRouter.post('/public/school-applications', rateLimit(15, 60_000), asy
     }
   }
 
-  if (db.prepare(`SELECT id FROM users WHERE email = ?`).get(cleanEmail)) {
+  if (await db.prepare(`SELECT id FROM users WHERE email = ?`).get(cleanEmail)) {
     res.status(409).json({ error: 'An account with this administrator email already exists. Please sign in instead.' });
     return;
   }
 
-  const existingPending = db
+  const existingPending = (await db
     .prepare(
       `SELECT id, application_number, status FROM saas_school_applications
        WHERE admin_email = ? AND status NOT IN ('PAYMENT_REJECTED', 'EXPIRED', 'SUSPENDED')
        ORDER BY id DESC LIMIT 1`
     )
-    .get(cleanEmail) as { id: number; application_number: string; status: string } | undefined;
+    .get(cleanEmail)) as { id: number; application_number: string; status: string } | undefined;
 
   if (existingPending) {
     res.status(409).json({
@@ -249,7 +254,7 @@ saasControlRouter.post('/public/school-applications', rateLimit(15, 60_000), asy
     .toUpperCase()
     .slice(0, 6);
 
-  const insert = db
+  const insert = await db
     .prepare(
       `INSERT INTO saas_school_applications (
         application_number, plan_id, billing_period, school_name, school_type, registration_number,
@@ -280,7 +285,7 @@ saasControlRouter.post('/public/school-applications', rateLimit(15, 60_000), asy
     );
 
   const appId = Number(insert.lastInsertRowid);
-  logAudit({
+  await logAudit({
     schoolId: null,
     actorUserId: null,
     entityType: 'saas_application',
@@ -345,11 +350,11 @@ saasControlRouter.post(
   '/public/school-applications/:appNumber/documents',
   rateLimit(15, 60_000),
   uploadProof.single('file'),
-  (req, res) => {
+  async (req, res) => {
     const cleanEmail = String(req.body?.adminEmail || '').trim().toLowerCase();
-    const app = db
+    const app = (await db
       .prepare(`SELECT id, admin_email, status FROM saas_school_applications WHERE application_number = ?`)
-      .get(req.params.appNumber) as { id: number; admin_email: string; status: string } | undefined;
+      .get(req.params.appNumber)) as { id: number; admin_email: string; status: string } | undefined;
 
     if (!app) {
       res.status(404).json({ error: 'Application not found.' });
@@ -371,12 +376,26 @@ saasControlRouter.post(
     }
 
     const storedName = `saas_doc_${crypto.randomUUID()}${check.ext}`;
-    const dest = resolveSafePrivatePath(SAAS_PROOFS_DIR, storedName);
-    fs.writeFileSync(dest, req.file.buffer);
     const sha256 = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
 
+    await uploadCloudObject({
+      schoolId: null,
+      ownerUserId: null,
+      bucket: 'school-documents',
+      entityType: 'saas_application_document',
+      entityId: app.id,
+      originalFilename: path.basename(req.file.originalname).slice(0, 180),
+      buffer: req.file.buffer,
+      mimeType: check.detectedMime,
+      ext: check.ext,
+      isImageMedia: check.detectedMime.startsWith('image/'),
+      accessLevel: 'PRIVATE',
+      legacyMirrorDir: SAAS_PROOFS_DIR,
+      legacyStoredFilename: storedName,
+    });
+
     const docType = String(req.body?.docType || 'AUTHORIZATION_LETTER').toUpperCase().slice(0, 40);
-    const ins = db
+    const ins = await db
       .prepare(
         `INSERT INTO saas_application_documents (application_id, doc_type, original_filename, stored_filename, mime_type, size_bytes, sha256)
          VALUES (?, ?, ?, ?, ?, ?, ?)`
@@ -393,13 +412,13 @@ saasControlRouter.post(
   rateLimit(20, 60_000),
   uploadProof.single('proof'),
   async (req, res) => {
-    const settings = getPlatformSettings();
+    const settings = await getPlatformSettings();
     const { adminEmail, paymentMethod, amountSubmitted, transactionRef, paymentDate, senderNumber, notes } = req.body ?? {};
     const cleanEmail = String(adminEmail || '').trim().toLowerCase();
 
-    const app = db
+    const app = (await db
       .prepare(`SELECT * FROM saas_school_applications WHERE application_number = ?`)
-      .get(req.params.appNumber) as Record<string, unknown> | undefined;
+      .get(req.params.appNumber)) as Record<string, unknown> | undefined;
 
     if (!app) {
       res.status(404).json({ error: 'Application not found.' });
@@ -440,12 +459,12 @@ saasControlRouter.post(
     }
 
     if (cleanTxRef) {
-      const dupTx = db
+      const dupTx = (await db
         .prepare(
           `SELECT id, submission_ref FROM saas_payment_submissions
            WHERE LOWER(transaction_ref) = LOWER(?) AND status != 'REJECTED'`
         )
-        .get(cleanTxRef) as { id: number; submission_ref: string } | undefined;
+        .get(cleanTxRef)) as { id: number; submission_ref: string } | undefined;
       if (dupTx) {
         res.status(409).json({ error: `Transaction reference "${cleanTxRef}" has already been submitted.` });
         return;
@@ -457,6 +476,7 @@ saasControlRouter.post(
       return;
     }
 
+    const submissionRef = generateSaasSubmissionRef();
     let storedFilename = '';
     let origFilename = '';
     let mimeType = '';
@@ -470,21 +490,34 @@ saasControlRouter.post(
         return;
       }
       storedFilename = `saas_proof_${crypto.randomUUID()}${check.ext}`;
-      const dest = resolveSafePrivatePath(SAAS_PROOFS_DIR, storedFilename);
-      fs.writeFileSync(dest, req.file.buffer);
       origFilename = path.basename(req.file.originalname).slice(0, 180);
       mimeType = check.detectedMime;
       sizeBytes = req.file.buffer.length;
       sha256 = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+
+      await uploadCloudObject({
+        schoolId: null,
+        ownerUserId: null,
+        bucket: 'financial-documents',
+        entityType: 'saas_payment_proof',
+        entityId: submissionRef,
+        originalFilename: origFilename,
+        buffer: req.file.buffer,
+        mimeType,
+        ext: check.ext,
+        isImageMedia: mimeType.startsWith('image/'),
+        accessLevel: 'PRIVATE',
+        legacyMirrorDir: SAAS_PROOFS_DIR,
+        legacyStoredFilename: storedFilename,
+      });
     }
 
-    const submissionRef = generateSaasSubmissionRef();
-    const plan = db
+    const plan = (await db
       .prepare(`SELECT id, name_en, currency FROM saas_subscription_plans WHERE id = ?`)
-      .get(app.plan_id) as { id: number; name_en: string; currency: string };
+      .get(app.plan_id)) as { id: number; name_en: string; currency: string };
 
-    db.transaction(() => {
-      db.prepare(
+    await db.transaction(async () => {
+      await db.prepare(
         `INSERT INTO saas_payment_submissions (
           submission_ref, application_id, plan_id, purpose, payment_method, amount_submitted, currency,
           transaction_ref, payment_date, sender_number, notes,
@@ -508,11 +541,11 @@ saasControlRouter.post(
         sha256
       );
 
-      db.prepare(
+      await db.prepare(
         `UPDATE saas_school_applications SET status = 'PAYMENT_UNDER_REVIEW', updated_at = datetime('now') WHERE id = ?`
       ).run(app.id);
 
-      logAudit({
+      await logAudit({
         schoolId: null,
         actorUserId: null,
         entityType: 'saas_payment',
@@ -526,9 +559,8 @@ saasControlRouter.post(
         },
         ipAddress: req.ip,
       });
-    })();
+    });
 
-    // Notify Super Admin billing email
     const alertEmail = settings.payment_alert_email || settings.support_email;
     if (alertEmail) {
       await sendEmailNotification({
@@ -549,7 +581,7 @@ saasControlRouter.post(
 );
 
 // Public Application Status Tracker (requires BOTH applicationNumber AND adminEmail)
-saasControlRouter.post('/public/school-applications/track', rateLimit(25, 60_000), (req, res) => {
+saasControlRouter.post('/public/school-applications/track', rateLimit(25, 60_000), async (req, res) => {
   const appNumber = String(req.body?.applicationNumber || '').trim().toUpperCase();
   const cleanEmail = String(req.body?.adminEmail || '').trim().toLowerCase();
 
@@ -558,7 +590,7 @@ saasControlRouter.post('/public/school-applications/track', rateLimit(25, 60_000
     return;
   }
 
-  const app = db
+  const app = (await db
     .prepare(
       `SELECT a.id, a.application_number, a.plan_id, a.billing_period, a.school_name, a.school_type,
               a.city, a.country, a.currency, a.admin_full_name, a.admin_email, a.status,
@@ -568,14 +600,14 @@ saasControlRouter.post('/public/school-applications/track', rateLimit(25, 60_000
        JOIN saas_subscription_plans p ON p.id = a.plan_id
        WHERE UPPER(a.application_number) = ? AND LOWER(a.admin_email) = ?`
     )
-    .get(appNumber, cleanEmail) as Record<string, unknown> | undefined;
+    .get(appNumber, cleanEmail)) as Record<string, unknown> | undefined;
 
   if (!app) {
     res.status(404).json({ error: 'No matching school application found for that number and administrator email.' });
     return;
   }
 
-  const submissions = db
+  const submissions = await db
     .prepare(
       `SELECT id, submission_ref, payment_method, amount_submitted, currency, transaction_ref, payment_date,
               sender_number, proof_original_filename, status, confirmed_amount, reviewer_notes, created_at, verified_at
@@ -585,7 +617,7 @@ saasControlRouter.post('/public/school-applications/track', rateLimit(25, 60_000
     )
     .all(app.id);
 
-  const settings = getPlatformSettings();
+  const settings = await getPlatformSettings();
   res.json({
     application: app,
     submissions,
@@ -597,10 +629,10 @@ saasControlRouter.post('/public/school-applications/track', rateLimit(25, 60_000
 // 2. AUTHENTICATED TENANT SUBSCRIPTION STATUS & SELF-RENEWAL / UPGRADE PROOF
 // ===========================================================================
 
-saasControlRouter.get('/school/subscription', authenticate, requireSchoolContext, (req, res) => {
+saasControlRouter.get('/school/subscription', authenticate, requireSchoolContext, async (req, res) => {
   const sid = req.effectiveSchoolId!;
-  const effective = getEffectiveSchoolSubscription(sid);
-  const history = db
+  const effective = await getEffectiveSchoolSubscription(sid);
+  const history = await db
     .prepare(
       `SELECT h.*, p.name_en AS plan_name_en, p.code AS plan_code
        FROM saas_subscription_history h
@@ -609,7 +641,7 @@ saasControlRouter.get('/school/subscription', authenticate, requireSchoolContext
        ORDER BY h.created_at DESC`
     )
     .all(sid);
-  const payments = db
+  const payments = await db
     .prepare(
       `SELECT s.*, p.name_en AS plan_name_en
        FROM saas_payment_submissions s
@@ -618,10 +650,10 @@ saasControlRouter.get('/school/subscription', authenticate, requireSchoolContext
        ORDER BY s.created_at DESC`
     )
     .all(sid);
-  const availablePlans = db
+  const availablePlans = (await db
     .prepare(`SELECT * FROM saas_subscription_plans WHERE is_active = 1 ORDER BY sort_order ASC, id ASC`)
-    .all() as SaasPlanRow[];
-  const settings = sanitizePublicSettings(getPlatformSettings());
+    .all()) as SaasPlanRow[];
+  const settings = sanitizePublicSettings(await getPlatformSettings());
 
   res.json({
     ...effective,
@@ -657,12 +689,12 @@ saasControlRouter.post(
   uploadProof.single('proof'),
   async (req, res) => {
     const sid = req.effectiveSchoolId!;
-    const settings = getPlatformSettings();
+    const settings = await getPlatformSettings();
     const { planId, purpose, paymentMethod, amountSubmitted, transactionRef, paymentDate, senderNumber, notes } = req.body ?? {};
 
-    const targetPlan = db
+    const targetPlan = (await db
       .prepare(`SELECT * FROM saas_subscription_plans WHERE id = ? AND is_active = 1`)
-      .get(Number(planId)) as SaasPlanRow | undefined;
+      .get(Number(planId))) as SaasPlanRow | undefined;
     if (!targetPlan) {
       res.status(400).json({ error: 'Selected active subscription plan not found.' });
       return;
@@ -697,7 +729,7 @@ saasControlRouter.post(
       return;
     }
 
-    const dup = db
+    const dup = await db
       .prepare(`SELECT id FROM saas_payment_submissions WHERE LOWER(transaction_ref) = LOWER(?) AND status != 'REJECTED'`)
       .get(cleanTxRef);
     if (dup) {
@@ -710,6 +742,7 @@ saasControlRouter.post(
       return;
     }
 
+    const submissionRef = generateSaasSubmissionRef();
     let storedFilename = '';
     let origFilename = '';
     let mimeType = '';
@@ -722,15 +755,29 @@ saasControlRouter.post(
         return;
       }
       storedFilename = `saas_renew_${crypto.randomUUID()}${check.ext}`;
-      fs.writeFileSync(resolveSafePrivatePath(SAAS_PROOFS_DIR, storedFilename), req.file.buffer);
       origFilename = path.basename(req.file.originalname).slice(0, 180);
       mimeType = check.detectedMime;
       sizeBytes = req.file.buffer.length;
       sha256 = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
+
+      await uploadCloudObject({
+        schoolId: sid,
+        ownerUserId: req.user!.id,
+        bucket: 'financial-documents',
+        entityType: 'saas_renewal_proof',
+        entityId: submissionRef,
+        originalFilename: origFilename,
+        buffer: req.file.buffer,
+        mimeType,
+        ext: check.ext,
+        isImageMedia: mimeType.startsWith('image/'),
+        accessLevel: 'PRIVATE',
+        legacyMirrorDir: SAAS_PROOFS_DIR,
+        legacyStoredFilename: storedFilename,
+      });
     }
 
-    const submissionRef = generateSaasSubmissionRef();
-    db.prepare(
+    await db.prepare(
       `INSERT INTO saas_payment_submissions (
         submission_ref, school_id, plan_id, purpose, payment_method, amount_submitted, currency,
         transaction_ref, payment_date, sender_number, notes,
@@ -755,7 +802,7 @@ saasControlRouter.post(
       sha256
     );
 
-    logAudit({
+    await logAudit({
       schoolId: sid,
       actorUserId: req.user!.id,
       entityType: 'saas_renewal',
@@ -773,20 +820,22 @@ saasControlRouter.post(
 // 3. PLATFORM SUPER ADMIN CONTROL CENTER ENDPOINTS
 // ===========================================================================
 
-saasControlRouter.get('/saas/overview', authenticate, requireRoles('platform_super_admin'), (_req, res) => {
-  const schoolsTotal = (db.prepare(`SELECT COUNT(*) AS cnt FROM schools`).get() as { cnt: number }).cnt;
-  const activeSchools = (db.prepare(`SELECT COUNT(*) AS cnt FROM schools WHERE is_active = 1 AND subscription_status IN ('ACTIVE', 'TRIAL', 'GRACE_PERIOD')`).get() as { cnt: number }).cnt;
-  const expiredSchools = (db.prepare(`SELECT COUNT(*) AS cnt FROM schools WHERE subscription_status = 'EXPIRED'`).get() as { cnt: number }).cnt;
-  const suspendedSchools = (db.prepare(`SELECT COUNT(*) AS cnt FROM schools WHERE subscription_status = 'SUSPENDED' OR is_active = 0`).get() as { cnt: number }).cnt;
-  const pendingApps = (
-    db.prepare(`SELECT COUNT(*) AS cnt FROM saas_school_applications WHERE status IN ('PENDING_PAYMENT', 'PAYMENT_UNDER_REVIEW', 'ADDITIONAL_INFO_REQUIRED')`).get() as { cnt: number }
-  ).cnt;
-  const pendingProofs = (
-    db.prepare(`SELECT COUNT(*) AS cnt FROM saas_payment_submissions WHERE status = 'PENDING_REVIEW'`).get() as { cnt: number }
-  ).cnt;
-  const totalSaasRevenue = (
-    db.prepare(`SELECT COALESCE(SUM(COALESCE(confirmed_amount, amount_submitted)), 0) AS total FROM saas_payment_submissions WHERE status = 'APPROVED'`).get() as { total: number }
-  ).total;
+saasControlRouter.get('/saas/overview', authenticate, requireRoles('platform_super_admin'), async (_req, res) => {
+  const schoolsTotal = Number(((await db.prepare(`SELECT COUNT(*) AS cnt FROM schools`).get()) as { cnt: number }).cnt);
+  const activeSchools = Number(
+    ((await db.prepare(`SELECT COUNT(*) AS cnt FROM schools WHERE is_active = 1 AND subscription_status IN ('ACTIVE', 'TRIAL', 'GRACE_PERIOD')`).get()) as { cnt: number }).cnt
+  );
+  const expiredSchools = Number(((await db.prepare(`SELECT COUNT(*) AS cnt FROM schools WHERE subscription_status = 'EXPIRED'`).get()) as { cnt: number }).cnt);
+  const suspendedSchools = Number(((await db.prepare(`SELECT COUNT(*) AS cnt FROM schools WHERE subscription_status = 'SUSPENDED' OR is_active = 0`).get()) as { cnt: number }).cnt);
+  const pendingApps = Number(
+    ((await db.prepare(`SELECT COUNT(*) AS cnt FROM saas_school_applications WHERE status IN ('PENDING_PAYMENT', 'PAYMENT_UNDER_REVIEW', 'ADDITIONAL_INFO_REQUIRED')`).get()) as { cnt: number }).cnt
+  );
+  const pendingProofs = Number(
+    ((await db.prepare(`SELECT COUNT(*) AS cnt FROM saas_payment_submissions WHERE status = 'PENDING_REVIEW'`).get()) as { cnt: number }).cnt
+  );
+  const totalSaasRevenue = Number(
+    ((await db.prepare(`SELECT COALESCE(SUM(COALESCE(confirmed_amount, amount_submitted)), 0) AS total FROM saas_payment_submissions WHERE status = 'APPROVED'`).get()) as { total: number }).total
+  );
 
   res.json({
     schoolsTotal,
@@ -799,8 +848,8 @@ saasControlRouter.get('/saas/overview', authenticate, requireRoles('platform_sup
   });
 });
 
-saasControlRouter.get('/saas/settings', authenticate, requireRoles('platform_super_admin'), (_req, res) => {
-  const raw = getPlatformSettings();
+saasControlRouter.get('/saas/settings', authenticate, requireRoles('platform_super_admin'), async (_req, res) => {
+  const raw = await getPlatformSettings();
   res.json({
     settings: {
       ...raw,
@@ -816,7 +865,7 @@ saasControlRouter.get('/saas/settings', authenticate, requireRoles('platform_sup
   });
 });
 
-saasControlRouter.put('/saas/settings', authenticate, requireRoles('platform_super_admin'), (req, res) => {
+saasControlRouter.put('/saas/settings', authenticate, requireRoles('platform_super_admin'), async (req, res) => {
   const b = req.body ?? {};
   const cleanPubId = b.adsense_publisher_id !== undefined ? String(b.adsense_publisher_id).trim() : undefined;
   if (cleanPubId && !/^ca-pub-\d{10,20}$/.test(cleanPubId)) {
@@ -824,7 +873,7 @@ saasControlRouter.put('/saas/settings', authenticate, requireRoles('platform_sup
     return;
   }
 
-  const current = getPlatformSettings();
+  const current = await getPlatformSettings();
   const str = (key: keyof typeof current, fallback?: string) =>
     b[key] !== undefined ? String(b[key]) : fallback !== undefined ? fallback : String(current[key] ?? '');
   const boolInt = (key: keyof typeof current) =>
@@ -841,7 +890,7 @@ saasControlRouter.put('/saas/settings', authenticate, requireRoles('platform_sup
     return String(current[colKey] ?? '[]');
   };
 
-  db.prepare(
+  await db.prepare(
     `UPDATE saas_platform_settings SET
       platform_name = ?, platform_tagline_en = ?, platform_tagline_fr = ?, company_legal_name = ?,
       support_email = ?, support_phone = ?, company_address = ?, registration_enabled = ?,
@@ -937,7 +986,7 @@ saasControlRouter.put('/saas/settings', authenticate, requireRoles('platform_sup
     str('footer_copyright')
   );
 
-  logAudit({
+  await logAudit({
     schoolId: null,
     actorUserId: req.user!.id,
     entityType: 'saas_platform_settings',
@@ -947,12 +996,12 @@ saasControlRouter.put('/saas/settings', authenticate, requireRoles('platform_sup
     ipAddress: req.ip,
   });
 
-  res.json({ settings: getPlatformSettings() });
+  res.json({ settings: await getPlatformSettings() });
 });
 
 // Subscription Plan CRUD
-saasControlRouter.get('/saas/plans', authenticate, requireRoles('platform_super_admin'), (_req, res) => {
-  const plans = db
+saasControlRouter.get('/saas/plans', authenticate, requireRoles('platform_super_admin'), async (_req, res) => {
+  const plans = await db
     .prepare(
       `SELECT p.*,
               (SELECT COUNT(*) FROM school_subscriptions ss WHERE ss.plan_id = p.id) AS assigned_count,
@@ -964,7 +1013,7 @@ saasControlRouter.get('/saas/plans', authenticate, requireRoles('platform_super_
   res.json({ plans });
 });
 
-saasControlRouter.post('/saas/plans', authenticate, requireRoles('platform_super_admin'), (req, res) => {
+saasControlRouter.post('/saas/plans', authenticate, requireRoles('platform_super_admin'), async (req, res) => {
   const b = req.body ?? {};
   const code = String(b.code || '')
     .trim()
@@ -982,7 +1031,7 @@ saasControlRouter.post('/saas/plans', authenticate, requireRoles('platform_super
   const durationDays = Math.max(1, Number(b.duration_days ?? (period === 'MONTHLY' ? 30 : period === 'TERMLY' ? 120 : 365)));
 
   try {
-    const ins = db
+    const ins = await db
       .prepare(
         `INSERT INTO saas_subscription_plans (
           code, name_en, name_fr, description_en, description_fr, billing_period, duration_days,
@@ -1016,8 +1065,8 @@ saasControlRouter.post('/saas/plans', authenticate, requireRoles('platform_super
         b.is_active === false || b.is_active === 0 ? 0 : 1,
         Number(b.sort_order ?? 10)
       );
-    const created = db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(ins.lastInsertRowid);
-    logAudit({
+    const created = await db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(ins.lastInsertRowid);
+    await logAudit({
       schoolId: null,
       actorUserId: req.user!.id,
       entityType: 'saas_plan',
@@ -1032,9 +1081,9 @@ saasControlRouter.post('/saas/plans', authenticate, requireRoles('platform_super
   }
 });
 
-saasControlRouter.patch('/saas/plans/:id', authenticate, requireRoles('platform_super_admin'), (req, res) => {
+saasControlRouter.patch('/saas/plans/:id', authenticate, requireRoles('platform_super_admin'), async (req, res) => {
   const id = Number(req.params.id);
-  const existing = db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(id) as SaasPlanRow | undefined;
+  const existing = (await db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(id)) as SaasPlanRow | undefined;
   if (!existing) {
     res.status(404).json({ error: 'Subscription plan not found.' });
     return;
@@ -1046,7 +1095,7 @@ saasControlRouter.patch('/saas/plans/:id', authenticate, requireRoles('platform_
       ? String(b.billing_period).toUpperCase()
       : existing.billing_period;
 
-  db.prepare(
+  await db.prepare(
     `UPDATE saas_subscription_plans SET
       name_en = ?, name_fr = ?, description_en = ?, description_fr = ?,
       billing_period = ?, duration_days = ?, price = ?, currency = ?,
@@ -1090,7 +1139,7 @@ saasControlRouter.patch('/saas/plans/:id', authenticate, requireRoles('platform_
     id
   );
 
-  logAudit({
+  await logAudit({
     schoolId: null,
     actorUserId: req.user!.id,
     entityType: 'saas_plan',
@@ -1100,22 +1149,22 @@ saasControlRouter.patch('/saas/plans/:id', authenticate, requireRoles('platform_
     ipAddress: req.ip,
   });
 
-  res.json({ plan: db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(id) });
+  res.json({ plan: await db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(id) });
 });
 
-saasControlRouter.delete('/saas/plans/:id', authenticate, requireRoles('platform_super_admin'), (req, res) => {
+saasControlRouter.delete('/saas/plans/:id', authenticate, requireRoles('platform_super_admin'), async (req, res) => {
   const id = Number(req.params.id);
-  const existing = db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(id) as SaasPlanRow | undefined;
+  const existing = (await db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(id)) as SaasPlanRow | undefined;
   if (!existing) {
     res.status(404).json({ error: 'Subscription plan not found.' });
     return;
   }
 
-  const subCount = (db.prepare(`SELECT COUNT(*) AS cnt FROM school_subscriptions WHERE plan_id = ?`).get(id) as { cnt: number }).cnt;
-  const appCount = (db.prepare(`SELECT COUNT(*) AS cnt FROM saas_school_applications WHERE plan_id = ?`).get(id) as { cnt: number }).cnt;
+  const subCount = Number(((await db.prepare(`SELECT COUNT(*) AS cnt FROM school_subscriptions WHERE plan_id = ?`).get(id)) as { cnt: number }).cnt);
+  const appCount = Number(((await db.prepare(`SELECT COUNT(*) AS cnt FROM saas_school_applications WHERE plan_id = ?`).get(id)) as { cnt: number }).cnt);
 
   if (subCount > 0 || appCount > 0) {
-    db.prepare(`UPDATE saas_subscription_plans SET is_active = 0, updated_at = datetime('now') WHERE id = ?`).run(id);
+    await db.prepare(`UPDATE saas_subscription_plans SET is_active = 0, updated_at = datetime('now') WHERE id = ?`).run(id);
     res.json({
       ok: true,
       archived: true,
@@ -1124,12 +1173,12 @@ saasControlRouter.delete('/saas/plans/:id', authenticate, requireRoles('platform
     return;
   }
 
-  db.prepare(`DELETE FROM saas_subscription_plans WHERE id = ?`).run(id);
+  await db.prepare(`DELETE FROM saas_subscription_plans WHERE id = ?`).run(id);
   res.json({ ok: true, deleted: true });
 });
 
 // Applications & Payment Verification Queue
-saasControlRouter.get('/saas/applications', authenticate, requireRoles('platform_super_admin'), (req, res) => {
+saasControlRouter.get('/saas/applications', authenticate, requireRoles('platform_super_admin'), async (req, res) => {
   const status = String(req.query.status || '').trim();
   const sql = status
     ? `SELECT a.*, p.code AS plan_code, p.name_en AS plan_name_en, p.price AS plan_price, p.currency AS plan_currency, p.duration_days,
@@ -1146,18 +1195,19 @@ saasControlRouter.get('/saas/applications', authenticate, requireRoles('platform
        LEFT JOIN schools s ON s.id = a.assigned_school_id
        ORDER BY a.updated_at DESC`;
 
-  const apps = (status ? db.prepare(sql).all(status) : db.prepare(sql).all()) as Array<Record<string, unknown>>;
-  const enriched = apps.map((a) => {
-    const submissions = db
+  const apps = (status ? await db.prepare(sql).all(status) : await db.prepare(sql).all()) as Array<Record<string, unknown>>;
+  const enriched = [];
+  for (const a of apps) {
+    const submissions = await db
       .prepare(`SELECT * FROM saas_payment_submissions WHERE application_id = ? ORDER BY created_at DESC`)
       .all(a.id);
-    const documents = db
+    const documents = await db
       .prepare(`SELECT id, doc_type, original_filename, mime_type, size_bytes, created_at FROM saas_application_documents WHERE application_id = ?`)
       .all(a.id);
-    return { ...a, admin_password_hash: undefined, paymentSubmissions: submissions, documents };
-  });
+    enriched.push({ ...a, admin_password_hash: undefined, paymentSubmissions: submissions, documents });
+  }
 
-  const renewalPayments = db
+  const renewalPayments = await db
     .prepare(
       `SELECT sp.*, sc.name AS school_name, sc.slug AS school_slug, p.code AS plan_code, p.name_en AS plan_name_en, p.price AS plan_price
        FROM saas_payment_submissions sp
@@ -1175,11 +1225,11 @@ saasControlRouter.get(
   '/saas/payments/:submissionId/proof',
   authenticate,
   requireRoles('platform_super_admin'),
-  (req, res) => {
-    const sub = db
+  async (req, res) => {
+    const sub = (await db
       .prepare(`SELECT * FROM saas_payment_submissions WHERE id = ?`)
-      .get(Number(req.params.submissionId)) as
-      | { proof_stored_filename: string; proof_original_filename: string; proof_mime_type: string }
+      .get(Number(req.params.submissionId))) as
+      | { school_id: number | null; proof_stored_filename: string; proof_original_filename: string; proof_mime_type: string }
       | undefined;
 
     if (!sub || !sub.proof_stored_filename) {
@@ -1188,16 +1238,16 @@ saasControlRouter.get(
     }
 
     try {
-      const filePath = resolveSafePrivatePath(SAAS_PROOFS_DIR, sub.proof_stored_filename);
-      if (!fs.existsSync(filePath)) {
-        res.status(404).json({ error: 'Proof file missing from storage.' });
-        return;
-      }
+      const { buffer } = await readLegacyOrCloudBuffer({
+        storedFilename: sub.proof_stored_filename,
+        schoolId: sub.school_id ?? null,
+        legacyDir: SAAS_PROOFS_DIR,
+      });
       res.setHeader('Content-Type', sub.proof_mime_type || 'application/octet-stream');
       res.setHeader('Content-Disposition', `inline; filename="${sub.proof_original_filename.replace(/"/g, '')}"`);
-      res.sendFile(filePath);
+      res.send(buffer);
     } catch {
-      res.status(400).json({ error: 'Invalid proof path.' });
+      res.status(404).json({ error: 'Proof file missing from storage.' });
     }
   }
 );
@@ -1206,10 +1256,10 @@ saasControlRouter.get(
   '/saas/applications/:appId/documents/:docId/download',
   authenticate,
   requireRoles('platform_super_admin'),
-  (req, res) => {
-    const doc = db
+  async (req, res) => {
+    const doc = (await db
       .prepare(`SELECT * FROM saas_application_documents WHERE id = ? AND application_id = ?`)
-      .get(Number(req.params.docId), Number(req.params.appId)) as
+      .get(Number(req.params.docId), Number(req.params.appId))) as
       | { stored_filename: string; original_filename: string; mime_type: string }
       | undefined;
 
@@ -1219,16 +1269,16 @@ saasControlRouter.get(
     }
 
     try {
-      const filePath = resolveSafePrivatePath(SAAS_PROOFS_DIR, doc.stored_filename);
-      if (!fs.existsSync(filePath)) {
-        res.status(404).json({ error: 'File missing from storage.' });
-        return;
-      }
+      const { buffer } = await readLegacyOrCloudBuffer({
+        storedFilename: doc.stored_filename,
+        schoolId: null,
+        legacyDir: SAAS_PROOFS_DIR,
+      });
       res.setHeader('Content-Type', doc.mime_type);
       res.setHeader('Content-Disposition', `inline; filename="${doc.original_filename.replace(/"/g, '')}"`);
-      res.sendFile(filePath);
+      res.send(buffer);
     } catch {
-      res.status(400).json({ error: 'Invalid file path.' });
+      res.status(404).json({ error: 'File missing from storage.' });
     }
   }
 );
@@ -1246,28 +1296,27 @@ saasControlRouter.post(
       return;
     }
 
-    const app = db
+    const app = (await db
       .prepare(`SELECT * FROM saas_school_applications WHERE id = ?`)
-      .get(appId) as Record<string, unknown> | undefined;
+      .get(appId)) as Record<string, unknown> | undefined;
     if (!app) {
       res.status(404).json({ error: 'School application not found.' });
       return;
     }
 
-    const settings = getPlatformSettings();
+    const settings = await getPlatformSettings();
     const note = String(reasonOrNote || '').trim();
 
     if (action === 'CONFIRM_ACTIVATE') {
-      // Find latest pending or specified submission
       const sub = paymentSubmissionId
-        ? (db
+        ? ((await db
             .prepare(`SELECT * FROM saas_payment_submissions WHERE id = ? AND application_id = ?`)
-            .get(Number(paymentSubmissionId), appId) as { id: number; amount_submitted: number } | undefined)
-        : (db
+            .get(Number(paymentSubmissionId), appId)) as { id: number; amount_submitted: number } | undefined)
+        : ((await db
             .prepare(
               `SELECT * FROM saas_payment_submissions WHERE application_id = ? ORDER BY created_at DESC LIMIT 1`
             )
-            .get(appId) as { id: number; amount_submitted: number } | undefined);
+            .get(appId)) as { id: number; amount_submitted: number } | undefined);
 
       if (!sub && settings.require_proof_upload) {
         res.status(400).json({ error: 'Cannot activate school without a submitted payment proof record.' });
@@ -1275,7 +1324,7 @@ saasControlRouter.post(
       }
 
       try {
-        const result = activateSchoolFromApplication({
+        const result = await activateSchoolFromApplication({
           applicationId: appId,
           paymentSubmissionId: sub?.id ?? null,
           confirmedAmount: confirmedAmount !== undefined ? Number(confirmedAmount) : sub?.amount_submitted,
@@ -1317,8 +1366,8 @@ saasControlRouter.post(
     const nextAppStatus = action === 'REJECT' ? 'PAYMENT_REJECTED' : 'ADDITIONAL_INFO_REQUIRED';
     const nextSubStatus = action === 'REJECT' ? 'REJECTED' : 'ADDITIONAL_INFO_REQUIRED';
 
-    db.transaction(() => {
-      db.prepare(
+    await db.transaction(async () => {
+      await db.prepare(
         `UPDATE saas_school_applications SET
           status = ?,
           rejection_reason = CASE WHEN ? = 'PAYMENT_REJECTED' THEN ? ELSE rejection_reason END,
@@ -1333,20 +1382,20 @@ saasControlRouter.post(
       const targetSubId = paymentSubmissionId
         ? Number(paymentSubmissionId)
         : (
-            db
+            (await db
               .prepare(`SELECT id FROM saas_payment_submissions WHERE application_id = ? ORDER BY created_at DESC LIMIT 1`)
-              .get(appId) as { id: number } | undefined
+              .get(appId)) as { id: number } | undefined
           )?.id;
 
       if (targetSubId) {
-        db.prepare(
+        await db.prepare(
           `UPDATE saas_payment_submissions SET
             status = ?, reviewer_notes = ?, verified_by = ?, verified_at = datetime('now')
            WHERE id = ?`
         ).run(nextSubStatus, note, req.user!.id, targetSubId);
       }
 
-      logAudit({
+      await logAudit({
         schoolId: null,
         actorUserId: req.user!.id,
         entityType: 'saas_application',
@@ -1355,7 +1404,7 @@ saasControlRouter.post(
         details: { note },
         ipAddress: req.ip,
       });
-    })();
+    });
 
     const tpl = action === 'REJECT' ? settings.email_rejected_tpl : settings.email_more_info_tpl;
     const msg = renderTemplate(tpl, {
@@ -1380,9 +1429,9 @@ saasControlRouter.post(
   '/saas/schools/:id/subscription-action',
   authenticate,
   requireRoles('platform_super_admin'),
-  (req, res) => {
+  async (req, res) => {
     const schoolId = Number(req.params.id);
-    const school = db.prepare(`SELECT * FROM schools WHERE id = ?`).get(schoolId) as Record<string, unknown> | undefined;
+    const school = (await db.prepare(`SELECT * FROM schools WHERE id = ?`).get(schoolId)) as Record<string, unknown> | undefined;
     if (!school) {
       res.status(404).json({ error: 'School not found.' });
       return;
@@ -1395,9 +1444,9 @@ saasControlRouter.post(
       return;
     }
 
-    const currentSub = db
+    const currentSub = (await db
       .prepare(`SELECT * FROM school_subscriptions WHERE school_id = ? ORDER BY id DESC LIMIT 1`)
-      .get(schoolId) as
+      .get(schoolId)) as
       | {
           id: number;
           plan_id: number | null;
@@ -1413,7 +1462,7 @@ saasControlRouter.post(
 
     if (action === 'REJECT_RENEWAL' && paymentSubmissionId) {
       const reason = String(notes || 'Payment proof could not be verified.');
-      db.prepare(
+      await db.prepare(
         `UPDATE saas_payment_submissions SET status = 'REJECTED', reviewer_notes = ?, verified_by = ?, verified_at = datetime('now')
          WHERE id = ? AND school_id = ?`
       ).run(reason, req.user!.id, Number(paymentSubmissionId), schoolId);
@@ -1423,21 +1472,21 @@ saasControlRouter.post(
 
     if (action === 'SUSPEND' || action === 'EXPIRE') {
       const targetStatus = action === 'SUSPEND' ? 'SUSPENDED' : 'EXPIRED';
-      db.transaction(() => {
+      await db.transaction(async () => {
         if (currentSub) {
-          db.prepare(`UPDATE school_subscriptions SET status = ?, updated_at = datetime('now') WHERE id = ?`).run(
+          await db.prepare(`UPDATE school_subscriptions SET status = ?, updated_at = datetime('now') WHERE id = ?`).run(
             targetStatus,
             currentSub.id
           );
         }
-        db.prepare(
+        await db.prepare(
           `UPDATE schools SET subscription_status = ?, is_active = CASE WHEN ? = 'SUSPENDED' THEN 0 ELSE is_active END WHERE id = ?`
         ).run(targetStatus, targetStatus, schoolId);
-        db.prepare(
+        await db.prepare(
           `INSERT INTO saas_subscription_history (school_id, plan_id, action, ends_at, notes, actor_user_id)
            VALUES (?, ?, ?, ?, ?, ?)`
         ).run(schoolId, currentSub?.plan_id ?? null, action === 'SUSPEND' ? 'SUSPENDED' : 'EXPIRED', currentSub?.ends_at ?? null, String(notes || ''), req.user!.id);
-        logAudit({
+        await logAudit({
           schoolId,
           actorUserId: req.user!.id,
           entityType: 'school_subscription',
@@ -1446,17 +1495,17 @@ saasControlRouter.post(
           details: { notes },
           ipAddress: req.ip,
         });
-      })();
+      });
       res.json({ ok: true, status: targetStatus });
       return;
     }
 
     // ACTIVATE / RENEW / EXTEND / CHANGE_PLAN
     const targetPlan = planId
-      ? (db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(Number(planId)) as SaasPlanRow | undefined)
+      ? ((await db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(Number(planId))) as SaasPlanRow | undefined)
       : currentSub?.plan_id
-        ? (db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(currentSub.plan_id) as SaasPlanRow | undefined)
-        : (db.prepare(`SELECT * FROM saas_subscription_plans WHERE is_active = 1 ORDER BY sort_order ASC LIMIT 1`).get() as SaasPlanRow | undefined);
+        ? ((await db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(currentSub.plan_id)) as SaasPlanRow | undefined)
+        : ((await db.prepare(`SELECT * FROM saas_subscription_plans WHERE is_active = 1 ORDER BY sort_order ASC LIMIT 1`).get()) as SaasPlanRow | undefined);
 
     if (!targetPlan) {
       res.status(400).json({ error: 'No subscription plan found to apply.' });
@@ -1479,9 +1528,9 @@ saasControlRouter.post(
             ? 'REACTIVATED'
             : 'RENEWED';
 
-    db.transaction(() => {
+    await db.transaction(async () => {
       if (currentSub) {
-        db.prepare(
+        await db.prepare(
           `UPDATE school_subscriptions SET
             plan_id = ?, plan_name = ?, billing_cycle = ?, status = 'ACTIVE',
             starts_at = ?, ends_at = ?, grace_ends_at = ?,
@@ -1503,7 +1552,7 @@ saasControlRouter.post(
           currentSub.id
         );
       } else {
-        db.prepare(
+        await db.prepare(
           `INSERT INTO school_subscriptions (
             school_id, plan_id, plan_name, billing_cycle, status, starts_at, ends_at, grace_ends_at,
             max_students, max_staff, storage_limit_mb, allowed_modules_json, expired_mode, white_label_enabled, updated_at
@@ -1524,18 +1573,18 @@ saasControlRouter.post(
         );
       }
 
-      db.prepare(`UPDATE schools SET subscription_plan = ?, subscription_status = 'ACTIVE', is_active = 1 WHERE id = ?`).run(
+      await db.prepare(`UPDATE schools SET subscription_plan = ?, subscription_status = 'ACTIVE', is_active = 1 WHERE id = ?`).run(
         targetPlan.code,
         schoolId
       );
-      syncModuleSettingsFromPlan(schoolId, targetPlan.allowed_modules_json);
+      await syncModuleSettingsFromPlan(schoolId, targetPlan.allowed_modules_json);
 
       if (paymentSubmissionId) {
-        const pSub = db
+        const pSub = (await db
           .prepare(`SELECT id, amount_submitted FROM saas_payment_submissions WHERE id = ? AND school_id = ?`)
-          .get(Number(paymentSubmissionId), schoolId) as { id: number; amount_submitted: number } | undefined;
+          .get(Number(paymentSubmissionId), schoolId)) as { id: number; amount_submitted: number } | undefined;
         if (pSub) {
-          db.prepare(
+          await db.prepare(
             `UPDATE saas_payment_submissions SET
               status = 'APPROVED', confirmed_amount = ?, reviewer_notes = ?, verified_by = ?, verified_at = datetime('now')
              WHERE id = ?`
@@ -1548,7 +1597,7 @@ saasControlRouter.post(
         }
       }
 
-      db.prepare(
+      await db.prepare(
         `INSERT INTO saas_subscription_history (
           school_id, plan_id, previous_plan_id, action, starts_at, ends_at, notes, actor_user_id
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
@@ -1563,7 +1612,7 @@ saasControlRouter.post(
         req.user!.id
       );
 
-      logAudit({
+      await logAudit({
         schoolId,
         actorUserId: req.user!.id,
         entityType: 'school_subscription',
@@ -1572,7 +1621,7 @@ saasControlRouter.post(
         details: { planCode: targetPlan.code, endsAt, extendDays },
         ipAddress: req.ip,
       });
-    })();
+    });
 
     res.json({ ok: true, status: 'ACTIVE', planCode: targetPlan.code, endsAt });
   }
@@ -1582,10 +1631,10 @@ saasControlRouter.get(
   '/saas/schools/:id/subscription-history',
   authenticate,
   requireRoles('platform_super_admin'),
-  (req, res) => {
+  async (req, res) => {
     const schoolId = Number(req.params.id);
-    const effective = getEffectiveSchoolSubscription(schoolId);
-    const history = db
+    const effective = await getEffectiveSchoolSubscription(schoolId);
+    const history = await db
       .prepare(
         `SELECT h.*, p.code AS plan_code, p.name_en AS plan_name_en, u.full_name AS actor_name
          FROM saas_subscription_history h
@@ -1603,16 +1652,16 @@ saasControlRouter.get(
   '/saas/super-admins',
   authenticate,
   requireRoles('platform_super_admin'),
-  (_req, res) => {
+  async (_req, res) => {
     const allowedEmails = getAllowedSuperAdminEmails();
-    const superAdmins = db
+    const superAdmins = (await db
       .prepare(
         `SELECT id, full_name, email, phone, is_active, created_at
          FROM users
          WHERE role = 'platform_super_admin'
          ORDER BY id ASC`
       )
-      .all() as Array<{ id: number; full_name: string; email: string; phone: string; is_active: number; created_at: string }>;
+      .all()) as Array<{ id: number; full_name: string; email: string; phone: string; is_active: number; created_at: string }>;
     res.json({ allowedEmails, superAdmins });
   }
 );
@@ -1621,16 +1670,18 @@ saasControlRouter.post(
   '/saas/super-admins',
   authenticate,
   requireRoles('platform_super_admin'),
-  (req, res) => {
+  async (req, res) => {
     const { fullName, email, phone, password, language } = req.body ?? {};
-    if (!fullName || !email || !password || String(password).length < 8) {
-      res.status(400).json({ error: 'Full name, email, and password (min 8 chars) are required.' });
+    const authPolicy = await getAuthPolicySettings();
+    const minPwLen = Math.max(8, authPolicy.auth_min_password_length);
+    if (!fullName || !email || !password || String(password).length < minPwLen) {
+      res.status(400).json({ error: `Full name, email, and password (min ${minPwLen} chars) are required.` });
       return;
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
     if (!isAllowedSuperAdminEmail(cleanEmail)) {
-      logAudit({
+      await logAudit({
         schoolId: null,
         actorUserId: req.user!.id,
         entityType: 'user',
@@ -1645,13 +1696,13 @@ saasControlRouter.post(
       return;
     }
 
-    const exists = db.prepare(`SELECT id FROM users WHERE LOWER(email) = ?`).get(cleanEmail);
+    const exists = await db.prepare(`SELECT id FROM users WHERE LOWER(email) = ?`).get(cleanEmail);
     if (exists) {
       res.status(409).json({ error: 'An account with this email already exists.' });
       return;
     }
 
-    const ins = db
+    const ins = await db
       .prepare(
         `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language)
          VALUES (NULL, ?, ?, ?, ?, 'platform_super_admin', ?)`
@@ -1665,7 +1716,7 @@ saasControlRouter.post(
       );
 
     const newId = Number(ins.lastInsertRowid);
-    logAudit({
+    await logAudit({
       schoolId: null,
       actorUserId: req.user!.id,
       entityType: 'user',
@@ -1709,7 +1760,7 @@ saasControlRouter.post('/public/contact', rateLimit(10, 60_000), async (req, res
   const validType = (INQUIRY_TYPES as readonly string[]).includes(rawType) ? rawType : 'GENERAL_SUPPORT';
   const refCode = `INQ-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
-  const ins = db
+  const ins = await db
     .prepare(
       `INSERT INTO contact_inquiries (
         reference_code, inquiry_type, full_name, email, phone, school_name, subject, message, ip_address
@@ -1727,7 +1778,7 @@ saasControlRouter.post('/public/contact', rateLimit(10, 60_000), async (req, res
       req.ip || ''
     );
 
-  const settings = getPlatformSettings();
+  const settings = await getPlatformSettings();
   if (settings.support_email) {
     await sendEmailNotification({
       schoolId: null,
@@ -1742,7 +1793,7 @@ saasControlRouter.post('/public/contact', rateLimit(10, 60_000), async (req, res
     });
   }
 
-  logAudit({
+  await logAudit({
     schoolId: null,
     actorUserId: null,
     entityType: 'contact_inquiry',
@@ -1764,13 +1815,13 @@ saasControlRouter.get(
   '/saas/inquiries',
   authenticate,
   requireRoles('platform_super_admin'),
-  (req, res) => {
+  async (req, res) => {
     const status = String(req.query.status || '').toUpperCase();
     const inquiries = status
-      ? db
+      ? await db
           .prepare(`SELECT * FROM contact_inquiries WHERE status = ? ORDER BY created_at DESC LIMIT 200`)
           .all(status)
-      : db.prepare(`SELECT * FROM contact_inquiries ORDER BY created_at DESC LIMIT 200`).all();
+      : await db.prepare(`SELECT * FROM contact_inquiries ORDER BY created_at DESC LIMIT 200`).all();
     res.json({ inquiries });
   }
 );
@@ -1779,11 +1830,11 @@ saasControlRouter.patch(
   '/saas/inquiries/:id',
   authenticate,
   requireRoles('platform_super_admin'),
-  (req, res) => {
+  async (req, res) => {
     const id = Number(req.params.id);
     const { status, adminNotes } = req.body ?? {};
     const allowedStatuses = ['NEW', 'IN_PROGRESS', 'RESOLVED', 'ARCHIVED'];
-    const row = db.prepare(`SELECT id FROM contact_inquiries WHERE id = ?`).get(id);
+    const row = await db.prepare(`SELECT id FROM contact_inquiries WHERE id = ?`).get(id);
     if (!row) {
       res.status(404).json({ error: 'Inquiry not found.' });
       return;
@@ -1795,7 +1846,7 @@ saasControlRouter.patch(
       return;
     }
 
-    db.prepare(
+    await db.prepare(
       `UPDATE contact_inquiries SET
         status = COALESCE(?, status),
         admin_notes = COALESCE(?, admin_notes),
@@ -1805,7 +1856,7 @@ saasControlRouter.patch(
        WHERE id = ?`
     ).run(cleanStatus ?? null, adminNotes !== undefined ? String(adminNotes) : null, req.user!.id, id);
 
-    logAudit({
+    await logAudit({
       schoolId: null,
       actorUserId: req.user!.id,
       entityType: 'contact_inquiry',
@@ -1815,9 +1866,7 @@ saasControlRouter.patch(
       ipAddress: req.ip,
     });
 
-    const updated = db.prepare(`SELECT * FROM contact_inquiries WHERE id = ?`).get(id);
+    const updated = await db.prepare(`SELECT * FROM contact_inquiries WHERE id = ?`).get(id);
     res.json({ inquiry: updated });
   }
 );
-
-

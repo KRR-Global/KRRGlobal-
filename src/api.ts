@@ -8,7 +8,12 @@ export function resolveApiUrl(url: string): string {
   if (!API_BASE_URL || /^https?:\/\//i.test(url)) {
     return url;
   }
-  return url.startsWith('/') ? `${API_BASE_URL}${url}` : `${API_BASE_URL}/${url}`;
+  const normalizedUrl = url.startsWith('/') ? url : `/${url}`;
+  if (API_BASE_URL.endsWith('/api') && (normalizedUrl === '/api' || normalizedUrl.startsWith('/api/'))) {
+    const suffix = normalizedUrl.slice(4);
+    return `${API_BASE_URL}${suffix}`;
+  }
+  return `${API_BASE_URL}${normalizedUrl}`;
 }
 
 export function setAuthToken(token: string | null): void {

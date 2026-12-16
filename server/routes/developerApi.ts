@@ -1,24 +1,25 @@
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { Router } from 'express';
-import fs from 'fs';
 import multer from 'multer';
 import { db, DEV_PROOFS_DIR, logAudit } from '../db.ts';
 import {
   authenticate,
   escapeHtml,
+  getAuthPolicySettings,
   hashPassword,
   hashToken,
   rateLimit,
   requireRoles,
-  resolveSafePrivatePath,
   validateUploadedFile,
   verifyPassword,
+  wrapRouterAsync,
 } from '../security.ts';
 import { sendEmailNotification } from '../services/notificationService.ts';
 import { getPlatformSettings, parseJsonSafe } from '../services/saasService.ts';
+import { readLegacyOrCloudBuffer, uploadCloudObject } from '../services/storageService.ts';
 
-export const developerApiRouter = Router();
+export const developerApiRouter = wrapRouterAsync(Router());
 
 const uploadDevProof = multer({
   storage: multer.memoryStorage(),
@@ -80,61 +81,68 @@ function generateDevOrderNumber(): string {
   return `DEV-ORD-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 }
 
-function createDeveloperSession(developerId: number, ip: string, userAgent: string): { token: string; expiresAt: string } {
+async function createDeveloperSession(developerId: number, ip: string, userAgent: string): Promise<{ token: string; expiresAt: string }> {
   const token = crypto.randomBytes(32).toString('hex');
   const tokenHash = hashToken(token);
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-  db.prepare(
-    `INSERT INTO developer_sessions (token_hash, developer_id, expires_at, ip_address, user_agent)
-     VALUES (?, ?, ?, ?, ?)`
-  ).run(tokenHash, developerId, expiresAt, ip, userAgent.slice(0, 250));
+  const policy = await getAuthPolicySettings();
+  const expiresAt = new Date(Date.now() + policy.auth_session_expiry_hours * 60 * 60 * 1000).toISOString();
+  await db
+    .prepare(
+      `INSERT INTO developer_sessions (token_hash, developer_id, expires_at, ip_address, user_agent)
+       VALUES (?, ?, ?, ?, ?)`
+    )
+    .run(tokenHash, developerId, expiresAt, ip, userAgent.slice(0, 250));
   return { token, expiresAt };
 }
 
-function authenticateDeveloper(req: Request, res: Response, next: NextFunction): void {
-  const header = req.headers.authorization;
-  if (!header || !header.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Developer authentication required.' });
-    return;
-  }
-  const token = header.slice(7).trim();
-  if (!token) {
-    res.status(401).json({ error: 'Invalid developer session token.' });
-    return;
-  }
+async function authenticateDeveloper(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const header = req.headers.authorization;
+    if (!header || !header.startsWith('Bearer ')) {
+      res.status(401).json({ error: 'Developer authentication required.' });
+      return;
+    }
+    const token = header.slice(7).trim();
+    if (!token) {
+      res.status(401).json({ error: 'Invalid developer session token.' });
+      return;
+    }
 
-  const row = db
-    .prepare(
-      `SELECT da.id, da.full_name, da.company_name, da.email, da.phone, da.website_url,
-              da.intended_use_case, da.status, da.created_at, ds.expires_at
-       FROM developer_sessions ds
-       JOIN developer_accounts da ON da.id = ds.developer_id
-       WHERE ds.token_hash = ?`
-    )
-    .get(hashToken(token)) as (DeveloperAccountRow & { expires_at: string }) | undefined;
+    const row = await db
+      .prepare(
+        `SELECT da.id, da.full_name, da.company_name, da.email, da.phone, da.website_url,
+                da.intended_use_case, da.status, da.created_at, ds.expires_at
+         FROM developer_sessions ds
+         JOIN developer_accounts da ON da.id = ds.developer_id
+         WHERE ds.token_hash = ?`
+      )
+      .get<DeveloperAccountRow & { expires_at: string }>(hashToken(token));
 
-  if (!row || row.status !== 'ACTIVE') {
-    res.status(401).json({ error: 'Developer session expired or account suspended.' });
-    return;
-  }
-  if (new Date(row.expires_at).getTime() < Date.now()) {
-    db.prepare(`DELETE FROM developer_sessions WHERE token_hash = ?`).run(hashToken(token));
-    res.status(401).json({ error: 'Developer session expired. Please sign in again.' });
-    return;
-  }
+    if (!row || row.status !== 'ACTIVE') {
+      res.status(401).json({ error: 'Developer session expired or account suspended.' });
+      return;
+    }
+    if (new Date(row.expires_at).getTime() < Date.now()) {
+      await db.prepare(`DELETE FROM developer_sessions WHERE token_hash = ?`).run(hashToken(token));
+      res.status(401).json({ error: 'Developer session expired. Please sign in again.' });
+      return;
+    }
 
-  req.developer = {
-    id: row.id,
-    full_name: row.full_name,
-    company_name: row.company_name,
-    email: row.email,
-    phone: row.phone,
-    website_url: row.website_url,
-    intended_use_case: row.intended_use_case,
-    status: row.status,
-    created_at: row.created_at,
-  };
-  next();
+    req.developer = {
+      id: row.id,
+      full_name: row.full_name,
+      company_name: row.company_name,
+      email: row.email,
+      phone: row.phone,
+      website_url: row.website_url,
+      intended_use_case: row.intended_use_case,
+      status: row.status,
+      created_at: row.created_at,
+    };
+    next();
+  } catch (err) {
+    next(err);
+  }
 }
 
 function isSafeWebhookUrl(rawUrl: string): boolean {
@@ -165,34 +173,34 @@ function isSafeWebhookUrl(rawUrl: string): boolean {
 const keyMinuteBuckets = new Map<number, { count: number; resetAt: number }>();
 
 function authenticateDeveloperApiKey(requiredScope: DeveloperScope) {
-  return (req: Request, res: Response, next: NextFunction): void => {
-    const startedAt = Date.now();
-    const xApiKey = typeof req.headers['x-api-key'] === 'string' ? req.headers['x-api-key'].trim() : '';
-    const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
-    const bearerKey = authHeader.startsWith('Bearer krr_live_') ? authHeader.slice(7).trim() : '';
-    const rawKey = xApiKey || bearerKey;
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const startedAt = Date.now();
+      const xApiKey = typeof req.headers['x-api-key'] === 'string' ? req.headers['x-api-key'].trim() : '';
+      const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+      const bearerKey = authHeader.startsWith('Bearer krr_live_') ? authHeader.slice(7).trim() : '';
+      const rawKey = xApiKey || bearerKey;
 
-    if (!rawKey || !rawKey.startsWith('krr_live_')) {
-      res.status(401).json({
-        error: 'Valid API key required via X-API-Key header or Authorization: Bearer krr_live_... header.',
-      });
-      return;
-    }
+      if (!rawKey || !rawKey.startsWith('krr_live_')) {
+        res.status(401).json({
+          error: 'Valid API key required via X-API-Key header or Authorization: Bearer krr_live_... header.',
+        });
+        return;
+      }
 
-    const row = db
-      .prepare(
-        `SELECT k.id AS key_id, k.developer_id, k.subscription_id, k.school_id, k.scopes_json,
-                k.allowed_ips, k.status AS key_status,
-                s.status AS sub_status, s.expires_at, s.monthly_request_quota, s.rate_limit_per_minute,
-                s.requests_used_month, s.quota_reset_at,
-                d.status AS dev_status
-         FROM developer_api_keys k
-         JOIN developer_api_subscriptions s ON s.id = k.subscription_id
-         JOIN developer_accounts d ON d.id = k.developer_id
-         WHERE k.key_hash = ?`
-      )
-      .get(hashToken(rawKey)) as
-      | {
+      const row = await db
+        .prepare(
+          `SELECT k.id AS key_id, k.developer_id, k.subscription_id, k.school_id, k.scopes_json,
+                  k.allowed_ips, k.status AS key_status,
+                  s.status AS sub_status, s.expires_at, s.monthly_request_quota, s.rate_limit_per_minute,
+                  s.requests_used_month, s.quota_reset_at,
+                  d.status AS dev_status
+           FROM developer_api_keys k
+           JOIN developer_api_subscriptions s ON s.id = k.subscription_id
+           JOIN developer_accounts d ON d.id = k.developer_id
+           WHERE k.key_hash = ?`
+        )
+        .get<{
           key_id: number;
           developer_id: number;
           subscription_id: number;
@@ -207,118 +215,123 @@ function authenticateDeveloperApiKey(requiredScope: DeveloperScope) {
           requests_used_month: number;
           quota_reset_at: string;
           dev_status: string;
-        }
-      | undefined;
+        }>(hashToken(rawKey));
 
-    if (!row || row.key_status !== 'ACTIVE' || row.dev_status !== 'ACTIVE') {
-      res.status(401).json({ error: 'API key is invalid, revoked, or account suspended.' });
-      return;
-    }
-
-    if (row.sub_status !== 'ACTIVE' || new Date(row.expires_at).getTime() < Date.now()) {
-      res.status(402).json({ error: 'API subscription has expired or is inactive. Please renew your developer plan.' });
-      return;
-    }
-
-    if (row.allowed_ips.trim()) {
-      const allowedList = row.allowed_ips
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const reqIp = (req.ip || '').replace(/^::ffff:/, '');
-      if (allowedList.length > 0 && !allowedList.includes(reqIp) && !allowedList.includes(req.ip || '')) {
-        res.status(403).json({ error: 'Client IP address is not in this API key allowlist.' });
+      if (!row || row.key_status !== 'ACTIVE' || row.dev_status !== 'ACTIVE') {
+        res.status(401).json({ error: 'API key is invalid, revoked, or account suspended.' });
         return;
       }
-    }
 
-    // Reset monthly counter automatically if billing window rolled over
-    let usedMonth = Number(row.requests_used_month || 0);
-    if (new Date(row.quota_reset_at).getTime() <= Date.now()) {
-      const nextReset = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
-      db.prepare(`UPDATE developer_api_subscriptions SET requests_used_month = 0, quota_reset_at = ? WHERE id = ?`).run(
-        nextReset,
-        row.subscription_id
-      );
-      usedMonth = 0;
-    }
-
-    const monthlyQuota = Number(row.monthly_request_quota || 25000);
-    if (usedMonth >= monthlyQuota) {
-      res.setHeader('X-Quota-Limit', String(monthlyQuota));
-      res.setHeader('X-Quota-Remaining', '0');
-      res.status(429).json({ error: 'Monthly API request quota exceeded for your current plan.' });
-      return;
-    }
-
-    // Per-minute rate check
-    const rateCap = Math.max(10, Number(row.rate_limit_per_minute || 60));
-    const now = Date.now();
-    const bucket = keyMinuteBuckets.get(row.key_id);
-    let currentMinCount = 1;
-    if (!bucket || bucket.resetAt <= now) {
-      keyMinuteBuckets.set(row.key_id, { count: 1, resetAt: now + 60_000 });
-    } else if (bucket.count >= rateCap) {
-      res.setHeader('X-RateLimit-Limit', String(rateCap));
-      res.setHeader('X-RateLimit-Remaining', '0');
-      res.status(429).json({ error: 'Per-minute API rate limit exceeded. Slow down requests or upgrade plan.' });
-      return;
-    } else {
-      bucket.count += 1;
-      currentMinCount = bucket.count;
-    }
-
-    const scopes = parseJsonSafe<string[]>(row.scopes_json, []);
-    if (!scopes.includes(requiredScope)) {
-      res.status(403).json({
-        error: `Missing required API scope '${requiredScope}'. Authorized scopes: ${scopes.join(', ')}`,
-      });
-      return;
-    }
-
-    res.setHeader('X-RateLimit-Limit', String(rateCap));
-    res.setHeader('X-RateLimit-Remaining', String(Math.max(0, rateCap - currentMinCount)));
-    res.setHeader('X-Quota-Limit', String(monthlyQuota));
-    res.setHeader('X-Quota-Remaining', String(Math.max(0, monthlyQuota - (usedMonth + 1))));
-
-    req.apiKeyCtx = {
-      keyId: row.key_id,
-      developerId: row.developer_id,
-      subscriptionId: row.subscription_id,
-      schoolId: row.school_id,
-      scopes,
-      rateLimitPerMinute: rateCap,
-      monthlyQuota,
-      requestsUsedMonth: usedMonth + 1,
-    };
-
-    res.on('finish', () => {
-      try {
-        const latency = Math.max(1, Date.now() - startedAt);
-        db.prepare(
-          `UPDATE developer_api_subscriptions SET requests_used_month = requests_used_month + 1 WHERE id = ?`
-        ).run(row.subscription_id);
-        db.prepare(
-          `UPDATE developer_api_keys SET total_requests = total_requests + 1, last_used_at = datetime('now') WHERE id = ?`
-        ).run(row.key_id);
-        db.prepare(
-          `INSERT INTO developer_api_usage_logs (api_key_id, developer_id, endpoint, method, status_code, latency_ms, ip_address)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`
-        ).run(
-          row.key_id,
-          row.developer_id,
-          req.originalUrl.split('?')[0].slice(0, 250),
-          req.method,
-          res.statusCode,
-          latency,
-          (req.ip || '').slice(0, 60)
-        );
-      } catch {
-        // telemetry write failure should never crash response lifecycle
+      if (row.sub_status !== 'ACTIVE' || new Date(row.expires_at).getTime() < Date.now()) {
+        res.status(402).json({ error: 'API subscription has expired or is inactive. Please renew your developer plan.' });
+        return;
       }
-    });
 
-    next();
+      if (row.allowed_ips.trim()) {
+        const allowedList = row.allowed_ips
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const reqIp = (req.ip || '').replace(/^::ffff:/, '');
+        if (allowedList.length > 0 && !allowedList.includes(reqIp) && !allowedList.includes(req.ip || '')) {
+          res.status(403).json({ error: 'Client IP address is not in this API key allowlist.' });
+          return;
+        }
+      }
+
+      // Reset monthly counter automatically if billing window rolled over
+      let usedMonth = Number(row.requests_used_month || 0);
+      if (new Date(row.quota_reset_at).getTime() <= Date.now()) {
+        const nextReset = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+        await db
+          .prepare(`UPDATE developer_api_subscriptions SET requests_used_month = 0, quota_reset_at = ? WHERE id = ?`)
+          .run(nextReset, row.subscription_id);
+        usedMonth = 0;
+      }
+
+      const monthlyQuota = Number(row.monthly_request_quota || 25000);
+      if (usedMonth >= monthlyQuota) {
+        res.setHeader('X-Quota-Limit', String(monthlyQuota));
+        res.setHeader('X-Quota-Remaining', '0');
+        res.status(429).json({ error: 'Monthly API request quota exceeded for your current plan.' });
+        return;
+      }
+
+      // Per-minute rate check
+      const rateCap = Math.max(10, Number(row.rate_limit_per_minute || 60));
+      const now = Date.now();
+      const bucket = keyMinuteBuckets.get(row.key_id);
+      let currentMinCount = 1;
+      if (!bucket || bucket.resetAt <= now) {
+        keyMinuteBuckets.set(row.key_id, { count: 1, resetAt: now + 60_000 });
+      } else if (bucket.count >= rateCap) {
+        res.setHeader('X-RateLimit-Limit', String(rateCap));
+        res.setHeader('X-RateLimit-Remaining', '0');
+        res.status(429).json({ error: 'Per-minute API rate limit exceeded. Slow down requests or upgrade plan.' });
+        return;
+      } else {
+        bucket.count += 1;
+        currentMinCount = bucket.count;
+      }
+
+      const scopes = parseJsonSafe<string[]>(row.scopes_json, []);
+      if (!scopes.includes(requiredScope)) {
+        res.status(403).json({
+          error: `Missing required API scope '${requiredScope}'. Authorized scopes: ${scopes.join(', ')}`,
+        });
+        return;
+      }
+
+      res.setHeader('X-RateLimit-Limit', String(rateCap));
+      res.setHeader('X-RateLimit-Remaining', String(Math.max(0, rateCap - currentMinCount)));
+      res.setHeader('X-Quota-Limit', String(monthlyQuota));
+      res.setHeader('X-Quota-Remaining', String(Math.max(0, monthlyQuota - (usedMonth + 1))));
+
+      req.apiKeyCtx = {
+        keyId: row.key_id,
+        developerId: row.developer_id,
+        subscriptionId: row.subscription_id,
+        schoolId: row.school_id,
+        scopes,
+        rateLimitPerMinute: rateCap,
+        monthlyQuota,
+        requestsUsedMonth: usedMonth + 1,
+      };
+
+      res.on('finish', () => {
+        void (async () => {
+          try {
+            const latency = Math.max(1, Date.now() - startedAt);
+            await db
+              .prepare(`UPDATE developer_api_subscriptions SET requests_used_month = requests_used_month + 1 WHERE id = ?`)
+              .run(row.subscription_id);
+            await db
+              .prepare(`UPDATE developer_api_keys SET total_requests = total_requests + 1, last_used_at = datetime('now') WHERE id = ?`)
+              .run(row.key_id);
+            await db
+              .prepare(
+                `INSERT INTO developer_api_usage_logs (api_key_id, developer_id, endpoint, method, status_code, latency_ms, ip_address)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)`
+              )
+              .run(
+                row.key_id,
+                row.developer_id,
+                req.originalUrl.split('?')[0].slice(0, 250),
+                req.method,
+                res.statusCode,
+                latency,
+                (req.ip || '').slice(0, 60)
+              );
+          } catch {
+            // telemetry write failure should never crash response lifecycle
+          }
+        })();
+      });
+
+      next();
+    } catch (err) {
+      next(err);
+    }
   };
 }
 
@@ -326,11 +339,11 @@ function authenticateDeveloperApiKey(requiredScope: DeveloperScope) {
 // 1. PUBLIC DEVELOPER API CATALOG & OPENAPI 3.1 SPECIFICATION
 // ===========================================================================
 
-developerApiRouter.get('/public/developer-api/catalog', (req, res) => {
-  const settings = getPlatformSettings();
-  const plans = db
+developerApiRouter.get('/public/developer-api/catalog', async (req, res) => {
+  const settings = await getPlatformSettings();
+  const plans = (await db
     .prepare(`SELECT * FROM developer_api_plans WHERE is_active = 1 ORDER BY sort_order ASC, id ASC`)
-    .all() as Array<Record<string, unknown>>;
+    .all()) as Array<Record<string, unknown>>;
 
   const baseUrl =
     settings.canonical_base_url?.replace(/\/$/, '') ||
@@ -406,8 +419,8 @@ developerApiRouter.get('/public/developer-api/catalog', (req, res) => {
   });
 });
 
-developerApiRouter.get('/v1/openapi.json', (req, res) => {
-  const settings = getPlatformSettings();
+developerApiRouter.get('/v1/openapi.json', async (req, res) => {
+  const settings = await getPlatformSettings();
   const baseUrl =
     settings.canonical_base_url?.replace(/\/$/, '') ||
     process.env.APP_URL?.replace(/\/$/, '') ||
@@ -512,21 +525,23 @@ developerApiRouter.get('/v1/openapi.json', (req, res) => {
 // 2. DEVELOPER ACCOUNT AUTHENTICATION, BILLING ORDERS & API KEY LIFECYCLE
 // ===========================================================================
 
-developerApiRouter.post('/developer/register', rateLimit(15, 60_000), (req, res) => {
+developerApiRouter.post('/developer/register', rateLimit(15, 60_000), async (req, res) => {
+  const policy = await getAuthPolicySettings();
+  const minLen = policy.auth_min_password_length;
   const { fullName, companyName, email, phone, password, websiteUrl, intendedUseCase } = req.body ?? {};
-  if (!fullName || !email || !password || String(password).length < 8) {
-    res.status(400).json({ error: 'Full name, valid email, and password (minimum 8 characters) are required.' });
+  if (!fullName || !email || !password || String(password).length < minLen) {
+    res.status(400).json({ error: `Full name, valid email, and password (minimum ${minLen} characters) are required.` });
     return;
   }
 
   const cleanEmail = String(email).trim().toLowerCase();
-  const exists = db.prepare(`SELECT id FROM developer_accounts WHERE email = ?`).get(cleanEmail);
+  const exists = await db.prepare(`SELECT id FROM developer_accounts WHERE email = ?`).get(cleanEmail);
   if (exists) {
     res.status(409).json({ error: 'A developer account with this email already exists.' });
     return;
   }
 
-  const insert = db
+  const insert = await db
     .prepare(
       `INSERT INTO developer_accounts (full_name, company_name, email, phone, password_hash, website_url, intended_use_case, status)
        VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVE')`
@@ -542,15 +557,15 @@ developerApiRouter.post('/developer/register', rateLimit(15, 60_000), (req, res)
     );
 
   const developerId = Number(insert.lastInsertRowid);
-  const { token, expiresAt } = createDeveloperSession(developerId, req.ip || '', req.get('user-agent') || '');
-  const developer = db
+  const { token, expiresAt } = await createDeveloperSession(developerId, req.ip || '', req.get('user-agent') || '');
+  const developer = await db
     .prepare(
       `SELECT id, full_name, company_name, email, phone, website_url, intended_use_case, status, created_at
        FROM developer_accounts WHERE id = ?`
     )
     .get(developerId);
 
-  logAudit({
+  await logAudit({
     schoolId: null,
     actorUserId: null,
     entityType: 'developer_account',
@@ -563,16 +578,16 @@ developerApiRouter.post('/developer/register', rateLimit(15, 60_000), (req, res)
   res.status(201).json({ token, expiresAt, developer });
 });
 
-developerApiRouter.post('/developer/login', rateLimit(20, 60_000), (req, res) => {
+developerApiRouter.post('/developer/login', rateLimit(20, 60_000), async (req, res) => {
   const { email, password } = req.body ?? {};
   if (!email || !password) {
     res.status(400).json({ error: 'Developer email and password are required.' });
     return;
   }
   const cleanEmail = String(email).trim().toLowerCase();
-  const row = db
+  const row = await db
     .prepare(`SELECT * FROM developer_accounts WHERE email = ?`)
-    .get(cleanEmail) as (DeveloperAccountRow & { password_hash: string }) | undefined;
+    .get<DeveloperAccountRow & { password_hash: string }>(cleanEmail);
 
   if (!row || !verifyPassword(String(password), row.password_hash)) {
     res.status(401).json({ error: 'Invalid developer email or password.' });
@@ -583,7 +598,7 @@ developerApiRouter.post('/developer/login', rateLimit(20, 60_000), (req, res) =>
     return;
   }
 
-  const { token, expiresAt } = createDeveloperSession(row.id, req.ip || '', req.get('user-agent') || '');
+  const { token, expiresAt } = await createDeveloperSession(row.id, req.ip || '', req.get('user-agent') || '');
   res.json({
     token,
     expiresAt,
@@ -601,17 +616,17 @@ developerApiRouter.post('/developer/login', rateLimit(20, 60_000), (req, res) =>
   });
 });
 
-developerApiRouter.post('/developer/logout', authenticateDeveloper, (req, res) => {
+developerApiRouter.post('/developer/logout', authenticateDeveloper, async (req, res) => {
   const token = req.headers.authorization?.slice(7).trim();
   if (token) {
-    db.prepare(`DELETE FROM developer_sessions WHERE token_hash = ?`).run(hashToken(token));
+    await db.prepare(`DELETE FROM developer_sessions WHERE token_hash = ?`).run(hashToken(token));
   }
   res.json({ ok: true });
 });
 
-developerApiRouter.get('/developer/dashboard', authenticateDeveloper, (req, res) => {
+developerApiRouter.get('/developer/dashboard', authenticateDeveloper, async (req, res) => {
   const devId = req.developer!.id;
-  const subscriptions = db
+  const subscriptions = (await db
     .prepare(
       `SELECT s.*, p.code AS plan_code, p.name_en AS plan_name, p.billing_period, p.price, p.currency
        FROM developer_api_subscriptions s
@@ -619,9 +634,9 @@ developerApiRouter.get('/developer/dashboard', authenticateDeveloper, (req, res)
        WHERE s.developer_id = ?
        ORDER BY s.created_at DESC`
     )
-    .all(devId) as Array<Record<string, unknown>>;
+    .all(devId)) as Array<Record<string, unknown>>;
 
-  const orders = db
+  const orders = await db
     .prepare(
       `SELECT o.*, p.name_en AS plan_name, p.code AS plan_code
        FROM developer_api_orders o
@@ -631,7 +646,7 @@ developerApiRouter.get('/developer/dashboard', authenticateDeveloper, (req, res)
     )
     .all(devId);
 
-  const keys = db
+  const keys = (await db
     .prepare(
       `SELECT k.id, k.subscription_id, k.school_id, k.key_name, k.key_prefix, k.scopes_json,
               k.allowed_ips, k.webhook_url, k.status, k.last_used_at, k.total_requests, k.created_at, k.revoked_at,
@@ -642,9 +657,9 @@ developerApiRouter.get('/developer/dashboard', authenticateDeveloper, (req, res)
        WHERE k.developer_id = ?
        ORDER BY k.created_at DESC`
     )
-    .all(devId) as Array<Record<string, unknown>>;
+    .all(devId)) as Array<Record<string, unknown>>;
 
-  const recentUsage = db
+  const recentUsage = await db
     .prepare(
       `SELECT l.*, k.key_prefix, k.key_name
        FROM developer_api_usage_logs l
@@ -678,9 +693,9 @@ developerApiRouter.post(
   uploadDevProof.single('proofFile'),
   async (req, res) => {
     const { planId, paymentMethod, transactionRef, senderNumber, paymentDate, notes, schoolId } = req.body ?? {};
-    const plan = db
+    const plan = await db
       .prepare(`SELECT * FROM developer_api_plans WHERE id = ? AND is_active = 1`)
-      .get(Number(planId)) as Record<string, unknown> | undefined;
+      .get<Record<string, unknown>>(Number(planId));
 
     if (!plan) {
       res.status(404).json({ error: 'Selected developer API plan not found or inactive.' });
@@ -694,7 +709,7 @@ developerApiRouter.post(
       return;
     }
 
-    const dup = db
+    const dup = await db
       .prepare(
         `SELECT id FROM developer_api_orders
          WHERE payment_method = ? AND transaction_ref = ? AND status IN ('PAYMENT_UNDER_REVIEW', 'APPROVED')`
@@ -705,6 +720,7 @@ developerApiRouter.post(
       return;
     }
 
+    const orderNumber = generateDevOrderNumber();
     let proofStored = '';
     let proofOriginal = '';
     let proofMime = '';
@@ -721,13 +737,26 @@ developerApiRouter.post(
       proofOriginal = req.file.originalname;
       proofMime = check.detectedMime;
       proofSize = req.file.buffer.length;
-      proofSha = crypto.createHash('sha256').update(req.file.buffer).digest('hex');
-      fs.writeFileSync(resolveSafePrivatePath(DEV_PROOFS_DIR, proofStored), req.file.buffer);
+      const cloudObj = await uploadCloudObject({
+        schoolId: schoolId ? Number(schoolId) : null,
+        ownerUserId: null,
+        bucket: 'financial-documents',
+        entityType: 'developer_api_order',
+        entityId: orderNumber,
+        originalFilename: req.file.originalname,
+        buffer: req.file.buffer,
+        mimeType: check.detectedMime,
+        ext: check.ext,
+        isImageMedia: check.ext !== '.pdf',
+        accessLevel: 'PRIVATE',
+        legacyMirrorDir: DEV_PROOFS_DIR,
+        legacyStoredFilename: proofStored,
+      });
+      proofSha = cloudObj.sha256;
     }
 
-    const orderNumber = generateDevOrderNumber();
     const targetSchoolId = schoolId ? Number(schoolId) : null;
-    const result = db
+    const result = await db
       .prepare(
         `INSERT INTO developer_api_orders (
           order_number, developer_id, plan_id, school_id, billing_period, amount, currency,
@@ -757,7 +786,7 @@ developerApiRouter.post(
       );
 
     const orderId = Number(result.lastInsertRowid);
-    logAudit({
+    await logAudit({
       schoolId: null,
       actorUserId: null,
       entityType: 'developer_api_order',
@@ -767,7 +796,7 @@ developerApiRouter.post(
       ipAddress: req.ip,
     });
 
-    const settings = getPlatformSettings();
+    const settings = await getPlatformSettings();
     const alertEmail = settings.payment_alert_email || settings.support_email;
     if (alertEmail) {
       await sendEmailNotification({
@@ -787,30 +816,31 @@ developerApiRouter.post(
   }
 );
 
-developerApiRouter.post('/developer/keys', authenticateDeveloper, (req, res) => {
+developerApiRouter.post('/developer/keys', authenticateDeveloper, async (req, res) => {
   const { subscriptionId, keyName, scopes, allowedIps, webhookUrl, schoolId } = req.body ?? {};
   if (!subscriptionId || !keyName || !String(keyName).trim()) {
     res.status(400).json({ error: 'Active subscription ID and API key label are required.' });
     return;
   }
 
-  const sub = db
+  const sub = await db
     .prepare(
       `SELECT * FROM developer_api_subscriptions
        WHERE id = ? AND developer_id = ? AND status = 'ACTIVE'`
     )
-    .get(Number(subscriptionId), req.developer!.id) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(Number(subscriptionId), req.developer!.id);
 
   if (!sub || new Date(String(sub.expires_at)).getTime() < Date.now()) {
     res.status(403).json({ error: 'Active non-expired API subscription required to create API keys.' });
     return;
   }
 
-  const activeKeyCount = (
-    db
-      .prepare(`SELECT COUNT(*) AS cnt FROM developer_api_keys WHERE subscription_id = ? AND status = 'ACTIVE'`)
-      .get(Number(sub.id)) as { cnt: number }
-  ).cnt;
+  const activeKeyCount =
+    (
+      await db
+        .prepare(`SELECT COUNT(*) AS cnt FROM developer_api_keys WHERE subscription_id = ? AND status = 'ACTIVE'`)
+        .get<{ cnt: number }>(Number(sub.id))
+    )?.cnt ?? 0;
 
   if (activeKeyCount >= Number(sub.max_api_keys || 2)) {
     res.status(403).json({
@@ -837,7 +867,7 @@ developerApiRouter.post('/developer/keys', authenticateDeveloper, (req, res) => 
   const webhookSecret = cleanWebhook ? `whsec_${crypto.randomBytes(16).toString('hex')}` : '';
   const pinnedSchoolId = sub.school_id ? Number(sub.school_id) : schoolId ? Number(schoolId) : null;
 
-  const ins = db
+  const ins = await db
     .prepare(
       `INSERT INTO developer_api_keys (
         developer_id, subscription_id, school_id, key_name, key_prefix, key_hash,
@@ -868,16 +898,16 @@ developerApiRouter.post('/developer/keys', authenticateDeveloper, (req, res) => 
   });
 });
 
-developerApiRouter.post('/developer/keys/:id/rotate', authenticateDeveloper, (req, res) => {
+developerApiRouter.post('/developer/keys/:id/rotate', authenticateDeveloper, async (req, res) => {
   const keyId = Number(req.params.id);
-  const existing = db
+  const existing = await db
     .prepare(
       `SELECT k.*, s.status AS sub_status, s.expires_at
        FROM developer_api_keys k
        JOIN developer_api_subscriptions s ON s.id = k.subscription_id
        WHERE k.id = ? AND k.developer_id = ?`
     )
-    .get(keyId, req.developer!.id) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(keyId, req.developer!.id);
 
   if (!existing || existing.status !== 'ACTIVE' || existing.sub_status !== 'ACTIVE') {
     res.status(404).json({ error: 'Active API key not found for rotation.' });
@@ -885,7 +915,7 @@ developerApiRouter.post('/developer/keys/:id/rotate', authenticateDeveloper, (re
   }
 
   const { rawKey, keyPrefix, keyHash } = generateRawApiKey();
-  db.prepare(`UPDATE developer_api_keys SET key_prefix = ?, key_hash = ? WHERE id = ?`).run(keyPrefix, keyHash, keyId);
+  await db.prepare(`UPDATE developer_api_keys SET key_prefix = ?, key_hash = ? WHERE id = ?`).run(keyPrefix, keyHash, keyId);
 
   res.json({
     id: keyId,
@@ -895,16 +925,16 @@ developerApiRouter.post('/developer/keys/:id/rotate', authenticateDeveloper, (re
   });
 });
 
-developerApiRouter.post('/developer/keys/:id/revoke', authenticateDeveloper, (req, res) => {
+developerApiRouter.post('/developer/keys/:id/revoke', authenticateDeveloper, async (req, res) => {
   const keyId = Number(req.params.id);
-  const existing = db
+  const existing = await db
     .prepare(`SELECT id FROM developer_api_keys WHERE id = ? AND developer_id = ?`)
     .get(keyId, req.developer!.id);
   if (!existing) {
     res.status(404).json({ error: 'API key not found.' });
     return;
   }
-  db.prepare(`UPDATE developer_api_keys SET status = 'REVOKED', revoked_at = datetime('now') WHERE id = ?`).run(keyId);
+  await db.prepare(`UPDATE developer_api_keys SET status = 'REVOKED', revoked_at = datetime('now') WHERE id = ?`).run(keyId);
   res.json({ ok: true });
 });
 
@@ -916,17 +946,17 @@ developerApiRouter.get(
   '/saas/developer-api/overview',
   authenticate,
   requireRoles('platform_super_admin'),
-  (_req, res) => {
-    const plans = db.prepare(`SELECT * FROM developer_api_plans ORDER BY sort_order ASC, id ASC`).all() as Array<
+  async (_req, res) => {
+    const plans = (await db.prepare(`SELECT * FROM developer_api_plans ORDER BY sort_order ASC, id ASC`).all()) as Array<
       Record<string, unknown>
     >;
-    const developers = db
+    const developers = await db
       .prepare(
         `SELECT id, full_name, company_name, email, phone, website_url, intended_use_case, status, created_at
          FROM developer_accounts ORDER BY created_at DESC`
       )
       .all();
-    const orders = db
+    const orders = await db
       .prepare(
         `SELECT o.*, d.full_name AS developer_name, d.email AS developer_email, d.company_name,
                 p.name_en AS plan_name, p.code AS plan_code
@@ -936,7 +966,7 @@ developerApiRouter.get(
          ORDER BY o.created_at DESC`
       )
       .all();
-    const keys = db
+    const keys = (await db
       .prepare(
         `SELECT k.id, k.developer_id, k.subscription_id, k.school_id, k.key_name, k.key_prefix, k.scopes_json,
                 k.status, k.last_used_at, k.total_requests, k.created_at,
@@ -948,9 +978,9 @@ developerApiRouter.get(
          JOIN developer_api_plans p ON p.id = s.plan_id
          ORDER BY k.created_at DESC`
       )
-      .all() as Array<Record<string, unknown>>;
+      .all()) as Array<Record<string, unknown>>;
 
-    const metrics = db
+    const metrics = await db
       .prepare(
         `SELECT
           (SELECT COUNT(*) FROM developer_accounts) AS totalDevelopers,
@@ -984,7 +1014,7 @@ developerApiRouter.post(
   '/saas/developer-api/plans',
   authenticate,
   requireRoles('platform_super_admin'),
-  (req, res) => {
+  async (req, res) => {
     const {
       code,
       name_en,
@@ -1010,7 +1040,7 @@ developerApiRouter.post(
     }
 
     const cleanCode = String(code).trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
-    const ins = db
+    const ins = await db
       .prepare(
         `INSERT INTO developer_api_plans (
           code, name_en, name_fr, description_en, description_fr, billing_period, duration_days,
@@ -1045,47 +1075,49 @@ developerApiRouter.patch(
   '/saas/developer-api/plans/:id',
   authenticate,
   requireRoles('platform_super_admin'),
-  (req, res) => {
+  async (req, res) => {
     const planId = Number(req.params.id);
-    const existing = db.prepare(`SELECT * FROM developer_api_plans WHERE id = ?`).get(planId);
+    const existing = await db.prepare(`SELECT * FROM developer_api_plans WHERE id = ?`).get(planId);
     if (!existing) {
       res.status(404).json({ error: 'Developer API plan not found.' });
       return;
     }
     const body = req.body ?? {};
-    db.prepare(
-      `UPDATE developer_api_plans SET
-        name_en = COALESCE(?, name_en),
-        name_fr = COALESCE(?, name_fr),
-        description_en = COALESCE(?, description_en),
-        price = COALESCE(?, price),
-        currency = COALESCE(?, currency),
-        duration_days = COALESCE(?, duration_days),
-        monthly_request_quota = COALESCE(?, monthly_request_quota),
-        rate_limit_per_minute = COALESCE(?, rate_limit_per_minute),
-        max_api_keys = COALESCE(?, max_api_keys),
-        allowed_scopes_json = COALESCE(?, allowed_scopes_json),
-        features_json = COALESCE(?, features_json),
-        is_featured = COALESCE(?, is_featured),
-        is_active = COALESCE(?, is_active),
-        updated_at = datetime('now')
-       WHERE id = ?`
-    ).run(
-      body.name_en ?? null,
-      body.name_fr ?? null,
-      body.description_en ?? null,
-      body.price !== undefined ? Number(body.price) : null,
-      body.currency ?? null,
-      body.duration_days !== undefined ? Number(body.duration_days) : null,
-      body.monthly_request_quota !== undefined ? Number(body.monthly_request_quota) : null,
-      body.rate_limit_per_minute !== undefined ? Number(body.rate_limit_per_minute) : null,
-      body.max_api_keys !== undefined ? Number(body.max_api_keys) : null,
-      Array.isArray(body.allowed_scopes) ? JSON.stringify(body.allowed_scopes) : null,
-      Array.isArray(body.features) ? JSON.stringify(body.features) : null,
-      body.is_featured !== undefined ? (body.is_featured ? 1 : 0) : null,
-      body.is_active !== undefined ? (body.is_active ? 1 : 0) : null,
-      planId
-    );
+    await db
+      .prepare(
+        `UPDATE developer_api_plans SET
+          name_en = COALESCE(?, name_en),
+          name_fr = COALESCE(?, name_fr),
+          description_en = COALESCE(?, description_en),
+          price = COALESCE(?, price),
+          currency = COALESCE(?, currency),
+          duration_days = COALESCE(?, duration_days),
+          monthly_request_quota = COALESCE(?, monthly_request_quota),
+          rate_limit_per_minute = COALESCE(?, rate_limit_per_minute),
+          max_api_keys = COALESCE(?, max_api_keys),
+          allowed_scopes_json = COALESCE(?, allowed_scopes_json),
+          features_json = COALESCE(?, features_json),
+          is_featured = COALESCE(?, is_featured),
+          is_active = COALESCE(?, is_active),
+          updated_at = datetime('now')
+         WHERE id = ?`
+      )
+      .run(
+        body.name_en ?? null,
+        body.name_fr ?? null,
+        body.description_en ?? null,
+        body.price !== undefined ? Number(body.price) : null,
+        body.currency ?? null,
+        body.duration_days !== undefined ? Number(body.duration_days) : null,
+        body.monthly_request_quota !== undefined ? Number(body.monthly_request_quota) : null,
+        body.rate_limit_per_minute !== undefined ? Number(body.rate_limit_per_minute) : null,
+        body.max_api_keys !== undefined ? Number(body.max_api_keys) : null,
+        Array.isArray(body.allowed_scopes) ? JSON.stringify(body.allowed_scopes) : null,
+        Array.isArray(body.features) ? JSON.stringify(body.features) : null,
+        body.is_featured !== undefined ? (body.is_featured ? 1 : 0) : null,
+        body.is_active !== undefined ? (body.is_active ? 1 : 0) : null,
+        planId
+      );
     res.json({ ok: true });
   }
 );
@@ -1094,10 +1126,12 @@ developerApiRouter.get(
   '/saas/developer-api/orders/:id/proof',
   authenticate,
   requireRoles('platform_super_admin'),
-  (req, res) => {
-    const order = db
-      .prepare(`SELECT proof_stored_filename, proof_mime_type FROM developer_api_orders WHERE id = ?`)
-      .get(Number(req.params.id)) as { proof_stored_filename: string; proof_mime_type: string } | undefined;
+  async (req, res) => {
+    const order = await db
+      .prepare(`SELECT school_id, proof_stored_filename, proof_original_filename, proof_mime_type FROM developer_api_orders WHERE id = ?`)
+      .get<{ school_id: number | null; proof_stored_filename: string; proof_original_filename: string; proof_mime_type: string }>(
+        Number(req.params.id)
+      );
 
     if (!order || !order.proof_stored_filename) {
       res.status(404).json({ error: 'Payment proof file not found for this order.' });
@@ -1105,15 +1139,18 @@ developerApiRouter.get(
     }
 
     try {
-      const filePath = resolveSafePrivatePath(DEV_PROOFS_DIR, order.proof_stored_filename);
-      if (!fs.existsSync(filePath)) {
-        res.status(404).json({ error: 'Payment proof file missing from storage.' });
-        return;
+      const loaded = await readLegacyOrCloudBuffer({
+        storedFilename: order.proof_stored_filename,
+        schoolId: order.school_id,
+        legacyDir: DEV_PROOFS_DIR,
+      });
+      res.setHeader('Content-Type', order.proof_mime_type || loaded.mimeType || 'application/octet-stream');
+      if (order.proof_original_filename) {
+        res.setHeader('Content-Disposition', `inline; filename="${order.proof_original_filename.replace(/"/g, '')}"`);
       }
-      res.setHeader('Content-Type', order.proof_mime_type || 'application/octet-stream');
-      res.sendFile(filePath);
+      res.send(loaded.buffer);
     } catch {
-      res.status(400).json({ error: 'Invalid proof path.' });
+      res.status(404).json({ error: 'Payment proof file missing from storage.' });
     }
   }
 );
@@ -1130,7 +1167,7 @@ developerApiRouter.post(
       return;
     }
 
-    const order = db
+    const order = await db
       .prepare(
         `SELECT o.*, d.full_name AS dev_name, d.email AS dev_email,
                 p.name_en AS plan_name, p.duration_days, p.monthly_request_quota,
@@ -1140,7 +1177,7 @@ developerApiRouter.post(
          JOIN developer_api_plans p ON p.id = o.plan_id
          WHERE o.id = ?`
       )
-      .get(orderId) as Record<string, unknown> | undefined;
+      .get<Record<string, unknown>>(orderId);
 
     if (!order) {
       res.status(404).json({ error: 'Developer API order not found.' });
@@ -1157,11 +1194,13 @@ developerApiRouter.post(
         res.status(400).json({ error: 'Provide a clear rejection reason for the developer.' });
         return;
       }
-      db.prepare(
-        `UPDATE developer_api_orders
-         SET status = 'REJECTED', reviewed_by = ?, reviewed_at = datetime('now'), review_note = ?, updated_at = datetime('now')
-         WHERE id = ?`
-      ).run(req.user!.id, note, orderId);
+      await db
+        .prepare(
+          `UPDATE developer_api_orders
+           SET status = 'REJECTED', reviewed_by = ?, reviewed_at = datetime('now'), review_note = ?, updated_at = datetime('now')
+           WHERE id = ?`
+        )
+        .run(req.user!.id, note, orderId);
 
       await sendEmailNotification({
         schoolId: null,
@@ -1179,14 +1218,16 @@ developerApiRouter.post(
     const expiresAt = new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000).toISOString();
     const quotaResetAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
 
-    const subscriptionId = db.transaction(() => {
-      db.prepare(
-        `UPDATE developer_api_orders
-         SET status = 'APPROVED', reviewed_by = ?, reviewed_at = datetime('now'), review_note = ?, updated_at = datetime('now')
-         WHERE id = ?`
-      ).run(req.user!.id, note, orderId);
+    const subscriptionId = await db.transaction(async () => {
+      await db
+        .prepare(
+          `UPDATE developer_api_orders
+           SET status = 'APPROVED', reviewed_by = ?, reviewed_at = datetime('now'), review_note = ?, updated_at = datetime('now')
+           WHERE id = ?`
+        )
+        .run(req.user!.id, note, orderId);
 
-      const subRes = db
+      const subRes = await db
         .prepare(
           `INSERT INTO developer_api_subscriptions (
             developer_id, plan_id, order_id, school_id, status, starts_at, expires_at,
@@ -1208,7 +1249,7 @@ developerApiRouter.post(
         );
 
       const subId = Number(subRes.lastInsertRowid);
-      logAudit({
+      await logAudit({
         schoolId: null,
         actorUserId: req.user!.id,
         entityType: 'developer_api_order',
@@ -1218,7 +1259,7 @@ developerApiRouter.post(
         ipAddress: req.ip,
       });
       return subId;
-    })();
+    });
 
     await sendEmailNotification({
       schoolId: null,
@@ -1236,10 +1277,10 @@ developerApiRouter.post(
   '/saas/developer-api/keys/:id/revoke',
   authenticate,
   requireRoles('platform_super_admin'),
-  (req, res) => {
+  async (req, res) => {
     const keyId = Number(req.params.id);
-    db.prepare(`UPDATE developer_api_keys SET status = 'REVOKED', revoked_at = datetime('now') WHERE id = ?`).run(keyId);
-    logAudit({
+    await db.prepare(`UPDATE developer_api_keys SET status = 'REVOKED', revoked_at = datetime('now') WHERE id = ?`).run(keyId);
+    await logAudit({
       schoolId: null,
       actorUserId: req.user!.id,
       entityType: 'developer_api_key',
@@ -1255,15 +1296,14 @@ developerApiRouter.patch(
   '/saas/developer-api/developers/:id/status',
   authenticate,
   requireRoles('platform_super_admin'),
-  (req, res) => {
+  async (req, res) => {
     const devId = Number(req.params.id);
     const nextStatus = req.body?.status === 'SUSPENDED' ? 'SUSPENDED' : 'ACTIVE';
-    db.prepare(`UPDATE developer_accounts SET status = ?, updated_at = datetime('now') WHERE id = ?`).run(
-      nextStatus,
-      devId
-    );
+    await db
+      .prepare(`UPDATE developer_accounts SET status = ?, updated_at = datetime('now') WHERE id = ?`)
+      .run(nextStatus, devId);
     if (nextStatus === 'SUSPENDED') {
-      db.prepare(`DELETE FROM developer_sessions WHERE developer_id = ?`).run(devId);
+      await db.prepare(`DELETE FROM developer_sessions WHERE developer_id = ?`).run(devId);
     }
     res.json({ ok: true, status: nextStatus });
   }
@@ -1273,9 +1313,9 @@ developerApiRouter.patch(
 // 4. COMMERCIAL VERSIONED DEVELOPER API CONSUMPTION ROUTES (/api/v1/*)
 // ===========================================================================
 
-developerApiRouter.get('/v1/account/usage', authenticateDeveloperApiKey('usage:read'), (req, res) => {
+developerApiRouter.get('/v1/account/usage', authenticateDeveloperApiKey('usage:read'), async (req, res) => {
   const ctx = req.apiKeyCtx!;
-  const sub = db
+  const sub = await db
     .prepare(
       `SELECT s.id, s.status, s.starts_at, s.expires_at, s.monthly_request_quota,
               s.rate_limit_per_minute, s.max_api_keys, s.requests_used_month, s.quota_reset_at,
@@ -1295,10 +1335,10 @@ developerApiRouter.get('/v1/account/usage', authenticateDeveloperApiKey('usage:r
   });
 });
 
-developerApiRouter.get('/v1/schools', authenticateDeveloperApiKey('schools:read'), (req, res) => {
+developerApiRouter.get('/v1/schools', authenticateDeveloperApiKey('schools:read'), async (req, res) => {
   const ctx = req.apiKeyCtx!;
   if (ctx.schoolId) {
-    const schools = db
+    const schools = await db
       .prepare(
         `SELECT id, slug, name, slogan, country, currency, city, region, default_language, public_description
          FROM schools WHERE id = ? AND is_active = 1`
@@ -1307,7 +1347,7 @@ developerApiRouter.get('/v1/schools', authenticateDeveloperApiKey('schools:read'
     res.json({ schools, total: schools.length });
     return;
   }
-  const schools = db
+  const schools = await db
     .prepare(
       `SELECT id, slug, name, slogan, country, currency, city, region, default_language, public_description
        FROM schools WHERE is_active = 1 ORDER BY id ASC LIMIT 100`
@@ -1316,11 +1356,13 @@ developerApiRouter.get('/v1/schools', authenticateDeveloperApiKey('schools:read'
   res.json({ schools, total: schools.length });
 });
 
-developerApiRouter.get('/v1/schools/:slug/structure', authenticateDeveloperApiKey('academics:read'), (req, res) => {
+developerApiRouter.get('/v1/schools/:slug/structure', authenticateDeveloperApiKey('academics:read'), async (req, res) => {
   const ctx = req.apiKeyCtx!;
-  const school = db
+  const school = await db
     .prepare(`SELECT id, slug, name, country, currency, default_language FROM schools WHERE slug = ? AND is_active = 1`)
-    .get(req.params.slug) as { id: number; slug: string; name: string; country: string; currency: string; default_language: string } | undefined;
+    .get<{ id: number; slug: string; name: string; country: string; currency: string; default_language: string }>(
+      req.params.slug
+    );
 
   if (!school) {
     res.status(404).json({ error: 'Active school not found.' });
@@ -1331,37 +1373,37 @@ developerApiRouter.get('/v1/schools/:slug/structure', authenticateDeveloperApiKe
     return;
   }
 
-  const academicYears = db
+  const academicYears = await db
     .prepare(`SELECT id, name, start_date, end_date, is_current FROM academic_years WHERE school_id = ? ORDER BY id DESC`)
     .all(school.id);
-  const systems = db
+  const systems = await db
     .prepare(`SELECT id, code, name_en, name_fr, is_active FROM education_systems WHERE school_id = ? AND is_active = 1`)
     .all(school.id);
-  const pathways = db
+  const pathways = await db
     .prepare(
       `SELECT id, system_code, pathway_type, code, name_en, name_fr
        FROM education_pathways WHERE school_id = ? AND is_active = 1`
     )
     .all(school.id);
-  const classes = db
+  const classes = await db
     .prepare(
       `SELECT id, name, section, education_system, pathway_type, level_order
        FROM classes WHERE school_id = ? ORDER BY level_order ASC, id ASC`
     )
     .all(school.id);
-  const trades = db
+  const trades = await db
     .prepare(
       `SELECT id, system_code, code, name_en, name_fr, exam_board
        FROM technical_trades WHERE school_id = ? AND is_active = 1`
     )
     .all(school.id);
-  const streams = db
+  const streams = await db
     .prepare(
       `SELECT id, system_code, pathway_type, stream_category, code, name_en, name_fr
        FROM education_streams WHERE school_id = ? AND is_active = 1`
     )
     .all(school.id);
-  const subjects = db
+  const subjects = await db
     .prepare(
       `SELECT id, code, name, name_en, name_fr, coefficient, subject_type, department, default_has_practical
        FROM subjects WHERE school_id = ? AND is_active = 1`
@@ -1380,11 +1422,11 @@ developerApiRouter.get('/v1/schools/:slug/structure', authenticateDeveloperApiKe
   });
 });
 
-developerApiRouter.get('/v1/schools/:slug/fee-schedule', authenticateDeveloperApiKey('fees:read'), (req, res) => {
+developerApiRouter.get('/v1/schools/:slug/fee-schedule', authenticateDeveloperApiKey('fees:read'), async (req, res) => {
   const ctx = req.apiKeyCtx!;
-  const school = db
+  const school = await db
     .prepare(`SELECT id, slug, name, currency FROM schools WHERE slug = ? AND is_active = 1`)
-    .get(req.params.slug) as { id: number; slug: string; name: string; currency: string } | undefined;
+    .get<{ id: number; slug: string; name: string; currency: string }>(req.params.slug);
 
   if (!school) {
     res.status(404).json({ error: 'Active school not found.' });
@@ -1395,7 +1437,7 @@ developerApiRouter.get('/v1/schools/:slug/fee-schedule', authenticateDeveloperAp
     return;
   }
 
-  const publishedSchedule = db
+  const publishedSchedule = await db
     .prepare(
       `SELECT sfs.id, sfs.title, sfs.version, sfs.snapshot_json, sfs.published_at, ay.name AS academic_year_name
        FROM school_fee_schedules sfs
@@ -1403,9 +1445,9 @@ developerApiRouter.get('/v1/schools/:slug/fee-schedule', authenticateDeveloperAp
        WHERE sfs.school_id = ? AND sfs.status = 'PUBLISHED'
        ORDER BY sfs.version DESC LIMIT 1`
     )
-    .get(school.id) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(school.id);
 
-  const paymentAccounts = db
+  const paymentAccounts = await db
     .prepare(
       `SELECT method, account_holder_name, phone_number, instructions
        FROM school_payment_accounts WHERE school_id = ? AND is_active = 1`
@@ -1428,10 +1470,10 @@ developerApiRouter.get('/v1/schools/:slug/fee-schedule', authenticateDeveloperAp
   });
 });
 
-developerApiRouter.get('/v1/verify/receipt/:code', authenticateDeveloperApiKey('verify:read'), (req, res) => {
+developerApiRouter.get('/v1/verify/receipt/:code', authenticateDeveloperApiKey('verify:read'), async (req, res) => {
   const ctx = req.apiKeyCtx!;
   const code = String(req.params.code || '').trim().toUpperCase();
-  const row = db
+  const row = await db
     .prepare(
       `SELECT r.school_id, r.receipt_number, r.verification_code, r.amount, r.currency, r.status, r.issued_at,
               sc.name AS school_name, sc.slug AS school_slug,
@@ -1442,7 +1484,7 @@ developerApiRouter.get('/v1/verify/receipt/:code', authenticateDeveloperApiKey('
        WHERE r.verification_code = ? OR r.receipt_number = ?
        LIMIT 1`
     )
-    .get(code, code) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(code, code);
 
   if (!row) {
     res.status(404).json({ verified: false, error: 'Official receipt verification code not found.' });
@@ -1470,10 +1512,10 @@ developerApiRouter.get('/v1/verify/receipt/:code', authenticateDeveloperApiKey('
   });
 });
 
-developerApiRouter.get('/v1/verify/report-card/:code', authenticateDeveloperApiKey('verify:read'), (req, res) => {
+developerApiRouter.get('/v1/verify/report-card/:code', authenticateDeveloperApiKey('verify:read'), async (req, res) => {
   const ctx = req.apiKeyCtx!;
   const code = String(req.params.code || '').trim().toUpperCase();
-  const row = db
+  const row = await db
     .prepare(
       `SELECT rcr.school_id, rcr.verification_code, rcr.term, rcr.weighted_average, rcr.total_coefficient,
               rcr.subject_count, rcr.snapshot_hash, rcr.status, rcr.revoked_reason, rcr.issued_at,
@@ -1485,7 +1527,7 @@ developerApiRouter.get('/v1/verify/report-card/:code', authenticateDeveloperApiK
        WHERE rcr.verification_code = ?
        LIMIT 1`
     )
-    .get(code) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(code);
 
   if (!row) {
     res.status(404).json({ verified: false, error: 'Report card verification code not found in official ledger.' });
@@ -1516,7 +1558,7 @@ developerApiRouter.get('/v1/verify/report-card/:code', authenticateDeveloperApiK
   });
 });
 
-developerApiRouter.post('/v1/admissions', authenticateDeveloperApiKey('admissions:write'), (req, res) => {
+developerApiRouter.post('/v1/admissions', authenticateDeveloperApiKey('admissions:write'), async (req, res) => {
   const ctx = req.apiKeyCtx!;
   const {
     schoolSlug,
@@ -1539,9 +1581,9 @@ developerApiRouter.post('/v1/admissions', authenticateDeveloperApiKey('admission
     return;
   }
 
-  const school = db
+  const school = await db
     .prepare(`SELECT id, slug, name FROM schools WHERE slug = ? AND is_active = 1`)
-    .get(String(schoolSlug).trim()) as { id: number; slug: string; name: string } | undefined;
+    .get<{ id: number; slug: string; name: string }>(String(schoolSlug).trim());
 
   if (!school) {
     res.status(404).json({ error: 'Target active school not found.' });
@@ -1555,10 +1597,12 @@ developerApiRouter.post('/v1/admissions', authenticateDeveloperApiKey('admission
   const cleanParentEmail = String(parentEmail).trim().toLowerCase();
   const appNumber = `APP-${school.id}-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 
-  const result = db.transaction(() => {
-    let userRow = db.prepare(`SELECT id, school_id, role FROM users WHERE email = ?`).get(cleanParentEmail) as
-      | { id: number; school_id: number | null; role: string }
-      | undefined;
+  let out: { admissionId: number; parentId: number };
+  try {
+    out = await db.transaction(async () => {
+    const userRow = await db
+      .prepare(`SELECT id, school_id, role FROM users WHERE email = ?`)
+      .get<{ id: number; school_id: number | null; role: string }>(cleanParentEmail);
 
     if (userRow && (userRow.school_id !== school.id || userRow.role !== 'parent')) {
       throw new Error('CONFLICT_EMAIL');
@@ -1570,7 +1614,7 @@ developerApiRouter.post('/v1/admissions', authenticateDeveloperApiKey('admission
         parentPassword && String(parentPassword).length >= 8
           ? String(parentPassword)
           : crypto.randomBytes(12).toString('hex');
-      const uRes = db
+      const uRes = await db
         .prepare(
           `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language)
            VALUES (?, ?, ?, ?, ?, 'parent', 'en')`
@@ -1587,11 +1631,11 @@ developerApiRouter.post('/v1/admissions', authenticateDeveloperApiKey('admission
       userId = userRow.id;
     }
 
-    let parentRow = db
+    let parentRow = await db
       .prepare(`SELECT id FROM parents WHERE school_id = ? AND user_id = ?`)
-      .get(school.id, userId) as { id: number } | undefined;
+      .get<{ id: number }>(school.id, userId);
     if (!parentRow) {
-      const pRes = db
+      const pRes = await db
         .prepare(
           `INSERT INTO parents (school_id, user_id, full_name, email, phone)
            VALUES (?, ?, ?, ?, ?)`
@@ -1602,13 +1646,13 @@ developerApiRouter.post('/v1/admissions', authenticateDeveloperApiKey('admission
 
     let validClassId: number | null = null;
     if (requestedClassId) {
-      const cls = db
+      const cls = await db
         .prepare(`SELECT id FROM classes WHERE id = ? AND school_id = ?`)
-        .get(Number(requestedClassId), school.id) as { id: number } | undefined;
+        .get<{ id: number }>(Number(requestedClassId), school.id);
       if (cls) validClassId = cls.id;
     }
 
-    const admRes = db
+    const admRes = await db
       .prepare(
         `INSERT INTO admissions (
           school_id, parent_id, application_number, status, student_full_name,
@@ -1633,10 +1677,7 @@ developerApiRouter.post('/v1/admissions', authenticateDeveloperApiKey('admission
       );
 
     return { admissionId: Number(admRes.lastInsertRowid), parentId: parentRow.id };
-  });
-
-  try {
-    const out = result();
+    });
     res.status(201).json({
       ok: true,
       admissionId: out.admissionId,

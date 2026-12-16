@@ -1,9 +1,9 @@
 import crypto from 'crypto';
 import { Router } from 'express';
-import { db, logAudit } from '../db.ts';
-import { authenticate, requireRoles } from '../security.ts';
+import { db, getDatabaseDiagnosticsSummary, logAudit } from '../db.ts';
+import { authenticate, requireRoles, wrapRouterAsync } from '../security.ts';
 
-export const wordpressBridgeRouter = Router();
+export const wordpressBridgeRouter = wrapRouterAsync(Router());
 
 wordpressBridgeRouter.get('/wp-bridge/manifest', (_req, res) => {
   res.json({
@@ -27,9 +27,9 @@ wordpressBridgeRouter.post(
   '/wp-bridge/verify-connection',
   authenticate,
   requireRoles('platform_super_admin'),
-  (req, res) => {
+  async (req, res) => {
     const wpUrl = String(req.body?.wordpressUrl || '').trim();
-    logAudit({
+    await logAudit({
       schoolId: null,
       actorUserId: req.user!.id,
       entityType: 'wordpress_bridge',
@@ -55,22 +55,23 @@ wordpressBridgeRouter.get(
   '/wp-bridge/export-snapshot',
   authenticate,
   requireRoles('platform_super_admin'),
-  (req, res) => {
-    const schools = db.prepare(`SELECT * FROM schools ORDER BY id ASC`).all();
-    const users = db
+  async (req, res) => {
+    const schools = await db.prepare(`SELECT * FROM schools ORDER BY id ASC`).all();
+    const users = await db
       .prepare(
         `SELECT id, school_id, full_name, email, phone, password_hash, role, language, is_active, created_at
          FROM users ORDER BY id ASC`
       )
       .all();
-    const students = db.prepare(`SELECT * FROM students ORDER BY id ASC`).all();
-    const officialReceipts = db.prepare(`SELECT * FROM official_receipts ORDER BY id ASC`).all();
-    const classes = db.prepare(`SELECT * FROM classes ORDER BY id ASC`).all();
-    const subjects = db.prepare(`SELECT * FROM subjects ORDER BY id ASC`).all();
+    const students = await db.prepare(`SELECT * FROM students ORDER BY id ASC`).all();
+    const officialReceipts = await db.prepare(`SELECT * FROM official_receipts ORDER BY id ASC`).all();
+    const classes = await db.prepare(`SELECT * FROM classes ORDER BY id ASC`).all();
+    const subjects = await db.prepare(`SELECT * FROM subjects ORDER BY id ASC`).all();
 
+    const diag = getDatabaseDiagnosticsSummary();
     const payload = {
       exportedAt: new Date().toISOString(),
-      sourceProvider: 'sqlite',
+      sourceProvider: diag.driver,
       nonDestructive: true,
       counts: {
         schools: schools.length,
@@ -90,7 +91,7 @@ wordpressBridgeRouter.get(
 
     const digest = crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 
-    logAudit({
+    await logAudit({
       schoolId: null,
       actorUserId: req.user!.id,
       entityType: 'wordpress_bridge',

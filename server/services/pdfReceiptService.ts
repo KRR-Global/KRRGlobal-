@@ -1,9 +1,9 @@
 import crypto from 'crypto';
 import fs from 'fs';
-import path from 'path';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
 import { RECEIPTS_DIR } from '../db.ts';
+import { uploadCloudObject } from './storageService.ts';
 
 export function amountToWords(amount: number, currency: string, lang: 'en' | 'fr'): string {
   const whole = Math.floor(amount);
@@ -62,6 +62,8 @@ export function amountToWords(amount: number, currency: string, lang: 'en' | 'fr
 }
 
 export interface ReceiptGenerationInput {
+  schoolId?: number;
+  actorUserId?: number | null;
   receiptNumber: string;
   verificationCode: string;
   verificationUrl: string;
@@ -112,34 +114,36 @@ export interface ReceiptGenerationInput {
   };
   branding?: {
     logoPath?: string | null;
+    logoBuffer?: Buffer | null;
     stampPath?: string | null;
+    stampBuffer?: Buffer | null;
   };
   signature?: {
     imagePath?: string | null;
+    imageBuffer?: Buffer | null;
     signerName?: string;
     signerDesignation?: string;
     configVersion?: number | null;
   };
 }
 
-function isPdfKitEmbeddableImage(filePath?: string | null): filePath is string {
-  if (!filePath || !fs.existsSync(filePath)) return false;
-  try {
-    const fd = fs.openSync(filePath, 'r');
-    const header = Buffer.alloc(8);
-    fs.readSync(fd, header, 0, 8, 0);
-    fs.closeSync(fd);
-    const isPng = header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4e && header[3] === 0x47;
-    const isJpg = header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
-    return isPng || isJpg;
-  } catch {
-    return false;
+function resolveEmbeddableImageBuffer(buf?: Buffer | null, filePath?: string | null): Buffer | null {
+  let target: Buffer | null = buf ?? null;
+  if (!target && filePath && fs.existsSync(filePath)) {
+    try {
+      target = fs.readFileSync(filePath);
+    } catch {
+      target = null;
+    }
   }
+  if (!target || target.length < 8) return null;
+  const isPng = target[0] === 0x89 && target[1] === 0x50 && target[2] === 0x4e && target[3] === 0x47;
+  const isJpg = target[0] === 0xff && target[1] === 0xd8 && target[2] === 0xff;
+  return isPng || isJpg ? target : null;
 }
 
 export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput): Promise<string> {
   const storedFilename = `receipt_${crypto.randomUUID()}.pdf`;
-  const outputPath = path.join(RECEIPTS_DIR, storedFilename);
   const qrBuffer = await QRCode.toBuffer(input.verificationUrl, {
     width: 110,
     margin: 1,
@@ -177,10 +181,12 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
     taxLabel: isFr ? 'N° Contribuable' : 'Tax ID',
   };
 
-  await new Promise<void>((resolve, reject) => {
+  const pdfBuffer = await new Promise<Buffer>((resolve, reject) => {
     const doc = new PDFDocument({ size: 'A4', margin: 44 });
-    const stream = fs.createWriteStream(outputPath);
-    doc.pipe(stream);
+    const chunks: Buffer[] = [];
+    doc.on('data', (c: Buffer) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', (err) => reject(err));
 
     const pageWidth = doc.page.width - 88;
     const navy = '#0F2942';
@@ -188,18 +194,18 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
     const border = '#CBD5E1';
     const lightBg = '#F8FAFC';
 
-    const hasLogo = isPdfKitEmbeddableImage(input.branding?.logoPath);
+    const logoImg = resolveEmbeddableImageBuffer(input.branding?.logoBuffer, input.branding?.logoPath);
+    const hasLogo = Boolean(logoImg);
     const headerTextX = hasLogo ? 120 : 60;
     const headerTextW = hasLogo ? pageWidth - 250 : pageWidth - 190;
 
-    // Top Institutional Header Band
     doc.rect(44, 44, pageWidth, 88).fill(navy);
-    if (hasLogo && input.branding?.logoPath) {
+    if (logoImg) {
       try {
         doc.rect(56, 56, 54, 54).fill('#FFFFFF');
-        doc.image(input.branding.logoPath, 59, 59, { fit: [48, 48], align: 'center', valign: 'center' });
+        doc.image(logoImg, 59, 59, { fit: [48, 48], align: 'center', valign: 'center' });
       } catch {
-        // Fallback gracefully if image decode fails
+        // Fallback gracefully
       }
     }
 
@@ -222,7 +228,6 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
       .join('  |  ');
     doc.text(contactLine, headerTextX, 108, { width: headerTextW });
 
-    // Right Receipt Heading Box inside Header
     doc.font('Helvetica-Bold').fontSize(11).fillColor('#FBBF24').text(labels.title, pageWidth - 130, 58, {
       width: 158,
       align: 'right',
@@ -238,7 +243,6 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
 
     let y = 144;
 
-    // Optional verified registration & tax numbers (only if supplied by school)
     const legalMeta: string[] = [];
     if (input.school.registration_number) {
       legalMeta.push(`${labels.regLabel}: ${input.school.registration_number}`);
@@ -251,7 +255,6 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
       y += 18;
     }
 
-    // Metadata strip
     doc.rect(44, y, pageWidth, 42).fillAndStroke(lightBg, border);
     const colW = pageWidth / 3;
     doc.fillColor(slate).font('Helvetica').fontSize(8);
@@ -266,7 +269,6 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
 
     y += 56;
 
-    // Student & Guardian Box
     doc.font('Helvetica-Bold').fontSize(9.5).fillColor(navy).text(labels.studentInfo, 44, y);
     y += 14;
     doc.rect(44, y, pageWidth, 82).stroke(border);
@@ -288,7 +290,6 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
 
     y += 98;
 
-    // Confirmed Payment Table
     doc.font('Helvetica-Bold').fontSize(9.5).fillColor(navy).text(labels.paymentSummary, 44, y);
     y += 14;
 
@@ -325,7 +326,6 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
 
     y += 16;
 
-    // Declaration + Official Digital Signature + Optional Stamp + QR Verification Row
     const sigBoxH = 128;
     doc.rect(44, y, pageWidth - 135, sigBoxH).fillAndStroke(lightBg, border);
     doc.font('Helvetica').fontSize(8).fillColor('#334155').text(
@@ -343,12 +343,12 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
       width: pageWidth - 160,
     });
 
-    const hasSigImage = isPdfKitEmbeddableImage(input.signature?.imagePath);
-    const hasStampImage = isPdfKitEmbeddableImage(input.branding?.stampPath);
+    const sigImg = resolveEmbeddableImageBuffer(input.signature?.imageBuffer, input.signature?.imagePath);
+    const stampImg = resolveEmbeddableImageBuffer(input.branding?.stampBuffer, input.branding?.stampPath);
 
-    if (hasSigImage && input.signature?.imagePath) {
+    if (sigImg) {
       try {
-        doc.image(input.signature.imagePath, 56, y + 68, { fit: [130, 38] });
+        doc.image(sigImg, 56, y + 68, { fit: [130, 38] });
       } catch {
         doc.font('Helvetica').fontSize(8).fillColor(slate).text(`${labels.signature}: __________________________`, 56, y + 84);
       }
@@ -356,9 +356,9 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
       doc.font('Helvetica').fontSize(8).fillColor(slate).text(`${labels.signature}: __________________________`, 56, y + 84);
     }
 
-    if (hasStampImage && input.branding?.stampPath) {
+    if (stampImg) {
       try {
-        doc.image(input.branding.stampPath, 210, y + 66, { fit: [54, 48] });
+        doc.image(stampImg, 210, y + 66, { fit: [54, 48] });
       } catch {
         // Ignore invalid stamp decode
       }
@@ -372,7 +372,6 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
       width: pageWidth - 160,
     });
 
-    // QR Code Block
     doc.rect(44 + pageWidth - 125, y, 125, sigBoxH).stroke(border);
     doc.image(qrBuffer, 44 + pageWidth - 108, y + 12, { width: 90, height: 90 });
     doc.font('Helvetica').fontSize(7).fillColor(slate).text(input.verificationCode, 44 + pageWidth - 122, y + 108, {
@@ -382,7 +381,6 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
 
     y += sigBoxH + 14;
 
-    // Footer
     doc.font('Helvetica').fontSize(8).fillColor(slate).text(
       `${labels.scanQr}: ${input.verificationUrl}`,
       44,
@@ -399,8 +397,21 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
     }
 
     doc.end();
-    stream.on('finish', () => resolve());
-    stream.on('error', (err) => reject(err));
+  });
+
+  await uploadCloudObject({
+    schoolId: input.schoolId ?? null,
+    ownerUserId: input.actorUserId ?? null,
+    bucket: 'generated-pdfs',
+    entityType: 'official_receipt',
+    entityId: input.receiptNumber,
+    originalFilename: `${input.receiptNumber}.pdf`,
+    buffer: pdfBuffer,
+    mimeType: 'application/pdf',
+    ext: '.pdf',
+    accessLevel: 'PRIVATE',
+    legacyMirrorDir: RECEIPTS_DIR,
+    legacyStoredFilename: storedFilename,
   });
 
   return storedFilename;

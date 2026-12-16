@@ -443,7 +443,7 @@ export const DEFAULT_SAAS_SETTINGS: SaasPublicSettings = {
   canonical_base_url: '',
   og_title: 'KRR GLOBAL – Bilingual School Admissions & Verified Fee Administration',
   og_description: 'Online student admissions, bilingual report cards, installment tracking, and verified Mobile Money receipts.',
-  og_image_url: '',
+  og_image_url: '/assets/aistudio/KRR_Global_Education_Branding_Suite_3039b553.png',
   robots_directive: 'index, follow',
   sitemap_enabled: true,
   adsense_publisher_id: '',

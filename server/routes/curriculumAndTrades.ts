@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { Router } from 'express';
 import { db, logAudit } from '../db.ts';
-import { authenticate, requireRoles, requireSchoolContext } from '../security.ts';
+import { authenticate, requireAnyPermission, requirePermission, requireSchoolContext, wrapRouterAsync } from '../security.ts';
 import {
   enrolStudentIntoCurriculumSubjects,
   generateCurriculumPdfBuffer,
@@ -13,7 +13,7 @@ import {
 } from '../services/curriculumService.ts';
 import { getOrInitScannerConfig } from '../services/reportCardScannerService.ts';
 
-export const curriculumAndTradesRouter = Router();
+export const curriculumAndTradesRouter = wrapRouterAsync(Router());
 
 const ACADEMIC_ADMIN_ROLES = ['platform_super_admin', 'school_owner', 'principal'] as const;
 const TEACHING_ROLES = ['platform_super_admin', 'school_owner', 'principal', 'teacher'] as const;
@@ -22,22 +22,22 @@ const TEACHING_ROLES = ['platform_super_admin', 'school_owner', 'principal', 'te
 // 1. OVERVIEW & STARTER PRESETS (OPTIONAL — NEVER HARDCODED OR CLOSED)
 // ---------------------------------------------------------------------------
 
-curriculumAndTradesRouter.get('/school/curriculum/overview', authenticate, requireSchoolContext, (req, res) => {
+curriculumAndTradesRouter.get('/school/curriculum/overview', authenticate, requireSchoolContext, async (req, res) => {
   const sid = req.effectiveSchoolId!;
 
-  const academicYears = db
+  const academicYears = await db
     .prepare(`SELECT * FROM academic_years WHERE school_id = ? ORDER BY is_current DESC, start_date DESC`)
     .all(sid);
-  const trades = db
+  const trades = await db
     .prepare(`SELECT * FROM technical_trades WHERE school_id = ? ORDER BY system_code ASC, name_en ASC`)
     .all(sid);
-  const streams = db
+  const streams = await db
     .prepare(`SELECT * FROM education_streams WHERE school_id = ? ORDER BY system_code ASC, stream_category ASC, name_en ASC`)
     .all(sid);
-  const subjects = db
+  const subjects = await db
     .prepare(`SELECT * FROM subjects WHERE school_id = ? ORDER BY name ASC`)
     .all(sid);
-  const electiveGroups = db
+  const electiveGroups = await db
     .prepare(
       `SELECT seg.*, ay.name AS academic_year_name, tt.name_en AS trade_name, es.name_en AS stream_name, c.name AS class_name
        FROM subject_elective_groups seg
@@ -49,7 +49,7 @@ curriculumAndTradesRouter.get('/school/curriculum/overview', authenticate, requi
        ORDER BY seg.id DESC`
     )
     .all(sid);
-  const curriculumVersions = db
+  const curriculumVersions = await db
     .prepare(
       `SELECT cv.*, ay.name AS academic_year_name, u.full_name AS published_by_name
        FROM curriculum_versions cv
@@ -59,7 +59,7 @@ curriculumAndTradesRouter.get('/school/curriculum/overview', authenticate, requi
        ORDER BY cv.academic_year_id DESC, cv.version DESC`
     )
     .all(sid);
-  const assignments = db
+  const assignments = await db
     .prepare(
       `SELECT csa.*, ay.name AS academic_year_name,
               s.name AS subject_name, s.name_en AS subject_name_en, s.name_fr AS subject_name_fr, s.code AS subject_code, s.subject_type,
@@ -80,7 +80,7 @@ curriculumAndTradesRouter.get('/school/curriculum/overview', authenticate, requi
        ORDER BY csa.academic_year_id DESC, csa.is_compulsory DESC, s.name ASC`
     )
     .all(sid);
-  const teacherAssignments = db
+  const teacherAssignments = await db
     .prepare(
       `SELECT ta.*, u.full_name AS teacher_name, c.name AS class_name, s.name AS subject_name, s.code AS subject_code,
               ay.name AS academic_year_name, tt.name_en AS trade_name, es.name_en AS stream_name
@@ -120,8 +120,8 @@ curriculumAndTradesRouter.post(
   '/school/trades/seed-presets',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const systemCode = String(req.body?.systemCode || 'ANGLOPHONE').toUpperCase();
     if (!['ANGLOPHONE', 'FRANCOPHONE'].includes(systemCode)) {
       res.status(400).json({ error: 'systemCode must be ANGLOPHONE or FRANCOPHONE.' });
@@ -138,10 +138,10 @@ curriculumAndTradesRouter.post(
     );
 
     let added = 0;
-    db.transaction(() => {
+    await db.transaction(async () => {
       for (const preset of STARTER_TECHNICAL_TRADES) {
         if (!selectedCodes.includes(preset.code)) continue;
-        const r = ins.run(
+        const r = await ins.run(
           req.effectiveSchoolId,
           systemCode,
           preset.code,
@@ -154,9 +154,9 @@ curriculumAndTradesRouter.post(
         );
         if (r.changes > 0) added += 1;
       }
-    })();
+    });
 
-    logAudit({
+    await logAudit({
       schoolId: req.effectiveSchoolId!,
       actorUserId: req.user!.id,
       entityType: 'technical_trade',
@@ -174,8 +174,8 @@ curriculumAndTradesRouter.post(
   '/school/trades',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const { systemCode, code, nameEn, nameFr, descriptionEn, descriptionFr, practicalFocus, examBoard } = req.body ?? {};
     const sys = String(systemCode || 'ANGLOPHONE').toUpperCase();
     if (!['ANGLOPHONE', 'FRANCOPHONE'].includes(sys) || !code || !nameEn) {
@@ -184,7 +184,7 @@ curriculumAndTradesRouter.post(
     }
     const cleanCode = String(code).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_');
     try {
-      const r = db
+      const r = await db
         .prepare(
           `INSERT INTO technical_trades (
             school_id, system_code, code, name_en, name_fr, description_en, description_fr, practical_focus, exam_board, is_active, created_by
@@ -203,7 +203,7 @@ curriculumAndTradesRouter.post(
           req.user!.id
         );
       const id = Number(r.lastInsertRowid);
-      logAudit({
+      await logAudit({
         schoolId: req.effectiveSchoolId!,
         actorUserId: req.user!.id,
         entityType: 'technical_trade',
@@ -223,41 +223,43 @@ curriculumAndTradesRouter.patch(
   '/school/trades/:id',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const id = Number(req.params.id);
     const sid = req.effectiveSchoolId!;
-    const existing = db.prepare(`SELECT * FROM technical_trades WHERE id = ? AND school_id = ?`).get(id, sid);
+    const existing = await db.prepare(`SELECT * FROM technical_trades WHERE id = ? AND school_id = ?`).get(id, sid);
     if (!existing) {
       res.status(404).json({ error: 'Technical trade not found.' });
       return;
     }
     const { code, nameEn, nameFr, descriptionEn, descriptionFr, practicalFocus, examBoard, isActive } = req.body ?? {};
-    db.prepare(
-      `UPDATE technical_trades SET
-        code = COALESCE(?, code),
-        name_en = COALESCE(?, name_en),
-        name_fr = COALESCE(?, name_fr),
-        description_en = COALESCE(?, description_en),
-        description_fr = COALESCE(?, description_fr),
-        practical_focus = COALESCE(?, practical_focus),
-        exam_board = COALESCE(?, exam_board),
-        is_active = COALESCE(?, is_active),
-        updated_at = datetime('now')
-       WHERE id = ? AND school_id = ?`
-    ).run(
-      code ? String(code).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_') : null,
-      nameEn ?? null,
-      nameFr ?? null,
-      descriptionEn ?? null,
-      descriptionFr ?? null,
-      practicalFocus ?? null,
-      examBoard ?? null,
-      isActive === undefined ? null : isActive ? 1 : 0,
-      id,
-      sid
-    );
-    logAudit({
+    await db
+      .prepare(
+        `UPDATE technical_trades SET
+          code = COALESCE(?, code),
+          name_en = COALESCE(?, name_en),
+          name_fr = COALESCE(?, name_fr),
+          description_en = COALESCE(?, description_en),
+          description_fr = COALESCE(?, description_fr),
+          practical_focus = COALESCE(?, practical_focus),
+          exam_board = COALESCE(?, exam_board),
+          is_active = COALESCE(?, is_active),
+          updated_at = datetime('now')
+         WHERE id = ? AND school_id = ?`
+      )
+      .run(
+        code ? String(code).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_') : null,
+        nameEn ?? null,
+        nameFr ?? null,
+        descriptionEn ?? null,
+        descriptionFr ?? null,
+        practicalFocus ?? null,
+        examBoard ?? null,
+        isActive === undefined ? null : isActive ? 1 : 0,
+        id,
+        sid
+      );
+    await logAudit({
       schoolId: sid,
       actorUserId: req.user!.id,
       entityType: 'technical_trade',
@@ -274,20 +276,20 @@ curriculumAndTradesRouter.delete(
   '/school/trades/:id',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const id = Number(req.params.id);
     const sid = req.effectiveSchoolId!;
-    const stuCnt = (db.prepare(`SELECT COUNT(*) AS c FROM students WHERE trade_id = ? AND school_id = ?`).get(id, sid) as { c: number }).c;
-    const admCnt = (db.prepare(`SELECT COUNT(*) AS c FROM admissions WHERE trade_id = ? AND school_id = ?`).get(id, sid) as { c: number }).c;
-    const feeCnt = (db.prepare(`SELECT COUNT(*) AS c FROM fee_structures WHERE trade_id = ? AND school_id = ?`).get(id, sid) as { c: number }).c;
+    const stuCnt = ((await db.prepare(`SELECT COUNT(*) AS c FROM students WHERE trade_id = ? AND school_id = ?`).get<{ c: number }>(id, sid))?.c ?? 0);
+    const admCnt = ((await db.prepare(`SELECT COUNT(*) AS c FROM admissions WHERE trade_id = ? AND school_id = ?`).get<{ c: number }>(id, sid))?.c ?? 0);
+    const feeCnt = ((await db.prepare(`SELECT COUNT(*) AS c FROM fee_structures WHERE trade_id = ? AND school_id = ?`).get<{ c: number }>(id, sid))?.c ?? 0);
     if (stuCnt > 0 || admCnt > 0 || feeCnt > 0) {
       res.status(409).json({
         error: 'Cannot delete a trade referenced by students, admissions, or fees. Deactivate it instead to preserve historical integrity.',
       });
       return;
     }
-    const del = db.prepare(`DELETE FROM technical_trades WHERE id = ? AND school_id = ?`).run(id, sid);
+    const del = await db.prepare(`DELETE FROM technical_trades WHERE id = ? AND school_id = ?`).run(id, sid);
     if (del.changes === 0) {
       res.status(404).json({ error: 'Technical trade not found.' });
       return;
@@ -304,8 +306,8 @@ curriculumAndTradesRouter.post(
   '/school/streams/seed-presets',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const systemFilter = req.body?.systemCode ? String(req.body.systemCode).toUpperCase() : '';
     const ins = db.prepare(
       `INSERT OR IGNORE INTO education_streams (
@@ -315,10 +317,10 @@ curriculumAndTradesRouter.post(
     );
 
     let added = 0;
-    db.transaction(() => {
+    await db.transaction(async () => {
       for (const s of STARTER_GENERAL_STREAMS) {
         if (systemFilter && s.systemCode !== systemFilter) continue;
-        const r = ins.run(
+        const r = await ins.run(
           req.effectiveSchoolId,
           s.systemCode,
           s.pathwayType,
@@ -334,7 +336,7 @@ curriculumAndTradesRouter.post(
         );
         if (r.changes > 0) added += 1;
       }
-    })();
+    });
 
     res.status(201).json({ ok: true, added });
   }
@@ -344,8 +346,8 @@ curriculumAndTradesRouter.post(
   '/school/streams',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const {
       systemCode,
       pathwayType,
@@ -367,7 +369,7 @@ curriculumAndTradesRouter.post(
     }
     const cleanCode = String(code).trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '_');
     try {
-      const r = db
+      const r = await db
         .prepare(
           `INSERT INTO education_streams (
             school_id, system_code, pathway_type, stream_category, code, name_en, name_fr,
@@ -399,38 +401,40 @@ curriculumAndTradesRouter.patch(
   '/school/streams/:id',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const id = Number(req.params.id);
     const sid = req.effectiveSchoolId!;
-    const existing = db.prepare(`SELECT * FROM education_streams WHERE id = ? AND school_id = ?`).get(id, sid);
+    const existing = await db.prepare(`SELECT * FROM education_streams WHERE id = ? AND school_id = ?`).get(id, sid);
     if (!existing) {
       res.status(404).json({ error: 'Stream / Series not found.' });
       return;
     }
     const { nameEn, nameFr, descriptionEn, descriptionFr, minElectives, maxElectives, isActive } = req.body ?? {};
-    db.prepare(
-      `UPDATE education_streams SET
-        name_en = COALESCE(?, name_en),
-        name_fr = COALESCE(?, name_fr),
-        description_en = COALESCE(?, description_en),
-        description_fr = COALESCE(?, description_fr),
-        min_electives = COALESCE(?, min_electives),
-        max_electives = COALESCE(?, max_electives),
-        is_active = COALESCE(?, is_active),
-        updated_at = datetime('now')
-       WHERE id = ? AND school_id = ?`
-    ).run(
-      nameEn ?? null,
-      nameFr ?? null,
-      descriptionEn ?? null,
-      descriptionFr ?? null,
-      minElectives !== undefined ? Number(minElectives) : null,
-      maxElectives !== undefined ? Number(maxElectives) : null,
-      isActive === undefined ? null : isActive ? 1 : 0,
-      id,
-      sid
-    );
+    await db
+      .prepare(
+        `UPDATE education_streams SET
+          name_en = COALESCE(?, name_en),
+          name_fr = COALESCE(?, name_fr),
+          description_en = COALESCE(?, description_en),
+          description_fr = COALESCE(?, description_fr),
+          min_electives = COALESCE(?, min_electives),
+          max_electives = COALESCE(?, max_electives),
+          is_active = COALESCE(?, is_active),
+          updated_at = datetime('now')
+         WHERE id = ? AND school_id = ?`
+      )
+      .run(
+        nameEn ?? null,
+        nameFr ?? null,
+        descriptionEn ?? null,
+        descriptionFr ?? null,
+        minElectives !== undefined ? Number(minElectives) : null,
+        maxElectives !== undefined ? Number(maxElectives) : null,
+        isActive === undefined ? null : isActive ? 1 : 0,
+        id,
+        sid
+      );
     res.json({ ok: true });
   }
 );
@@ -439,20 +443,20 @@ curriculumAndTradesRouter.delete(
   '/school/streams/:id',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const id = Number(req.params.id);
     const sid = req.effectiveSchoolId!;
-    const stuCnt = (db.prepare(`SELECT COUNT(*) AS c FROM students WHERE stream_id = ? AND school_id = ?`).get(id, sid) as { c: number }).c;
-    const admCnt = (db.prepare(`SELECT COUNT(*) AS c FROM admissions WHERE stream_id = ? AND school_id = ?`).get(id, sid) as { c: number }).c;
-    const feeCnt = (db.prepare(`SELECT COUNT(*) AS c FROM fee_structures WHERE stream_id = ? AND school_id = ?`).get(id, sid) as { c: number }).c;
+    const stuCnt = ((await db.prepare(`SELECT COUNT(*) AS c FROM students WHERE stream_id = ? AND school_id = ?`).get<{ c: number }>(id, sid))?.c ?? 0);
+    const admCnt = ((await db.prepare(`SELECT COUNT(*) AS c FROM admissions WHERE stream_id = ? AND school_id = ?`).get<{ c: number }>(id, sid))?.c ?? 0);
+    const feeCnt = ((await db.prepare(`SELECT COUNT(*) AS c FROM fee_structures WHERE stream_id = ? AND school_id = ?`).get<{ c: number }>(id, sid))?.c ?? 0);
     if (stuCnt > 0 || admCnt > 0 || feeCnt > 0) {
       res.status(409).json({
         error: 'Cannot delete a stream/series referenced by students, admissions, or fees. Deactivate it instead.',
       });
       return;
     }
-    const del = db.prepare(`DELETE FROM education_streams WHERE id = ? AND school_id = ?`).run(id, sid);
+    const del = await db.prepare(`DELETE FROM education_streams WHERE id = ? AND school_id = ?`).run(id, sid);
     if (del.changes === 0) {
       res.status(404).json({ error: 'Stream / Series not found.' });
       return;
@@ -469,11 +473,11 @@ curriculumAndTradesRouter.patch(
   '/school/subjects/:id',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const id = Number(req.params.id);
     const sid = req.effectiveSchoolId!;
-    const existing = db.prepare(`SELECT * FROM subjects WHERE id = ? AND school_id = ?`).get(id, sid);
+    const existing = await db.prepare(`SELECT * FROM subjects WHERE id = ? AND school_id = ?`).get(id, sid);
     if (!existing) {
       res.status(404).json({ error: 'Subject not found.' });
       return;
@@ -490,33 +494,35 @@ curriculumAndTradesRouter.patch(
       defaultHasPractical,
       isActive,
     } = req.body ?? {};
-    db.prepare(
-      `UPDATE subjects SET
-        name = COALESCE(?, name),
-        name_en = COALESCE(?, name_en),
-        name_fr = COALESCE(?, name_fr),
-        description_en = COALESCE(?, description_en),
-        description_fr = COALESCE(?, description_fr),
-        subject_type = COALESCE(?, subject_type),
-        department = COALESCE(?, department),
-        coefficient = COALESCE(?, coefficient),
-        default_has_practical = COALESCE(?, default_has_practical),
-        is_active = COALESCE(?, is_active)
-       WHERE id = ? AND school_id = ?`
-    ).run(
-      name ?? nameEn ?? null,
-      nameEn ?? name ?? null,
-      nameFr ?? null,
-      descriptionEn ?? null,
-      descriptionFr ?? null,
-      subjectType ? String(subjectType).toUpperCase() : null,
-      department ?? null,
-      coefficient !== undefined ? Number(coefficient) : null,
-      defaultHasPractical === undefined ? null : defaultHasPractical ? 1 : 0,
-      isActive === undefined ? null : isActive ? 1 : 0,
-      id,
-      sid
-    );
+    await db
+      .prepare(
+        `UPDATE subjects SET
+          name = COALESCE(?, name),
+          name_en = COALESCE(?, name_en),
+          name_fr = COALESCE(?, name_fr),
+          description_en = COALESCE(?, description_en),
+          description_fr = COALESCE(?, description_fr),
+          subject_type = COALESCE(?, subject_type),
+          department = COALESCE(?, department),
+          coefficient = COALESCE(?, coefficient),
+          default_has_practical = COALESCE(?, default_has_practical),
+          is_active = COALESCE(?, is_active)
+         WHERE id = ? AND school_id = ?`
+      )
+      .run(
+        name ?? nameEn ?? null,
+        nameEn ?? name ?? null,
+        nameFr ?? null,
+        descriptionEn ?? null,
+        descriptionFr ?? null,
+        subjectType ? String(subjectType).toUpperCase() : null,
+        department ?? null,
+        coefficient !== undefined ? Number(coefficient) : null,
+        defaultHasPractical === undefined ? null : defaultHasPractical ? 1 : 0,
+        isActive === undefined ? null : isActive ? 1 : 0,
+        id,
+        sid
+      );
     res.json({ ok: true });
   }
 );
@@ -525,8 +531,8 @@ curriculumAndTradesRouter.post(
   '/school/elective-groups',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const { academicYearId, educationSystem, tradeId, streamId, classId, nameEn, nameFr, minSelect, maxSelect } = req.body ?? {};
     if (!academicYearId || !nameEn) {
       res.status(400).json({ error: 'academicYearId and group nameEn are required.' });
@@ -538,7 +544,7 @@ curriculumAndTradesRouter.post(
       res.status(400).json({ error: 'maxSelect must be >= minSelect and at least 1.' });
       return;
     }
-    const r = db
+    const r = await db
       .prepare(
         `INSERT INTO subject_elective_groups (
           school_id, academic_year_id, education_system, trade_id, stream_id, class_id, name_en, name_fr, min_select, max_select
@@ -564,8 +570,8 @@ curriculumAndTradesRouter.post(
   '/school/curriculum/versions',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const sid = req.effectiveSchoolId!;
     const { academicYearId, title, notes, publishNow, copyFromYearId, copyFromVersionId } = req.body ?? {};
     if (!academicYearId || !title) {
@@ -573,26 +579,30 @@ curriculumAndTradesRouter.post(
       return;
     }
     const targetYearId = Number(academicYearId);
-    const maxVer = (
-      db
-        .prepare(`SELECT COALESCE(MAX(version), 0) AS v FROM curriculum_versions WHERE school_id = ? AND academic_year_id = ?`)
-        .get(sid, targetYearId) as { v: number }
-    ).v;
+    const maxVer =
+      (
+        await db
+          .prepare(`SELECT COALESCE(MAX(version), 0) AS v FROM curriculum_versions WHERE school_id = ? AND academic_year_id = ?`)
+          .get<{ v: number }>(sid, targetYearId)
+      )?.v ?? 0;
     const nextVer = maxVer + 1;
 
-    const outcome = db.transaction(() => {
+    const outcome = await db.transaction(async () => {
       const status = publishNow ? 'PUBLISHED' : 'DRAFT';
       if (publishNow) {
-        db.prepare(
-          `UPDATE curriculum_versions SET status = 'ARCHIVED' WHERE school_id = ? AND academic_year_id = ? AND status = 'PUBLISHED'`
-        ).run(sid, targetYearId);
+        await db
+          .prepare(
+            `UPDATE curriculum_versions SET status = 'ARCHIVED' WHERE school_id = ? AND academic_year_id = ? AND status = 'PUBLISHED'`
+          )
+          .run(sid, targetYearId);
       }
 
-      const ins = db
+      const publishedNow = status === 'PUBLISHED' ? new Date().toISOString().replace('T', ' ').slice(0, 19) : null;
+      const ins = await db
         .prepare(
           `INSERT INTO curriculum_versions (
             school_id, academic_year_id, version, title, status, copied_from_version_id, notes, published_at, published_by, created_by
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, CASE WHEN ? = 'PUBLISHED' THEN datetime('now') ELSE NULL END, CASE WHEN ? = 'PUBLISHED' THEN ? ELSE NULL END, ?)`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           sid,
@@ -602,9 +612,8 @@ curriculumAndTradesRouter.post(
           status,
           copyFromVersionId ? Number(copyFromVersionId) : null,
           String(notes || '').trim(),
-          status,
-          status,
-          req.user!.id,
+          publishedNow,
+          status === 'PUBLISHED' ? req.user!.id : null,
           req.user!.id
         );
       const newVersionId = Number(ins.lastInsertRowid);
@@ -612,12 +621,12 @@ curriculumAndTradesRouter.post(
       let copiedAssignments = 0;
       if (copyFromYearId || copyFromVersionId) {
         const sourceRows = copyFromVersionId
-          ? (db
+          ? ((await db
               .prepare(`SELECT * FROM class_subject_assignments WHERE school_id = ? AND curriculum_version_id = ? AND is_active = 1`)
-              .all(sid, Number(copyFromVersionId)) as Array<Record<string, unknown>>)
-          : (db
+              .all(sid, Number(copyFromVersionId))) as Array<Record<string, unknown>>)
+          : ((await db
               .prepare(`SELECT * FROM class_subject_assignments WHERE school_id = ? AND academic_year_id = ? AND is_active = 1`)
-              .all(sid, Number(copyFromYearId)) as Array<Record<string, unknown>>);
+              .all(sid, Number(copyFromYearId))) as Array<Record<string, unknown>>);
 
         const copyStmt = db.prepare(
           `INSERT INTO class_subject_assignments (
@@ -629,7 +638,7 @@ curriculumAndTradesRouter.post(
         );
 
         for (const r of sourceRows) {
-          copyStmt.run(
+          await copyStmt.run(
             sid,
             targetYearId,
             newVersionId,
@@ -657,7 +666,7 @@ curriculumAndTradesRouter.post(
         }
       }
 
-      logAudit({
+      await logAudit({
         schoolId: sid,
         actorUserId: req.user!.id,
         entityType: 'curriculum_version',
@@ -668,7 +677,7 @@ curriculumAndTradesRouter.post(
       });
 
       return { id: newVersionId, version: nextVer, status, copiedAssignments };
-    })();
+    });
 
     res.status(201).json(outcome);
   }
@@ -678,29 +687,33 @@ curriculumAndTradesRouter.patch(
   '/school/curriculum/versions/:id/publish',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const id = Number(req.params.id);
     const sid = req.effectiveSchoolId!;
-    const ver = db.prepare(`SELECT * FROM curriculum_versions WHERE id = ? AND school_id = ?`).get(id, sid) as
-      | { id: number; academic_year_id: number }
-      | undefined;
+    const ver = await db
+      .prepare(`SELECT * FROM curriculum_versions WHERE id = ? AND school_id = ?`)
+      .get<{ id: number; academic_year_id: number }>(id, sid);
     if (!ver) {
       res.status(404).json({ error: 'Curriculum version not found.' });
       return;
     }
 
-    db.transaction(() => {
-      db.prepare(
-        `UPDATE curriculum_versions SET status = 'ARCHIVED' WHERE school_id = ? AND academic_year_id = ? AND status = 'PUBLISHED' AND id != ?`
-      ).run(sid, ver.academic_year_id, id);
-      db.prepare(
-        `UPDATE curriculum_versions SET status = 'PUBLISHED', published_at = datetime('now'), published_by = ?, updated_at = datetime('now')
-         WHERE id = ? AND school_id = ?`
-      ).run(req.user!.id, id, sid);
-    })();
+    await db.transaction(async () => {
+      await db
+        .prepare(
+          `UPDATE curriculum_versions SET status = 'ARCHIVED' WHERE school_id = ? AND academic_year_id = ? AND status = 'PUBLISHED' AND id != ?`
+        )
+        .run(sid, ver.academic_year_id, id);
+      await db
+        .prepare(
+          `UPDATE curriculum_versions SET status = 'PUBLISHED', published_at = datetime('now'), published_by = ?, updated_at = datetime('now')
+           WHERE id = ? AND school_id = ?`
+        )
+        .run(req.user!.id, id, sid);
+    });
 
-    logAudit({
+    await logAudit({
       schoolId: sid,
       actorUserId: req.user!.id,
       entityType: 'curriculum_version',
@@ -720,8 +733,8 @@ curriculumAndTradesRouter.post(
   '/school/curriculum/assignments',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const sid = req.effectiveSchoolId!;
     const {
       academicYearId,
@@ -768,7 +781,7 @@ curriculumAndTradesRouter.post(
     }
 
     // Conflict prevention: duplicate assignment in same exact scope
-    const duplicate = db
+    const duplicate = await db
       .prepare(
         `SELECT id FROM class_subject_assignments
          WHERE school_id = ? AND academic_year_id = ? AND subject_id = ? AND is_active = 1
@@ -787,7 +800,7 @@ curriculumAndTradesRouter.post(
       return;
     }
 
-    const r = db
+    const r = await db
       .prepare(
         `INSERT INTO class_subject_assignments (
           school_id, academic_year_id, curriculum_version_id, education_system, pathway_type,
@@ -820,7 +833,7 @@ curriculumAndTradesRouter.post(
         String(assessmentTitle || '').trim()
       );
 
-    logAudit({
+    await logAudit({
       schoolId: sid,
       actorUserId: req.user!.id,
       entityType: 'curriculum_assignment',
@@ -838,11 +851,13 @@ curriculumAndTradesRouter.patch(
   '/school/curriculum/assignments/:id',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const id = Number(req.params.id);
     const sid = req.effectiveSchoolId!;
-    const existing = db.prepare(`SELECT * FROM class_subject_assignments WHERE id = ? AND school_id = ?`).get(id, sid);
+    const existing = await db
+      .prepare(`SELECT * FROM class_subject_assignments WHERE id = ? AND school_id = ?`)
+      .get<{ ca_weight_pct: number; practical_weight_pct: number; exam_weight_pct: number; elective_group_id: number | null }>(id, sid);
     if (!existing) {
       res.status(404).json({ error: 'Curriculum assignment not found.' });
       return;
@@ -861,45 +876,46 @@ curriculumAndTradesRouter.patch(
     } = req.body ?? {};
 
     if (caWeightPct !== undefined || practicalWeightPct !== undefined || examWeightPct !== undefined) {
-      const ex = existing as { ca_weight_pct: number; practical_weight_pct: number; exam_weight_pct: number };
       const sum =
-        Number(caWeightPct ?? ex.ca_weight_pct) +
-        Number(practicalWeightPct ?? ex.practical_weight_pct) +
-        Number(examWeightPct ?? ex.exam_weight_pct);
+        Number(caWeightPct ?? existing.ca_weight_pct) +
+        Number(practicalWeightPct ?? existing.practical_weight_pct) +
+        Number(examWeightPct ?? existing.exam_weight_pct);
       if (Math.abs(sum - 100) > 0.01) {
         res.status(400).json({ error: 'CA % + Practical % + Exam % must total 100%.' });
         return;
       }
     }
 
-    db.prepare(
-      `UPDATE class_subject_assignments SET
-        is_compulsory = COALESCE(?, is_compulsory),
-        elective_group_id = ?,
-        coefficient = COALESCE(?, coefficient),
-        credit_hours = COALESCE(?, credit_hours),
-        ca_weight_pct = COALESCE(?, ca_weight_pct),
-        practical_weight_pct = COALESCE(?, practical_weight_pct),
-        exam_weight_pct = COALESCE(?, exam_weight_pct),
-        has_practical = COALESCE(?, has_practical),
-        exam_format = COALESCE(?, exam_format),
-        is_active = COALESCE(?, is_active)
-       WHERE id = ? AND school_id = ?`
-    ).run(
-      isCompulsory === undefined ? null : isCompulsory ? 1 : 0,
-      electiveGroupId !== undefined ? (electiveGroupId ? Number(electiveGroupId) : null) : (existing as { elective_group_id: number | null }).elective_group_id,
-      coefficient !== undefined ? Number(coefficient) : null,
-      creditHours !== undefined ? Number(creditHours) : null,
-      caWeightPct !== undefined ? Number(caWeightPct) : null,
-      practicalWeightPct !== undefined ? Number(practicalWeightPct) : null,
-      examWeightPct !== undefined ? Number(examWeightPct) : null,
-      hasPractical === undefined ? null : hasPractical ? 1 : 0,
-      examFormat ? String(examFormat).toUpperCase() : null,
-      isActive === undefined ? null : isActive ? 1 : 0,
-      id,
-      sid
-    );
-    logAudit({
+    await db
+      .prepare(
+        `UPDATE class_subject_assignments SET
+          is_compulsory = COALESCE(?, is_compulsory),
+          elective_group_id = ?,
+          coefficient = COALESCE(?, coefficient),
+          credit_hours = COALESCE(?, credit_hours),
+          ca_weight_pct = COALESCE(?, ca_weight_pct),
+          practical_weight_pct = COALESCE(?, practical_weight_pct),
+          exam_weight_pct = COALESCE(?, exam_weight_pct),
+          has_practical = COALESCE(?, has_practical),
+          exam_format = COALESCE(?, exam_format),
+          is_active = COALESCE(?, is_active)
+         WHERE id = ? AND school_id = ?`
+      )
+      .run(
+        isCompulsory === undefined ? null : isCompulsory ? 1 : 0,
+        electiveGroupId !== undefined ? (electiveGroupId ? Number(electiveGroupId) : null) : existing.elective_group_id,
+        coefficient !== undefined ? Number(coefficient) : null,
+        creditHours !== undefined ? Number(creditHours) : null,
+        caWeightPct !== undefined ? Number(caWeightPct) : null,
+        practicalWeightPct !== undefined ? Number(practicalWeightPct) : null,
+        examWeightPct !== undefined ? Number(examWeightPct) : null,
+        hasPractical === undefined ? null : hasPractical ? 1 : 0,
+        examFormat ? String(examFormat).toUpperCase() : null,
+        isActive === undefined ? null : isActive ? 1 : 0,
+        id,
+        sid
+      );
+    await logAudit({
       schoolId: sid,
       actorUserId: req.user!.id,
       entityType: 'curriculum_assignment',
@@ -916,11 +932,11 @@ curriculumAndTradesRouter.delete(
   '/school/curriculum/assignments/:id',
   authenticate,
   requireSchoolContext,
-  requireRoles(...ACADEMIC_ADMIN_ROLES),
-  (req, res) => {
+  requirePermission('academics:manage'),
+  async (req, res) => {
     const id = Number(req.params.id);
     const sid = req.effectiveSchoolId!;
-    const del = db.prepare(`DELETE FROM class_subject_assignments WHERE id = ? AND school_id = ?`).run(id, sid);
+    const del = await db.prepare(`DELETE FROM class_subject_assignments WHERE id = ? AND school_id = ?`).run(id, sid);
     if (del.changes === 0) {
       res.status(404).json({ error: 'Assignment not found.' });
       return;
@@ -929,14 +945,14 @@ curriculumAndTradesRouter.delete(
   }
 );
 
-curriculumAndTradesRouter.get('/school/curriculum/preview', authenticate, requireSchoolContext, (req, res) => {
+curriculumAndTradesRouter.get('/school/curriculum/preview', authenticate, requireSchoolContext, async (req, res) => {
   const sid = req.effectiveSchoolId!;
   const academicYearId = req.query.academicYearId ? Number(req.query.academicYearId) : 0;
   let targetYearId = academicYearId;
   if (!targetYearId) {
-    const cur = db.prepare(`SELECT id FROM academic_years WHERE school_id = ? ORDER BY is_current DESC, start_date DESC LIMIT 1`).get(sid) as
-      | { id: number }
-      | undefined;
+    const cur = await db
+      .prepare(`SELECT id FROM academic_years WHERE school_id = ? ORDER BY is_current DESC, start_date DESC LIMIT 1`)
+      .get<{ id: number }>(sid);
     if (!cur) {
       res.json({ subjects: [], compulsoryCount: 0, electiveCount: 0, totalCoefficient: 0 });
       return;
@@ -944,7 +960,7 @@ curriculumAndTradesRouter.get('/school/curriculum/preview', authenticate, requir
     targetYearId = cur.id;
   }
 
-  const subjects = resolveCurriculumForTarget({
+  const subjects = await resolveCurriculumForTarget({
     schoolId: sid,
     academicYearId: targetYearId,
     classId: req.query.classId ? Number(req.query.classId) : null,
@@ -965,12 +981,12 @@ curriculumAndTradesRouter.get('/school/curriculum/preview', authenticate, requir
 curriculumAndTradesRouter.get('/school/curriculum/export', authenticate, requireSchoolContext, async (req, res) => {
   const sid = req.effectiveSchoolId!;
   const format = String(req.query.format || 'csv').toLowerCase();
-  const school = db.prepare(`SELECT name FROM schools WHERE id = ?`).get(sid) as { name: string };
-  const yearRow = db
+  const school = (await db.prepare(`SELECT name FROM schools WHERE id = ?`).get<{ name: string }>(sid)) ?? { name: 'School' };
+  const yearRow = await db
     .prepare(`SELECT id, name FROM academic_years WHERE school_id = ? ORDER BY is_current DESC, start_date DESC LIMIT 1`)
-    .get(sid) as { id: number; name: string } | undefined;
+    .get<{ id: number; name: string }>(sid);
 
-  const rows = db
+  const rows = (await db
     .prepare(
       `SELECT csa.*, s.code AS subject_code, s.name AS subject_name,
               tt.code AS trade_code, tt.name_en AS trade_name,
@@ -984,7 +1000,7 @@ curriculumAndTradesRouter.get('/school/curriculum/export', authenticate, require
        WHERE csa.school_id = ? AND csa.is_active = 1
        ORDER BY csa.education_system ASC, csa.pathway_type ASC, s.name ASC`
     )
-    .all(sid) as Array<Record<string, unknown>>;
+    .all(sid)) as Array<Record<string, unknown>>;
 
   const formatted = rows.map((r) => {
     const scopeParts = [
@@ -1034,10 +1050,10 @@ curriculumAndTradesRouter.get('/school/curriculum/export', authenticate, require
 // 6. STUDENT SUBJECT ENROLMENTS, PRACTICAL ASSESSMENTS & REPORT CARDS
 // ---------------------------------------------------------------------------
 
-curriculumAndTradesRouter.get('/students/:id/subjects', authenticate, requireSchoolContext, (req, res) => {
+curriculumAndTradesRouter.get('/students/:id/subjects', authenticate, requireSchoolContext, async (req, res) => {
   const sid = req.effectiveSchoolId!;
   const studentId = Number(req.params.id);
-  const student = db
+  const student = await db
     .prepare(
       `SELECT st.*, c.name AS class_name, tt.name_en AS trade_name, es.name_en AS stream_name
        FROM students st
@@ -1046,19 +1062,17 @@ curriculumAndTradesRouter.get('/students/:id/subjects', authenticate, requireSch
        LEFT JOIN education_streams es ON es.id = COALESCE(st.stream_id, c.stream_id)
        WHERE st.id = ? AND st.school_id = ?`
     )
-    .get(studentId, sid) as
-    | {
-        id: number;
-        parent_id: number;
-        user_id: number | null;
-        class_id: number | null;
-        academic_year_id: number | null;
-        trade_id: number | null;
-        stream_id: number | null;
-        education_system: string;
-        pathway_type: string;
-      }
-    | undefined;
+    .get<{
+      id: number;
+      parent_id: number;
+      user_id: number | null;
+      class_id: number | null;
+      academic_year_id: number | null;
+      trade_id: number | null;
+      stream_id: number | null;
+      education_system: string;
+      pathway_type: string;
+    }>(studentId, sid);
 
   if (!student) {
     res.status(404).json({ error: 'Student not found.' });
@@ -1066,9 +1080,9 @@ curriculumAndTradesRouter.get('/students/:id/subjects', authenticate, requireSch
   }
 
   if (req.user!.role === 'parent') {
-    const parent = db.prepare(`SELECT id FROM parents WHERE school_id = ? AND user_id = ?`).get(sid, req.user!.id) as
-      | { id: number }
-      | undefined;
+    const parent = await db
+      .prepare(`SELECT id FROM parents WHERE school_id = ? AND user_id = ?`)
+      .get<{ id: number }>(sid, req.user!.id);
     if (!parent || parent.id !== student.parent_id) {
       res.status(403).json({ error: 'Access denied.' });
       return;
@@ -1080,7 +1094,7 @@ curriculumAndTradesRouter.get('/students/:id/subjects', authenticate, requireSch
     }
   } else if (req.user!.role === 'teacher') {
     const assigned = student.class_id
-      ? db
+      ? await db
           .prepare(
             `SELECT id FROM teacher_assignments WHERE school_id = ? AND teacher_user_id = ? AND class_id = ? AND COALESCE(is_active, 1) = 1`
           )
@@ -1095,7 +1109,7 @@ curriculumAndTradesRouter.get('/students/:id/subjects', authenticate, requireSch
     return;
   }
 
-  const enrolled = db
+  const enrolled = await db
     .prepare(
       `SELECT sse.*, s.name AS current_subject_name, s.code AS current_subject_code
        FROM student_subject_enrolments sse
@@ -1106,14 +1120,14 @@ curriculumAndTradesRouter.get('/students/:id/subjects', authenticate, requireSch
     .all(sid, studentId);
 
   const cls = student.class_id
-    ? (db.prepare(`SELECT trade_id, stream_id, education_system, pathway_type FROM classes WHERE id = ?`).get(student.class_id) as
-        | { trade_id: number | null; stream_id: number | null; education_system: string; pathway_type: string }
-        | undefined)
+    ? await db
+        .prepare(`SELECT trade_id, stream_id, education_system, pathway_type FROM classes WHERE id = ?`)
+        .get<{ trade_id: number | null; stream_id: number | null; education_system: string; pathway_type: string }>(student.class_id)
     : undefined;
 
   const availableCurriculum =
     student.class_id && student.academic_year_id
-      ? resolveCurriculumForTarget({
+      ? await resolveCurriculumForTarget({
           schoolId: sid,
           academicYearId: student.academic_year_id,
           classId: student.class_id,
@@ -1131,8 +1145,8 @@ curriculumAndTradesRouter.put(
   '/students/:id/subjects',
   authenticate,
   requireSchoolContext,
-  requireRoles('platform_super_admin', 'school_owner', 'principal', 'admissions_officer', 'parent'),
-  (req, res) => {
+  requireAnyPermission(['students:manage', 'admissions:manage', 'academics:manage'], 'parent'),
+  async (req, res) => {
     const sid = req.effectiveSchoolId!;
     const studentId = Number(req.params.id);
     const { selectedElectiveIds } = req.body ?? {};
@@ -1141,20 +1155,18 @@ curriculumAndTradesRouter.put(
       return;
     }
 
-    const student = db
+    const student = await db
       .prepare(`SELECT * FROM students WHERE id = ? AND school_id = ?`)
-      .get(studentId, sid) as
-      | {
-          id: number;
-          parent_id: number;
-          class_id: number | null;
-          academic_year_id: number | null;
-          trade_id: number | null;
-          stream_id: number | null;
-          education_system: string;
-          pathway_type: string;
-        }
-      | undefined;
+      .get<{
+        id: number;
+        parent_id: number;
+        class_id: number | null;
+        academic_year_id: number | null;
+        trade_id: number | null;
+        stream_id: number | null;
+        education_system: string;
+        pathway_type: string;
+      }>(studentId, sid);
 
     if (!student || !student.class_id || !student.academic_year_id) {
       res.status(404).json({ error: 'Enrolled student with assigned class/year not found.' });
@@ -1162,22 +1174,22 @@ curriculumAndTradesRouter.put(
     }
 
     if (req.user!.role === 'parent') {
-      const parent = db.prepare(`SELECT id FROM parents WHERE school_id = ? AND user_id = ?`).get(sid, req.user!.id) as
-        | { id: number }
-        | undefined;
+      const parent = await db
+        .prepare(`SELECT id FROM parents WHERE school_id = ? AND user_id = ?`)
+        .get<{ id: number }>(sid, req.user!.id);
       if (!parent || parent.id !== student.parent_id) {
         res.status(403).json({ error: 'Access denied.' });
         return;
       }
     }
 
-    const cls = db
+    const cls = (await db
       .prepare(`SELECT trade_id, stream_id, education_system, pathway_type FROM classes WHERE id = ?`)
-      .get(student.class_id) as { trade_id: number | null; stream_id: number | null; education_system: string; pathway_type: string };
+      .get<{ trade_id: number | null; stream_id: number | null; education_system: string; pathway_type: string }>(student.class_id))!;
     const effectiveTradeId = student.trade_id ?? cls.trade_id ?? null;
     const effectiveStreamId = student.stream_id ?? cls.stream_id ?? null;
 
-    const curriculum = resolveCurriculumForTarget({
+    const curriculum = await resolveCurriculumForTarget({
       schoolId: sid,
       academicYearId: student.academic_year_id,
       classId: student.class_id,
@@ -1197,9 +1209,9 @@ curriculumAndTradesRouter.put(
     }
 
     if (effectiveStreamId) {
-      const stream = db
+      const stream = await db
         .prepare(`SELECT min_electives, max_electives FROM education_streams WHERE id = ? AND school_id = ?`)
-        .get(effectiveStreamId, sid) as { min_electives: number; max_electives: number } | undefined;
+        .get<{ min_electives: number; max_electives: number }>(effectiveStreamId, sid);
       if (stream) {
         if (chosenIds.length < stream.min_electives || chosenIds.length > stream.max_electives) {
           res.status(400).json({
@@ -1210,27 +1222,29 @@ curriculumAndTradesRouter.put(
       }
     }
 
-    const out = db.transaction(() => {
+    const out = await db.transaction(async () => {
       // Mark dropped electives that have no recorded grades yet
-      const existingElectives = db
+      const existingElectives = (await db
         .prepare(
           `SELECT subject_id FROM student_subject_enrolments
            WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND enrolment_type = 'ELECTIVE' AND status = 'ACTIVE'`
         )
-        .all(sid, studentId, student.academic_year_id!) as Array<{ subject_id: number }>;
+        .all(sid, studentId, student.academic_year_id!)) as Array<{ subject_id: number }>;
 
       for (const ex of existingElectives) {
         if (!chosenIds.includes(ex.subject_id)) {
-          const hasResult = db
+          const hasResult = await db
             .prepare(`SELECT id FROM academic_results WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND subject_id = ?`)
             .get(sid, studentId, student.academic_year_id!, ex.subject_id);
           if (hasResult) {
             throw new Error('CANNOT_DROP_GRADED_SUBJECT');
           }
-          db.prepare(
-            `UPDATE student_subject_enrolments SET status = 'DROPPED'
-             WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND subject_id = ?`
-          ).run(sid, studentId, student.academic_year_id!, ex.subject_id);
+          await db
+            .prepare(
+              `UPDATE student_subject_enrolments SET status = 'DROPPED'
+               WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND subject_id = ?`
+            )
+            .run(sid, studentId, student.academic_year_id!, ex.subject_id);
         }
       }
 
@@ -1245,7 +1259,7 @@ curriculumAndTradesRouter.put(
         pathwayType: student.pathway_type || cls.pathway_type,
         selectedElectiveIds: chosenIds,
       });
-    })();
+    });
 
     if (out.rejectedReason) {
       res.status(400).json({ error: out.rejectedReason });
@@ -1260,23 +1274,23 @@ curriculumAndTradesRouter.post(
   '/practical-assessments',
   authenticate,
   requireSchoolContext,
-  requireRoles(...TEACHING_ROLES),
-  (req, res) => {
+  requireAnyPermission(['marks:enter', 'marks:review']),
+  async (req, res) => {
     const sid = req.effectiveSchoolId!;
     const { studentId, subjectId, term, assessmentTitle, maxScore, score, remarks } = req.body ?? {};
     if (!studentId || !subjectId || !assessmentTitle || score === undefined) {
       res.status(400).json({ error: 'studentId, subjectId, assessmentTitle, and score are required.' });
       return;
     }
-    const student = db.prepare(`SELECT id, class_id, academic_year_id FROM students WHERE id = ? AND school_id = ?`).get(Number(studentId), sid) as
-      | { id: number; class_id: number; academic_year_id: number }
-      | undefined;
+    const student = await db
+      .prepare(`SELECT id, class_id, academic_year_id FROM students WHERE id = ? AND school_id = ?`)
+      .get<{ id: number; class_id: number; academic_year_id: number }>(Number(studentId), sid);
     if (!student) {
       res.status(404).json({ error: 'Student not found.' });
       return;
     }
     if (req.user!.role === 'teacher') {
-      const assigned = db
+      const assigned = await db
         .prepare(
           `SELECT id FROM teacher_assignments WHERE school_id = ? AND teacher_user_id = ? AND class_id = ? AND subject_id = ?`
         )
@@ -1287,7 +1301,7 @@ curriculumAndTradesRouter.post(
       }
     }
 
-    const r = db
+    const r = await db
       .prepare(
         `INSERT INTO practical_assessments (
           school_id, student_id, academic_year_id, class_id, subject_id, term, assessment_title, max_score, score, remarks, assessed_by
@@ -1317,7 +1331,7 @@ curriculumAndTradesRouter.get('/students/:id/report-card', authenticate, require
   const term = String(req.query.term || 'Term 1').trim();
   const format = String(req.query.format || 'json').toLowerCase();
 
-  const student = db
+  const student = await db
     .prepare(
       `SELECT st.*, c.name AS class_name, ay.name AS academic_year_name,
               tt.code AS trade_code, tt.name_en AS trade_name,
@@ -1333,7 +1347,7 @@ curriculumAndTradesRouter.get('/students/:id/report-card', authenticate, require
        LEFT JOIN education_streams es ON es.id = COALESCE(st.stream_id, c.stream_id)
        WHERE st.id = ? AND st.school_id = ?`
     )
-    .get(studentId, sid) as Record<string, unknown> | undefined;
+    .get<Record<string, unknown>>(studentId, sid);
 
   if (!student) {
     res.status(404).json({ error: 'Student not found.' });
@@ -1341,9 +1355,9 @@ curriculumAndTradesRouter.get('/students/:id/report-card', authenticate, require
   }
 
   if (req.user!.role === 'parent') {
-    const parent = db.prepare(`SELECT id FROM parents WHERE school_id = ? AND user_id = ?`).get(sid, req.user!.id) as
-      | { id: number }
-      | undefined;
+    const parent = await db
+      .prepare(`SELECT id FROM parents WHERE school_id = ? AND user_id = ?`)
+      .get<{ id: number }>(sid, req.user!.id);
     if (!parent || parent.id !== student.parent_id) {
       res.status(403).json({ error: 'Access denied.' });
       return;
@@ -1355,7 +1369,7 @@ curriculumAndTradesRouter.get('/students/:id/report-card', authenticate, require
     }
   } else if (req.user!.role === 'teacher') {
     const assigned = student.class_id
-      ? db
+      ? await db
           .prepare(
             `SELECT id FROM teacher_assignments WHERE school_id = ? AND teacher_user_id = ? AND class_id = ? AND COALESCE(is_active, 1) = 1`
           )
@@ -1372,7 +1386,7 @@ curriculumAndTradesRouter.get('/students/:id/report-card', authenticate, require
 
   const onlyPublished = req.user!.role === 'parent' || req.user!.role === 'student';
 
-  const enrolments = db
+  const enrolments = (await db
     .prepare(
       `SELECT sse.*, s.name AS live_subject_name, s.code AS live_subject_code
        FROM student_subject_enrolments sse
@@ -1380,16 +1394,16 @@ curriculumAndTradesRouter.get('/students/:id/report-card', authenticate, require
        WHERE sse.school_id = ? AND sse.student_id = ? AND sse.status = 'ACTIVE'
        ORDER BY sse.enrolment_type ASC, sse.subject_name_snapshot ASC`
     )
-    .all(sid, studentId) as Array<Record<string, unknown>>;
+    .all(sid, studentId)) as Array<Record<string, unknown>>;
 
-  const results = db
+  const results = (await db
     .prepare(
       `SELECT ar.*, s.name AS live_subject_name, s.code AS live_subject_code, s.coefficient AS live_coef
        FROM academic_results ar
        JOIN subjects s ON s.id = ar.subject_id
        WHERE ar.school_id = ? AND ar.student_id = ? AND ar.term = ? ${onlyPublished ? "AND (ar.is_published = 1 OR ar.submission_status = 'PUBLISHED')" : ''}`
     )
-    .all(sid, studentId, term) as Array<Record<string, unknown>>;
+    .all(sid, studentId, term)) as Array<Record<string, unknown>>;
 
   const resultBySubj = new Map<number, Record<string, unknown>>();
   for (const r of results) {
@@ -1496,8 +1510,8 @@ curriculumAndTradesRouter.get('/students/:id/report-card', authenticate, require
     .join(' / ');
 
   const baseUrl = process.env.APP_URL?.replace(/\/$/, '') || `${req.protocol}://${req.get('host')}`;
-  const scannerCfg = getOrInitScannerConfig(sid);
-  const rcRecord = upsertOfficialReportCardRecord({
+  const scannerCfg = await getOrInitScannerConfig(sid);
+  const rcRecord = await upsertOfficialReportCardRecord({
     schoolId: sid,
     studentId,
     academicYearId: student.academic_year_id ? Number(student.academic_year_id) : null,
@@ -1510,14 +1524,14 @@ curriculumAndTradesRouter.get('/students/:id/report-card', authenticate, require
     baseUrl,
   });
 
-  const activeSig = db
+  const activeSig = await db
     .prepare(
       `SELECT admin_full_name, official_designation
        FROM administrator_signatures
        WHERE school_id = ? AND is_active = 1
        ORDER BY version DESC LIMIT 1`
     )
-    .get(sid) as { admin_full_name?: string; official_designation?: string } | undefined;
+    .get<{ admin_full_name?: string; official_designation?: string }>(sid);
 
   const schoolContact = [student.school_city, student.school_phone, student.school_email].filter(Boolean).join(' · ');
 
@@ -1545,7 +1559,7 @@ curriculumAndTradesRouter.get('/students/:id/report-card', authenticate, require
 
     if (rcRecord) {
       const docSha = crypto.createHash('sha256').update(pdfBuf).digest('hex');
-      db.prepare(`UPDATE report_card_records SET document_sha256 = ? WHERE id = ?`).run(docSha, rcRecord.recordId);
+      await db.prepare(`UPDATE report_card_records SET document_sha256 = ? WHERE id = ?`).run(docSha, rcRecord.recordId);
     }
 
     res.setHeader('Content-Type', 'application/pdf');

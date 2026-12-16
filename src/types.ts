@@ -1,13 +1,27 @@
-export type UserRole =
+export type BuiltInUserRole =
   | 'platform_super_admin'
   | 'school_owner'
   | 'principal'
+  | 'school_administrator'
+  | 'vice_principal'
   | 'bursar'
   | 'accountant'
+  | 'school_secretary'
   | 'admissions_officer'
+  | 'discipline_master'
+  | 'hod'
+  | 'exam_officer'
+  | 'academic_coordinator'
+  | 'hr_officer'
+  | 'inventory_officer'
+  | 'librarian'
+  | 'security_supervisor'
+  | 'security_personnel'
   | 'teacher'
   | 'parent'
   | 'student';
+
+export type UserRole = BuiltInUserRole | (string & {});
 
 export interface User {
   id: number;
@@ -17,6 +31,34 @@ export interface User {
   phone: string;
   role: UserRole;
   language: 'en' | 'fr';
+  duty_post_id?: number | null;
+  department_id?: number | null;
+  portal_key?: string;
+  must_change_password?: number;
+  permissions?: string[];
+  assignedRoles?: Array<{
+    id: number;
+    code: string;
+    name_en: string;
+    name_fr: string;
+    portal_key: string;
+    hierarchy_level: number;
+    is_primary: boolean;
+  }>;
+  dutyPost?: {
+    id: number;
+    code: string;
+    title_en: string;
+    title_fr: string;
+    category: string;
+    department_id: number | null;
+    department_name?: string | null;
+    portal_key: string;
+    reports_to_post_id: number | null;
+    approval_authority_level: number;
+  } | null;
+  assignedPortal?: string;
+  portalNeedsConfig?: boolean;
 }
 
 export interface School {
@@ -777,6 +819,13 @@ export interface SchoolModuleSettings {
   messaging_enabled: number;
   timetable_enabled: number;
   hr_attendance_enabled: number;
+  inventory_enabled?: number;
+  security_enabled?: number;
+  discipline_enabled?: number;
+  hr_payroll_enabled?: number;
+  certificates_enabled?: number;
+  welfare_enabled?: number;
+  secretary_enabled?: number;
 }
 
 export interface Department {
@@ -1618,4 +1667,398 @@ export interface DeveloperApiCatalog {
     summary: string;
   }>;
 }
+
+export interface RbacPermission {
+  id: number;
+  permission_key: string;
+  module_key: string;
+  action_key: string;
+  label_en: string;
+  label_fr: string;
+  description: string;
+  is_sensitive: number;
+}
+
+export interface RbacRole {
+  id: number;
+  school_id: number | null;
+  code: string;
+  name_en: string;
+  name_fr: string;
+  description: string;
+  portal_key: string;
+  hierarchy_level: number;
+  is_system: number;
+  is_active: number;
+  user_count?: number;
+  permissions: string[];
+}
+
+export interface PortalConfiguration {
+  id: number;
+  school_id: number | null;
+  portal_key: string;
+  title_en: string;
+  title_fr: string;
+  description: string;
+  allowed_modules_json: string;
+  allowed_widgets_json: string;
+  is_active: number;
+}
+
+export interface PortalConfigAlert {
+  id: number;
+  school_id: number | null;
+  user_id: number | null;
+  duty_post_id: number | null;
+  requested_portal_key: string;
+  status: 'OPEN' | 'RESOLVED';
+  note: string;
+  user_name?: string;
+  user_email?: string;
+  created_at: string;
+}
+
+export interface DutyPost {
+  id: number;
+  school_id: number;
+  code: string;
+  title_en: string;
+  title_fr: string;
+  category: string;
+  department_id: number | null;
+  department_name?: string | null;
+  default_role_id: number | null;
+  default_role_code?: string | null;
+  default_role_name?: string | null;
+  portal_key: string;
+  reports_to_post_id: number | null;
+  reports_to_title?: string | null;
+  approval_authority_level: number;
+  description?: string;
+  is_active: number;
+  active_holders?: number;
+}
+
+export interface ProvisionedUserRecord {
+  id: number;
+  school_id: number | null;
+  full_name: string;
+  email: string;
+  phone: string;
+  role: UserRole;
+  language: 'en' | 'fr';
+  is_active: number;
+  duty_post_id: number | null;
+  duty_post_title?: string | null;
+  duty_post_code?: string | null;
+  department_id: number | null;
+  department_name?: string | null;
+  portal_key: string;
+  must_change_password: number;
+  last_login_at?: string | null;
+  suspended_at?: string | null;
+  suspended_reason?: string;
+  staff_code?: string | null;
+  job_title?: string | null;
+  employment_status?: string | null;
+  created_at: string;
+  assignedRoles: Array<{ role_id: number; code: string; name_en: string; is_primary: boolean }>;
+}
+
+export interface EnterpriseAuditLog {
+  id: number;
+  school_id: number | null;
+  actor_user_id: number | null;
+  actor_email: string;
+  actor_role: string;
+  module_key: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  before_json: string;
+  after_json: string;
+  correlation_id: string;
+  ip_address: string;
+  created_at: string;
+}
+
+export interface ApprovalRequestRecord {
+  id: number;
+  school_id: number;
+  workflow_key: string;
+  entity_type: string;
+  entity_id: string;
+  title: string;
+  summary: string;
+  amount: number;
+  requested_by: number;
+  requested_by_name?: string;
+  requested_by_role?: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  reviewed_by?: number | null;
+  reviewed_by_name?: string | null;
+  review_note?: string;
+  reviewed_at?: string | null;
+  created_at: string;
+}
+
+export interface SchoolExpenseRecord {
+  id: number;
+  expense_ref: string;
+  category: string;
+  title: string;
+  description: string;
+  amount: number;
+  currency: string;
+  payment_method: string;
+  payee_name: string;
+  expense_date: string;
+  receipt_ref: string;
+  status: string;
+  recorded_by_name?: string;
+  created_at: string;
+}
+
+export interface StaffPayrollRecord {
+  id: number;
+  staff_user_id: number;
+  staff_name?: string;
+  staff_email?: string;
+  staff_role?: string;
+  staff_code?: string;
+  job_title?: string;
+  department_name?: string;
+  bank_or_momo_account?: string;
+  pay_period: string;
+  base_salary: number;
+  allowances: number;
+  deductions: number;
+  net_pay: number;
+  currency: string;
+  payment_status: 'DRAFT' | 'APPROVED' | 'PAID';
+  payment_ref: string;
+  paid_at?: string | null;
+  notes: string;
+}
+
+export interface InventorySupplier {
+  id: number;
+  name: string;
+  contact_person: string;
+  phone: string;
+  email: string;
+  address: string;
+  category: string;
+  is_active: number;
+}
+
+export interface InventoryItem {
+  id: number;
+  item_code: string;
+  name: string;
+  category: string;
+  unit: string;
+  quantity_on_hand: number;
+  reorder_level: number;
+  unit_cost: number;
+  location: string;
+  supplier_id: number | null;
+  supplier_name?: string | null;
+  status: string;
+}
+
+export interface InventoryMovement {
+  id: number;
+  item_id: number;
+  item_name?: string;
+  item_code?: string;
+  movement_type: 'STOCK_IN' | 'STOCK_OUT' | 'DAMAGE' | 'ADJUSTMENT';
+  quantity: number;
+  previous_qty: number;
+  new_qty: number;
+  department_name?: string | null;
+  reference_note: string;
+  recorded_by_name?: string;
+  created_at: string;
+}
+
+export interface PurchaseRequestRecord {
+  id: number;
+  request_number: string;
+  department_id: number | null;
+  department_name?: string | null;
+  supplier_id: number | null;
+  supplier_name?: string | null;
+  title: string;
+  estimated_total: number;
+  currency: string;
+  justification: string;
+  status: string;
+  requested_by_name?: string;
+  approved_by_name?: string;
+  review_note?: string;
+  created_at: string;
+}
+
+export interface SecurityVisitorRecord {
+  id: number;
+  visitor_name: string;
+  id_document_type: string;
+  id_document_number: string;
+  phone: string;
+  organization: string;
+  purpose: string;
+  host_staff_name: string;
+  badge_number: string;
+  vehicle_plate: string;
+  check_in_at: string;
+  check_out_at: string | null;
+  status: 'CHECKED_IN' | 'CHECKED_OUT';
+  notes: string;
+}
+
+export interface SecurityIncidentRecord {
+  id: number;
+  incident_ref: string;
+  incident_date: string;
+  incident_time: string;
+  location: string;
+  category: string;
+  severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  description: string;
+  action_taken: string;
+  escalated_to_role: string;
+  status: string;
+  reported_by_name?: string;
+}
+
+export interface SecurityPatrolRecord {
+  id: number;
+  shift_name: string;
+  checkpoint_name: string;
+  patrol_time: string;
+  status: string;
+  notes: string;
+  guard_name?: string;
+}
+
+export interface StudentPickupRecord {
+  id: number;
+  student_id: number;
+  student_name?: string;
+  student_reg_no?: string;
+  class_name?: string;
+  guardian_name: string;
+  relationship: string;
+  guardian_phone: string;
+  id_verified: number;
+  pickup_time: string;
+  status: string;
+  notes: string;
+}
+
+export interface CorrespondenceRecord {
+  id: number;
+  reference_number: string;
+  direction: 'INCOMING' | 'OUTGOING';
+  subject: string;
+  sender_or_recipient: string;
+  category: string;
+  correspondence_date: string;
+  summary: string;
+  assigned_to_name?: string | null;
+  status: string;
+}
+
+export interface IssuedCertificateRecord {
+  id: number;
+  certificate_number: string;
+  verification_code: string;
+  student_id: number | null;
+  student_name?: string | null;
+  student_reg_no?: string | null;
+  staff_user_id: number | null;
+  certificate_type: string;
+  title: string;
+  academic_year_name?: string | null;
+  issued_date: string;
+  notes: string;
+  status: 'VALID' | 'REVOKED';
+  issued_by_name?: string | null;
+  revoked_reason?: string;
+}
+
+export interface ExecutiveTaskRecord {
+  id: number;
+  title: string;
+  description: string;
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  due_date: string;
+  assigned_to_user_id: number | null;
+  assigned_to_name?: string | null;
+  department_name?: string | null;
+  status: 'OPEN' | 'IN_PROGRESS' | 'COMPLETED';
+  created_by_name?: string | null;
+}
+
+export interface ManagementMeetingRecord {
+  id: number;
+  title: string;
+  meeting_type: string;
+  meeting_date: string;
+  location: string;
+  agenda: string;
+  minutes_summary: string;
+  status: string;
+  created_by_name?: string | null;
+}
+
+export interface StudentWelfareRecord {
+  id: number;
+  student_id: number;
+  student_name?: string;
+  student_reg_no?: string;
+  class_name?: string;
+  record_date: string;
+  category: string;
+  is_confidential: number;
+  summary: string;
+  intervention_plan: string;
+  follow_up_date: string;
+  status: string;
+  recorded_by_name?: string;
+}
+
+export interface StudentLifecycleEventRecord {
+  id: number;
+  student_id: number;
+  event_type: string;
+  from_class_name?: string | null;
+  to_class_name?: string | null;
+  academic_year_name?: string | null;
+  effective_date: string;
+  reason: string;
+  document_ref: string;
+  recorded_by_name?: string;
+}
+
+export interface ParentMeetingRequestRecord {
+  id: number;
+  parent_id: number;
+  parent_name?: string;
+  parent_phone?: string;
+  student_id: number | null;
+  student_name?: string | null;
+  target_staff_user_id: number | null;
+  staff_name?: string | null;
+  preferred_date: string;
+  preferred_time: string;
+  subject: string;
+  notes: string;
+  status: 'REQUESTED' | 'CONFIRMED' | 'RESCHEDULED' | 'COMPLETED' | 'DECLINED';
+  staff_response: string;
+  created_at: string;
+}
+
 

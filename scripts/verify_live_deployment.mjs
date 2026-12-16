@@ -165,7 +165,9 @@ async function main() {
     j.ok === true ? true : `ok !== true (${JSON.stringify(j)})`
   );
   if (health) {
-    console.log(`       -> DB: ${JSON.stringify(health.database)} | Storage: ${JSON.stringify(health.privateStorage)}`);
+    console.log(
+      `       -> DB: ${JSON.stringify(health.database)} (driver=${health.driver || 'unknown'}) | Storage: ${JSON.stringify(health.privateStorage)}`
+    );
   }
 
   const boot = await checkJsonEndpoint('/api/auth/bootstrap-status', 'Bootstrap Status GET /api/auth/bootstrap-status', (j) =>
