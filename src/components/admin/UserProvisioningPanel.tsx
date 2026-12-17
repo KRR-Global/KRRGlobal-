@@ -1,12 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
-  Check,
-  Copy,
   KeyRound,
   Lock,
   Plus,
   Search,
-  ShieldCheck,
   Unlock,
   UserCheck,
   UserX,
@@ -42,8 +39,6 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
 
   const [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [oneTimeSecret, setOneTimeSecret] = useState<{ email: string; tempPassword: string } | null>(null);
-  const [copiedSecret, setCopiedSecret] = useState(false);
 
   const [provisionForm, setProvisionForm] = useState({
     fullName: '',
@@ -111,7 +106,8 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
       const res = await apiJson<{
         id: number;
         email: string;
-        temporaryPassword?: string;
+        activationMethod?: string;
+        emailSent?: boolean;
       }>('/api/users/provision', {
         method: 'POST',
         body: JSON.stringify({
@@ -120,11 +116,11 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
           departmentId: provisionForm.departmentId ? Number(provisionForm.departmentId) : null,
         }),
       });
-      if (res.temporaryPassword) {
-        setOneTimeSecret({ email: res.email, tempPassword: res.temporaryPassword });
-        setCopiedSecret(false);
-      }
-      onSuccess(`Provisioned login for ${res.email}.`);
+      onSuccess(
+        res.activationMethod === 'ACTIVATION_LINK_EMAIL'
+          ? `Provisioned account for ${res.email}. A single-use activation link has been dispatched to their email (valid 24 hours).`
+          : `Provisioned login for ${res.email}.`
+      );
       setProvisionForm({
         fullName: '',
         email: '',
@@ -171,15 +167,11 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
 
   async function handleForceResetPassword(u: ProvisionedUserRecord) {
     try {
-      const res = await apiJson<{ ok: boolean; temporaryPassword?: string }>(`/api/users/${u.id}/reset-password`, {
+      await apiJson<{ ok: boolean; resetMethod?: string; emailSent?: boolean }>(`/api/users/${u.id}/reset-password`, {
         method: 'POST',
         body: JSON.stringify({}),
       });
-      if (res.temporaryPassword) {
-        setOneTimeSecret({ email: u.email, tempPassword: res.temporaryPassword });
-        setCopiedSecret(false);
-      }
-      onSuccess(`Password reset for ${u.email}. Active sessions invalidated and first-login password change enforced.`);
+      onSuccess(`Single-use password reset link dispatched to ${u.email}. Active sessions invalidated.`);
       await loadAll();
     } catch (err) {
       onError((err as Error).message);
@@ -264,46 +256,6 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
           </button>
         )}
       </div>
-
-      {oneTimeSecret && (
-        <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950/30">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-900 dark:text-emerald-200">
-                <ShieldCheck className="h-4 w-4" />
-                One-Time Temporary Credentials Ready for Handoff
-              </div>
-              <p className="mt-1 text-xs text-emerald-800 dark:text-emerald-300">
-                Account: <span className="font-mono font-semibold">{oneTimeSecret.email}</span> · Temp Password:{' '}
-                <span className="rounded border border-emerald-300 bg-white px-2 py-0.5 font-mono font-bold text-slate-900 dark:border-emerald-700 dark:bg-slate-900 dark:text-white">
-                  {oneTimeSecret.tempPassword}
-                </span>{' '}
-                (User will be forced to change this password at first login.)
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(oneTimeSecret.tempPassword);
-                  setCopiedSecret(true);
-                }}
-                className="inline-flex items-center gap-1 rounded-md border border-emerald-600 bg-white px-2.5 py-1 text-xs font-medium text-emerald-800 dark:bg-slate-900 dark:text-emerald-200"
-              >
-                {copiedSecret ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                {copiedSecret ? 'Copied' : 'Copy Password'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setOneTimeSecret(null)}
-                className="rounded-md border border-slate-300 px-2.5 py-1 text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300"
-              >
-                Dismiss
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {formOpen && canProvision && (
         <form
@@ -390,8 +342,8 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
               ))}
             </select>
             <input
-              type="text"
-              placeholder="Initial Password (leave blank to auto-generate)"
+              type="password"
+              placeholder="Initial Password (leave blank to send activation link)"
               value={provisionForm.password}
               onChange={(e) => setProvisionForm({ ...provisionForm, password: e.target.value })}
               className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"

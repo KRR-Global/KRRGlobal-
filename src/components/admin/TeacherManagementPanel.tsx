@@ -20,6 +20,7 @@ import type {
   MarksSubmissionProgressItem,
   ReportCardResponse,
 } from '../../types';
+import { ReportCardDocument } from '../report-card/ReportCardDocument';
 
 interface TeacherManagementPanelProps {
   lang: Lang;
@@ -255,11 +256,17 @@ export function TeacherManagementPanel({
     e.preventDefault();
     if (!resetTarget) return;
     try {
-      await apiJson(`/api/school/teachers/${resetTarget.id}/reset-password`, {
+      const payload = resetPasswordVal.trim() ? { newPassword: resetPasswordVal.trim() } : {};
+      const res = await apiJson<{ resetMethod?: string }>(`/api/school/teachers/${resetTarget.id}/reset-password`, {
         method: 'POST',
-        body: JSON.stringify({ newPassword: resetPasswordVal }),
+        body: JSON.stringify(payload),
       });
-      onNotify('success', `Password reset securely for ${resetTarget.full_name}. All previous sessions invalidated.`);
+      onNotify(
+        'success',
+        res.resetMethod === 'RESET_LINK_EMAIL'
+          ? `Single-use password reset link sent to ${resetTarget.email}. Active sessions invalidated.`
+          : `Password reset securely for ${resetTarget.full_name}. All previous sessions invalidated.`
+      );
       setResetTarget(null);
       setResetPasswordVal('');
     } catch (err) {
@@ -814,20 +821,19 @@ export function TeacherManagementPanel({
                 </button>
               </div>
               <p className="text-slate-500">
-                Setting a new password immediately revokes any active login sessions for this teacher.
+                Leave the password field blank to email a single-use reset link to {resetTarget.email}, or set an explicit password below. Active sessions are immediately revoked.
               </p>
               <div className="flex flex-wrap gap-3">
                 <input
-                  required
                   type="password"
                   minLength={8}
-                  placeholder="New Password (min 8 characters)"
+                  placeholder="Optional New Password (leave blank for reset email link)"
                   value={resetPasswordVal}
                   onChange={(e) => setResetPasswordVal(e.target.value)}
                   className="flex-1 min-w-[220px] px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
                 <button type="submit" className="px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold">
-                  Confirm Password Reset
+                  {resetPasswordVal.trim() ? 'Set Password & Revoke Sessions' : 'Send Reset Link Email'}
                 </button>
               </div>
             </form>
@@ -1277,7 +1283,22 @@ export function TeacherManagementPanel({
             )}
           </section>
 
-          {previewRc && (
+          {previewRc && previewRc.packet && (
+            <div className="space-y-3">
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setPreviewRc(null)}
+                  className="px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 font-semibold"
+                >
+                  Close Preview
+                </button>
+              </div>
+              <ReportCardDocument packet={previewRc.packet} />
+            </div>
+          )}
+
+          {previewRc && !previewRc.packet && (
             <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
                 <div>
@@ -1290,7 +1311,7 @@ export function TeacherManagementPanel({
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="font-mono font-bold text-sm">
+                  <span className="font-mono font-bold text-sm tabular-nums">
                     Average: {previewRc.weightedAverage.toFixed(2)} / 20
                   </span>
                   <button
@@ -1312,44 +1333,6 @@ export function TeacherManagementPanel({
                     Close
                   </button>
                 </div>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                    <tr>
-                      <th className="py-2 pr-3">Subject</th>
-                      <th className="py-2 pr-3 text-right">Coef</th>
-                      <th className="py-2 pr-3 text-right">CA</th>
-                      <th className="py-2 pr-3 text-right">Test</th>
-                      <th className="py-2 pr-3 text-right">Asg</th>
-                      <th className="py-2 pr-3 text-right">Prac</th>
-                      <th className="py-2 pr-3 text-right">Exam</th>
-                      <th className="py-2 pr-3 text-right">Total</th>
-                      <th className="py-2 pr-3 text-right">%</th>
-                      <th className="py-2 pr-3">Grade</th>
-                      <th className="py-2">Remarks</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {previewRc.subjects.map((sub) => (
-                      <tr key={sub.subjectId}>
-                        <td className="py-2 pr-3 font-semibold">{sub.subjectCode} — {sub.subjectName}</td>
-                        <td className="py-2 pr-3 text-right font-mono tabular-nums">{sub.coefficient}</td>
-                        <td className="py-2 pr-3 text-right font-mono tabular-nums">{sub.caScore.toFixed(1)}</td>
-                        <td className="py-2 pr-3 text-right font-mono tabular-nums">{(sub.classTestScore ?? 0).toFixed(1)}</td>
-                        <td className="py-2 pr-3 text-right font-mono tabular-nums">{(sub.assignmentScore ?? 0).toFixed(1)}</td>
-                        <td className="py-2 pr-3 text-right font-mono tabular-nums">{sub.practicalScore.toFixed(1)}</td>
-                        <td className="py-2 pr-3 text-right font-mono tabular-nums">{sub.examScore.toFixed(1)}</td>
-                        <td className="py-2 pr-3 text-right font-mono font-bold tabular-nums">{sub.totalScore.toFixed(2)}</td>
-                        <td className="py-2 pr-3 text-right font-mono tabular-nums">
-                          {(sub.percentage ?? Number(((sub.totalScore / 20) * 100).toFixed(1))).toFixed(1)}%
-                        </td>
-                        <td className="py-2 pr-3 font-mono font-bold">{sub.gradeLetter}</td>
-                        <td className="py-2 text-slate-500">{sub.remarks || '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
               </div>
             </section>
           )}

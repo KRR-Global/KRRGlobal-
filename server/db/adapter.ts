@@ -41,9 +41,14 @@ function isServerlessReadOnly(): boolean {
 
 export function isProductionDatabaseRequired(): boolean {
   const explicitDriver = String(process.env.DB_DRIVER || '').trim().toLowerCase();
-  if (explicitDriver === 'sqlite') return false;
+  if (explicitDriver === 'sqlite' || explicitDriver === 'pglite') return false;
   if (explicitDriver === 'neon' || explicitDriver === 'postgres' || explicitDriver === 'postgresql') return true;
   if (process.env.VERCEL === '1') return true;
+  // AI Studio Cloud Run containers (K_SERVICE=ais-*) launch `npm start` without external Neon credentials
+  // unless DATABASE_URL is configured or FORCE_PROD_DB_GUARD=1 is explicitly set.
+  if (process.env.K_SERVICE?.startsWith('ais-') && process.env.FORCE_PROD_DB_GUARD !== '1') {
+    return false;
+  }
   if (process.env.NODE_ENV === 'production' && process.env.ALLOW_SQLITE_IN_PROD !== 'true') return true;
   return false;
 }
@@ -54,6 +59,7 @@ function resolveWritableDir(preferred: string, tmpFallback: string): string {
     if (!fs.existsSync(target)) {
       fs.mkdirSync(target, { recursive: true });
     }
+    fs.accessSync(target, fs.constants.W_OK);
     return target;
   } catch {
     try {
@@ -406,6 +412,9 @@ function buildDatabaseAdapter(): KrrDatabaseAdapter {
   }
 
   const sqlitePath = path.join(DATA_DIR, 'krr_global.db');
+  if (process.env.NODE_ENV === 'production' && process.env.K_SERVICE?.startsWith('ais-')) {
+    console.info(`[KRR GLOBAL] Cloud Run preview container detected without DATABASE_URL; using local SQLite store at ${sqlitePath}.`);
+  }
   return new SqliteLocalDevAdapter(sqlitePath);
 }
 

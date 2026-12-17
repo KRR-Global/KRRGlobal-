@@ -38,6 +38,7 @@ import {
 } from '../services/notificationService.ts';
 import { isGeminiOcrConfigured } from '../services/ocrService.ts';
 import { amountToWords, generateOfficialPdfReceipt } from '../services/pdfReceiptService.ts';
+import { buildCurrencySnapshotFields } from '../services/currencyAndI18nService.ts';
 import {
   isCloudinaryConfigured,
   isSupabaseConfigured,
@@ -697,14 +698,16 @@ paymentsAndReceiptsRouter.post(
         );
       const docId = Number(docRes.lastInsertRowid);
 
+      const curSnap = await buildCurrencySnapshotFields(req.effectiveSchoolId!);
+
       const subRes = await db
         .prepare(
           `INSERT INTO payment_submissions (
             school_id, student_id, invoice_id, installment_schedule_id, parent_id, submission_ref,
             payment_method, amount_submitted, sender_number, receiving_account_number,
             transaction_ref, transaction_date, transaction_time, notes,
-            status, submitted_by
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_ADMINISTRATOR_VERIFICATION', ?)`
+            status, submitted_by, currency_snapshot, currency_label_snapshot
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING_ADMINISTRATOR_VERIFICATION', ?, ?, ?)`
         )
         .run(
           req.effectiveSchoolId,
@@ -721,7 +724,9 @@ paymentsAndReceiptsRouter.post(
           String(transactionDate).trim(),
           String(transactionTime || '').trim(),
           String(notes || '').trim(),
-          req.user!.id
+          req.user!.id,
+          curSnap.currencySnapshot,
+          curSnap.currencyLabelSnapshot
         );
       const sid = Number(subRes.lastInsertRowid);
 
@@ -1251,15 +1256,17 @@ paymentsAndReceiptsRouter.post(
     });
     const documentSha256 = crypto.createHash('sha256').update(generatedPdfBuf).digest('hex');
 
+    const curSnapRec = await buildCurrencySnapshotFields(req.effectiveSchoolId!);
+
     receiptId = await db.transaction(async () => {
       const recInsert = await db
         .prepare(
           `INSERT INTO official_receipts (
             school_id, transaction_id, student_id, receipt_number, verification_code, qr_payload,
-            amount, currency, amount_in_words, previous_balance, remaining_balance, language, status,
+            amount, currency, currency_label_snapshot, amount_in_words, previous_balance, remaining_balance, language, status,
             pdf_stored_filename, issued_by, approving_admin_id, approving_admin_name, approving_admin_designation,
             document_sha256, signature_config_version
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ISSUED', ?, ?, ?, ?, ?, ?, ?)`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ISSUED', ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           req.effectiveSchoolId,
@@ -1269,7 +1276,8 @@ paymentsAndReceiptsRouter.post(
           verificationCode,
           verificationUrl,
           amtConfirmed,
-          school.currency,
+          curSnapRec.currencySnapshot,
+          curSnapRec.currencyLabelSnapshot,
           amtWords,
           prevBalance,
           newBalance,

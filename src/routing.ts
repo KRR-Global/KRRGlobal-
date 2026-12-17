@@ -35,6 +35,7 @@ export interface ParsedPublicLocation {
   pageSlug?: string;
   verifyCode?: string;
   resetToken?: string;
+  activateToken?: string;
 }
 
 export function isPlatformPublicView(value: string): value is PlatformPublicView {
@@ -51,6 +52,7 @@ export function parsePublicLocation(
   const queryPage = params.get('page')?.trim() || undefined;
   const queryView = params.get('view')?.trim() || '';
   const queryResetToken = params.get('reset_token')?.trim() || undefined;
+  const queryActivateToken = params.get('activate_token')?.trim() || undefined;
 
   if (querySchool) {
     return {
@@ -59,6 +61,7 @@ export function parsePublicLocation(
       pageSlug: queryPage || 'home',
       verifyCode: queryVerify,
       resetToken: queryResetToken,
+      activateToken: queryActivateToken,
     };
   }
 
@@ -68,6 +71,7 @@ export function parsePublicLocation(
       modalAction: queryView,
       verifyCode: queryVerify,
       resetToken: queryResetToken,
+      activateToken: queryActivateToken,
     };
   }
 
@@ -76,6 +80,7 @@ export function parsePublicLocation(
       view: queryView,
       verifyCode: queryVerify,
       resetToken: queryResetToken,
+      activateToken: queryActivateToken,
     };
   }
 
@@ -84,6 +89,7 @@ export function parsePublicLocation(
       view: 'verify',
       verifyCode: queryVerify,
       resetToken: queryResetToken,
+      activateToken: queryActivateToken,
     };
   }
 
@@ -92,7 +98,7 @@ export function parsePublicLocation(
   const segments = cleanPath === '/' ? [] : cleanPath.slice(1).split('/').map((s) => decodeURIComponent(s));
 
   if (segments.length === 0 || segments[0] === 'index.html') {
-    return { view: 'home', resetToken: queryResetToken };
+    return { view: 'home', resetToken: queryResetToken, activateToken: queryActivateToken };
   }
 
   const head = segments[0].toLowerCase();
@@ -104,6 +110,7 @@ export function parsePublicLocation(
       pageSlug: segments[2] || 'home',
       verifyCode: queryVerify,
       resetToken: queryResetToken,
+      activateToken: queryActivateToken,
     };
   }
 
@@ -112,6 +119,7 @@ export function parsePublicLocation(
       view: 'verify',
       verifyCode: segments[1] || queryVerify,
       resetToken: queryResetToken,
+      activateToken: queryActivateToken,
     };
   }
 
@@ -120,6 +128,7 @@ export function parsePublicLocation(
       view: 'home',
       modalAction: 'onboard',
       resetToken: queryResetToken,
+      activateToken: queryActivateToken,
     };
   }
 
@@ -128,6 +137,7 @@ export function parsePublicLocation(
       view: 'home',
       modalAction: 'track',
       resetToken: queryResetToken,
+      activateToken: queryActivateToken,
     };
   }
 
@@ -136,10 +146,11 @@ export function parsePublicLocation(
       view: head,
       verifyCode: queryVerify,
       resetToken: queryResetToken,
+      activateToken: queryActivateToken,
     };
   }
 
-  return { view: 'home', resetToken: queryResetToken };
+  return { view: 'home', resetToken: queryResetToken, activateToken: queryActivateToken };
 }
 
 export function buildPublicPath(opts: {

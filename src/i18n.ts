@@ -105,14 +105,84 @@ const dict = {
   },
 } as const;
 
-export function t(lang: Lang, key: keyof typeof dict.en): string {
-  return dict[lang][key] ?? dict.en[key];
+export type TranslationKey = keyof typeof dict.en;
+
+let dynamicOverrides: { en: Record<string, string>; fr: Record<string, string> } = {
+  en: {},
+  fr: {},
+};
+
+let activeCurrencyMeta: {
+  currency: string;
+  symbol: string;
+  precision: number;
+  locale: string;
+} = {
+  currency: 'XAF',
+  symbol: 'FCFA',
+  precision: 0,
+  locale: 'fr-CM',
+};
+
+export function setDynamicTranslationOverrides(overrides: {
+  en?: Record<string, string>;
+  fr?: Record<string, string>;
+}): void {
+  dynamicOverrides = {
+    en: overrides.en ?? {},
+    fr: overrides.fr ?? {},
+  };
 }
 
-export function formatMoney(amount: number, currency = 'XAF', lang: Lang = 'en'): string {
+export function setActiveCurrencyMeta(meta: {
+  currency?: string;
+  symbol?: string;
+  precision?: number;
+  locale?: string;
+}): void {
+  const code = String(meta.currency || 'XAF').trim().toUpperCase();
+  const isZeroDec = code === 'XAF' || code === 'XOF' || code === 'JPY';
+  activeCurrencyMeta = {
+    currency: code,
+    symbol: String(meta.symbol || (code === 'XAF' || code === 'XOF' ? 'FCFA' : code)),
+    precision: meta.precision !== undefined ? Math.max(0, Math.min(4, Number(meta.precision))) : isZeroDec ? 0 : 2,
+    locale: String(meta.locale || (isZeroDec ? 'fr-CM' : 'en-US')),
+  };
+}
+
+export function t(lang: Lang, key: TranslationKey): string {
+  return dynamicOverrides[lang]?.[key] ?? dict[lang][key] ?? dynamicOverrides.en?.[key] ?? dict.en[key];
+}
+
+export function tKey(lang: Lang, key: string, fallback?: string): string {
+  const table = dict[lang] as Record<string, string>;
+  const enTable = dict.en as Record<string, string>;
+  return dynamicOverrides[lang]?.[key] ?? table[key] ?? dynamicOverrides.en?.[key] ?? enTable[key] ?? fallback ?? key;
+}
+
+export function formatMoney(
+  amount: number,
+  currency?: string,
+  lang: Lang = 'en',
+  opts?: { symbol?: string; precision?: number; locale?: string }
+): string {
   const num = Number(amount || 0);
-  const formatted = new Intl.NumberFormat(lang === 'fr' ? 'fr-FR' : 'en-US', {
-    maximumFractionDigits: 2,
+  const code = String(currency || activeCurrencyMeta.currency || 'XAF').trim().toUpperCase();
+  const matchesActive = code === activeCurrencyMeta.currency;
+  const zeroDec = code === 'XAF' || code === 'XOF' || code === 'JPY';
+  const precision =
+    opts?.precision ??
+    (matchesActive ? activeCurrencyMeta.precision : zeroDec ? 0 : 2);
+  const label =
+    opts?.symbol ??
+    (matchesActive ? activeCurrencyMeta.symbol : code === 'XAF' || code === 'XOF' ? 'FCFA' : code);
+  const locale =
+    opts?.locale ??
+    (matchesActive ? activeCurrencyMeta.locale : lang === 'fr' ? 'fr-FR' : 'en-US');
+
+  const formatted = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: precision,
+    maximumFractionDigits: precision,
   }).format(num);
-  return `${formatted} ${currency}`;
+  return `${formatted} ${label}`;
 }

@@ -13,6 +13,7 @@ import {
 import { academicAndConfigRouter, getDefaultPublicPagesForSchool } from './routes/academicAndConfig.ts';
 import { admissionsAndAcademicsRouter } from './routes/admissionsAndAcademics.ts';
 import { authAndSchoolsRouter } from './routes/authAndSchools.ts';
+import { currencyI18nAndReportCardConfigRouter } from './routes/currencyI18nAndReportCardConfig.ts';
 import { curriculumAndTradesRouter } from './routes/curriculumAndTrades.ts';
 import { departmentalOperationsRouter } from './routes/departmentalOperations.ts';
 import { developerApiRouter } from './routes/developerApi.ts';
@@ -339,6 +340,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
   app.use('/api', paymentsAndReceiptsRouter);
   app.use('/api', academicAndConfigRouter);
   app.use('/api', curriculumAndTradesRouter);
+  app.use('/api', currencyI18nAndReportCardConfigRouter);
   app.use('/api', reportCardScannerRouter);
   app.use('/api', operationsAndPortalRouter);
   app.use('/api', teacherPortalRouter);

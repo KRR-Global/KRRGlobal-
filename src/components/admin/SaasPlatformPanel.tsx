@@ -23,6 +23,7 @@ import {
 import { apiJson, fetchAuthenticatedBlob } from '../../api';
 import { formatMoney, Lang } from '../../i18n';
 import type {
+  PlatformCurrency,
   SaasPaymentSubmission,
   SaasSchoolApplication,
   SaasSubscriptionPlan,
@@ -279,11 +280,24 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
     phone: '',
     password: '',
   });
+  const [platformCurrencies, setPlatformCurrencies] = useState<PlatformCurrency[]>([]);
+  const [newCurrencyForm, setNewCurrencyForm] = useState({
+    code: '',
+    nameEn: '',
+    nameFr: '',
+    symbol: '',
+    decimalPrecision: 2,
+    locale: 'en-US',
+    isDefault: false,
+  });
+  const [schoolCurrencyPerms, setSchoolCurrencyPerms] = useState<
+    Record<number, { allowedCurrencies: string; multiCurrencyEnabled: boolean; defaultCurrency: string }>
+  >({});
 
   async function loadAll(filterStatus = appStatusFilter) {
     setLoading(true);
     try {
-      const [ov, appRes, plansRes, schoolsRes, setRes, saRes, inqRes] = await Promise.all([
+      const [ov, appRes, plansRes, schoolsRes, setRes, saRes, inqRes, curRes] = await Promise.all([
         apiJson<NonNullable<typeof overview>>('/api/saas/overview'),
         apiJson<{ applications: SaasSchoolApplication[]; renewalPayments: SaasPaymentSubmission[] }>(
           `/api/saas/applications${filterStatus ? `?status=${encodeURIComponent(filterStatus)}` : ''}`
@@ -303,6 +317,9 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
           }>;
         }>('/api/saas/super-admins'),
         apiJson<{ inquiries: typeof inquiries }>('/api/saas/inquiries'),
+        apiJson<{ currencies: PlatformCurrency[] }>('/api/platform/currencies?includeInactive=1').catch(() => ({
+          currencies: [],
+        })),
       ]);
 
       setOverview(ov);
@@ -310,6 +327,7 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
       setRenewalPayments(appRes.renewalPayments);
       setPlans(plansRes.plans);
       setSchools(schoolsRes.schools);
+      setPlatformCurrencies(curRes.currencies || []);
       setInquiries(inqRes.inquiries || []);
       setAllowedSuperAdminEmails(saRes.allowedEmails || []);
       setSuperAdmins(saRes.superAdmins || []);
@@ -694,6 +712,62 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
       });
       onNotify('success', `Authorized Super Admin account activated for ${res.email}.`);
       setSuperAdminForm({ fullName: '', email: '', phone: '', password: '' });
+      await loadAll();
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function savePlatformCurrency(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await apiJson<{ currencies: PlatformCurrency[] }>('/api/platform/currencies', {
+        method: 'POST',
+        body: JSON.stringify(newCurrencyForm),
+      });
+      setPlatformCurrencies(res.currencies || []);
+      setNewCurrencyForm({
+        code: '',
+        nameEn: '',
+        nameFr: '',
+        symbol: '',
+        decimalPrecision: 2,
+        locale: 'en-US',
+        isDefault: false,
+      });
+      onNotify('success', 'Saved platform currency catalog entry.');
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveSchoolCurrencyPermissions(sc: School) {
+    const entry = schoolCurrencyPerms[sc.id] || {
+      allowedCurrencies: sc.currency || 'XAF',
+      multiCurrencyEnabled: false,
+      defaultCurrency: sc.currency || 'XAF',
+    };
+    const allowedCurrencies = entry.allowedCurrencies
+      .split(',')
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean);
+    setSaving(true);
+    try {
+      await apiJson(`/api/saas/schools/${sc.id}/currency-permissions`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          allowedCurrencies,
+          multiCurrencyEnabled: entry.multiCurrencyEnabled,
+          defaultCurrency: entry.defaultCurrency.trim().toUpperCase() || sc.currency,
+        }),
+      });
+      onNotify('success', `Updated currency permissions for ${sc.name}.`);
+      await onRefreshSchools();
       await loadAll();
     } catch (err) {
       onNotify('error', (err as Error).message);
@@ -1332,6 +1406,66 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                       Force Expire
                     </button>
                   </div>
+
+                  {/* Per-School Currency Governance Controls */}
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-semibold text-slate-600 dark:text-slate-300">Currency Permissions:</span>
+                    <input
+                      placeholder="Default (e.g. XAF)"
+                      value={schoolCurrencyPerms[sc.id]?.defaultCurrency ?? sc.currency ?? 'XAF'}
+                      onChange={(e) =>
+                        setSchoolCurrencyPerms((prev) => ({
+                          ...prev,
+                          [sc.id]: {
+                            allowedCurrencies: prev[sc.id]?.allowedCurrencies ?? (sc.currency || 'XAF'),
+                            multiCurrencyEnabled: prev[sc.id]?.multiCurrencyEnabled ?? false,
+                            defaultCurrency: e.target.value.toUpperCase(),
+                          },
+                        }))
+                      }
+                      className="w-20 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                    />
+                    <input
+                      placeholder="Allowed CSV (e.g. XAF,EUR,USD)"
+                      value={schoolCurrencyPerms[sc.id]?.allowedCurrencies ?? (sc.currency || 'XAF')}
+                      onChange={(e) =>
+                        setSchoolCurrencyPerms((prev) => ({
+                          ...prev,
+                          [sc.id]: {
+                            defaultCurrency: prev[sc.id]?.defaultCurrency ?? (sc.currency || 'XAF'),
+                            multiCurrencyEnabled: prev[sc.id]?.multiCurrencyEnabled ?? false,
+                            allowedCurrencies: e.target.value.toUpperCase(),
+                          },
+                        }))
+                      }
+                      className="w-44 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                    />
+                    <label className="inline-flex items-center gap-1.5">
+                      <input
+                        type="checkbox"
+                        checked={schoolCurrencyPerms[sc.id]?.multiCurrencyEnabled ?? false}
+                        onChange={(e) =>
+                          setSchoolCurrencyPerms((prev) => ({
+                            ...prev,
+                            [sc.id]: {
+                              defaultCurrency: prev[sc.id]?.defaultCurrency ?? (sc.currency || 'XAF'),
+                              allowedCurrencies: prev[sc.id]?.allowedCurrencies ?? (sc.currency || 'XAF'),
+                              multiCurrencyEnabled: e.target.checked,
+                            },
+                          }))
+                        }
+                      />
+                      Multi-Currency
+                    </label>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => saveSchoolCurrencyPermissions(sc)}
+                      className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      Save Currency Policy
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -1781,6 +1915,66 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                 />
                 Auto-Transition Expired Subscriptions
               </label>
+            </div>
+          </div>
+
+          {/* Platform Currency Catalog */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+            <h2 className="font-display text-base font-bold">Platform Currency Catalog (ISO & Cameroon XAF Default)</h2>
+            <div className="grid sm:grid-cols-6 gap-2 items-center">
+              <input
+                placeholder="Code (e.g. CAD)"
+                value={newCurrencyForm.code}
+                onChange={(e) => setNewCurrencyForm({ ...newCurrencyForm, code: e.target.value.toUpperCase() })}
+                className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+              />
+              <input
+                placeholder="Name (EN)"
+                value={newCurrencyForm.nameEn}
+                onChange={(e) => setNewCurrencyForm({ ...newCurrencyForm, nameEn: e.target.value })}
+                className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+              <input
+                placeholder="Name (FR)"
+                value={newCurrencyForm.nameFr}
+                onChange={(e) => setNewCurrencyForm({ ...newCurrencyForm, nameFr: e.target.value })}
+                className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+              <input
+                placeholder="Symbol (e.g. FCFA)"
+                value={newCurrencyForm.symbol}
+                onChange={(e) => setNewCurrencyForm({ ...newCurrencyForm, symbol: e.target.value })}
+                className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+              />
+              <input
+                type="number"
+                min={0}
+                max={4}
+                placeholder="Decimals"
+                value={newCurrencyForm.decimalPrecision}
+                onChange={(e) => setNewCurrencyForm({ ...newCurrencyForm, decimalPrecision: Number(e.target.value) })}
+                className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono tabular-nums"
+              />
+              <button
+                type="button"
+                disabled={saving}
+                onClick={savePlatformCurrency}
+                className="px-3 py-1.5 rounded bg-[#0F2942] text-white font-semibold"
+              >
+                Save Currency
+              </button>
+            </div>
+            <div className="grid sm:grid-cols-4 gap-2 text-xs">
+              {platformCurrencies.map((pc) => (
+                <div key={pc.code} className="p-2.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
+                  <div className="font-mono font-bold">
+                    {pc.code} ({pc.symbol})
+                  </div>
+                  <div className="text-slate-500">
+                    {pc.name_en} · Prec: {pc.decimal_precision} {pc.is_default ? '· Default' : ''}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 

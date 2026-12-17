@@ -53,6 +53,7 @@ interface PublicPortalProps {
   initialPageSlug?: string;
   initialView?: string;
   initialResetToken?: string;
+  initialActivateToken?: string;
   onAuthenticated: (user: User, school: School | null) => void;
 }
 
@@ -77,7 +78,7 @@ interface PublicSchoolProfileData {
   advertising: WebsiteAdSettings;
 }
 
-type AuthTab = 'signin' | 'register_parent' | 'setup' | 'forgot_password' | 'reset_password';
+type AuthTab = 'signin' | 'register_parent' | 'setup' | 'forgot_password' | 'reset_password' | 'activate_account';
 type PublicView = PlatformPublicView;
 
 function upsertMeta(attr: 'name' | 'property', key: string, content: string) {
@@ -114,6 +115,7 @@ export function PublicPortal({
   initialPageSlug,
   initialView,
   initialResetToken,
+  initialActivateToken,
   onAuthenticated,
 }: PublicPortalProps) {
   const [saasSettings, setSaasSettings] = useState<SaasPublicSettings>(DEFAULT_SAAS_SETTINGS);
@@ -189,9 +191,15 @@ export function PublicPortal({
     error?: string;
   } | null>(null);
 
-  const [authModalOpen, setAuthModalOpen] = useState(Boolean(initialResetToken));
+  const [authModalOpen, setAuthModalOpen] = useState(Boolean(initialResetToken || initialActivateToken));
   const [authTab, setAuthTab] = useState<AuthTab>(
-    initialResetToken ? 'reset_password' : needsSetup ? 'setup' : 'signin'
+    initialActivateToken
+      ? 'activate_account'
+      : initialResetToken
+        ? 'reset_password'
+        : needsSetup
+          ? 'setup'
+          : 'signin'
   );
   const [authError, setAuthError] = useState('');
   const [authNotice, setAuthNotice] = useState('');
@@ -202,6 +210,9 @@ export function PublicPortal({
   const [forgotEmail, setForgotEmail] = useState('');
   const [resetToken, setResetToken] = useState(initialResetToken || '');
   const [resetNewPassword, setResetNewPassword] = useState('');
+  const [activateToken, setActivateToken] = useState(initialActivateToken || '');
+  const [activateNewPassword, setActivateNewPassword] = useState('');
+  const [activateConfirmPassword, setActivateConfirmPassword] = useState('');
 
   const [setupForm, setSetupForm] = useState({
     fullName: '',
@@ -366,14 +377,14 @@ export function PublicPortal({
   }, []);
 
   useEffect(() => {
-    if (needsSetup && !initialResetToken) setAuthTab('setup');
-  }, [needsSetup, initialResetToken]);
+    if (needsSetup && !initialResetToken && !initialActivateToken) setAuthTab('setup');
+  }, [needsSetup, initialResetToken, initialActivateToken]);
 
   // Dynamic SEO metadata, canonical, OG tags, robots & JSON-LD driven by Super Admin settings or active school
   useEffect(() => {
     const origin = saasSettings.canonical_base_url?.replace(/\/$/, '') || window.location.origin;
     const isPrivateOrModalView = Boolean(
-      authModalOpen || wizardState.open || initialVerifyCode || verifyResult || initialResetToken
+      authModalOpen || wizardState.open || initialVerifyCode || verifyResult || initialResetToken || initialActivateToken
     );
     upsertMeta('name', 'robots', isPrivateOrModalView ? 'noindex, nofollow' : saasSettings.robots_directive || 'index, follow');
 
@@ -529,6 +540,7 @@ export function PublicPortal({
     initialVerifyCode,
     verifyResult,
     initialResetToken,
+    initialActivateToken,
   ]);
 
   async function handleLoginSubmit(e: React.FormEvent) {
@@ -580,6 +592,31 @@ export function PublicPortal({
       });
       setAuthNotice('Password reset successfully. Sign in below with your new password.');
       setResetNewPassword('');
+      setAuthTab('signin');
+    } catch (err) {
+      setAuthError((err as Error).message);
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleActivateSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthError('');
+    setAuthNotice('');
+    if (activateNewPassword !== activateConfirmPassword) {
+      setAuthError('Passwords do not match.');
+      return;
+    }
+    setAuthBusy(true);
+    try {
+      await apiJson('/api/auth/activate-account', {
+        method: 'POST',
+        body: JSON.stringify({ token: activateToken, newPassword: activateNewPassword }),
+      });
+      setAuthNotice('Account activated successfully. Sign in below with your new password.');
+      setActivateNewPassword('');
+      setActivateConfirmPassword('');
       setAuthTab('signin');
     } catch (err) {
       setAuthError((err as Error).message);
@@ -2671,6 +2708,49 @@ export function PublicPortal({
                   className="w-full py-2.5 rounded-lg bg-[#0F2942] text-white font-semibold hover:bg-[#163A5C] disabled:opacity-50"
                 >
                   {authBusy ? 'Resetting...' : 'Confirm Password Reset'}
+                </button>
+                <button type="button" onClick={() => setAuthTab('signin')} className="text-xs hover:underline text-slate-500">
+                  ← Back to Sign In
+                </button>
+              </form>
+            )}
+
+            {authTab === 'activate_account' && (
+              <form onSubmit={handleActivateSubmit} className="mt-5 space-y-3 text-sm">
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Activate your provisioned account by choosing a secure personal password (minimum 8 characters).
+                </p>
+                <input
+                  required
+                  placeholder="Account Activation Token"
+                  value={activateToken}
+                  onChange={(e) => setActivateToken(e.target.value)}
+                  className="w-full px-3 py-2 font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+                <input
+                  required
+                  type="password"
+                  minLength={8}
+                  placeholder="Set Password (min 8 characters)"
+                  value={activateNewPassword}
+                  onChange={(e) => setActivateNewPassword(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+                <input
+                  required
+                  type="password"
+                  minLength={8}
+                  placeholder="Confirm Password"
+                  value={activateConfirmPassword}
+                  onChange={(e) => setActivateConfirmPassword(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+                <button
+                  disabled={authBusy}
+                  type="submit"
+                  className="w-full py-2.5 rounded-lg bg-[#0F2942] text-white font-semibold hover:bg-[#163A5C] disabled:opacity-50"
+                >
+                  {authBusy ? 'Activating Account...' : 'Activate Account & Set Password'}
                 </button>
                 <button type="button" onClick={() => setAuthTab('signin')} className="text-xs hover:underline text-slate-500">
                   ← Back to Sign In

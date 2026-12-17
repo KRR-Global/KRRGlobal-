@@ -34,6 +34,7 @@ import type {
   User,
 } from '../types';
 import { ChangePasswordCard } from './ChangePasswordCard';
+import { ReportCardDocument } from './report-card/ReportCardDocument';
 
 interface TeacherPortalProps {
   user: User;
@@ -113,6 +114,21 @@ export function TeacherPortal({
     }>
   >([]);
   const [reportCardView, setReportCardView] = useState<ReportCardResponse | null>(null);
+  const [selectedRcVersion, setSelectedRcVersion] = useState<number | null>(null);
+  const [showConductEditor, setShowConductEditor] = useState(false);
+  const [conductBusy, setConductBusy] = useState(false);
+  const [conductForm, setConductForm] = useState({
+    justifiedAbsences: '0',
+    unjustifiedAbsences: '0',
+    lateArrivals: '0',
+    suspensions: '0',
+    detentionHours: '0',
+    conductRating: 'GOOD',
+    conductCommentEn: '',
+    conductCommentFr: '',
+    classTeacherComment: '',
+    councilDecision: '',
+  });
 
   // Marks Entry state
   const [marksClassId, setMarksClassId] = useState<string>('');
@@ -373,6 +389,95 @@ export function TeacherPortal({
       openBlobDocument(blobUrl, `report-card-${studentId}.pdf`);
     } catch (err) {
       setBannerError((err as Error).message);
+    }
+  }
+
+  async function loadReportCardPreview(studentId: number, versionNumber?: number | null) {
+    setBannerError('');
+    try {
+      const qs = new URLSearchParams({ term: selectedTerm });
+      if (versionNumber) qs.set('version', String(versionNumber));
+      const rc = await apiJson<ReportCardResponse>(`/api/students/${studentId}/report-card?${qs.toString()}`);
+      setReportCardView(rc);
+      setSelectedRcVersion(versionNumber ?? rc.packet?.versionNumber ?? null);
+      const cond = rc.packet?.conduct;
+      if (cond) {
+        setConductForm({
+          justifiedAbsences: String(cond.justifiedAbsences ?? 0),
+          unjustifiedAbsences: String(cond.unjustifiedAbsences ?? 0),
+          lateArrivals: String(cond.lateArrivals ?? 0),
+          suspensions: String(cond.suspensions ?? 0),
+          detentionHours: String(cond.detentionHours ?? 0),
+          conductRating: cond.conductRating || 'GOOD',
+          conductCommentEn: cond.conductCommentEn || '',
+          conductCommentFr: cond.conductCommentFr || '',
+          classTeacherComment: cond.classTeacherComment || '',
+          councilDecision: cond.councilDecision || '',
+        });
+      }
+    } catch (err) {
+      setBannerError((err as Error).message);
+    }
+  }
+
+  async function handleSaveConduct(e: FormEvent) {
+    e.preventDefault();
+    if (!reportCardView) return;
+    setConductBusy(true);
+    setBannerError('');
+    setBannerSuccess('');
+    try {
+      await apiJson(`/api/students/${reportCardView.student.id}/conduct`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          term: reportCardView.term,
+          academicYearId: selectedYearId ? Number(selectedYearId) : undefined,
+          justifiedAbsences: Number(conductForm.justifiedAbsences || 0),
+          unjustifiedAbsences: Number(conductForm.unjustifiedAbsences || 0),
+          lateArrivals: Number(conductForm.lateArrivals || 0),
+          suspensions: Number(conductForm.suspensions || 0),
+          detentionHours: Number(conductForm.detentionHours || 0),
+          conductRating: conductForm.conductRating,
+          conductCommentEn: conductForm.conductCommentEn,
+          conductCommentFr: conductForm.conductCommentFr,
+          classTeacherComment: conductForm.classTeacherComment,
+          councilDecision: conductForm.councilDecision,
+        }),
+      });
+      setBannerSuccess('Conduct, absences & teacher appreciation saved.');
+      await loadReportCardPreview(reportCardView.student.id, selectedRcVersion);
+    } catch (err) {
+      setBannerError((err as Error).message);
+    } finally {
+      setConductBusy(false);
+    }
+  }
+
+  async function handleSubmitReportCardWorkflow() {
+    if (!reportCardView) return;
+    setConductBusy(true);
+    setBannerError('');
+    setBannerSuccess('');
+    try {
+      await apiJson(`/api/students/${reportCardView.student.id}/report-card/workflow`, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'SUBMIT',
+          term: reportCardView.term,
+          classTeacherComment: conductForm.classTeacherComment || undefined,
+          councilDecision: conductForm.councilDecision || undefined,
+        }),
+      });
+      setBannerSuccess(
+        lang === 'fr'
+          ? 'Bulletin soumis à l’administration pour validation.'
+          : 'Report card submitted to School Administration for review & approval.'
+      );
+      await loadReportCardPreview(reportCardView.student.id, null);
+    } catch (err) {
+      setBannerError((err as Error).message);
+    } finally {
+      setConductBusy(false);
     }
   }
 
@@ -859,16 +964,7 @@ export function TeacherPortal({
                                     )}
                                     <button
                                       type="button"
-                                      onClick={async () => {
-                                        try {
-                                          const rc = await apiJson<ReportCardResponse>(
-                                            `/api/students/${st.id}/report-card?term=${encodeURIComponent(selectedTerm)}`
-                                          );
-                                          setReportCardView(rc);
-                                        } catch (err) {
-                                          setBannerError((err as Error).message);
-                                        }
-                                      }}
+                                      onClick={() => loadReportCardPreview(st.id, null)}
                                       className="underline font-semibold"
                                     >
                                       Preview
@@ -901,75 +997,257 @@ export function TeacherPortal({
                 </section>
 
                 {reportCardView && (
-                  <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 space-y-4 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+                  <section className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 space-y-5 text-xs">
+                    <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
                       <div>
                         <h3 className="font-display text-base font-bold">
                           Digital Report Card · {reportCardView.student.full_name} ({reportCardView.student.student_reg_no})
                         </h3>
                         <p className="font-mono text-slate-500">
                           {reportCardView.term} · Class: {reportCardView.student.class_name || 'N/A'}
-                          {reportCardView.verificationCode ? ` · Verification Code: ${reportCardView.verificationCode}` : ''}
+                          {reportCardView.packet ? ` · ${reportCardView.packet.workflowStatus} (v${reportCardView.packet.versionNumber})` : ''}
+                          {reportCardView.verificationCode ? ` · Code: ${reportCardView.verificationCode}` : ''}
                         </p>
                       </div>
-                      <div className="flex items-center gap-3">
-                        <span className="font-mono font-bold text-sm">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-bold text-sm mr-2 tabular-nums">
                           Weighted Average: {reportCardView.weightedAverage.toFixed(2)} / 20
                         </span>
                         <button
                           type="button"
-                          onClick={() => openReportCardPdf(reportCardView.student.id)}
-                          className="px-3 py-1.5 rounded bg-[#0F2942] text-white font-semibold whitespace-nowrap"
+                          onClick={() => setShowConductEditor((v) => !v)}
+                          className="px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 font-semibold"
                         >
-                          Download PDF
+                          {showConductEditor ? 'Hide Conduct & Comments' : 'Conduct & Teacher Comments'}
                         </button>
                         <button
                           type="button"
-                          onClick={() => setReportCardView(null)}
+                          disabled={conductBusy}
+                          onClick={handleSubmitReportCardWorkflow}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-indigo-700 text-white font-semibold disabled:opacity-50 whitespace-nowrap"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          Submit Report Card for Review
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReportCardView(null);
+                            setSelectedRcVersion(null);
+                          }}
                           className="px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 font-semibold"
                         >
                           Close
                         </button>
                       </div>
                     </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left">
-                        <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                          <tr>
-                            <th className="py-2 pr-3">Subject</th>
-                            <th className="py-2 pr-3 text-right">Coef</th>
-                            <th className="py-2 pr-3 text-right">CA</th>
-                            <th className="py-2 pr-3 text-right">Test</th>
-                            <th className="py-2 pr-3 text-right">Asg</th>
-                            <th className="py-2 pr-3 text-right">Prac</th>
-                            <th className="py-2 pr-3 text-right">Exam</th>
-                            <th className="py-2 pr-3 text-right">Total</th>
-                            <th className="py-2 pr-3 text-right">%</th>
-                            <th className="py-2 pr-3">Grade</th>
-                            <th className="py-2">Remarks</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                          {reportCardView.subjects.map((sub) => (
-                            <tr key={sub.subjectId}>
-                              <td className="py-2 pr-3 font-semibold">{sub.subjectCode} — {sub.subjectName}</td>
-                              <td className="py-2 pr-3 text-right font-mono tabular-nums">{sub.coefficient}</td>
-                              <td className="py-2 pr-3 text-right font-mono tabular-nums">{sub.caScore.toFixed(1)}</td>
-                              <td className="py-2 pr-3 text-right font-mono tabular-nums">{(sub.classTestScore ?? 0).toFixed(1)}</td>
-                              <td className="py-2 pr-3 text-right font-mono tabular-nums">{(sub.assignmentScore ?? 0).toFixed(1)}</td>
-                              <td className="py-2 pr-3 text-right font-mono tabular-nums">{sub.practicalScore.toFixed(1)}</td>
-                              <td className="py-2 pr-3 text-right font-mono tabular-nums">{sub.examScore.toFixed(1)}</td>
-                              <td className="py-2 pr-3 text-right font-mono font-bold tabular-nums">{sub.totalScore.toFixed(2)}</td>
-                              <td className="py-2 pr-3 text-right font-mono tabular-nums">
-                                {(sub.percentage ?? Number(((sub.totalScore / 20) * 100).toFixed(1))).toFixed(1)}%
-                              </td>
-                              <td className="py-2 pr-3 font-mono font-bold">{sub.gradeLetter}</td>
-                              <td className="py-2 text-slate-500">{sub.remarks || '—'}</td>
+
+                    {showConductEditor && (
+                      <form
+                        onSubmit={handleSaveConduct}
+                        className="no-print rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-4 space-y-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="font-display text-sm font-bold">
+                            Conduct, Absences &amp; Class Teacher Remarks
+                          </h4>
+                          <button
+                            type="submit"
+                            disabled={conductBusy}
+                            className="px-3.5 py-1.5 rounded bg-[#0F2942] text-white dark:bg-amber-600 font-semibold disabled:opacity-50"
+                          >
+                            Save Conduct &amp; Remarks
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                          <label className="space-y-1">
+                            <span className="text-[11px] text-slate-500">Justified Abs.</span>
+                            <input
+                              type="number"
+                              min={0}
+                              value={conductForm.justifiedAbsences}
+                              onChange={(e) => setConductForm({ ...conductForm, justifiedAbsences: e.target.value })}
+                              className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="text-[11px] text-slate-500">Unjustified Abs.</span>
+                            <input
+                              type="number"
+                              min={0}
+                              value={conductForm.unjustifiedAbsences}
+                              onChange={(e) => setConductForm({ ...conductForm, unjustifiedAbsences: e.target.value })}
+                              className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="text-[11px] text-slate-500">Late Arrivals</span>
+                            <input
+                              type="number"
+                              min={0}
+                              value={conductForm.lateArrivals}
+                              onChange={(e) => setConductForm({ ...conductForm, lateArrivals: e.target.value })}
+                              className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="text-[11px] text-slate-500">Suspensions</span>
+                            <input
+                              type="number"
+                              min={0}
+                              value={conductForm.suspensions}
+                              onChange={(e) => setConductForm({ ...conductForm, suspensions: e.target.value })}
+                              className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="text-[11px] text-slate-500">Detention (h)</span>
+                            <input
+                              type="number"
+                              min={0}
+                              step="0.5"
+                              value={conductForm.detentionHours}
+                              onChange={(e) => setConductForm({ ...conductForm, detentionHours: e.target.value })}
+                              className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                            />
+                          </label>
+                          <label className="space-y-1">
+                            <span className="text-[11px] text-slate-500">Conduct</span>
+                            <select
+                              value={conductForm.conductRating}
+                              onChange={(e) => setConductForm({ ...conductForm, conductRating: e.target.value })}
+                              className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                            >
+                              <option value="EXEMPLARY">EXEMPLARY</option>
+                              <option value="VERY_GOOD">VERY_GOOD</option>
+                              <option value="GOOD">GOOD</option>
+                              <option value="SATISFACTORY">SATISFACTORY</option>
+                              <option value="NEEDS_IMPROVEMENT">NEEDS_IMPROVEMENT</option>
+                              <option value="UNSATISFACTORY">UNSATISFACTORY</option>
+                            </select>
+                          </label>
+                        </div>
+
+                        <div className="grid sm:grid-cols-2 gap-3">
+                          <input
+                            value={conductForm.conductCommentEn}
+                            onChange={(e) => setConductForm({ ...conductForm, conductCommentEn: e.target.value })}
+                            placeholder="Conduct / Behavioural Comment (EN)"
+                            className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                          />
+                          <input
+                            value={conductForm.conductCommentFr}
+                            onChange={(e) => setConductForm({ ...conductForm, conductCommentFr: e.target.value })}
+                            placeholder="Appréciation de conduite (FR)"
+                            className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                          />
+                        </div>
+
+                        <div className="grid sm:grid-cols-2 gap-3">
+                          <label className="space-y-1 block">
+                            <span className="text-[11px] text-slate-500">Class Teacher Appreciation &amp; Recommendation</span>
+                            <textarea
+                              rows={2}
+                              value={conductForm.classTeacherComment}
+                              onChange={(e) => setConductForm({ ...conductForm, classTeacherComment: e.target.value })}
+                              placeholder="Enter official class teacher comment..."
+                              className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                            />
+                          </label>
+                          <div className="space-y-2">
+                            <label className="space-y-1 block">
+                              <span className="text-[11px] text-slate-500">Council Decision / Recommendation</span>
+                              <input
+                                value={conductForm.councilDecision}
+                                onChange={(e) => setConductForm({ ...conductForm, councilDecision: e.target.value })}
+                                placeholder="e.g. Promoted / Encouraging effort"
+                                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                              />
+                            </label>
+                            {reportCardView.packet && reportCardView.packet.commentCategories.length > 0 && (
+                              <div>
+                                <span className="block text-[11px] text-slate-500 mb-1">
+                                  Quick-Insert from Comment Bank:
+                                </span>
+                                <select
+                                  value=""
+                                  onChange={(e) => {
+                                    if (!e.target.value) return;
+                                    setConductForm((prev) => ({
+                                      ...prev,
+                                      classTeacherComment: prev.classTeacherComment
+                                        ? `${prev.classTeacherComment} ${e.target.value}`
+                                        : e.target.value,
+                                    }));
+                                  }}
+                                  className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                                >
+                                  <option value="">Select a bilingual bank remark to insert...</option>
+                                  {reportCardView.packet.commentCategories.flatMap((cat) =>
+                                    cat.items.map((item) => {
+                                      const val = lang === 'fr' ? item.commentFr : item.commentEn;
+                                      return (
+                                        <option key={item.id} value={val}>
+                                          [{cat.code}] {item.commentEn} / {item.commentFr}
+                                        </option>
+                                      );
+                                    })
+                                  )}
+                                </select>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </form>
+                    )}
+
+                    {reportCardView.packet ? (
+                      <ReportCardDocument
+                        packet={reportCardView.packet}
+                        selectedVersion={selectedRcVersion}
+                        onSelectVersion={(v) => loadReportCardPreview(reportCardView.student.id, v)}
+                      />
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left">
+                          <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                            <tr>
+                              <th className="py-2 pr-3">Subject</th>
+                              <th className="py-2 pr-3 text-right">Coef</th>
+                              <th className="py-2 pr-3 text-right">CA</th>
+                              <th className="py-2 pr-3 text-right">Test</th>
+                              <th className="py-2 pr-3 text-right">Asg</th>
+                              <th className="py-2 pr-3 text-right">Prac</th>
+                              <th className="py-2 pr-3 text-right">Exam</th>
+                              <th className="py-2 pr-3 text-right">Total</th>
+                              <th className="py-2 pr-3 text-right">%</th>
+                              <th className="py-2 pr-3">Grade</th>
+                              <th className="py-2">Remarks</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {reportCardView.subjects.map((sub) => (
+                              <tr key={sub.subjectId}>
+                                <td className="py-2 pr-3 font-semibold">{sub.subjectCode} — {sub.subjectName}</td>
+                                <td className="py-2 pr-3 text-right font-mono tabular-nums">{sub.coefficient}</td>
+                                <td className="py-2 pr-3 text-right font-mono tabular-nums">{sub.caScore.toFixed(1)}</td>
+                                <td className="py-2 pr-3 text-right font-mono tabular-nums">{(sub.classTestScore ?? 0).toFixed(1)}</td>
+                                <td className="py-2 pr-3 text-right font-mono tabular-nums">{(sub.assignmentScore ?? 0).toFixed(1)}</td>
+                                <td className="py-2 pr-3 text-right font-mono tabular-nums">{sub.practicalScore.toFixed(1)}</td>
+                                <td className="py-2 pr-3 text-right font-mono tabular-nums">{sub.examScore.toFixed(1)}</td>
+                                <td className="py-2 pr-3 text-right font-mono font-bold tabular-nums">{sub.totalScore.toFixed(2)}</td>
+                                <td className="py-2 pr-3 text-right font-mono tabular-nums">
+                                  {(sub.percentage ?? Number(((sub.totalScore / 20) * 100).toFixed(1))).toFixed(1)}%
+                                </td>
+                                <td className="py-2 pr-3 font-mono font-bold">{sub.gradeLetter}</td>
+                                <td className="py-2 text-slate-500">{sub.remarks || '—'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                   </section>
                 )}
               </div>

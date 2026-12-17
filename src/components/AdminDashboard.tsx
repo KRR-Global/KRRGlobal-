@@ -79,6 +79,8 @@ import {
 import { FeeManagementPanel } from './admin/FeeManagementPanel';
 import { InfrastructureControlPanel } from './admin/InfrastructureControlPanel';
 import { RbacAndOrgPanel } from './admin/RbacAndOrgPanel';
+import { ReportCardConfigPanel } from './admin/ReportCardConfigPanel';
+import { CurrencyAndLanguagePanel } from './admin/CurrencyAndLanguagePanel';
 import { ReportCardScannerPanel } from './admin/ReportCardScannerPanel';
 import { SaasPlatformPanel } from './admin/SaasPlatformPanel';
 import { SchoolOperationsPanel } from './admin/SchoolOperationsPanel';
@@ -86,6 +88,7 @@ import { TeacherManagementPanel } from './admin/TeacherManagementPanel';
 import { TradesStreamsSubjectsPanel } from './admin/TradesStreamsSubjectsPanel';
 import { UserProvisioningPanel } from './admin/UserProvisioningPanel';
 import { WebsiteAndAdsensePanel } from './admin/WebsiteAndAdsensePanel';
+import { ReportCardDocument } from './report-card/ReportCardDocument';
 
 interface AdminDashboardProps {
   user: User;
@@ -121,6 +124,8 @@ type AdminTab =
   | 'modules_resources'
   | 'academic_structure'
   | 'curriculum_trades'
+  | 'report_cards_config'
+  | 'currency_language'
   | 'report_scanner'
   | 'reminders'
   | 'branding_signatures'
@@ -258,6 +263,123 @@ export function AdminDashboard({
   });
   const [gradeStudentSubjects, setGradeStudentSubjects] = useState<StudentSubjectEnrolment[]>([]);
   const [reportCardView, setReportCardView] = useState<ReportCardResponse | null>(null);
+  const [selectedRcVersion, setSelectedRcVersion] = useState<number | null>(null);
+  const [rcActionBusy, setRcActionBusy] = useState(false);
+  const [rcReturnReason, setRcReturnReason] = useState('');
+  const [rcAmendReason, setRcAmendReason] = useState('');
+  const [rcConductForm, setRcConductForm] = useState({
+    justifiedAbsences: '0',
+    unjustifiedAbsences: '0',
+    lateArrivals: '0',
+    suspensions: '0',
+    detentionHours: '0',
+    conductRating: 'GOOD',
+    conductCommentEn: '',
+    conductCommentFr: '',
+    classTeacherComment: '',
+    principalComment: '',
+    councilDecision: '',
+  });
+
+  function syncRcConductFromPacket(rc: ReportCardResponse) {
+    const cond = rc.packet?.conduct;
+    if (cond) {
+      setRcConductForm({
+        justifiedAbsences: String(cond.justifiedAbsences ?? 0),
+        unjustifiedAbsences: String(cond.unjustifiedAbsences ?? 0),
+        lateArrivals: String(cond.lateArrivals ?? 0),
+        suspensions: String(cond.suspensions ?? 0),
+        detentionHours: String(cond.detentionHours ?? 0),
+        conductRating: cond.conductRating || 'GOOD',
+        conductCommentEn: cond.conductCommentEn || '',
+        conductCommentFr: cond.conductCommentFr || '',
+        classTeacherComment: cond.classTeacherComment || '',
+        principalComment: cond.principalComment || '',
+        councilDecision: cond.councilDecision || '',
+      });
+    }
+  }
+
+  async function openAdminReportCard(studentId: number, term: string, versionNumber?: number | null) {
+    const qs = new URLSearchParams({ term });
+    if (versionNumber) qs.set('version', String(versionNumber));
+    const rc = await apiJson<ReportCardResponse>(`/api/students/${studentId}/report-card?${qs.toString()}`);
+    setReportCardView(rc);
+    setSelectedRcVersion(versionNumber ?? rc.packet?.versionNumber ?? null);
+    syncRcConductFromPacket(rc);
+  }
+
+  async function runReportCardWorkflow(
+    action: 'SUBMIT' | 'VERIFY' | 'APPROVE' | 'PUBLISH' | 'RETURN' | 'AMEND'
+  ) {
+    if (!reportCardView) return;
+    if (action === 'RETURN' && !rcReturnReason.trim()) {
+      setBannerError('Please provide a reason before returning the report card for correction.');
+      return;
+    }
+    if (action === 'AMEND' && !rcAmendReason.trim()) {
+      setBannerError('An amendment reason is required to create a new draft version.');
+      return;
+    }
+    setRcActionBusy(true);
+    setBannerError('');
+    setBannerSuccess('');
+    try {
+      await apiJson(`/api/students/${reportCardView.student.id}/report-card/workflow`, {
+        method: 'POST',
+        body: JSON.stringify({
+          action,
+          term: reportCardView.term,
+          returnReason: action === 'RETURN' ? rcReturnReason.trim() : undefined,
+          amendmentReason: action === 'AMEND' ? rcAmendReason.trim() : undefined,
+          classTeacherComment: rcConductForm.classTeacherComment || undefined,
+          principalComment: rcConductForm.principalComment || undefined,
+          councilDecision: rcConductForm.councilDecision || undefined,
+        }),
+      });
+      setBannerSuccess(`Report card workflow action "${action}" completed.`);
+      setRcReturnReason('');
+      setRcAmendReason('');
+      await openAdminReportCard(reportCardView.student.id, reportCardView.term, null);
+    } catch (err) {
+      setBannerError((err as Error).message);
+    } finally {
+      setRcActionBusy(false);
+    }
+  }
+
+  async function saveAdminConduct(e: React.FormEvent) {
+    e.preventDefault();
+    if (!reportCardView) return;
+    setRcActionBusy(true);
+    setBannerError('');
+    setBannerSuccess('');
+    try {
+      await apiJson(`/api/students/${reportCardView.student.id}/conduct`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          term: reportCardView.term,
+          justifiedAbsences: Number(rcConductForm.justifiedAbsences || 0),
+          unjustifiedAbsences: Number(rcConductForm.unjustifiedAbsences || 0),
+          lateArrivals: Number(rcConductForm.lateArrivals || 0),
+          suspensions: Number(rcConductForm.suspensions || 0),
+          detentionHours: Number(rcConductForm.detentionHours || 0),
+          conductRating: rcConductForm.conductRating,
+          conductCommentEn: rcConductForm.conductCommentEn,
+          conductCommentFr: rcConductForm.conductCommentFr,
+          classTeacherComment: rcConductForm.classTeacherComment,
+          principalComment: rcConductForm.principalComment,
+          councilDecision: rcConductForm.councilDecision,
+        }),
+      });
+      setBannerSuccess('Conduct, absences & leadership evaluation saved.');
+      await openAdminReportCard(reportCardView.student.id, reportCardView.term, selectedRcVersion);
+    } catch (err) {
+      setBannerError((err as Error).message);
+    } finally {
+      setRcActionBusy(false);
+    }
+  }
 
   // Direct Student Enrollment (Single & Batch)
   const [enrollMode, setEnrollMode] = useState<'single' | 'batch'>('single');
@@ -1214,6 +1336,8 @@ export function AdminDashboard({
     { id: 'modules_resources', label: 'Modules & Campus', icon: ToggleLeft, show: canSettings || canAcademics },
     { id: 'academic_structure', label: 'Academic Systems', icon: BookOpen, show: canSettings || canAdmissions },
     { id: 'curriculum_trades', label: 'Trades, Streams & Subjects', icon: Wrench, show: canSettings || canAdmissions || canAcademics },
+    { id: 'report_cards_config', label: 'Report Cards & Grading', icon: BookOpen, show: (canSettings || canAcademics) && Boolean(school) },
+    { id: 'currency_language', label: 'Currency, FX & Languages', icon: Globe, show: (canSettings || canFinance) && Boolean(school) },
     { id: 'report_scanner', label: 'Report Card Scanner', icon: ScanSearch, show: canAdmissions || canAcademics || canSettings },
     { id: 'reminders', label: 'Reminders & Logs', icon: Bell, show: canFinance },
     { id: 'branding_signatures', label: 'Branding & Signatures', icon: PenTool, show: canSettings || canSignature },
@@ -2371,10 +2495,7 @@ export function AdminDashboard({
                                   type="button"
                                   onClick={async () => {
                                     try {
-                                      const rc = await apiJson<ReportCardResponse>(
-                                        `/api/students/${s.id}/report-card?term=${encodeURIComponent(gradeForm.term || 'Term 1')}`
-                                      );
-                                      setReportCardView(rc);
+                                      await openAdminReportCard(s.id, gradeForm.term || 'Term 1', null);
                                     } catch (err) {
                                       setBannerError((err as Error).message);
                                     }
@@ -2545,32 +2666,244 @@ export function AdminDashboard({
                 )}
 
                 {reportCardView && (
-                  <div className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 space-y-4 text-xs">
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+                  <div className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 space-y-5 text-xs">
+                    <div className="no-print flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
                       <div>
                         <h3 className="font-display text-base font-bold">
                           Official Report Card · {reportCardView.student.full_name} ({reportCardView.student.student_reg_no})
                         </h3>
                         <p className="font-mono text-slate-500">
                           {reportCardView.term} · Class: {reportCardView.student.class_name || 'N/A'}
-                          {reportCardView.tradeOrStreamLabel ? ` · ${reportCardView.tradeOrStreamLabel}` : ''}
+                          {reportCardView.packet ? ` · Status: ${reportCardView.packet.workflowStatus} (v${reportCardView.packet.versionNumber})` : ''}
                           {reportCardView.verificationCode ? ` · Code: ${reportCardView.verificationCode}` : ''}
                         </p>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="font-mono font-bold text-sm">
+                        <span className="font-mono font-bold text-sm tabular-nums">
                           Weighted Average: {reportCardView.weightedAverage.toFixed(2)} / 20
                         </span>
                         <button
                           type="button"
-                          onClick={() => setReportCardView(null)}
+                          onClick={() => {
+                            setReportCardView(null);
+                            setSelectedRcVersion(null);
+                          }}
                           className="px-3 py-1 rounded border border-slate-300 dark:border-slate-700 font-semibold"
                         >
                           Close
                         </button>
                       </div>
                     </div>
-                    {reportCardView.subjects.length === 0 ? (
+
+                    {/* Workflow Governance Actions */}
+                    <div className="no-print rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-slate-700 dark:text-slate-200">
+                          Report Card Approval &amp; Publication Workflow
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={rcActionBusy}
+                            onClick={() => runReportCardWorkflow('SUBMIT')}
+                            className="px-3 py-1.5 rounded bg-indigo-700 text-white font-semibold disabled:opacity-50"
+                          >
+                            Submit
+                          </button>
+                          <button
+                            type="button"
+                            disabled={rcActionBusy}
+                            onClick={() => runReportCardWorkflow('VERIFY')}
+                            className="px-3 py-1.5 rounded bg-sky-700 text-white font-semibold disabled:opacity-50"
+                          >
+                            Verify
+                          </button>
+                          <button
+                            type="button"
+                            disabled={rcActionBusy}
+                            onClick={() => runReportCardWorkflow('APPROVE')}
+                            className="px-3 py-1.5 rounded bg-teal-700 text-white font-semibold disabled:opacity-50"
+                          >
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            disabled={rcActionBusy}
+                            onClick={() => runReportCardWorkflow('PUBLISH')}
+                            className="px-3 py-1.5 rounded bg-emerald-700 text-white font-semibold disabled:opacity-50"
+                          >
+                            Publish to Parents &amp; Students
+                          </button>
+                        </div>
+                      </div>
+                      <div className="grid sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                        <div className="flex gap-2">
+                          <input
+                            placeholder="Reason to return for correction..."
+                            value={rcReturnReason}
+                            onChange={(e) => setRcReturnReason(e.target.value)}
+                            className="flex-1 px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                          />
+                          <button
+                            type="button"
+                            disabled={rcActionBusy}
+                            onClick={() => runReportCardWorkflow('RETURN')}
+                            className="px-3 py-1.5 rounded border border-rose-400 text-rose-700 dark:text-rose-300 font-semibold whitespace-nowrap disabled:opacity-50"
+                          >
+                            Return
+                          </button>
+                        </div>
+                        <div className="flex gap-2">
+                          <input
+                            placeholder="Mandatory reason to amend published version..."
+                            value={rcAmendReason}
+                            onChange={(e) => setRcAmendReason(e.target.value)}
+                            className="flex-1 px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                          />
+                          <button
+                            type="button"
+                            disabled={rcActionBusy}
+                            onClick={() => runReportCardWorkflow('AMEND')}
+                            className="px-3 py-1.5 rounded border border-amber-400 text-amber-700 dark:text-amber-300 font-semibold whitespace-nowrap disabled:opacity-50"
+                          >
+                            Amend (New Version)
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Conduct, Absences & Leadership Decision Editor */}
+                    <form
+                      onSubmit={saveAdminConduct}
+                      className="no-print rounded-lg border border-slate-200 dark:border-slate-800 p-4 space-y-3"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-slate-700 dark:text-slate-200">
+                          Conduct, Attendance &amp; Official Decision
+                        </span>
+                        <button
+                          type="submit"
+                          disabled={rcActionBusy}
+                          className="px-3 py-1.5 rounded bg-[#0F2942] text-white dark:bg-amber-600 font-semibold disabled:opacity-50"
+                        >
+                          Save Conduct &amp; Remarks
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                        <label className="space-y-1">
+                          <span className="text-[11px] text-slate-500">Justified Abs.</span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={rcConductForm.justifiedAbsences}
+                            onChange={(e) => setRcConductForm({ ...rcConductForm, justifiedAbsences: e.target.value })}
+                            className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="text-[11px] text-slate-500">Unjustified Abs.</span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={rcConductForm.unjustifiedAbsences}
+                            onChange={(e) => setRcConductForm({ ...rcConductForm, unjustifiedAbsences: e.target.value })}
+                            className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="text-[11px] text-slate-500">Late Arrivals</span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={rcConductForm.lateArrivals}
+                            onChange={(e) => setRcConductForm({ ...rcConductForm, lateArrivals: e.target.value })}
+                            className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="text-[11px] text-slate-500">Suspensions</span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={rcConductForm.suspensions}
+                            onChange={(e) => setRcConductForm({ ...rcConductForm, suspensions: e.target.value })}
+                            className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="text-[11px] text-slate-500">Detention (hrs)</span>
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.5"
+                            value={rcConductForm.detentionHours}
+                            onChange={(e) => setRcConductForm({ ...rcConductForm, detentionHours: e.target.value })}
+                            className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                          />
+                        </label>
+                        <label className="space-y-1">
+                          <span className="text-[11px] text-slate-500">Conduct Rating</span>
+                          <select
+                            value={rcConductForm.conductRating}
+                            onChange={(e) => setRcConductForm({ ...rcConductForm, conductRating: e.target.value })}
+                            className="w-full px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                          >
+                            <option value="EXEMPLARY">EXEMPLARY</option>
+                            <option value="VERY_GOOD">VERY_GOOD</option>
+                            <option value="GOOD">GOOD</option>
+                            <option value="SATISFACTORY">SATISFACTORY</option>
+                            <option value="NEEDS_IMPROVEMENT">NEEDS_IMPROVEMENT</option>
+                            <option value="UNSATISFACTORY">UNSATISFACTORY</option>
+                          </select>
+                        </label>
+                      </div>
+                      <div className="grid sm:grid-cols-2 gap-2">
+                        <input
+                          placeholder="Conduct / Discipline Note (EN)"
+                          value={rcConductForm.conductCommentEn}
+                          onChange={(e) => setRcConductForm({ ...rcConductForm, conductCommentEn: e.target.value })}
+                          className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                        <input
+                          placeholder="Note de conduite / discipline (FR)"
+                          value={rcConductForm.conductCommentFr}
+                          onChange={(e) => setRcConductForm({ ...rcConductForm, conductCommentFr: e.target.value })}
+                          className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+                      <div className="grid sm:grid-cols-3 gap-2">
+                        <input
+                          placeholder="Class Teacher Comment"
+                          value={rcConductForm.classTeacherComment}
+                          onChange={(e) => setRcConductForm({ ...rcConductForm, classTeacherComment: e.target.value })}
+                          className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                        <input
+                          placeholder="Principal / Headteacher Comment"
+                          value={rcConductForm.principalComment}
+                          onChange={(e) => setRcConductForm({ ...rcConductForm, principalComment: e.target.value })}
+                          className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                        <input
+                          placeholder="Class Council Decision (e.g. Promoted / Admis)"
+                          value={rcConductForm.councilDecision}
+                          onChange={(e) => setRcConductForm({ ...rcConductForm, councilDecision: e.target.value })}
+                          className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                      </div>
+                    </form>
+
+                    {reportCardView.packet ? (
+                      <ReportCardDocument
+                        packet={reportCardView.packet}
+                        selectedVersion={selectedRcVersion}
+                        onSelectVersion={(v) => {
+                          openAdminReportCard(reportCardView.student.id, reportCardView.term, v).catch((err) =>
+                            setBannerError((err as Error).message)
+                          );
+                        }}
+                      />
+                    ) : reportCardView.subjects.length === 0 ? (
                       <p className="text-slate-500">No enrolled curriculum subjects or grades found for this term.</p>
                     ) : (
                       <div className="overflow-x-auto">
@@ -2975,6 +3308,41 @@ export function AdminDashboard({
                   </div>
                 </div>
               </div>
+            )}
+
+            {tab === 'report_cards_config' && (canSettings || canAcademics) && school && (
+              <ReportCardConfigPanel
+                lang={lang}
+                onNotify={(type, msg) => {
+                  if (type === 'success') {
+                    setBannerError('');
+                    setBannerSuccess(msg);
+                  } else {
+                    setBannerSuccess('');
+                    setBannerError(msg);
+                  }
+                }}
+              />
+            )}
+
+            {tab === 'currency_language' && (canSettings || canFinance) && school && (
+              <CurrencyAndLanguagePanel
+                lang={lang}
+                classes={acadConfig.classes}
+                userRole={user.role}
+                onNotify={(type, msg) => {
+                  if (type === 'success') {
+                    setBannerError('');
+                    setBannerSuccess(msg);
+                  } else {
+                    setBannerSuccess('');
+                    setBannerError(msg);
+                  }
+                }}
+                onCurrencyChanged={(cfg) => {
+                  setSchool((prev) => (prev ? { ...prev, currency: cfg.currency } : prev));
+                }}
+              />
             )}
 
             {tab === 'branding_signatures' && (canSettings || canSignature) && (

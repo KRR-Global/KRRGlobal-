@@ -60,6 +60,22 @@ export const schools = pgTable('schools', {
   footer_nav_json: text('footer_nav_json').default("[]"),
   emergency_contact_info: text('emergency_contact_info').default(""),
   favicon_url: text('favicon_url').default(""),
+  allowed_languages_json: text('allowed_languages_json').notNull().default("[\"en\",\"fr\"]"),
+  report_language_mode: text('report_language_mode').notNull().default("bilingual"),
+  terminology_mode: text('terminology_mode').notNull().default("auto"),
+  currency_symbol: text('currency_symbol').notNull().default("FCFA"),
+  currency_precision: integer('currency_precision').notNull().default(0),
+  currency_locale: text('currency_locale').notNull().default("fr-CM"),
+  allowed_currencies_json: text('allowed_currencies_json').notNull().default("[\"XAF\"]"),
+  multi_currency_enabled: integer('multi_currency_enabled').notNull().default(0),
+  bilingual_enabled: integer('bilingual_enabled').notNull().default(1),
+  campus_photo_asset_id: integer('campus_photo_asset_id'),
+  ministry_name_en: text('ministry_name_en').notNull().default(""),
+  ministry_name_fr: text('ministry_name_fr').notNull().default(""),
+  regional_delegation_en: text('regional_delegation_en').notNull().default(""),
+  regional_delegation_fr: text('regional_delegation_fr').notNull().default(""),
+  divisional_delegation_en: text('divisional_delegation_en').notNull().default(""),
+  divisional_delegation_fr: text('divisional_delegation_fr').notNull().default(""),
 });
 
 export const users = pgTable('users', {
@@ -176,6 +192,9 @@ export const classes = pgTable('classes', {
   next_class_id: integer('next_class_id'),
   admission_eligible: integer('admission_eligible').notNull().default(1),
   is_active: integer('is_active').notNull().default(1),
+  language_mode: text('language_mode').notNull().default("follow_school"),
+  academic_section: text('academic_section').notNull().default(""),
+  terminology_mode: text('terminology_mode').notNull().default("auto"),
 }, (table) => [
   uniqueIndex('uq_classes_school_id_academic_year_id_name_section').on(table.school_id, table.academic_year_id, table.name, table.section),
 ]);
@@ -293,6 +312,9 @@ export const students = pgTable('students', {
   boarding_status: text('boarding_status').default("DAY"),
   transport_status: text('transport_status').default("NONE"),
   photo_file_uuid: text('photo_file_uuid').default(""),
+  guardian_phone: text('guardian_phone').notNull().default(""),
+  place_of_birth: text('place_of_birth').notNull().default(""),
+  preferred_report_language: text('preferred_report_language').notNull().default("follow_class"),
 }, (table) => [
   uniqueIndex('uq_students_school_id_student_reg_no').on(table.school_id, table.student_reg_no),
   index('idx_students_user').on(table.school_id, table.user_id),
@@ -368,6 +390,13 @@ export const academic_results = pgTable('academic_results', {
   reviewed_at: text('reviewed_at'),
   review_note: text('review_note').default(""),
   updated_at: text('updated_at').default(""),
+  competency_code: text('competency_code').notNull().default(""),
+  competency_label_en: text('competency_label_en').notNull().default(""),
+  competency_label_fr: text('competency_label_fr').notNull().default(""),
+  class_min_score: doublePrecision('class_min_score'),
+  class_max_score: doublePrecision('class_max_score'),
+  class_avg_score: doublePrecision('class_avg_score'),
+  subject_rank: integer('subject_rank'),
 }, (table) => [
   uniqueIndex('uq_academic_results_school_id_student_id_academic_year_id_subj').on(table.school_id, table.student_id, table.academic_year_id, table.subject_id, table.term),
   index('idx_acad_res_status').on(table.school_id, table.class_id, table.subject_id, table.term, table.submission_status),
@@ -719,6 +748,12 @@ export const student_invoices = pgTable('student_invoices', {
   status: text('status').notNull().default("UNPAID"),
   due_date: text('due_date').notNull(),
   created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+  currency_snapshot: text('currency_snapshot').notNull().default(""),
+  currency_label_snapshot: text('currency_label_snapshot').notNull().default(""),
+  exchange_rate_applied: doublePrecision('exchange_rate_applied'),
+  converted_amount: doublePrecision('converted_amount'),
+  target_currency: text('target_currency').notNull().default(""),
+  conversion_source: text('conversion_source').notNull().default(""),
 }, (table) => [
   index('idx_invoices_student').on(table.school_id, table.student_id),
 ]);
@@ -860,6 +895,12 @@ export const payment_submissions = pgTable('payment_submissions', {
   submitted_by: integer('submitted_by').notNull().references(() => users.id, { onDelete: 'restrict' }),
   created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
   updated_at: text('updated_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+  currency_snapshot: text('currency_snapshot').notNull().default(""),
+  currency_label_snapshot: text('currency_label_snapshot').notNull().default(""),
+  exchange_rate_applied: doublePrecision('exchange_rate_applied'),
+  converted_amount: doublePrecision('converted_amount'),
+  target_currency: text('target_currency').notNull().default(""),
+  conversion_source: text('conversion_source').notNull().default(""),
 }, (table) => [
   index('idx_submissions_school_status').on(table.school_id, table.status),
 ]);
@@ -1016,6 +1057,11 @@ export const official_receipts = pgTable('official_receipts', {
   approving_admin_designation: text('approving_admin_designation').default(""),
   document_sha256: text('document_sha256').default(""),
   signature_config_version: integer('signature_config_version').default(1),
+  currency_label_snapshot: text('currency_label_snapshot').notNull().default(""),
+  exchange_rate_applied: doublePrecision('exchange_rate_applied'),
+  converted_amount: doublePrecision('converted_amount'),
+  target_currency: text('target_currency').notNull().default(""),
+  conversion_source: text('conversion_source').notNull().default(""),
 });
 
 export const password_reset_tokens = pgTable('password_reset_tokens', {
@@ -1159,6 +1205,41 @@ export const report_card_records = pgTable('report_card_records', {
   revoked_reason: text('revoked_reason').default(""),
   issued_by: integer('issued_by').references(() => users.id, { onDelete: 'set null' }),
   issued_at: text('issued_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+  workflow_status: text('workflow_status').notNull().default("DRAFT"),
+  version_number: integer('version_number').notNull().default(1),
+  verified_by: integer('verified_by'),
+  verified_at: text('verified_at'),
+  approved_by: integer('approved_by'),
+  approved_at: text('approved_at'),
+  published_by: integer('published_by'),
+  published_at: text('published_at'),
+  returned_by: integer('returned_by'),
+  returned_at: text('returned_at'),
+  return_reason: text('return_reason').notNull().default(""),
+  amendment_reason: text('amendment_reason').notNull().default(""),
+  language_mode: text('language_mode').notNull().default("bilingual"),
+  currency_code: text('currency_code').notNull().default("XAF"),
+  currency_snapshot: text('currency_snapshot').notNull().default("XAF"),
+  grading_scale_id: integer('grading_scale_id'),
+  template_id: integer('template_id'),
+  class_rank: integer('class_rank'),
+  class_size: integer('class_size').notNull().default(0),
+  class_average: doublePrecision('class_average'),
+  class_highest_avg: doublePrecision('class_highest_avg'),
+  class_lowest_avg: doublePrecision('class_lowest_avg'),
+  annual_average: doublePrecision('annual_average'),
+  council_decision: text('council_decision').notNull().default(""),
+  class_teacher_comment: text('class_teacher_comment').notNull().default(""),
+  principal_comment: text('principal_comment').notNull().default(""),
+  frozen_grading_scale_json: text('frozen_grading_scale_json').notNull().default("{}"),
+  frozen_template_json: text('frozen_template_json').notNull().default("{}"),
+  frozen_comment_bank_json: text('frozen_comment_bank_json').notNull().default("{}"),
+  frozen_branding_json: text('frozen_branding_json').notNull().default("{}"),
+  frozen_conduct_json: text('frozen_conduct_json').notNull().default("{}"),
+  frozen_signatures_json: text('frozen_signatures_json').notNull().default("[]"),
+  pdf_file_uuid: text('pdf_file_uuid').notNull().default(""),
+  pdf_stored_filename: text('pdf_stored_filename').notNull().default(""),
+  updated_at: text('updated_at').notNull().default(""),
 }, (table) => [
   uniqueIndex('uq_report_card_records_school_id_student_id_academic_year_id_t').on(table.school_id, table.student_id, table.academic_year_id, table.term),
   index('idx_rc_records_code').on(table.school_id, table.verification_code),
@@ -2049,6 +2130,11 @@ export const school_expenses = pgTable('school_expenses', {
   recorded_by: integer('recorded_by').references(() => users.id, { onDelete: 'set null' }),
   approved_by: integer('approved_by').references(() => users.id, { onDelete: 'set null' }),
   created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+  currency_label_snapshot: text('currency_label_snapshot').notNull().default(""),
+  exchange_rate_applied: doublePrecision('exchange_rate_applied'),
+  converted_amount: doublePrecision('converted_amount'),
+  target_currency: text('target_currency').notNull().default(""),
+  conversion_source: text('conversion_source').notNull().default(""),
 }, (table) => [
   index('idx_school_expenses_school').on(table.school_id, table.expense_date),
 ]);
@@ -2070,6 +2156,11 @@ export const staff_payroll_records = pgTable('staff_payroll_records', {
   prepared_by: integer('prepared_by').references(() => users.id, { onDelete: 'set null' }),
   approved_by: integer('approved_by').references(() => users.id, { onDelete: 'set null' }),
   created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+  currency_label_snapshot: text('currency_label_snapshot').notNull().default(""),
+  exchange_rate_applied: doublePrecision('exchange_rate_applied'),
+  converted_amount: doublePrecision('converted_amount'),
+  target_currency: text('target_currency').notNull().default(""),
+  conversion_source: text('conversion_source').notNull().default(""),
 }, (table) => [
   uniqueIndex('uq_payroll_staff_period').on(table.school_id, table.staff_user_id, table.pay_period),
 ]);
@@ -2341,7 +2432,244 @@ export const audit_logs = pgTable('audit_logs', {
   index('idx_audit_logs_module').on(table.module_key, table.action),
 ]);
 
-export const ALL_TABLES_IN_FK_ORDER = ["schools","users","education_streams","technical_trades","education_pathways","academic_years","classes","curriculum_versions","parents","admissions","documents","students","academic_history","subjects","academic_results","school_branding_assets","administrator_signatures","announcements","attendance","boarding_allocations","subject_elective_groups","class_subject_assignments","contact_inquiries","departments","developer_accounts","developer_api_plans","developer_api_orders","developer_api_subscriptions","developer_api_keys","developer_api_usage_logs","developer_sessions","disciplinary_records","education_systems","email_logs","fee_discounts","student_invoices","fee_adjustments","school_fee_schedules","fee_structures","installment_policies","installment_plans","installment_schedules","payment_submissions","payment_transactions","financial_ledger","leave_requests","library_books","library_loans","marks_submission_logs","notification_preferences","ocr_extractions","official_receipts","password_reset_tokens","payment_allocations","payment_audit_logs","payment_proofs","payment_verifications","portal_messages","practical_assessments","receipt_signature_records","receipt_verifications","refund_records","report_card_records","report_card_scanner_configs","report_card_scans","saas_subscription_plans","saas_school_applications","saas_application_documents","saas_payment_submissions","saas_platform_settings","saas_subscription_history","scheduled_reminders","schema_migrations","school_events","school_module_settings","school_payment_accounts","school_public_pages","school_resources","school_subscriptions","sessions","staff_attendance","staff_profiles","student_assessments","student_fee_snapshots","student_subject_enrolments","system_configurations","teacher_assignments","timetable_slots","transport_routes","transport_allocations","website_advertising_settings","whatsapp_logs","cloud_storage_objects","infrastructure_settings","infrastructure_audit_logs","system_error_logs","cloud_backup_records","user_login_history","account_verification_tokens","rbac_roles","rbac_permissions","rbac_role_permissions","duty_posts","user_role_assignments","portal_configurations","portal_config_alerts","approval_workflows","approval_requests","school_expenses","staff_payroll_records","inventory_suppliers","inventory_items","inventory_stock_movements","purchase_requests","security_visitors","security_incidents","security_patrols","student_pickups","official_correspondence","issued_certificates","executive_tasks","management_meetings","student_welfare_records","student_lifecycle_events","parent_meeting_requests","audit_logs"] as const;
+// Migration 010: Digital Report Card Suite, Bilingual Governance (EN/FR) & Multi-Currency Governance
+export const platform_currencies = pgTable('platform_currencies', {
+  id: serial('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  name_en: text('name_en').notNull(),
+  name_fr: text('name_fr').notNull(),
+  symbol: text('symbol').notNull(),
+  decimal_precision: integer('decimal_precision').notNull().default(0),
+  locale: text('locale').notNull().default("fr-CM"),
+  is_default: integer('is_default').notNull().default(0),
+  is_active: integer('is_active').notNull().default(1),
+  sort_order: integer('sort_order').notNull().default(10),
+  created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+  updated_at: text('updated_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+});
+
+export const exchange_rates = pgTable('exchange_rates', {
+  id: serial('id').primaryKey(),
+  school_id: integer('school_id').references(() => schools.id, { onDelete: 'cascade' }),
+  base_currency: text('base_currency').notNull(),
+  quote_currency: text('quote_currency').notNull(),
+  rate: doublePrecision('rate').notNull(),
+  effective_date: text('effective_date').notNull(),
+  source: text('source').notNull().default("PLATFORM_VERIFIED"),
+  notes: text('notes').notNull().default(""),
+  recorded_by: integer('recorded_by').references(() => users.id, { onDelete: 'set null' }),
+  is_active: integer('is_active').notNull().default(1),
+  created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+}, (table) => [
+  index('idx_exchange_rates_pair').on(table.base_currency, table.quote_currency, table.effective_date),
+]);
+
+export const translation_overrides = pgTable('translation_overrides', {
+  id: serial('id').primaryKey(),
+  scope_key: text('scope_key').notNull().default("platform"),
+  school_id: integer('school_id').references(() => schools.id, { onDelete: 'cascade' }),
+  locale: text('locale').notNull(),
+  translation_key: text('translation_key').notNull(),
+  value_text: text('value_text').notNull(),
+  updated_by: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updated_at: text('updated_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+}, (table) => [
+  uniqueIndex('uq_translation_override_scope').on(table.scope_key, table.locale, table.translation_key),
+]);
+
+export const grading_scales = pgTable('grading_scales', {
+  id: serial('id').primaryKey(),
+  school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  name_en: text('name_en').notNull(),
+  name_fr: text('name_fr').notNull().default(""),
+  education_system: text('education_system').notNull().default("ALL"),
+  pathway_type: text('pathway_type').notNull().default("ALL"),
+  max_score: doublePrecision('max_score').notNull().default(20),
+  passing_score: doublePrecision('passing_score').notNull().default(10),
+  is_default: integer('is_default').notNull().default(0),
+  is_active: integer('is_active').notNull().default(1),
+  created_by: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+  created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+  updated_at: text('updated_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+}, (table) => [
+  index('idx_grading_scales_school').on(table.school_id, table.is_default, table.is_active),
+]);
+
+export const grading_scale_bands = pgTable('grading_scale_bands', {
+  id: serial('id').primaryKey(),
+  scale_id: integer('scale_id').notNull().references(() => grading_scales.id, { onDelete: 'cascade' }),
+  school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  min_score: doublePrecision('min_score').notNull(),
+  max_score: doublePrecision('max_score').notNull(),
+  min_inclusive: integer('min_inclusive').notNull().default(1),
+  max_inclusive: integer('max_inclusive').notNull().default(0),
+  grade_letter: text('grade_letter').notNull(),
+  gpa_points: doublePrecision('gpa_points').notNull().default(0),
+  remark_en: text('remark_en').notNull(),
+  remark_fr: text('remark_fr').notNull(),
+  description_en: text('description_en').notNull().default(""),
+  description_fr: text('description_fr').notNull().default(""),
+  is_passing: integer('is_passing').notNull().default(1),
+  color_hex: text('color_hex').notNull().default("#15803D"),
+  sort_order: integer('sort_order').notNull().default(1),
+}, (table) => [
+  index('idx_grading_bands_scale').on(table.scale_id, table.sort_order),
+]);
+
+export const competency_remarks = pgTable('competency_remarks', {
+  id: serial('id').primaryKey(),
+  school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  code: text('code').notNull(),
+  label_en: text('label_en').notNull(),
+  label_fr: text('label_fr').notNull(),
+  description_en: text('description_en').notNull().default(""),
+  description_fr: text('description_fr').notNull().default(""),
+  min_score: doublePrecision('min_score').notNull().default(0),
+  max_score: doublePrecision('max_score').notNull().default(20),
+  sort_order: integer('sort_order').notNull().default(1),
+  is_active: integer('is_active').notNull().default(1),
+}, (table) => [
+  uniqueIndex('uq_competency_remarks_school_code').on(table.school_id, table.code),
+]);
+
+export const performance_level_descriptions = pgTable('performance_level_descriptions', {
+  id: serial('id').primaryKey(),
+  school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  level_key: text('level_key').notNull(),
+  title_en: text('title_en').notNull(),
+  title_fr: text('title_fr').notNull(),
+  summary_en: text('summary_en').notNull(),
+  summary_fr: text('summary_fr').notNull(),
+  min_score: doublePrecision('min_score').notNull().default(0),
+  max_score: doublePrecision('max_score').notNull().default(20),
+  sort_order: integer('sort_order').notNull().default(1),
+  is_active: integer('is_active').notNull().default(1),
+}, (table) => [
+  uniqueIndex('uq_perf_levels_school_key').on(table.school_id, table.level_key),
+]);
+
+export const teacher_comment_categories = pgTable('teacher_comment_categories', {
+  id: serial('id').primaryKey(),
+  school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  code: text('code').notNull(),
+  title_en: text('title_en').notNull(),
+  title_fr: text('title_fr').notNull(),
+  description_en: text('description_en').notNull().default(""),
+  description_fr: text('description_fr').notNull().default(""),
+  header_color: text('header_color').notNull().default("#1E3A8A"),
+  sort_order: integer('sort_order').notNull().default(1),
+  is_active: integer('is_active').notNull().default(1),
+}, (table) => [
+  uniqueIndex('uq_teacher_comment_cats_school_code').on(table.school_id, table.code),
+]);
+
+export const teacher_comment_bank = pgTable('teacher_comment_bank', {
+  id: serial('id').primaryKey(),
+  school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  category_id: integer('category_id').notNull().references(() => teacher_comment_categories.id, { onDelete: 'cascade' }),
+  code: text('code').notNull(),
+  comment_en: text('comment_en').notNull(),
+  comment_fr: text('comment_fr').notNull(),
+  tag: text('tag').notNull().default(""),
+  min_score: doublePrecision('min_score'),
+  max_score: doublePrecision('max_score'),
+  is_positive: integer('is_positive').notNull().default(1),
+  sort_order: integer('sort_order').notNull().default(1),
+  is_active: integer('is_active').notNull().default(1),
+  created_by: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+  created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+}, (table) => [
+  uniqueIndex('uq_teacher_comment_bank_school_code').on(table.school_id, table.code),
+]);
+
+export const report_card_templates = pgTable('report_card_templates', {
+  id: serial('id').primaryKey(),
+  school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  template_code: text('template_code').notNull().default("STANDARD_A4"),
+  header_style: text('header_style').notNull().default("CAMEROON_TRICOLOR_BANNER"),
+  banner_color: text('banner_color').notNull().default("#15803D"),
+  accent_color: text('accent_color').notNull().default("#0F2942"),
+  ministry_name_en: text('ministry_name_en').notNull().default(""),
+  ministry_name_fr: text('ministry_name_fr').notNull().default(""),
+  regional_delegation_en: text('regional_delegation_en').notNull().default(""),
+  regional_delegation_fr: text('regional_delegation_fr').notNull().default(""),
+  divisional_delegation_en: text('divisional_delegation_en').notNull().default(""),
+  divisional_delegation_fr: text('divisional_delegation_fr').notNull().default(""),
+  school_motto_en: text('school_motto_en').notNull().default(""),
+  school_motto_fr: text('school_motto_fr').notNull().default(""),
+  page_order_json: text('page_order_json').notNull().default("[\"front_cover\",\"academic_pages\",\"grading_reference\",\"comment_bank\",\"back_cover\"]"),
+  include_front_cover: integer('include_front_cover').notNull().default(1),
+  include_grading_reference: integer('include_grading_reference').notNull().default(1),
+  include_comment_bank: integer('include_comment_bank').notNull().default(1),
+  include_conduct_section: integer('include_conduct_section').notNull().default(1),
+  include_back_cover: integer('include_back_cover').notNull().default(1),
+  back_cover_headline_en: text('back_cover_headline_en').notNull().default(""),
+  back_cover_headline_fr: text('back_cover_headline_fr').notNull().default(""),
+  back_cover_body_en: text('back_cover_body_en').notNull().default(""),
+  back_cover_body_fr: text('back_cover_body_fr').notNull().default(""),
+  back_cover_programmes_json: text('back_cover_programmes_json').notNull().default("[]"),
+  footer_note_en: text('footer_note_en').notNull().default(""),
+  footer_note_fr: text('footer_note_fr').notNull().default(""),
+  is_default: integer('is_default').notNull().default(1),
+  is_active: integer('is_active').notNull().default(1),
+  updated_by: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
+  updated_at: text('updated_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+}, (table) => [
+  index('idx_rc_templates_school').on(table.school_id, table.is_default, table.is_active),
+]);
+
+export const student_conduct_evaluations = pgTable('student_conduct_evaluations', {
+  id: serial('id').primaryKey(),
+  school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  student_id: integer('student_id').notNull().references(() => students.id, { onDelete: 'cascade' }),
+  academic_year_id: integer('academic_year_id').notNull().references(() => academic_years.id, { onDelete: 'cascade' }),
+  class_id: integer('class_id').references(() => classes.id, { onDelete: 'set null' }),
+  term: text('term').notNull(),
+  unjustified_absences: integer('unjustified_absences').notNull().default(0),
+  justified_absences: integer('justified_absences').notNull().default(0),
+  late_arrivals: integer('late_arrivals').notNull().default(0),
+  suspensions: integer('suspensions').notNull().default(0),
+  detention_hours: doublePrecision('detention_hours').notNull().default(0),
+  conduct_rating: text('conduct_rating').notNull().default("GOOD"),
+  conduct_comment_en: text('conduct_comment_en').notNull().default(""),
+  conduct_comment_fr: text('conduct_comment_fr').notNull().default(""),
+  class_teacher_comment: text('class_teacher_comment').notNull().default(""),
+  principal_comment: text('principal_comment').notNull().default(""),
+  council_decision: text('council_decision').notNull().default(""),
+  recorded_by: integer('recorded_by').references(() => users.id, { onDelete: 'set null' }),
+  updated_at: text('updated_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+}, (table) => [
+  uniqueIndex('uq_student_conduct_term').on(table.school_id, table.student_id, table.academic_year_id, table.term),
+]);
+
+export const report_card_versions = pgTable('report_card_versions', {
+  id: serial('id').primaryKey(),
+  school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  record_id: integer('record_id').notNull().references(() => report_card_records.id, { onDelete: 'cascade' }),
+  student_id: integer('student_id').notNull().references(() => students.id, { onDelete: 'cascade' }),
+  academic_year_id: integer('academic_year_id').notNull().references(() => academic_years.id, { onDelete: 'cascade' }),
+  term: text('term').notNull(),
+  version_number: integer('version_number').notNull(),
+  workflow_status: text('workflow_status').notNull(),
+  amendment_reason: text('amendment_reason').notNull().default(""),
+  verification_code: text('verification_code').notNull().default(""),
+  snapshot_hash: text('snapshot_hash').notNull().default(""),
+  document_sha256: text('document_sha256').notNull().default(""),
+  weighted_average: doublePrecision('weighted_average').notNull().default(0),
+  total_coefficient: doublePrecision('total_coefficient').notNull().default(0),
+  language_mode: text('language_mode').notNull().default("bilingual"),
+  currency_code: text('currency_code').notNull().default("XAF"),
+  packet_json: text('packet_json').notNull().default("{}"),
+  pdf_file_uuid: text('pdf_file_uuid').notNull().default(""),
+  pdf_stored_filename: text('pdf_stored_filename').notNull().default(""),
+  created_by: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+  created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+}, (table) => [
+  uniqueIndex('uq_report_card_version').on(table.record_id, table.version_number),
+]);
+
+export const ALL_TABLES_IN_FK_ORDER = ["schools","users","platform_currencies","exchange_rates","translation_overrides","grading_scales","grading_scale_bands","competency_remarks","performance_level_descriptions","teacher_comment_categories","teacher_comment_bank","report_card_templates","education_streams","technical_trades","education_pathways","academic_years","classes","curriculum_versions","parents","admissions","documents","students","academic_history","subjects","academic_results","school_branding_assets","administrator_signatures","announcements","attendance","boarding_allocations","subject_elective_groups","class_subject_assignments","contact_inquiries","departments","developer_accounts","developer_api_plans","developer_api_orders","developer_api_subscriptions","developer_api_keys","developer_api_usage_logs","developer_sessions","disciplinary_records","education_systems","email_logs","fee_discounts","student_invoices","fee_adjustments","school_fee_schedules","fee_structures","installment_policies","installment_plans","installment_schedules","payment_submissions","payment_transactions","financial_ledger","leave_requests","library_books","library_loans","marks_submission_logs","notification_preferences","ocr_extractions","official_receipts","password_reset_tokens","payment_allocations","payment_audit_logs","payment_proofs","payment_verifications","portal_messages","practical_assessments","receipt_signature_records","receipt_verifications","refund_records","report_card_records","report_card_versions","student_conduct_evaluations","report_card_scanner_configs","report_card_scans","saas_subscription_plans","saas_school_applications","saas_application_documents","saas_payment_submissions","saas_platform_settings","saas_subscription_history","scheduled_reminders","schema_migrations","school_events","school_module_settings","school_payment_accounts","school_public_pages","school_resources","school_subscriptions","sessions","staff_attendance","staff_profiles","student_assessments","student_fee_snapshots","student_subject_enrolments","system_configurations","teacher_assignments","timetable_slots","transport_routes","transport_allocations","website_advertising_settings","whatsapp_logs","cloud_storage_objects","infrastructure_settings","infrastructure_audit_logs","system_error_logs","cloud_backup_records","user_login_history","account_verification_tokens","rbac_roles","rbac_permissions","rbac_role_permissions","duty_posts","user_role_assignments","portal_configurations","portal_config_alerts","approval_workflows","approval_requests","school_expenses","staff_payroll_records","inventory_suppliers","inventory_items","inventory_stock_movements","purchase_requests","security_visitors","security_incidents","security_patrols","student_pickups","official_correspondence","issued_certificates","executive_tasks","management_meetings","student_welfare_records","student_lifecycle_events","parent_meeting_requests","audit_logs"] as const;
 
 export const CORE_MIGRATABLE_TABLES_IN_FK_ORDER = ["schools","users","education_streams","technical_trades","education_pathways","academic_years","classes","curriculum_versions","parents","admissions","documents","students","academic_history","subjects","academic_results","school_branding_assets","administrator_signatures","announcements","attendance","boarding_allocations","subject_elective_groups","class_subject_assignments","contact_inquiries","departments","developer_accounts","developer_api_plans","developer_api_orders","developer_api_subscriptions","developer_api_keys","developer_api_usage_logs","developer_sessions","disciplinary_records","education_systems","email_logs","fee_discounts","student_invoices","fee_adjustments","school_fee_schedules","fee_structures","installment_policies","installment_plans","installment_schedules","payment_submissions","payment_transactions","financial_ledger","leave_requests","library_books","library_loans","marks_submission_logs","notification_preferences","ocr_extractions","official_receipts","password_reset_tokens","payment_allocations","payment_audit_logs","payment_proofs","payment_verifications","portal_messages","practical_assessments","receipt_signature_records","receipt_verifications","refund_records","report_card_records","report_card_scanner_configs","report_card_scans","saas_subscription_plans","saas_school_applications","saas_application_documents","saas_payment_submissions","saas_platform_settings","saas_subscription_history","scheduled_reminders","schema_migrations","school_events","school_module_settings","school_payment_accounts","school_public_pages","school_resources","school_subscriptions","sessions","staff_attendance","staff_profiles","student_assessments","student_fee_snapshots","student_subject_enrolments","system_configurations","teacher_assignments","timetable_slots","transport_routes","transport_allocations","website_advertising_settings","whatsapp_logs"] as const;
 
@@ -2357,6 +2685,16 @@ export const TABLES_WITHOUT_ID = new Set([
 export const schema = {
   schools,
   users,
+  platform_currencies,
+  exchange_rates,
+  translation_overrides,
+  grading_scales,
+  grading_scale_bands,
+  competency_remarks,
+  performance_level_descriptions,
+  teacher_comment_categories,
+  teacher_comment_bank,
+  report_card_templates,
   education_streams,
   technical_trades,
   education_pathways,
@@ -2418,6 +2756,8 @@ export const schema = {
   receipt_verifications,
   refund_records,
   report_card_records,
+  report_card_versions,
+  student_conduct_evaluations,
   report_card_scanner_configs,
   report_card_scans,
   saas_subscription_plans,

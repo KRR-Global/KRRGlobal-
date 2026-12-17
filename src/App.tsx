@@ -12,8 +12,8 @@ import { PublicPortal } from './components/PublicPortal';
 import { StudentPortal } from './components/StudentPortal';
 import { TeacherPortal } from './components/TeacherPortal';
 import { RoleDutyPortal } from './components/portals/RoleDutyPortal';
-import type { Lang } from './i18n';
-import type { School, User } from './types';
+import { setActiveCurrencyMeta, setDynamicTranslationOverrides, type Lang } from './i18n';
+import type { School, SchoolCurrencyConfig, User } from './types';
 import { parsePublicLocation } from './routing';
 
 export default function App() {
@@ -31,6 +31,7 @@ export default function App() {
   const initialPageSlug = parsedRoute.pageSlug;
   const initialView = parsedRoute.modalAction || parsedRoute.view;
   const initialResetToken = parsedRoute.resetToken;
+  const initialActivateToken = parsedRoute.activateToken;
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -97,6 +98,38 @@ export default function App() {
     }
   }
 
+  useEffect(() => {
+    const schoolIdParam = school?.id ? `?schoolId=${school.id}` : '';
+    apiJson<{ en: Record<string, string>; fr: Record<string, string> }>(`/api/translations${schoolIdParam}`)
+      .then((res) => {
+        if (res?.en || res?.fr) {
+          setDynamicTranslationOverrides({ en: res.en, fr: res.fr });
+        }
+      })
+      .catch(() => {
+        // non-fatal
+      });
+
+    if (user && school) {
+      apiJson<{ config: SchoolCurrencyConfig }>('/api/school/currency-config')
+        .then((res) => {
+          if (res?.config) {
+            setActiveCurrencyMeta({
+              currency: res.config.currency,
+              symbol: res.config.symbol,
+              precision: res.config.precision,
+              locale: res.config.locale,
+            });
+          }
+        })
+        .catch(() => {
+          setActiveCurrencyMeta({ currency: school.currency });
+        });
+    } else if (!user) {
+      setActiveCurrencyMeta({ currency: 'XAF', symbol: 'FCFA', precision: 0, locale: 'fr-CM' });
+    }
+  }, [user, school]);
+
   if (!user) {
     return (
       <PublicPortal
@@ -111,6 +144,7 @@ export default function App() {
         initialPageSlug={initialPageSlug}
         initialView={initialView}
         initialResetToken={initialResetToken}
+        initialActivateToken={initialActivateToken}
         onAuthenticated={handleAuthenticated}
       />
     );

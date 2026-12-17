@@ -9,6 +9,7 @@ import {
   requireSchoolContext,
   wrapRouterAsync,
 } from '../security.ts';
+import { buildCurrencySnapshotFields, getSchoolCurrencyConfig } from '../services/currencyAndI18nService.ts';
 import { writeEnterpriseAuditLog } from '../services/rbacService.ts';
 
 export const departmentalOperationsRouter = wrapRouterAsync(Router());
@@ -77,18 +78,16 @@ departmentalOperationsRouter.post(
       return;
     }
 
-    const school = await db
-      .prepare(`SELECT currency FROM schools WHERE id = ?`)
-      .get<{ currency: string }>(sid);
+    const curSnap = await buildCurrencySnapshotFields(sid);
     const expenseRef = randomRef('EXP');
     const cleanDate = String(expenseDate || new Date().toISOString().slice(0, 10)).slice(0, 10);
 
     const ins = await db
       .prepare(
         `INSERT INTO school_expenses (
-          school_id, expense_ref, category, title, description, amount, currency,
+          school_id, expense_ref, category, title, description, amount, currency, currency_label_snapshot,
           payment_method, payee_name, expense_date, receipt_ref, status, recorded_by, approved_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RECORDED', ?, ?)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'RECORDED', ?, ?)`
       )
       .run(
         sid,
@@ -97,7 +96,8 @@ departmentalOperationsRouter.post(
         String(title).trim(),
         String(description || '').trim(),
         numAmount,
-        school?.currency || 'XAF',
+        curSnap.currencySnapshot,
+        curSnap.currencyLabelSnapshot,
         String(paymentMethod || 'CASH').toUpperCase(),
         String(payeeName || '').trim(),
         cleanDate,
@@ -261,9 +261,7 @@ departmentalOperationsRouter.post(
       return;
     }
 
-    const school = await db
-      .prepare(`SELECT currency FROM schools WHERE id = ?`)
-      .get<{ currency: string }>(sid);
+    const schoolCur = await getSchoolCurrencyConfig(sid);
 
     const activeStaff = (await db
       .prepare(
@@ -273,19 +271,21 @@ departmentalOperationsRouter.post(
          LEFT JOIN staff_profiles sp ON sp.user_id = u.id
          WHERE u.school_id = ? AND u.is_active = 1 AND u.role NOT IN ('parent', 'student', 'platform_super_admin')`
       )
-      .all(school?.currency || 'XAF', sid)) as Array<{ user_id: number; base_salary: number; currency: string }>;
+      .all(schoolCur.currency, sid)) as Array<{ user_id: number; base_salary: number; currency: string }>;
 
     let createdCount = 0;
     await db.transaction(async () => {
       for (const st of activeStaff) {
         const base = Math.max(0, Number(st.base_salary ?? 0));
+        const curCode = String(st.currency || schoolCur.currency || 'XAF').toUpperCase();
+        const curLabel = curCode === schoolCur.currency ? schoolCur.symbol : curCode;
         const resIns = await db
           .prepare(
             `INSERT OR IGNORE INTO staff_payroll_records (
-              school_id, staff_user_id, pay_period, base_salary, allowances, deductions, net_pay, currency, payment_status, prepared_by
-            ) VALUES (?, ?, ?, ?, 0, 0, ?, ?, 'DRAFT', ?)`
+              school_id, staff_user_id, pay_period, base_salary, allowances, deductions, net_pay, currency, currency_label_snapshot, payment_status, prepared_by
+            ) VALUES (?, ?, ?, ?, 0, 0, ?, ?, ?, 'DRAFT', ?)`
           )
-          .run(sid, st.user_id, payPeriod, base, base, st.currency || 'XAF', req.user!.id);
+          .run(sid, st.user_id, payPeriod, base, base, curCode, curLabel, req.user!.id);
         if (resIns.changes > 0) createdCount += 1;
       }
     });
@@ -327,11 +327,13 @@ departmentalOperationsRouter.post(
     const ded = Math.max(0, Number(deductions ?? 0));
     const net = Math.max(0, base + allow - ded);
 
+    const curSnap = await buildCurrencySnapshotFields(sid);
+
     await db
       .prepare(
         `INSERT INTO staff_payroll_records (
-          school_id, staff_user_id, pay_period, base_salary, allowances, deductions, net_pay, currency, payment_status, notes, prepared_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'XAF', 'DRAFT', ?, ?)
+          school_id, staff_user_id, pay_period, base_salary, allowances, deductions, net_pay, currency, currency_label_snapshot, payment_status, notes, prepared_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', ?, ?)
         ON CONFLICT(school_id, staff_user_id, pay_period) DO UPDATE SET
           base_salary = excluded.base_salary,
           allowances = excluded.allowances,
@@ -339,7 +341,7 @@ departmentalOperationsRouter.post(
           net_pay = excluded.net_pay,
           notes = excluded.notes`
       )
-      .run(sid, uid, period, base, allow, ded, net, String(notes || '').trim(), req.user!.id);
+      .run(sid, uid, period, base, allow, ded, net, curSnap.currencySnapshot, curSnap.currencyLabelSnapshot, String(notes || '').trim(), req.user!.id);
 
     res.status(201).json({ ok: true, netPay: net });
   }

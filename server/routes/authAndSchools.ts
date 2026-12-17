@@ -20,6 +20,7 @@ import {
   wrapRouterAsync,
 } from '../security.ts';
 import { FEE_CATEGORIES } from '../services/feeSnapshotService.ts';
+import { getCurrencyCatalogEntry } from '../services/currencyAndI18nService.ts';
 import { sendEmailNotification } from '../services/notificationService.ts';
 import { resolveUserRbacContext, writeEnterpriseAuditLog } from '../services/rbacService.ts';
 import {
@@ -276,21 +277,31 @@ authAndSchoolsRouter.post(
       slug = `${baseSlug}-${counter}`;
     }
 
-    const cleanCurrency = String(currency || 'XAF').toUpperCase().slice(0, 6);
+    const countryCode = String(country || 'CM').trim().toUpperCase();
+    const rawCurrency = String(currency || '').trim().toUpperCase();
+    const cleanCurrency = (rawCurrency || (countryCode === 'CM' ? 'XAF' : 'XAF')).slice(0, 6);
+    const currencyMeta = await getCurrencyCatalogEntry(cleanCurrency);
     const lang = language === 'fr' ? 'fr' : 'en';
 
     const { userId, schoolId } = await db.transaction(async () => {
       const sRes = await db
         .prepare(
           `INSERT INTO schools (
-            slug, name, country, currency, city, phone, email, seo_title, seo_description, public_description
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+            slug, name, country, currency, currency_symbol, currency_precision, currency_locale,
+            allowed_currencies_json, default_language, allowed_languages_json, available_languages_json, bilingual_enabled,
+            city, phone, email, seo_title, seo_description, public_description
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '["en","fr"]', '["en","fr"]', 1, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           slug,
           String(schoolName).trim(),
-          String(country || 'CM').trim(),
-          cleanCurrency,
+          countryCode,
+          currencyMeta.code,
+          currencyMeta.symbol,
+          currencyMeta.decimal_precision,
+          currencyMeta.locale,
+          JSON.stringify([currencyMeta.code]),
+          lang,
           String(city || '').trim(),
           String(schoolPhone || ownerPhone || '').trim(),
           String(schoolEmail || cleanEmail).trim(),
@@ -1072,7 +1083,35 @@ authAndSchoolsRouter.patch(
     const updates: string[] = [];
     const values: unknown[] = [];
 
+    if (req.body?.currency !== undefined) {
+      const requestedCurrency = String(req.body.currency).trim().toUpperCase();
+      const existingSchool = (await db
+        .prepare(`SELECT currency, allowed_currencies_json, multi_currency_enabled FROM schools WHERE id = ?`)
+        .get(req.effectiveSchoolId)) as
+        | { currency: string; allowed_currencies_json?: string; multi_currency_enabled?: number }
+        | undefined;
+      if (existingSchool && requestedCurrency !== String(existingSchool.currency || 'XAF').toUpperCase()) {
+        let allowed: string[] = [];
+        try {
+          allowed = JSON.parse(existingSchool.allowed_currencies_json || '["XAF"]');
+        } catch {
+          allowed = ['XAF'];
+        }
+        const isSuperAdmin = req.user!.role === 'platform_super_admin';
+        if (!isSuperAdmin && !allowed.map((c) => String(c).toUpperCase()).includes(requestedCurrency)) {
+          res.status(403).json({
+            error: `Currency "${requestedCurrency}" is not authorized for this school. Allowed currencies: ${allowed.join(', ')}.`,
+          });
+          return;
+        }
+        const meta = await getCurrencyCatalogEntry(requestedCurrency);
+        updates.push('currency = ?', 'currency_symbol = ?', 'currency_precision = ?', 'currency_locale = ?');
+        values.push(meta.code, meta.symbol, meta.decimal_precision, meta.locale);
+      }
+    }
+
     for (const field of allowedFields) {
+      if (field === 'currency') continue;
       if (req.body[field] !== undefined) {
         updates.push(`${field} = ?`);
         values.push(req.body[field]);

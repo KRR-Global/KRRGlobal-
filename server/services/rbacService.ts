@@ -224,6 +224,9 @@ export const RBAC_PERMISSIONS_CATALOG: PermissionDef[] = [
   { permission_key: 'academics:manage', module_key: 'academics', action_key: 'manage', label_en: 'Configure classes, curriculum & timetables', label_fr: 'Configurer classes & emplois du temps', description: 'Manage academic years, classes, trades, streams, subjects, and timetables', is_sensitive: 1 },
   { permission_key: 'marks:enter', module_key: 'marks', action_key: 'enter', label_en: 'Enter & submit student marks', label_fr: 'Saisir les notes élèves', description: 'Record CA, tests, practicals, and exam scores for assigned classes', is_sensitive: 0 },
   { permission_key: 'marks:review', module_key: 'marks', action_key: 'review', label_en: 'Moderate, approve & publish marks', label_fr: 'Valider et publier les notes', description: 'Approve teacher submissions, lock report cards, and verify scans', is_sensitive: 1 },
+  { permission_key: 'report_cards:configure', module_key: 'academics', action_key: 'configure', label_en: 'Configure report card templates, grading scales & comment bank', label_fr: 'Configurer bulletins, barèmes et banque d’appréciations', description: 'Customize multi-page report card design, grading scales, competency descriptors, and comment bank', is_sensitive: 1 },
+  { permission_key: 'report_cards:approve', module_key: 'academics', action_key: 'approve', label_en: 'Verify & approve student report cards', label_fr: 'Vérifier et approuver les bulletins', description: 'Verify and approve submitted report card packets before publication', is_sensitive: 1 },
+  { permission_key: 'report_cards:publish', module_key: 'academics', action_key: 'publish', label_en: 'Publish & amend official report cards', label_fr: 'Publier et amender les bulletins officiels', description: 'Freeze and publish versioned official A4 PDF report cards or initiate amended versions', is_sensitive: 1 },
 
   // Students & Admissions
   { permission_key: 'students:view', module_key: 'students', action_key: 'view', label_en: 'View student profiles & academic history', label_fr: 'Voir les dossiers élèves', description: 'Search and view enrolled student records', is_sensitive: 0 },
@@ -306,6 +309,7 @@ export const SYSTEM_ROLE_TEMPLATES: SystemRoleTemplate[] = [
     permissions: [
       'dashboard:view', 'reports:view', 'audit:view', 'users:view', 'users:provision', 'org:view', 'org:manage',
       'staff:view', 'staff:manage', 'academics:view', 'academics:manage', 'marks:review',
+      'report_cards:configure', 'report_cards:approve', 'report_cards:publish',
       'students:view', 'students:manage', 'admissions:view', 'admissions:manage',
       'finance:view', 'inventory:view', 'inventory:manage', 'procurement:approve',
       'discipline:view', 'discipline:manage', 'welfare:view', 'security:view', 'security:manage',
@@ -322,7 +326,8 @@ export const SYSTEM_ROLE_TEMPLATES: SystemRoleTemplate[] = [
     hierarchy_level: 80,
     permissions: [
       'dashboard:view', 'reports:view', 'org:view', 'staff:view', 'academics:view', 'academics:manage',
-      'marks:review', 'students:view', 'students:manage', 'admissions:view',
+      'marks:review', 'report_cards:configure', 'report_cards:approve', 'report_cards:publish',
+      'students:view', 'students:manage', 'admissions:view',
       'discipline:view', 'discipline:manage', 'welfare:view', 'welfare:manage',
       'approvals:manage', 'tasks:manage', 'library:manage', 'messaging:use',
     ],
@@ -409,7 +414,7 @@ export const SYSTEM_ROLE_TEMPLATES: SystemRoleTemplate[] = [
     portal_key: 'exam_officer_portal',
     hierarchy_level: 65,
     permissions: [
-      'dashboard:view', 'academics:view', 'marks:review', 'students:view',
+      'dashboard:view', 'academics:view', 'marks:review', 'report_cards:approve', 'report_cards:publish', 'students:view',
       'secretary:view', 'reports:view', 'messaging:use',
     ],
   },
@@ -421,7 +426,7 @@ export const SYSTEM_ROLE_TEMPLATES: SystemRoleTemplate[] = [
     portal_key: 'academic_coordinator_portal',
     hierarchy_level: 65,
     permissions: [
-      'dashboard:view', 'academics:view', 'academics:manage', 'marks:review',
+      'dashboard:view', 'academics:view', 'academics:manage', 'marks:review', 'report_cards:configure', 'report_cards:approve',
       'students:view', 'reports:view', 'messaging:use',
     ],
   },

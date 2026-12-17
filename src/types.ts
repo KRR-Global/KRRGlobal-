@@ -354,6 +354,7 @@ export interface ReportCardResponse {
     hasPractical: boolean;
     hasResult: boolean;
   }>;
+  packet?: ReportCardPacket;
 }
 
 export interface FeeStructure {
@@ -467,12 +468,17 @@ export interface BrandingAsset {
     | 'APP_ICON'
     | 'STAMP'
     | 'LETTERHEAD'
-    | 'BANNER';
+    | 'BANNER'
+    | 'CAMPUS_PHOTO'
+    | 'LAB_PHOTO'
+    | 'COAT_OF_ARMS'
+    | 'FRONT_BANNER';
   original_filename: string;
   mime_type: string;
   size_bytes: number;
   is_active: number;
   created_at: string;
+  url?: string;
 }
 
 export interface AdminSignature {
@@ -2043,22 +2049,368 @@ export interface StudentLifecycleEventRecord {
   recorded_by_name?: string;
 }
 
+export interface PlatformCurrency {
+  id?: number;
+  code: string;
+  name_en: string;
+  name_fr: string;
+  symbol: string;
+  decimal_precision: number;
+  locale: string;
+  is_default: number;
+  is_active: number;
+  sort_order: number;
+}
+
+export interface ExchangeRate {
+  id: number;
+  school_id: number | null;
+  base_currency: string;
+  quote_currency: string;
+  rate: number;
+  effective_date: string;
+  source: string;
+  is_active: number;
+  created_at?: string;
+}
+
+export interface SchoolCurrencyConfig {
+  currency: string;
+  symbol: string;
+  precision: number;
+  locale: string;
+  allowedCurrencies: string[];
+  multiCurrencyEnabled: boolean;
+}
+
+export interface SchoolLanguageConfig {
+  defaultLanguage: 'en' | 'fr';
+  allowedLanguages: Array<'en' | 'fr'>;
+  bilingualEnabled: boolean;
+  reportLanguageMode: 'en' | 'fr' | 'bilingual';
+  terminologyMode: 'auto' | 'anglophone' | 'francophone' | 'bilingual';
+}
+
+export interface GradingScaleBand {
+  id?: number;
+  minScore: number;
+  maxScore: number;
+  minInclusive: boolean;
+  maxInclusive: boolean;
+  gradeLetter: string;
+  gpaPoints: number;
+  remarkEn: string;
+  remarkFr: string;
+  descriptionEn?: string;
+  descriptionFr?: string;
+  isPassing: boolean;
+  colorHex?: string;
+  sortOrder?: number;
+}
+
+export interface GradingScale {
+  id: number;
+  school_id: number;
+  name_en: string;
+  name_fr: string;
+  education_system: string;
+  max_score: number;
+  passing_score: number;
+  is_default: number;
+  is_active: number;
+  bands: GradingScaleBand[];
+}
+
+export interface CompetencyRemark {
+  id?: number;
+  code: string;
+  labelEn: string;
+  labelFr: string;
+  descriptionEn: string;
+  descriptionFr: string;
+  minScore: number;
+  maxScore: number;
+  sortOrder: number;
+}
+
+export interface PerformanceLevel {
+  id?: number;
+  levelKey: string;
+  titleEn: string;
+  titleFr: string;
+  summaryEn: string;
+  summaryFr: string;
+  minScore: number;
+  maxScore: number;
+  sortOrder: number;
+}
+
+export interface CommentBankItem {
+  id: number;
+  categoryId: number;
+  code: string;
+  commentEn: string;
+  commentFr: string;
+  tag: string;
+  minScore: number | null;
+  maxScore: number | null;
+  isPositive: boolean;
+}
+
+export interface CommentCategory {
+  id: number;
+  code: string;
+  titleEn: string;
+  titleFr: string;
+  descriptionEn: string;
+  descriptionFr: string;
+  headerColor: string;
+  sortOrder: number;
+  items: CommentBankItem[];
+}
+
+export interface ReportCardTemplate {
+  id: number;
+  name: string;
+  templateCode: string;
+  headerStyle: string;
+  bannerColor: string;
+  accentColor: string;
+  ministryNameEn: string;
+  ministryNameFr: string;
+  regionalDelegationEn: string;
+  regionalDelegationFr: string;
+  divisionalDelegationEn: string;
+  divisionalDelegationFr: string;
+  schoolMottoEn: string;
+  schoolMottoFr: string;
+  pageOrder: string[];
+  includeFrontCover: boolean;
+  includeGradingReference: boolean;
+  includeCommentBank: boolean;
+  includeConductSection: boolean;
+  includeBackCover: boolean;
+  backCoverHeadlineEn: string;
+  backCoverHeadlineFr: string;
+  backCoverBodyEn: string;
+  backCoverBodyFr: string;
+  backCoverProgrammes: string[];
+  footerNoteEn: string;
+  footerNoteFr: string;
+}
+
 export interface ParentMeetingRequestRecord {
   id: number;
+  school_id: number;
   parent_id: number;
-  parent_name?: string;
-  parent_phone?: string;
   student_id: number | null;
-  student_name?: string | null;
   target_staff_user_id: number | null;
-  staff_name?: string | null;
   preferred_date: string;
   preferred_time: string;
   subject: string;
   notes: string;
-  status: 'REQUESTED' | 'CONFIRMED' | 'RESCHEDULED' | 'COMPLETED' | 'DECLINED';
+  status: string;
   staff_response: string;
+  student_name?: string;
+  staff_name?: string;
+  parent_name?: string;
+  parent_phone?: string;
   created_at: string;
+  updated_at: string;
 }
 
+export interface ConductEvaluation {
+  id?: number;
+  student_id?: number;
+  academic_year_id?: number;
+  class_id?: number | null;
+  term?: string;
+  unjustified_absences: number;
+  justified_absences: number;
+  late_arrivals: number;
+  suspensions: number;
+  detention_hours: number;
+  conduct_rating: string;
+  conduct_comment_en: string;
+  conduct_comment_fr: string;
+  class_teacher_comment: string;
+  principal_comment: string;
+  council_decision: string;
+}
 
+export interface ReportCardSubjectRow {
+  subjectId: number;
+  subjectCode: string;
+  subjectName: string;
+  subjectNameEn: string;
+  subjectNameFr: string;
+  enrolmentType: string;
+  coefficient: number;
+  caScore: number;
+  classTestScore: number;
+  assignmentScore: number;
+  practicalScore: number;
+  examScore: number;
+  totalScore: number;
+  maxScore: number;
+  percentage: number;
+  weightedScore: number;
+  gradeLetter: string;
+  remarkEn: string;
+  remarkFr: string;
+  remarks: string;
+  competencyCode: string;
+  competencyLabelEn: string;
+  competencyLabelFr: string;
+  colorHex: string;
+  isPassing: boolean;
+  classMinScore: number | null;
+  classMaxScore: number | null;
+  classAvgScore: number | null;
+  subjectRank: number | null;
+  submissionStatus: string;
+  hasPractical: boolean;
+  hasResult: boolean;
+}
+
+export interface ReportCardVersionSummary {
+  id: number;
+  versionNumber: number;
+  workflowStatus: string;
+  amendmentReason: string;
+  verificationCode: string;
+  weightedAverage: number;
+  createdAt: string;
+  hasPdf: boolean;
+}
+
+export interface ReportCardPacket {
+  recordId: number | null;
+  versionNumber: number;
+  workflowStatus: string;
+  amendmentReason: string;
+  returnReason: string;
+  verificationCode: string;
+  verificationStatus: string;
+  qrPayload: string;
+  snapshotHash: string;
+  documentSha256: string;
+  publishedAt: string | null;
+  term: string;
+  academicYearId: number | null;
+  academicYearName: string;
+  languageMode: 'en' | 'fr' | 'bilingual';
+  terminologyMode: 'anglophone' | 'francophone' | 'bilingual';
+  currency: {
+    code: string;
+    symbol: string;
+    precision: number;
+    locale: string;
+  };
+  school: {
+    id: number;
+    name: string;
+    shortName: string;
+    slogan: string;
+    country: string;
+    city: string;
+    region: string;
+    division: string;
+    address: string;
+    postalAddress: string;
+    phone: string;
+    email: string;
+    website: string;
+    registrationNumber: string;
+    authorizationRef: string;
+    authorizedSignatoryName: string;
+    authorizedSignatoryTitle: string;
+    issuerDeclaration: string;
+  };
+  student: {
+    id: number;
+    fullName: string;
+    studentRegNo: string;
+    dateOfBirth: string;
+    placeOfBirth: string;
+    gender: string;
+    nationality: string;
+    classId: number | null;
+    className: string;
+    classBadgeLabel: string;
+    academicSection: string;
+    educationSystem: string;
+    pathwayType: string;
+    tradeOrStreamLabel: string;
+    parentName: string;
+    parentPhone: string;
+    guardianPhone: string;
+    parentEmail: string;
+    photoDocumentId: number | null;
+    photoDownloadUrl: string | null;
+  };
+  summary: {
+    subjectCount: number;
+    totalCoefficient: number;
+    totalWeightedScore: number;
+    weightedAverage: number;
+    annualAverage: number | null;
+    overallGradeLetter: string;
+    overallRemarkEn: string;
+    overallRemarkFr: string;
+    overallCompetencyCode: string;
+    classRank: number | null;
+    classSize: number;
+    classAverage: number | null;
+    classHighestAvg: number | null;
+    classLowestAvg: number | null;
+  };
+  conduct: {
+    unjustifiedAbsences: number;
+    justifiedAbsences: number;
+    lateArrivals: number;
+    suspensions: number;
+    detentionHours: number;
+    conductRating: string;
+    conductCommentEn: string;
+    conductCommentFr: string;
+    classTeacherComment: string;
+    principalComment: string;
+    councilDecision: string;
+  };
+  subjects: ReportCardSubjectRow[];
+  gradingScale: {
+    id: number | null;
+    nameEn: string;
+    nameFr: string;
+    maxScore: number;
+    passingScore: number;
+    bands: GradingScaleBand[];
+  };
+  competencyRemarks: CompetencyRemark[];
+  performanceLevels: PerformanceLevel[];
+  commentCategories: CommentCategory[];
+  template: ReportCardTemplate;
+  brandingAssets: Record<
+    string,
+    {
+      id: number;
+      assetType: string;
+      url: string;
+      storedFilename: string;
+      mimeType: string;
+      originalFilename: string;
+    }
+  >;
+  signatures: Array<{
+    id: number;
+    adminUserId: number;
+    fullName: string;
+    designation: string;
+    version: number;
+    signatureDate: string;
+    storedFilename: string;
+    imageUrl: string;
+  }>;
+  versions: ReportCardVersionSummary[];
+}

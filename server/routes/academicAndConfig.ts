@@ -39,6 +39,10 @@ const ASSET_TYPES = [
   'STAMP',
   'LETTERHEAD',
   'BANNER',
+  'CAMPUS_PHOTO',
+  'LAB_PHOTO',
+  'COAT_OF_ARMS',
+  'FRONT_BANNER',
 ] as const;
 
 const FINANCE_ADMIN_ROLES = ['platform_super_admin', 'school_owner', 'principal', 'bursar', 'accountant'] as const;

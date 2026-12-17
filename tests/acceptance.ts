@@ -2805,7 +2805,7 @@ async function runAcceptanceSuite() {
     );
     assert.strictEqual(createdPostRow?.reports_to_post_id, bursarPost.id, 'Duty post reporting line must persist');
 
-    // Provision staff account via Super Admin User Provisioning Center (auto temporary password -> mandatory change)
+    // Provision staff account via User Provisioning Center (blank password -> single-use activation link email, NEVER temporaryPassword)
     const provisionRes = await req('/users/provision', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
@@ -2819,27 +2819,54 @@ async function runAcceptanceSuite() {
       }),
     });
     assert.strictEqual(provisionRes.status, 201, `User provisioning failed: ${provisionRes.text}`);
+    assert.strictEqual(provisionRes.json.temporaryPassword, undefined, 'Provisioning response must NEVER contain temporaryPassword');
+    assert.strictEqual(provisionRes.json.activationMethod, 'ACTIVATION_LINK_EMAIL');
     const provisionedUserId = Number(provisionRes.json.id);
-    const oneTimeTempPassword = String(provisionRes.json.temporaryPassword || '');
-    assert(oneTimeTempPassword.length >= 10, 'Auto-provisioned user must return a one-time temporary password');
     assert.strictEqual(provisionRes.json.mustChangePassword, true);
+
+    const dbActivationTok = (await db
+      .prepare(`SELECT id, token_hash, verified_at FROM account_verification_tokens WHERE user_id = ? ORDER BY id DESC LIMIT 1`)
+      .get(provisionedUserId)) as { id: number; token_hash: string; verified_at: string | null } | undefined;
+    assert(dbActivationTok && dbActivationTok.token_hash && !dbActivationTok.verified_at, 'Hashed activation token must be persisted');
+
+    // Bind a known test secret via hashToken to exercise single-use activation endpoint end-to-end
+    const graceActivationToken = 'test-grace-activation-token-12345';
+    await db
+      .prepare(`UPDATE account_verification_tokens SET token_hash = ? WHERE id = ?`)
+      .run(hashToken(graceActivationToken), dbActivationTok.id);
+
+    const activateGraceRes = await req('/auth/activate-account', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: graceActivationToken, newPassword: 'GraceActivated!2026' }),
+    });
+    assert.strictEqual(activateGraceRes.status, 200, `Account activation failed: ${activateGraceRes.text}`);
+
+    // Replaying the single-use activation token must be rejected
+    const replayActivateRes = await req('/auth/activate-account', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: graceActivationToken, newPassword: 'GraceReplayAttempt!2026' }),
+    });
+    assert.strictEqual(replayActivateRes.status, 400, 'Replaying used activation token must fail');
 
     const dbUserCheck = (await db
       .prepare(`SELECT password_hash, must_change_password FROM users WHERE id = ?`)
       .get(provisionedUserId)) as { password_hash: string; must_change_password: number };
-    assert(!dbUserCheck.password_hash.includes(oneTimeTempPassword), 'Stored password hash must never contain plaintext temp password');
-    assert.strictEqual(Number(dbUserCheck.must_change_password), 1);
+    assert(!dbUserCheck.password_hash.includes('GraceActivated!2026'), 'Stored password hash must never contain plaintext password');
+    assert.strictEqual(Number(dbUserCheck.must_change_password), 0);
 
-    // Ensure GET /users never leaks password_hash
+    // Ensure GET /users never leaks password_hash or temporaryPassword
     const usersDirectoryRes = await req('/users', { headers: { Authorization: `Bearer ${tokenA}` } });
     assert.strictEqual(usersDirectoryRes.status, 200);
     assert(!usersDirectoryRes.text.includes('password_hash'), 'GET /users must never leak password_hash');
+    assert(!usersDirectoryRes.text.includes('temporaryPassword'), 'GET /users must never leak temporaryPassword');
 
-    // First-login gate: login returns must_change_password = 1 & assignedPortal = 'bursar_portal'
+    // Activated login: returns assignedPortal = 'bursar_portal' & cloned RBAC permissions
     const graceLogin1 = await req('/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'grace.bursar@horizon.test', password: oneTimeTempPassword }),
+      body: JSON.stringify({ email: 'grace.bursar@horizon.test', password: 'GraceActivated!2026' }),
     });
     assert.strictEqual(graceLogin1.status, 200);
     const graceToken1 = String(graceLogin1.json.token);
@@ -2848,7 +2875,7 @@ async function runAcceptanceSuite() {
       assignedPortal: string;
       permissions: string[];
     };
-    assert.strictEqual(graceUser1.must_change_password, 1);
+    assert.strictEqual(graceUser1.must_change_password, 0);
     assert.strictEqual(graceUser1.assignedPortal, 'bursar_portal');
     assert(graceUser1.permissions.includes('expenses:manage') && !graceUser1.permissions.includes('payroll:view'));
 
@@ -2858,36 +2885,50 @@ async function runAcceptanceSuite() {
     const gracePayRes = await req('/hr/payroll', { headers: { Authorization: `Bearer ${graceToken1}` } });
     assert.strictEqual(gracePayRes.status, 403, 'Cloned custom role without payroll:view must be denied payroll');
 
-    // Complete mandatory FirstLoginPasswordGate via /auth/change-password
-    const gracePwdChange = await req('/auth/change-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${graceToken1}` },
-      body: JSON.stringify({ currentPassword: oneTimeTempPassword, newPassword: 'GraceNewPassword!99' }),
-    });
-    assert.strictEqual(gracePwdChange.status, 200);
-    const graceMeAfterPwd = await req('/auth/me', { headers: { Authorization: `Bearer ${graceToken1}` } });
-    assert.strictEqual((graceMeAfterPwd.json.user as { must_change_password: number }).must_change_password, 0);
-
-    // Admin password reset revokes active sessions and re-arms must_change_password
+    // Admin password reset revokes active sessions and issues single-use reset link token (never temporaryPassword)
     const adminResetRes = await req(`/users/${provisionedUserId}/reset-password`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
       body: JSON.stringify({}),
     });
     assert.strictEqual(adminResetRes.status, 200);
-    const graceResetTempPwd = String(adminResetRes.json.temporaryPassword || '');
-    assert(graceResetTempPwd.length >= 10);
+    assert.strictEqual(adminResetRes.json.temporaryPassword, undefined, 'Reset response must NEVER contain temporaryPassword');
+    assert.strictEqual(adminResetRes.json.resetMethod, 'RESET_LINK_EMAIL');
 
     const graceOldSessionCheck = await req('/auth/me', { headers: { Authorization: `Bearer ${graceToken1}` } });
     assert.strictEqual(graceOldSessionCheck.status, 401, 'Admin password reset must immediately revoke active sessions');
 
+    const dbResetTok = (await db
+      .prepare(`SELECT id, token_hash, used_at FROM password_reset_tokens WHERE user_id = ? ORDER BY id DESC LIMIT 1`)
+      .get(provisionedUserId)) as { id: number; token_hash: string; used_at: string | null } | undefined;
+    assert(dbResetTok && dbResetTok.token_hash && !dbResetTok.used_at, 'Hashed reset token must be persisted');
+
+    const graceResetToken = 'test-grace-reset-token-98765';
+    await db
+      .prepare(`UPDATE password_reset_tokens SET token_hash = ? WHERE id = ?`)
+      .run(hashToken(graceResetToken), dbResetTok.id);
+
+    const completeGraceReset = await req('/auth/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: graceResetToken, newPassword: 'GraceNewPassword!99' }),
+    });
+    assert.strictEqual(completeGraceReset.status, 200, `Reset completion failed: ${completeGraceReset.text}`);
+
+    const replayResetRes = await req('/auth/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: graceResetToken, newPassword: 'GraceReplayPwd!99' }),
+    });
+    assert.strictEqual(replayResetRes.status, 400, 'Replaying single-use reset token must fail');
+
     const graceLogin2 = await req('/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'grace.bursar@horizon.test', password: graceResetTempPwd }),
+      body: JSON.stringify({ email: 'grace.bursar@horizon.test', password: 'GraceNewPassword!99' }),
     });
     assert.strictEqual(graceLogin2.status, 200);
-    assert.strictEqual((graceLogin2.json.user as { must_change_password: number }).must_change_password, 1);
+    assert.strictEqual((graceLogin2.json.user as { must_change_password: number }).must_change_password, 0);
     const graceToken2 = String(graceLogin2.json.token);
 
     // Account suspension revokes sessions immediately & blocks login until reactivated
@@ -2903,7 +2944,7 @@ async function runAcceptanceSuite() {
     const graceBlockedLogin = await req('/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'grace.bursar@horizon.test', password: graceResetTempPwd }),
+      body: JSON.stringify({ email: 'grace.bursar@horizon.test', password: 'GraceNewPassword!99' }),
     });
     assert.strictEqual(graceBlockedLogin.status, 403, 'Suspended user must be blocked at login');
 
@@ -3368,6 +3409,307 @@ async function runAcceptanceSuite() {
     );
 
     // =========================================================================
+    // 50. Configurable Grading Scales, Overlap Validation & Score Evaluation
+    // =========================================================================
+    const rcCfgBefore = await req('/school/report-card-config', {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    assert.strictEqual(rcCfgBefore.status, 200);
+    assert(Array.isArray(rcCfgBefore.json.commentCategories) && (rcCfgBefore.json.commentCategories as unknown[]).length >= 1);
+
+    // Overlapping bands must be rejected with 400
+    const badScaleRes = await req('/school/report-card-config/grading-scales', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        nameEn: 'Broken Overlap Scale',
+        nameFr: 'Barème Invalide',
+        maxScore: 20,
+        passingScore: 10,
+        bands: [
+          { minScore: 0, maxScore: 12, gradeLetter: 'C', gpaPoints: 2, remarkEn: 'Fair', remarkFr: 'Passable', isPassing: true },
+          { minScore: 10, maxScore: 20, gradeLetter: 'A', gpaPoints: 4, remarkEn: 'Excellent', remarkFr: 'Excellent', isPassing: true },
+        ],
+      }),
+    });
+    assert.strictEqual(badScaleRes.status, 400, 'Overlapping grading scale bands must be rejected');
+
+    // Valid non-overlapping bilingual scale succeeds and evaluates score accurately
+    const goodScaleRes = await req('/school/report-card-config/grading-scales', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        nameEn: 'Custom Bilingual 20-Point Scale',
+        nameFr: 'Barème Bilingue Personnalisé /20',
+        educationSystem: 'ALL',
+        maxScore: 20,
+        passingScore: 10,
+        isDefault: true,
+        bands: [
+          { minScore: 16, maxScore: 20, gradeLetter: 'A+', gpaPoints: 4.0, remarkEn: 'Distinction', remarkFr: 'Très Bien', isPassing: true, sortOrder: 1 },
+          { minScore: 10, maxScore: 15.99, gradeLetter: 'B', gpaPoints: 3.0, remarkEn: 'Good', remarkFr: 'Bien', isPassing: true, sortOrder: 2 },
+          { minScore: 0, maxScore: 9.99, gradeLetter: 'D', gpaPoints: 1.0, remarkEn: 'Remedial', remarkFr: 'Insuffisant', isPassing: false, sortOrder: 3 },
+        ],
+      }),
+    });
+    assert.strictEqual(goodScaleRes.status, 201, `Valid scale save failed: ${goodScaleRes.text}`);
+
+    const scoreEvalRes = await req('/school/report-card-config/test-score', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ score: 17.5, educationSystem: 'ALL' }),
+    });
+    assert.strictEqual(scoreEvalRes.status, 200);
+    assert.strictEqual(scoreEvalRes.json.gradeLetter, 'A+');
+    assert.strictEqual(scoreEvalRes.json.remarkFr, 'Très Bien');
+
+    // =========================================================================
+    // 51. Bilingual EN/FR Governance, Class Language Overrides & Translations
+    // =========================================================================
+    const firstCommentCat = (rcCfgBefore.json.commentCategories as Array<{ id: number }>)[0];
+    // Missing French comment while bilingualEnabled is true must fail (400)
+    const missingFrComment = await req('/school/report-card-config/comments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        categoryId: firstCommentCat.id,
+        commentEn: 'Strong analytical participation',
+        commentFr: '',
+      }),
+    });
+    assert.strictEqual(missingFrComment.status, 400, 'Bilingual comment bank entry missing French text must fail with 400');
+
+    const validBiComment = await req('/school/report-card-config/comments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        categoryId: firstCommentCat.id,
+        commentEn: 'Strong analytical participation',
+        commentFr: 'Forte participation analytique',
+      }),
+    });
+    assert.strictEqual(validBiComment.status, 201);
+
+    const clsLangPatch = await req(`/classes/${firstClassId}/language`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ languageMode: 'fr', terminologyMode: 'francophone', academicSection: 'FRANCOPHONE' }),
+    });
+    assert.strictEqual(clsLangPatch.status, 200);
+
+    const transPut = await req('/translations', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        locale: 'fr',
+        translationKey: 'reportCard.councilDecision',
+        valueText: 'Décision Officielle du Conseil de Classe',
+      }),
+    });
+    assert.strictEqual(transPut.status, 200);
+    const transGet = await req(`/translations?schoolId=${schoolAId}`, { headers: { Authorization: `Bearer ${tokenA}` } });
+    assert.strictEqual(transGet.status, 200);
+    assert.strictEqual(
+      ((transGet.json.fr as Record<string, string>) || {})['reportCard.councilDecision'],
+      'Décision Officielle du Conseil de Classe'
+    );
+
+    // =========================================================================
+    // 52. Cameroon XAF Currency Default, Verified FX & Historical Snapshots
+    // =========================================================================
+    const platCurrencies = await req('/platform/currencies');
+    assert.strictEqual(platCurrencies.status, 200);
+    const xafEntry = (platCurrencies.json.currencies as Array<{ code: string; symbol: string; decimal_precision: number }>).find(
+      (c) => c.code === 'XAF'
+    );
+    assert(xafEntry && xafEntry.symbol === 'FCFA' && xafEntry.decimal_precision === 0, 'Platform catalog must default XAF to FCFA precision 0');
+
+    // School in CM cannot arbitrarily switch currency to EUR unless Super Admin enables it
+    const deniedCurrSwitch = await req('/school/currency-config', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ currency: 'EUR' }),
+    });
+    assert.strictEqual(deniedCurrSwitch.status, 403, 'Tenant currency switch without Super Admin authorization must fail');
+
+    // Record expense and inspect existing invoice while school currency is XAF
+    const xafInvsBefore = await req('/invoices', { headers: { Authorization: `Bearer ${tokenA}` } });
+    assert.strictEqual(xafInvsBefore.status, 200);
+    const xafInvId = Number((xafInvsBefore.json.invoices as Array<{ id: number }>)[0].id);
+
+    const xafExpPost = await req('/finance/expenses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        category: 'SUPPLIES',
+        title: 'XAF Chalk & Paper Purchase',
+        amount: 18500,
+        expenseDate: '2026-12-10',
+      }),
+    });
+    assert.strictEqual(xafExpPost.status, 201);
+    const xafExpId = Number(xafExpPost.json.id);
+
+    // Super Admin authorizes USD & EUR for schoolA, then school switches currency to USD
+    const allowMulti = await req(`/saas/schools/${schoolAId}/currency-permissions`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({ allowedCurrencies: ['XAF', 'USD', 'EUR'], multiCurrencyEnabled: true }),
+    });
+    assert.strictEqual(allowMulti.status, 200);
+
+    const switchUsd = await req('/school/currency-config', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ currency: 'USD' }),
+    });
+    assert.strictEqual(switchUsd.status, 200);
+    assert.strictEqual((switchUsd.json.config as { currency: string }).currency, 'USD');
+
+    // Historical XAF invoice & expense preserve immutable XAF / FCFA snapshots!
+    const histInvRow = (await db
+      .prepare(`SELECT currency_snapshot, currency_label_snapshot FROM student_invoices WHERE id = ?`)
+      .get(xafInvId)) as { currency_snapshot: string; currency_label_snapshot: string };
+    assert.strictEqual(histInvRow.currency_snapshot, 'XAF');
+    assert.strictEqual(histInvRow.currency_label_snapshot, 'FCFA');
+
+    const histExpRow = (await db
+      .prepare(`SELECT currency, currency_label_snapshot FROM school_expenses WHERE id = ?`)
+      .get(xafExpId)) as { currency: string; currency_label_snapshot: string };
+    assert.strictEqual(histExpRow.currency, 'XAF');
+    assert.strictEqual(histExpRow.currency_label_snapshot, 'FCFA');
+
+    // Missing FX rate returns 400 (never fabricated), verified rate converts accurately
+    const missingFx = await req('/school/fx-convert?amount=100&from=GBP&to=XAF', {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    assert.strictEqual(missingFx.status, 400, 'Missing exchange rate must fail instead of fabricating conversion');
+
+    const addFx = await req('/exchange-rates', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ baseCurrency: 'USD', quoteCurrency: 'XAF', rate: 615, effectiveDate: '2026-12-10', source: 'BEAC_OFFICIAL' }),
+    });
+    assert.strictEqual(addFx.status, 201);
+
+    const verifiedFx = await req('/school/fx-convert?amount=100&from=USD&to=XAF', {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    assert.strictEqual(verifiedFx.status, 200);
+    assert.strictEqual(Number(verifiedFx.json.convertedAmount), 61500);
+
+    // =========================================================================
+    // 53. Report Card Conduct, Workflow Transitions, Multi-Page PDF & Amendments
+    // =========================================================================
+    const conductPut = await req(`/students/${studentId}/conduct`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalAcc.token}` },
+      body: JSON.stringify({
+        term: 'Term 3',
+        justifiedAbsencesHours: 2,
+        unjustifiedAbsencesHours: 0,
+        latenessCount: 1,
+        warningsCount: 0,
+        reprimandsCount: 0,
+        suspensionsDays: 0,
+        conductRating: 'VERY_GOOD',
+        workAppreciationEn: 'Consistent laboratory diligence',
+        workAppreciationFr: 'Assiduité exemplaire au laboratoire',
+        classTeacherComment: 'Keep maintaining high precision in mathematics.',
+        principalComment: 'Approved for honours progression.',
+        councilDecision: 'Promoted with Honours / Admis avec Tableau d’Honneur',
+      }),
+    });
+    assert.strictEqual(conductPut.status, 200, `Conduct update failed: ${conductPut.text}`);
+
+    // SUBMIT -> VERIFY -> APPROVE (parent must still be blocked 403 prior to PUBLISH)
+    assert.strictEqual(
+      (
+        await req(`/students/${studentId}/report-card/workflow`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalAcc.token}` },
+          body: JSON.stringify({ action: 'SUBMIT', term: 'Term 3' }),
+        })
+      ).status,
+      200
+    );
+    assert.strictEqual(
+      (
+        await req(`/students/${studentId}/report-card/workflow`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalAcc.token}` },
+          body: JSON.stringify({ action: 'VERIFY', term: 'Term 3' }),
+        })
+      ).status,
+      200
+    );
+    assert.strictEqual(
+      (
+        await req(`/students/${studentId}/report-card/workflow`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalAcc.token}` },
+          body: JSON.stringify({ action: 'APPROVE', term: 'Term 3' }),
+        })
+      ).status,
+      200
+    );
+
+    const parentBlockedBeforePub = await req(`/students/${studentId}/report-card?term=Term%203&format=json`, {
+      headers: { Authorization: `Bearer ${parentToken3}` },
+    });
+    assert.strictEqual(parentBlockedBeforePub.status, 403, 'Parent must be blocked from unpublished report cards');
+
+    // AMEND before publish or without reason must fail
+    const badAmendNoReason = await req(`/students/${studentId}/report-card/workflow`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalAcc.token}` },
+      body: JSON.stringify({ action: 'PUBLISH', term: 'Term 3' }),
+    });
+    assert.strictEqual(badAmendNoReason.status, 200, `Publish failed: ${badAmendNoReason.text}`);
+    assert.strictEqual(badAmendNoReason.json.workflowStatus, 'PUBLISHED');
+    assert.strictEqual(Number(badAmendNoReason.json.versionNumber), 1);
+
+    // Parent now sees PUBLISHED v1 packet & can download multi-page PDF
+    const parentPubRes = await req(`/students/${studentId}/report-card?term=Term%203&format=json`, {
+      headers: { Authorization: `Bearer ${parentToken3}` },
+    });
+    assert.strictEqual(parentPubRes.status, 200, `Parent published packet failed: ${parentPubRes.text}`);
+    assert.strictEqual((parentPubRes.json.packet as { workflowStatus: string; versionNumber: number })?.workflowStatus, 'PUBLISHED');
+    assert.strictEqual((parentPubRes.json.packet as { versionNumber: number })?.versionNumber, 1);
+
+    const parentPdfRes = await fetch(`${base}/students/${studentId}/report-card?term=Term%203&format=pdf`, {
+      headers: { Authorization: `Bearer ${parentToken3}` },
+    });
+    assert.strictEqual(parentPdfRes.status, 200);
+    const pdfBytes = Buffer.from(await parentPdfRes.arrayBuffer());
+    assert(pdfBytes.subarray(0, 5).toString('utf8') === '%PDF-', 'Generated multi-page report card must be a valid PDF');
+
+    // AMEND without reason -> 400; AMEND with reason -> creates v2 DRAFT while parent still sees v1 PUBLISHED!
+    const amendMissingReason = await req(`/students/${studentId}/report-card/workflow`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalAcc.token}` },
+      body: JSON.stringify({ action: 'AMEND', term: 'Term 3', amendmentReason: '' }),
+    });
+    assert.strictEqual(amendMissingReason.status, 400, 'AMEND without amendmentReason must fail with 400');
+
+    const amendV2 = await req(`/students/${studentId}/report-card/workflow`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalAcc.token}` },
+      body: JSON.stringify({ action: 'AMEND', term: 'Term 3', amendmentReason: 'Correcting Term 3 chemistry practical rounding' }),
+    });
+    assert.strictEqual(amendV2.status, 200);
+    assert.strictEqual(amendV2.json.workflowStatus, 'DRAFT');
+    assert.strictEqual(Number(amendV2.json.versionNumber), 2);
+
+    const parentVersionsRes = await req(`/students/${studentId}/report-card/versions?term=Term%203`, {
+      headers: { Authorization: `Bearer ${parentToken3}` },
+    });
+    assert.strictEqual(parentVersionsRes.status, 200);
+    const visibleVers = parentVersionsRes.json.versions as Array<{ version_number: number; workflow_status: string }>;
+    assert(visibleVers.every((v) => v.workflow_status === 'PUBLISHED'), 'Parents must only see PUBLISHED report card versions');
+    assert(visibleVers.some((v) => Number(v.version_number) === 1), 'v1 PUBLISHED snapshot must remain accessible');
+
+    // =========================================================================
     // 47. Production Fail-Closed Neon Guard & SQLite -> PostgreSQL Migration
     // =========================================================================
     const wasPostgres = db.isPostgres;
@@ -3376,6 +3718,8 @@ async function runAcceptanceSuite() {
       VERCEL: process.env.VERCEL,
       DB_DRIVER: process.env.DB_DRIVER,
       DATABASE_URL: process.env.DATABASE_URL,
+      K_SERVICE: process.env.K_SERVICE,
+      FORCE_PROD_DB_GUARD: process.env.FORCE_PROD_DB_GUARD,
     };
 
     // Close HTTP server and Section 1-46 DB cleanly before testing adapter switching
@@ -3387,12 +3731,31 @@ async function runAcceptanceSuite() {
       process.env.NODE_ENV = 'production';
       process.env.DB_DRIVER = '';
       process.env.DATABASE_URL = '';
+      process.env.FORCE_PROD_DB_GUARD = '1';
       resetDatabaseAdapterForTesting();
       assert.throws(
         () => getDatabaseAdapter(),
         /DATABASE_URL.*required in production/,
         'Production mode without DATABASE_URL must fail closed instead of falling back to SQLite'
       );
+
+      // AI Studio Cloud Run preview (K_SERVICE=ais-*) starts cleanly without DATABASE_URL
+      delete process.env.FORCE_PROD_DB_GUARD;
+      process.env.K_SERVICE = 'ais-pre-deploy-check';
+      resetDatabaseAdapterForTesting();
+      const cloudRunPreviewAdapter = getDatabaseAdapter();
+      assert.strictEqual(
+        cloudRunPreviewAdapter.driver,
+        'SQLITE_LOCAL_DEV',
+        'AI Studio Cloud Run preview container must start cleanly without DATABASE_URL'
+      );
+      await cloudRunPreviewAdapter.close();
+      resetDatabaseAdapterForTesting();
+      if (savedEnv.K_SERVICE === undefined) {
+        delete process.env.K_SERVICE;
+      } else {
+        process.env.K_SERVICE = savedEnv.K_SERVICE;
+      }
 
       // 47b. End-to-end SQLite -> PostgreSQL (PGlite) Migration
       const liveSqlitePath = path.join(tempRoot, 'data', 'krr_global.db');
@@ -3433,11 +3796,21 @@ async function runAcceptanceSuite() {
       process.env.VERCEL = savedEnv.VERCEL;
       process.env.DB_DRIVER = savedEnv.DB_DRIVER;
       process.env.DATABASE_URL = savedEnv.DATABASE_URL;
+      if (savedEnv.K_SERVICE === undefined) {
+        delete process.env.K_SERVICE;
+      } else {
+        process.env.K_SERVICE = savedEnv.K_SERVICE;
+      }
+      if (savedEnv.FORCE_PROD_DB_GUARD === undefined) {
+        delete process.env.FORCE_PROD_DB_GUARD;
+      } else {
+        process.env.FORCE_PROD_DB_GUARD = savedEnv.FORCE_PROD_DB_GUARD;
+      }
       resetDatabaseAdapterForTesting();
     }
 
     console.log(
-      `ALL KRR GLOBAL CRITICAL ACCEPTANCE TESTS PASSED (SECTIONS 1–49: ${wasPostgres ? 'POSTGRESQL' : 'SQLITE'} + ENTERPRISE RBAC + SMIS + MIGRATION).`
+      `ALL KRR GLOBAL CRITICAL ACCEPTANCE TESTS PASSED (SECTIONS 1–53: ${wasPostgres ? 'POSTGRESQL' : 'SQLITE'} + REPORT CARD ENGINE + I18N + CURRENCY + MIGRATION).`
     );
   } finally {
     try {

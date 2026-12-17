@@ -1,17 +1,19 @@
 import crypto from 'crypto';
 import { Router } from 'express';
 import { db, logAudit } from '../db.ts';
-import { authenticate, requireAnyPermission, requirePermission, requireSchoolContext, wrapRouterAsync } from '../security.ts';
+import { authenticate, hasPermission, requireAnyPermission, requirePermission, requireSchoolContext, wrapRouterAsync } from '../security.ts';
 import {
   enrolStudentIntoCurriculumSubjects,
   generateCurriculumPdfBuffer,
-  generateReportCardPdfBuffer,
   resolveCurriculumForTarget,
   STARTER_GENERAL_STREAMS,
   STARTER_TECHNICAL_TRADES,
-  upsertOfficialReportCardRecord,
 } from '../services/curriculumService.ts';
-import { getOrInitScannerConfig } from '../services/reportCardScannerService.ts';
+import {
+  buildStudentReportCardPacket,
+  generateMultiPageReportCardPdf,
+  ReportCardNotPublishedError,
+} from '../services/reportCardService.ts';
 
 export const curriculumAndTradesRouter = wrapRouterAsync(Router());
 
@@ -1330,6 +1332,8 @@ curriculumAndTradesRouter.get('/students/:id/report-card', authenticate, require
   const studentId = Number(req.params.id);
   const term = String(req.query.term || 'Term 1').trim();
   const format = String(req.query.format || 'json').toLowerCase();
+  const versionNumber = req.query.version ? Number(req.query.version) : null;
+  const requestedLanguageMode = req.query.lang ? String(req.query.lang) : null;
 
   const student = await db
     .prepare(
@@ -1375,208 +1379,69 @@ curriculumAndTradesRouter.get('/students/:id/report-card', authenticate, require
           )
           .get(sid, req.user!.id, student.class_id)
       : null;
-    if (!assigned) {
+    const classTeacher = student.class_id
+      ? await db
+          .prepare(`SELECT id FROM classes WHERE id = ? AND school_id = ? AND class_teacher_user_id = ?`)
+          .get(student.class_id, sid, req.user!.id)
+      : null;
+    if (!assigned && !classTeacher) {
       res.status(403).json({ error: 'Access denied to student outside assigned classes.' });
       return;
     }
-  } else if (!['platform_super_admin', 'school_owner', 'principal', 'admissions_officer'].includes(req.user!.role)) {
+  } else if (
+    req.user!.role !== 'platform_super_admin' &&
+    !['school_owner', 'principal', 'vice_principal', 'exam_officer', 'academic_coordinator', 'admissions_officer', 'school_administrator'].includes(req.user!.role) &&
+    !hasPermission(req.user!, 'academics:view') &&
+    !hasPermission(req.user!, 'marks:review') &&
+    !hasPermission(req.user!, 'report_cards:approve') &&
+    !hasPermission(req.user!, 'report_cards:publish')
+  ) {
     res.status(403).json({ error: 'Access denied.' });
     return;
   }
 
-  const onlyPublished = req.user!.role === 'parent' || req.user!.role === 'student';
-
-  const enrolments = (await db
-    .prepare(
-      `SELECT sse.*, s.name AS live_subject_name, s.code AS live_subject_code
-       FROM student_subject_enrolments sse
-       JOIN subjects s ON s.id = sse.subject_id
-       WHERE sse.school_id = ? AND sse.student_id = ? AND sse.status = 'ACTIVE'
-       ORDER BY sse.enrolment_type ASC, sse.subject_name_snapshot ASC`
-    )
-    .all(sid, studentId)) as Array<Record<string, unknown>>;
-
-  const results = (await db
-    .prepare(
-      `SELECT ar.*, s.name AS live_subject_name, s.code AS live_subject_code, s.coefficient AS live_coef
-       FROM academic_results ar
-       JOIN subjects s ON s.id = ar.subject_id
-       WHERE ar.school_id = ? AND ar.student_id = ? AND ar.term = ? ${onlyPublished ? "AND (ar.is_published = 1 OR ar.submission_status = 'PUBLISHED')" : ''}`
-    )
-    .all(sid, studentId, term)) as Array<Record<string, unknown>>;
-
-  const resultBySubj = new Map<number, Record<string, unknown>>();
-  for (const r of results) {
-    resultBySubj.set(Number(r.subject_id), r);
-  }
-
-  const rows: Array<{
-    subjectId: number;
-    subjectCode: string;
-    subjectName: string;
-    enrolmentType: string;
-    coefficient: number;
-    caScore: number;
-    classTestScore: number;
-    assignmentScore: number;
-    practicalScore: number;
-    examScore: number;
-    totalScore: number;
-    maxScore: number;
-    percentage: number;
-    weightedScore: number;
-    gradeLetter: string;
-    remarks: string;
-    submissionStatus: string;
-    hasPractical: boolean;
-    hasResult: boolean;
-  }> = [];
-
-  const seen = new Set<number>();
-  for (const e of enrolments) {
-    const subjId = Number(e.subject_id);
-    seen.add(subjId);
-    const resRow = resultBySubj.get(subjId);
-    const coef = Number(resRow?.coefficient_snapshot ?? e.coefficient_snapshot ?? 1);
-    const maxScore = Number(resRow?.max_score ?? 20) || 20;
-    const totalScore = Number(resRow?.total_score ?? 0);
-    const percentage = resRow
-      ? Number(resRow.percentage ?? Number(((totalScore / maxScore) * 100).toFixed(1)))
-      : 0;
-    const weightedScore = Number(resRow?.weighted_score ?? Number((totalScore * coef).toFixed(2)));
-    rows.push({
-      subjectId: subjId,
-      subjectCode: String(e.subject_code_snapshot || e.live_subject_code),
-      subjectName: String(resRow?.subject_name_snapshot || e.subject_name_snapshot || e.live_subject_name),
-      enrolmentType: String(e.enrolment_type || 'COMPULSORY'),
-      coefficient: coef,
-      caScore: Number(resRow?.ca_score ?? 0),
-      classTestScore: Number(resRow?.class_test_score ?? 0),
-      assignmentScore: Number(resRow?.assignment_score ?? 0),
-      practicalScore: Number(resRow?.practical_score ?? 0),
-      examScore: Number(resRow?.exam_score ?? 0),
-      totalScore,
-      maxScore,
-      percentage,
-      weightedScore,
-      gradeLetter: String(resRow?.grade_letter || (resRow ? '' : 'PENDING')),
-      remarks: String(resRow?.remarks || ''),
-      submissionStatus: String(resRow?.submission_status || (resRow?.is_published ? 'PUBLISHED' : 'DRAFT')),
-      hasPractical: Boolean(e.has_practical),
-      hasResult: Boolean(resRow),
-    });
-  }
-
-  for (const r of results) {
-    const subjId = Number(r.subject_id);
-    if (seen.has(subjId)) continue;
-    const coef = Number(r.coefficient_snapshot || r.live_coef || 1);
-    const maxScore = Number(r.max_score ?? 20) || 20;
-    const totalScore = Number(r.total_score || 0);
-    const percentage = Number(r.percentage ?? Number(((totalScore / maxScore) * 100).toFixed(1)));
-    rows.push({
-      subjectId: subjId,
-      subjectCode: String(r.live_subject_code),
-      subjectName: String(r.subject_name_snapshot || r.live_subject_name),
-      enrolmentType: 'RECORDED',
-      coefficient: coef,
-      caScore: Number(r.ca_score ?? 0),
-      classTestScore: Number(r.class_test_score ?? 0),
-      assignmentScore: Number(r.assignment_score ?? 0),
-      practicalScore: Number(r.practical_score ?? 0),
-      examScore: Number(r.exam_score ?? 0),
-      totalScore,
-      maxScore,
-      percentage,
-      weightedScore: Number(r.weighted_score || Number((totalScore * coef).toFixed(2))),
-      gradeLetter: String(r.grade_letter || ''),
-      remarks: String(r.remarks || ''),
-      submissionStatus: String(r.submission_status || (r.is_published ? 'PUBLISHED' : 'DRAFT')),
-      hasPractical: Number(r.practical_score || 0) > 0,
-      hasResult: true,
-    });
-  }
-
-  const gradedRows = rows.filter((r) => r.hasResult);
-  const totalCoefficient = gradedRows.reduce((s, r) => s + r.coefficient, 0);
-  const totalWeighted = gradedRows.reduce((s, r) => s + r.weightedScore, 0);
-  const weightedAverage = totalCoefficient > 0 ? Number((totalWeighted / totalCoefficient).toFixed(2)) : 0;
-
-  const tradeOrStreamLabel = [
-    student.trade_code ? `${student.trade_code} — ${student.trade_name}` : '',
-    student.stream_code ? `${student.stream_code} — ${student.stream_name}` : '',
-  ]
-    .filter(Boolean)
-    .join(' / ');
-
   const baseUrl = process.env.APP_URL?.replace(/\/$/, '') || `${req.protocol}://${req.get('host')}`;
-  const scannerCfg = await getOrInitScannerConfig(sid);
-  const rcRecord = await upsertOfficialReportCardRecord({
-    schoolId: sid,
-    studentId,
-    academicYearId: student.academic_year_id ? Number(student.academic_year_id) : null,
-    classId: student.class_id ? Number(student.class_id) : null,
-    term,
-    weightedAverage,
-    totalCoefficient,
-    rows,
-    actorUserId: req.user?.id ?? null,
-    baseUrl,
-  });
 
-  const activeSig = await db
-    .prepare(
-      `SELECT admin_full_name, official_designation
-       FROM administrator_signatures
-       WHERE school_id = ? AND is_active = 1
-       ORDER BY version DESC LIMIT 1`
-    )
-    .get<{ admin_full_name?: string; official_designation?: string }>(sid);
-
-  const schoolContact = [student.school_city, student.school_phone, student.school_email].filter(Boolean).join(' · ');
-
-  if (format === 'pdf') {
-    const pdfBuf = await generateReportCardPdfBuffer({
-      schoolName: String(student.school_name),
-      schoolSlogan: String(student.school_slogan || ''),
-      schoolContact,
-      signatoryName: String(activeSig?.admin_full_name || student.authorized_signatory_name || 'School Principal'),
-      signatoryTitle: String(activeSig?.official_designation || student.authorized_signatory_title || 'Authorized Academic Signatory'),
-      studentName: String(student.full_name),
-      studentRegNo: String(student.student_reg_no),
-      className: String(student.class_name || 'Unassigned'),
-      academicYearName: String(student.academic_year_name || ''),
-      tradeOrStreamLabel,
+  try {
+    const packet = await buildStudentReportCardPacket({
+      schoolId: sid,
+      studentId,
       term,
-      weightedAverage,
-      totalCoefficient,
-      verificationCode: rcRecord?.verificationCode,
-      qrPayload: rcRecord?.qrPayload,
-      snapshotHash: rcRecord?.snapshotHash,
-      issuerDeclaration: scannerCfg.issuer_declaration,
-      rows,
+      actorUser: { id: req.user!.id, role: req.user!.role },
+      versionNumber,
+      requestedLanguageMode,
+      baseUrl,
     });
 
-    if (rcRecord) {
-      const docSha = crypto.createHash('sha256').update(pdfBuf).digest('hex');
-      await db.prepare(`UPDATE report_card_records SET document_sha256 = ? WHERE id = ?`).run(docSha, rcRecord.recordId);
+    if (format === 'pdf') {
+      const pdfBuf = await generateMultiPageReportCardPdf(packet);
+      if (packet.recordId) {
+        const docSha = crypto.createHash('sha256').update(pdfBuf).digest('hex');
+        await db.prepare(`UPDATE report_card_records SET document_sha256 = ? WHERE id = ?`).run(docSha, packet.recordId);
+      }
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `inline; filename="report-card-${packet.student.studentRegNo}.pdf"`);
+      res.send(pdfBuf);
+      return;
     }
 
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="report-card-${student.student_reg_no}.pdf"`);
-    res.send(pdfBuf);
-    return;
+    res.json({
+      student,
+      term: packet.term,
+      tradeOrStreamLabel: packet.student.tradeOrStreamLabel,
+      totalCoefficient: packet.summary.totalCoefficient,
+      weightedAverage: packet.summary.weightedAverage,
+      verificationCode: packet.verificationCode || null,
+      verificationStatus: packet.verificationStatus || null,
+      snapshotHash: packet.snapshotHash || null,
+      subjects: packet.subjects,
+      packet,
+    });
+  } catch (err) {
+    if (err instanceof ReportCardNotPublishedError) {
+      res.status(403).json({ error: err.message });
+      return;
+    }
+    throw err;
   }
-
-  res.json({
-    student,
-    term,
-    tradeOrStreamLabel,
-    totalCoefficient,
-    weightedAverage,
-    verificationCode: rcRecord?.verificationCode || null,
-    verificationStatus: rcRecord?.status || null,
-    snapshotHash: rcRecord?.snapshotHash || null,
-    subjects: rows,
-  });
 });

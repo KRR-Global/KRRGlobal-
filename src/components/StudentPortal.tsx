@@ -17,8 +17,9 @@ import {
 } from 'lucide-react';
 import { apiJson } from '../api';
 import { formatMoney, Lang, t } from '../i18n';
-import type { School, StudentPortalData, User } from '../types';
+import type { ReportCardResponse, School, StudentPortalData, User } from '../types';
 import { ChangePasswordCard } from './ChangePasswordCard';
+import { ReportCardDocument } from './report-card/ReportCardDocument';
 
 interface StudentPortalProps {
   user: User;
@@ -54,6 +55,11 @@ export function StudentPortal({
     results: Array<Record<string, unknown>>;
   } | null>(null);
   const [msgForm, setMsgForm] = useState({ recipientUserId: '', subject: '', body: '' });
+  const [rcTerm, setRcTerm] = useState('Term 1');
+  const [reportCard, setReportCard] = useState<ReportCardResponse | null>(null);
+  const [selectedRcVersion, setSelectedRcVersion] = useState<number | null>(null);
+  const [reportCardNotice, setReportCardNotice] = useState('');
+  const [loadingRc, setLoadingRc] = useState(false);
   const [bannerError, setBannerError] = useState('');
   const [bannerSuccess, setBannerSuccess] = useState('');
 
@@ -85,6 +91,31 @@ export function StudentPortal({
       setTranscript(res);
     } catch (err) {
       setBannerError((err as Error).message);
+    }
+  }
+
+  async function handleLoadReportCard(termVal = rcTerm, versionNum?: number) {
+    if (!data?.student?.id) return;
+    setLoadingRc(true);
+    setReportCardNotice('');
+    setBannerError('');
+    try {
+      const qs = new URLSearchParams({ term: termVal, format: 'json' });
+      if (versionNum) qs.set('version', String(versionNum));
+      const rc = await apiJson<ReportCardResponse>(`/api/students/${data.student.id}/report-card?${qs.toString()}`);
+      setReportCard(rc);
+      setSelectedRcVersion(versionNum ?? rc.packet?.versionNumber ?? null);
+    } catch (err) {
+      setReportCard(null);
+      setSelectedRcVersion(null);
+      setReportCardNotice(
+        (err as Error).message ||
+          (lang === 'fr'
+            ? 'Votre bulletin officiel pour ce trimestre n’est pas encore publié.'
+            : 'Your official report card for this term has not been published yet.')
+      );
+    } finally {
+      setLoadingRc(false);
     }
   }
 
@@ -382,6 +413,64 @@ export function StudentPortal({
                     <p className="text-slate-500">Aggregated across {transcript.results.length} published subject evaluations.</p>
                   </div>
                 )}
+
+                {/* Official Multi-Page Digital Report Card */}
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+                  <div className="no-print flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h2 className="font-display text-base font-bold">
+                        {lang === 'fr' ? 'Bulletin Scolaire Officiel' : 'Official Digital Report Card'}
+                      </h2>
+                      <p className="text-slate-500">
+                        {lang === 'fr'
+                          ? 'Consultez et téléchargez votre bulletin officiel une fois publié.'
+                          : 'View, print, and download your official A4 report card once published.'}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={rcTerm}
+                        onChange={(e) => {
+                          setRcTerm(e.target.value);
+                          handleLoadReportCard(e.target.value);
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      >
+                        <option value="Term 1">Term 1</option>
+                        <option value="Term 2">Term 2</option>
+                        <option value="Term 3">Term 3</option>
+                      </select>
+                      <button
+                        type="button"
+                        disabled={loadingRc}
+                        onClick={() => handleLoadReportCard(rcTerm)}
+                        className="px-3.5 py-1.5 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold disabled:opacity-50"
+                      >
+                        {loadingRc
+                          ? lang === 'fr'
+                            ? 'Chargement...'
+                            : 'Loading...'
+                          : lang === 'fr'
+                            ? 'Afficher le bulletin'
+                            : 'Load Report Card'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {reportCardNotice && !reportCard && (
+                    <div className="p-4 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200">
+                      {reportCardNotice}
+                    </div>
+                  )}
+
+                  {reportCard?.packet && (
+                    <ReportCardDocument
+                      packet={reportCard.packet}
+                      selectedVersion={selectedRcVersion}
+                      onSelectVersion={(v) => handleLoadReportCard(rcTerm, v)}
+                    />
+                  )}
+                </div>
               </div>
             )}
 

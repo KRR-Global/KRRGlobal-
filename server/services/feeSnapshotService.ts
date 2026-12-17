@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import PDFDocument from 'pdfkit';
 import { db } from '../db.ts';
+import { getSchoolCurrencyConfig } from './currencyAndI18nService.ts';
 
 export const FEE_CATEGORIES = [
   'REGISTRATION',
@@ -381,13 +382,17 @@ export async function createStudentFeeSnapshotAndInvoices(params: {
     isMandatory: boolean;
   }> = [];
 
+  const schoolCurrency = await getSchoolCurrencyConfig(schoolId);
+
   for (const fee of fees) {
     const invNo = `INV-${schoolId}-${studentId}-${fee.id}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const snapCode = String(fee.currency || schoolCurrency.currency || 'XAF').toUpperCase();
+    const snapLabel = snapCode === schoolCurrency.currency ? schoolCurrency.symbol : snapCode;
     await db.prepare(
       `INSERT INTO student_invoices (
-        school_id, student_id, academic_year_id, invoice_number, title, category, total_amount, confirmed_paid, status, due_date
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'UNPAID', ?)`
-    ).run(schoolId, studentId, academicYearId, invNo, fee.title, fee.category, fee.amount, fee.due_date);
+        school_id, student_id, academic_year_id, invoice_number, title, category, total_amount, confirmed_paid, status, due_date, currency_snapshot, currency_label_snapshot
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'UNPAID', ?, ?, ?)`
+    ).run(schoolId, studentId, academicYearId, invNo, fee.title, fee.category, fee.amount, fee.due_date, snapCode, snapLabel);
 
     const prev = runningBalance;
     runningBalance += fee.amount;

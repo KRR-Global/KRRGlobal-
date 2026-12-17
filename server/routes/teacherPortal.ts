@@ -1,14 +1,18 @@
+import crypto from 'crypto';
 import { Router } from 'express';
 import { db, logAudit } from '../db.ts';
 import {
   authenticate,
+  escapeHtml,
   getAuthPolicySettings,
   hashPassword,
+  hashToken,
   requireAnyPermission,
   requirePermission,
   requireSchoolContext,
   wrapRouterAsync,
 } from '../security.ts';
+import { sendEmailNotification } from '../services/notificationService.ts';
 import { assertTenantQuota, SaasLimitError } from '../services/saasService.ts';
 
 export const teacherPortalRouter = wrapRouterAsync(Router());
@@ -486,26 +490,59 @@ teacherPortalRouter.post(
     const policy = await getAuthPolicySettings();
     const minLen = policy.auth_min_password_length;
     const teacherUserId = Number(req.params.id);
-    const { newPassword } = req.body ?? {};
-    if (!newPassword || String(newPassword).length < minLen) {
+    const provided = req.body?.newPassword ? String(req.body.newPassword) : '';
+    const useResetLink = !provided;
+    if (!useResetLink && provided.length < minLen) {
       res.status(400).json({ error: `New password must be at least ${minLen} characters.` });
       return;
     }
 
     const existing = await db
-      .prepare(`SELECT id, email FROM users WHERE id = ? AND school_id = ? AND role = 'teacher'`)
-      .get<{ id: number; email: string }>(teacherUserId, sid);
+      .prepare(`SELECT id, full_name, email FROM users WHERE id = ? AND school_id = ? AND role = 'teacher'`)
+      .get<{ id: number; full_name: string; email: string }>(teacherUserId, sid);
     if (!existing) {
       res.status(404).json({ error: 'Teacher account not found in this school.' });
       return;
     }
 
+    const rawResetToken = useResetLink ? crypto.randomBytes(24).toString('hex') : '';
+    const resetExpiresAt = useResetLink
+      ? new Date(Date.now() + policy.auth_reset_expiry_minutes * 60 * 1000).toISOString()
+      : null;
+
     await db.transaction(async () => {
-      await db
-        .prepare(`UPDATE users SET password_hash = ? WHERE id = ? AND school_id = ?`)
-        .run(hashPassword(String(newPassword)), teacherUserId, sid);
+      if (useResetLink && rawResetToken && resetExpiresAt) {
+        await db
+          .prepare(`UPDATE password_reset_tokens SET used_at = datetime('now') WHERE user_id = ? AND used_at IS NULL`)
+          .run(teacherUserId);
+        await db
+          .prepare(`INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)`)
+          .run(teacherUserId, hashToken(rawResetToken), resetExpiresAt);
+        await db
+          .prepare(`UPDATE users SET must_change_password = 1, last_password_changed_at = datetime('now') WHERE id = ? AND school_id = ?`)
+          .run(teacherUserId, sid);
+      } else {
+        await db
+          .prepare(`UPDATE users SET password_hash = ?, must_change_password = 1, last_password_changed_at = datetime('now') WHERE id = ? AND school_id = ?`)
+          .run(hashPassword(provided), teacherUserId, sid);
+      }
       await db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(teacherUserId);
     });
+
+    if (useResetLink && rawResetToken) {
+      const baseUrl = process.env.APP_URL?.replace(/\/$/, '') || `${req.protocol}://${req.get('host')}`;
+      const resetLink = `${baseUrl}/?reset_token=${encodeURIComponent(rawResetToken)}`;
+      const schoolRow = await db.prepare(`SELECT name FROM schools WHERE id = ?`).get<{ name: string }>(sid);
+      await sendEmailNotification({
+        schoolId: sid,
+        to: existing.email,
+        subject: `[${schoolRow?.name || 'KRR GLOBAL'}] Teacher Password Reset`,
+        category: 'PASSWORD_RESET',
+        html: `<p>Dear ${escapeHtml(existing.full_name || existing.email)},</p>
+               <p>A school administrator initiated a password reset for your Teacher Portal account. Use this single-use link within ${policy.auth_reset_expiry_minutes} minutes:</p>
+               <p><a href="${escapeHtml(resetLink)}">${escapeHtml(resetLink)}</a></p>`,
+      });
+    }
 
     await logAudit({
       schoolId: sid,
@@ -513,11 +550,17 @@ teacherPortalRouter.post(
       entityType: 'teacher_user',
       entityId: teacherUserId,
       action: 'TEACHER_PASSWORD_RESET_BY_ADMIN',
-      details: { email: existing.email },
+      details: { email: existing.email, resetMethod: useResetLink ? 'RESET_LINK_EMAIL' : 'EXPLICIT_PASSWORD' },
       ipAddress: req.ip,
     });
 
-    res.json({ ok: true });
+    res.json({
+      ok: true,
+      mustChangePassword: true,
+      resetMethod: useResetLink ? 'RESET_LINK_EMAIL' : 'EXPLICIT_PASSWORD',
+      resetExpiresAt: resetExpiresAt ?? undefined,
+      sessionsRevoked: true,
+    });
   }
 );
 

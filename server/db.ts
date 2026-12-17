@@ -21,6 +21,7 @@ import {
   testDatabaseConnection,
 } from './db/adapter.ts';
 import { seedRbacCatalog, seedSchoolOrganizationDefaults } from './services/rbacService.ts';
+import { seedPlatformCurrencies } from './services/currencyAndI18nService.ts';
 
 export {
   applyDrizzlePostgresBaseline,
@@ -754,7 +755,11 @@ export async function initializeDatabase(): Promise<void> {
         'APP_ICON',
         'STAMP',
         'LETTERHEAD',
-        'BANNER'
+        'BANNER',
+        'CAMPUS_PHOTO',
+        'LAB_PHOTO',
+        'COAT_OF_ARMS',
+        'FRONT_BANNER'
       )),
       stored_filename TEXT NOT NULL UNIQUE,
       original_filename TEXT NOT NULL,
@@ -2003,6 +2008,32 @@ export async function initializeDatabase(): Promise<void> {
       rebuildIfLegacyCheck('students', /CHECK\s*\(\s*status\s+IN\s*\(/i, (sql) =>
         sql.replace(/status\s+TEXT\s+NOT\s+NULL\s+DEFAULT\s+'ACTIVE'\s+CHECK\s*\(\s*status\s+IN\s*\([^)]+\)\s*\)/i, "status TEXT NOT NULL DEFAULT 'ACTIVE'")
       );
+
+      const brandMaster = sqlite
+        .prepare(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'school_branding_assets'`)
+        .get() as { sql?: string } | undefined;
+      if (brandMaster?.sql && /CHECK\s*\(\s*asset_type\s+IN/i.test(brandMaster.sql) && !/CAMPUS_PHOTO/i.test(brandMaster.sql)) {
+        const cols = sqlite.prepare(`PRAGMA table_info(school_branding_assets)`).all() as Array<{ name: string }>;
+        const colList = cols.map((c) => `"${c.name}"`).join(', ');
+        const tempName = 'school_branding_assets__m10_mig';
+        const upgradedSql = brandMaster.sql
+          .replace(/CREATE TABLE\s+(?:IF NOT EXISTS\s+)?["'`]?school_branding_assets["'`]?/i, `CREATE TABLE "${tempName}"`)
+          .replace(/CHECK\s*\(\s*asset_type\s+IN\s*\([^)]+\)\s*\)/i, `CHECK (asset_type IN ('MAIN_LOGO','ALT_LOGO','LIGHT_LOGO','DARK_LOGO','FAVICON','APP_ICON','STAMP','LETTERHEAD','BANNER','CAMPUS_PHOTO','LAB_PHOTO','COAT_OF_ARMS','FRONT_BANNER'))`);
+        sqlite.pragma('foreign_keys = OFF');
+        try {
+          sqlite.exec('BEGIN IMMEDIATE');
+          sqlite.exec(upgradedSql);
+          sqlite.exec(`INSERT INTO "${tempName}" (${colList}) SELECT ${colList} FROM "school_branding_assets"`);
+          sqlite.exec(`DROP TABLE "school_branding_assets"`);
+          sqlite.exec(`ALTER TABLE "${tempName}" RENAME TO "school_branding_assets"`);
+          sqlite.exec('COMMIT');
+        } catch (err) {
+          if (sqlite.inTransaction) sqlite.exec('ROLLBACK');
+          throw err;
+        } finally {
+          sqlite.pragma('foreign_keys = ON');
+        }
+      }
     }
 
     // Migration 009 SQLite column extensions
@@ -2477,6 +2508,335 @@ export async function initializeDatabase(): Promise<void> {
       CREATE INDEX IF NOT EXISTS idx_audit_logs_school ON audit_logs(school_id, created_at);
       CREATE INDEX IF NOT EXISTS idx_audit_logs_module ON audit_logs(module_key, action);
     `);
+
+    // Migration 010: Digital Report Card Suite, Bilingual Governance & Currency Governance (SQLite columns + tables)
+    await ensureColumn('schools', 'allowed_languages_json', `TEXT NOT NULL DEFAULT '["en","fr"]'`);
+    await ensureColumn('schools', 'report_language_mode', `TEXT NOT NULL DEFAULT 'bilingual'`);
+    await ensureColumn('schools', 'terminology_mode', `TEXT NOT NULL DEFAULT 'auto'`);
+    await ensureColumn('schools', 'currency_symbol', `TEXT NOT NULL DEFAULT 'FCFA'`);
+    await ensureColumn('schools', 'currency_precision', 'INTEGER NOT NULL DEFAULT 0');
+    await ensureColumn('schools', 'currency_locale', `TEXT NOT NULL DEFAULT 'fr-CM'`);
+    await ensureColumn('schools', 'allowed_currencies_json', `TEXT NOT NULL DEFAULT '["XAF"]'`);
+    await ensureColumn('schools', 'multi_currency_enabled', 'INTEGER NOT NULL DEFAULT 0');
+    await ensureColumn('schools', 'bilingual_enabled', 'INTEGER NOT NULL DEFAULT 1');
+    await ensureColumn('schools', 'campus_photo_asset_id', 'INTEGER');
+    await ensureColumn('schools', 'ministry_name_en', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('schools', 'ministry_name_fr', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('schools', 'regional_delegation_en', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('schools', 'regional_delegation_fr', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('schools', 'divisional_delegation_en', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('schools', 'divisional_delegation_fr', `TEXT NOT NULL DEFAULT ''`);
+
+    await ensureColumn('classes', 'language_mode', `TEXT NOT NULL DEFAULT 'follow_school'`);
+    await ensureColumn('classes', 'academic_section', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('classes', 'terminology_mode', `TEXT NOT NULL DEFAULT 'auto'`);
+
+    await ensureColumn('students', 'guardian_phone', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('students', 'place_of_birth', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('students', 'preferred_report_language', `TEXT NOT NULL DEFAULT 'follow_class'`);
+
+    await ensureColumn('academic_results', 'competency_code', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('academic_results', 'competency_label_en', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('academic_results', 'competency_label_fr', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('academic_results', 'class_min_score', 'REAL');
+    await ensureColumn('academic_results', 'class_max_score', 'REAL');
+    await ensureColumn('academic_results', 'class_avg_score', 'REAL');
+    await ensureColumn('academic_results', 'subject_rank', 'INTEGER');
+
+    await ensureColumn('report_card_records', 'workflow_status', `TEXT NOT NULL DEFAULT 'DRAFT'`);
+    await ensureColumn('report_card_records', 'version_number', 'INTEGER NOT NULL DEFAULT 1');
+    await ensureColumn('report_card_records', 'verified_by', 'INTEGER');
+    await ensureColumn('report_card_records', 'verified_at', 'TEXT');
+    await ensureColumn('report_card_records', 'approved_by', 'INTEGER');
+    await ensureColumn('report_card_records', 'approved_at', 'TEXT');
+    await ensureColumn('report_card_records', 'published_by', 'INTEGER');
+    await ensureColumn('report_card_records', 'published_at', 'TEXT');
+    await ensureColumn('report_card_records', 'returned_by', 'INTEGER');
+    await ensureColumn('report_card_records', 'returned_at', 'TEXT');
+    await ensureColumn('report_card_records', 'return_reason', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('report_card_records', 'amendment_reason', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('report_card_records', 'language_mode', `TEXT NOT NULL DEFAULT 'bilingual'`);
+    await ensureColumn('report_card_records', 'currency_code', `TEXT NOT NULL DEFAULT 'XAF'`);
+    await ensureColumn('report_card_records', 'currency_snapshot', `TEXT NOT NULL DEFAULT 'XAF'`);
+    await ensureColumn('report_card_records', 'grading_scale_id', 'INTEGER');
+    await ensureColumn('report_card_records', 'template_id', 'INTEGER');
+    await ensureColumn('report_card_records', 'class_rank', 'INTEGER');
+    await ensureColumn('report_card_records', 'class_size', 'INTEGER NOT NULL DEFAULT 0');
+    await ensureColumn('report_card_records', 'class_average', 'REAL');
+    await ensureColumn('report_card_records', 'class_highest_avg', 'REAL');
+    await ensureColumn('report_card_records', 'class_lowest_avg', 'REAL');
+    await ensureColumn('report_card_records', 'annual_average', 'REAL');
+    await ensureColumn('report_card_records', 'council_decision', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('report_card_records', 'class_teacher_comment', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('report_card_records', 'principal_comment', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('report_card_records', 'frozen_grading_scale_json', `TEXT NOT NULL DEFAULT '{}'`);
+    await ensureColumn('report_card_records', 'frozen_template_json', `TEXT NOT NULL DEFAULT '{}'`);
+    await ensureColumn('report_card_records', 'frozen_comment_bank_json', `TEXT NOT NULL DEFAULT '{}'`);
+    await ensureColumn('report_card_records', 'frozen_branding_json', `TEXT NOT NULL DEFAULT '{}'`);
+    await ensureColumn('report_card_records', 'frozen_conduct_json', `TEXT NOT NULL DEFAULT '{}'`);
+    await ensureColumn('report_card_records', 'frozen_signatures_json', `TEXT NOT NULL DEFAULT '[]'`);
+    await ensureColumn('report_card_records', 'pdf_file_uuid', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('report_card_records', 'pdf_stored_filename', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('report_card_records', 'updated_at', `TEXT NOT NULL DEFAULT ''`);
+
+    await ensureColumn('student_invoices', 'currency_snapshot', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('student_invoices', 'currency_label_snapshot', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('student_invoices', 'exchange_rate_applied', 'REAL');
+    await ensureColumn('student_invoices', 'converted_amount', 'REAL');
+    await ensureColumn('student_invoices', 'target_currency', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('student_invoices', 'conversion_source', `TEXT NOT NULL DEFAULT ''`);
+
+    await ensureColumn('payment_submissions', 'currency_snapshot', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('payment_submissions', 'currency_label_snapshot', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('payment_submissions', 'exchange_rate_applied', 'REAL');
+    await ensureColumn('payment_submissions', 'converted_amount', 'REAL');
+    await ensureColumn('payment_submissions', 'target_currency', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('payment_submissions', 'conversion_source', `TEXT NOT NULL DEFAULT ''`);
+
+    await ensureColumn('official_receipts', 'currency_label_snapshot', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('official_receipts', 'exchange_rate_applied', 'REAL');
+    await ensureColumn('official_receipts', 'converted_amount', 'REAL');
+    await ensureColumn('official_receipts', 'target_currency', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('official_receipts', 'conversion_source', `TEXT NOT NULL DEFAULT ''`);
+
+    await ensureColumn('school_expenses', 'currency_label_snapshot', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('school_expenses', 'exchange_rate_applied', 'REAL');
+    await ensureColumn('school_expenses', 'converted_amount', 'REAL');
+    await ensureColumn('school_expenses', 'target_currency', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('school_expenses', 'conversion_source', `TEXT NOT NULL DEFAULT ''`);
+
+    await ensureColumn('staff_payroll_records', 'currency_label_snapshot', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('staff_payroll_records', 'exchange_rate_applied', 'REAL');
+    await ensureColumn('staff_payroll_records', 'converted_amount', 'REAL');
+    await ensureColumn('staff_payroll_records', 'target_currency', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('staff_payroll_records', 'conversion_source', `TEXT NOT NULL DEFAULT ''`);
+
+    await db.exec(`
+      CREATE TABLE IF NOT EXISTS platform_currencies (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT NOT NULL UNIQUE,
+        name_en TEXT NOT NULL,
+        name_fr TEXT NOT NULL,
+        symbol TEXT NOT NULL,
+        decimal_precision INTEGER NOT NULL DEFAULT 0,
+        locale TEXT NOT NULL DEFAULT 'fr-CM',
+        is_default INTEGER NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        sort_order INTEGER NOT NULL DEFAULT 10,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+
+      CREATE TABLE IF NOT EXISTS exchange_rates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE,
+        base_currency TEXT NOT NULL,
+        quote_currency TEXT NOT NULL,
+        rate REAL NOT NULL,
+        effective_date TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT 'PLATFORM_VERIFIED',
+        notes TEXT NOT NULL DEFAULT '',
+        recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_exchange_rates_pair ON exchange_rates(base_currency, quote_currency, effective_date);
+
+      CREATE TABLE IF NOT EXISTS translation_overrides (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        scope_key TEXT NOT NULL DEFAULT 'platform',
+        school_id INTEGER REFERENCES schools(id) ON DELETE CASCADE,
+        locale TEXT NOT NULL,
+        translation_key TEXT NOT NULL,
+        value_text TEXT NOT NULL,
+        updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_translation_override_scope ON translation_overrides(scope_key, locale, translation_key);
+
+      CREATE TABLE IF NOT EXISTS grading_scales (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        name_en TEXT NOT NULL,
+        name_fr TEXT NOT NULL DEFAULT '',
+        education_system TEXT NOT NULL DEFAULT 'ALL',
+        pathway_type TEXT NOT NULL DEFAULT 'ALL',
+        max_score REAL NOT NULL DEFAULT 20,
+        passing_score REAL NOT NULL DEFAULT 10,
+        is_default INTEGER NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_grading_scales_school ON grading_scales(school_id, is_default, is_active);
+
+      CREATE TABLE IF NOT EXISTS grading_scale_bands (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        scale_id INTEGER NOT NULL REFERENCES grading_scales(id) ON DELETE CASCADE,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        min_score REAL NOT NULL,
+        max_score REAL NOT NULL,
+        min_inclusive INTEGER NOT NULL DEFAULT 1,
+        max_inclusive INTEGER NOT NULL DEFAULT 0,
+        grade_letter TEXT NOT NULL,
+        gpa_points REAL NOT NULL DEFAULT 0,
+        remark_en TEXT NOT NULL,
+        remark_fr TEXT NOT NULL,
+        description_en TEXT NOT NULL DEFAULT '',
+        description_fr TEXT NOT NULL DEFAULT '',
+        is_passing INTEGER NOT NULL DEFAULT 1,
+        color_hex TEXT NOT NULL DEFAULT '#15803D',
+        sort_order INTEGER NOT NULL DEFAULT 1
+      );
+      CREATE INDEX IF NOT EXISTS idx_grading_bands_scale ON grading_scale_bands(scale_id, sort_order);
+
+      CREATE TABLE IF NOT EXISTS competency_remarks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        code TEXT NOT NULL,
+        label_en TEXT NOT NULL,
+        label_fr TEXT NOT NULL,
+        description_en TEXT NOT NULL DEFAULT '',
+        description_fr TEXT NOT NULL DEFAULT '',
+        min_score REAL NOT NULL DEFAULT 0,
+        max_score REAL NOT NULL DEFAULT 20,
+        sort_order INTEGER NOT NULL DEFAULT 1,
+        is_active INTEGER NOT NULL DEFAULT 1
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_competency_remarks_school_code ON competency_remarks(school_id, code);
+
+      CREATE TABLE IF NOT EXISTS performance_level_descriptions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        level_key TEXT NOT NULL,
+        title_en TEXT NOT NULL,
+        title_fr TEXT NOT NULL,
+        summary_en TEXT NOT NULL,
+        summary_fr TEXT NOT NULL,
+        min_score REAL NOT NULL DEFAULT 0,
+        max_score REAL NOT NULL DEFAULT 20,
+        sort_order INTEGER NOT NULL DEFAULT 1,
+        is_active INTEGER NOT NULL DEFAULT 1
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_perf_levels_school_key ON performance_level_descriptions(school_id, level_key);
+
+      CREATE TABLE IF NOT EXISTS teacher_comment_categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        code TEXT NOT NULL,
+        title_en TEXT NOT NULL,
+        title_fr TEXT NOT NULL,
+        description_en TEXT NOT NULL DEFAULT '',
+        description_fr TEXT NOT NULL DEFAULT '',
+        header_color TEXT NOT NULL DEFAULT '#1E3A8A',
+        sort_order INTEGER NOT NULL DEFAULT 1,
+        is_active INTEGER NOT NULL DEFAULT 1
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_teacher_comment_cats_school_code ON teacher_comment_categories(school_id, code);
+
+      CREATE TABLE IF NOT EXISTS teacher_comment_bank (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        category_id INTEGER NOT NULL REFERENCES teacher_comment_categories(id) ON DELETE CASCADE,
+        code TEXT NOT NULL,
+        comment_en TEXT NOT NULL,
+        comment_fr TEXT NOT NULL,
+        tag TEXT NOT NULL DEFAULT '',
+        min_score REAL,
+        max_score REAL,
+        is_positive INTEGER NOT NULL DEFAULT 1,
+        sort_order INTEGER NOT NULL DEFAULT 1,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_teacher_comment_bank_school_code ON teacher_comment_bank(school_id, code);
+
+      CREATE TABLE IF NOT EXISTS report_card_templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        template_code TEXT NOT NULL DEFAULT 'STANDARD_A4',
+        header_style TEXT NOT NULL DEFAULT 'CAMEROON_TRICOLOR_BANNER',
+        banner_color TEXT NOT NULL DEFAULT '#15803D',
+        accent_color TEXT NOT NULL DEFAULT '#0F2942',
+        ministry_name_en TEXT NOT NULL DEFAULT '',
+        ministry_name_fr TEXT NOT NULL DEFAULT '',
+        regional_delegation_en TEXT NOT NULL DEFAULT '',
+        regional_delegation_fr TEXT NOT NULL DEFAULT '',
+        divisional_delegation_en TEXT NOT NULL DEFAULT '',
+        divisional_delegation_fr TEXT NOT NULL DEFAULT '',
+        school_motto_en TEXT NOT NULL DEFAULT '',
+        school_motto_fr TEXT NOT NULL DEFAULT '',
+        page_order_json TEXT NOT NULL DEFAULT '["front_cover","academic_pages","grading_reference","comment_bank","back_cover"]',
+        include_front_cover INTEGER NOT NULL DEFAULT 1,
+        include_grading_reference INTEGER NOT NULL DEFAULT 1,
+        include_comment_bank INTEGER NOT NULL DEFAULT 1,
+        include_conduct_section INTEGER NOT NULL DEFAULT 1,
+        include_back_cover INTEGER NOT NULL DEFAULT 1,
+        back_cover_headline_en TEXT NOT NULL DEFAULT '',
+        back_cover_headline_fr TEXT NOT NULL DEFAULT '',
+        back_cover_body_en TEXT NOT NULL DEFAULT '',
+        back_cover_body_fr TEXT NOT NULL DEFAULT '',
+        back_cover_programmes_json TEXT NOT NULL DEFAULT '[]',
+        footer_note_en TEXT NOT NULL DEFAULT '',
+        footer_note_fr TEXT NOT NULL DEFAULT '',
+        is_default INTEGER NOT NULL DEFAULT 1,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_rc_templates_school ON report_card_templates(school_id, is_default, is_active);
+
+      CREATE TABLE IF NOT EXISTS student_conduct_evaluations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+        academic_year_id INTEGER NOT NULL REFERENCES academic_years(id) ON DELETE CASCADE,
+        class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
+        term TEXT NOT NULL,
+        unjustified_absences INTEGER NOT NULL DEFAULT 0,
+        justified_absences INTEGER NOT NULL DEFAULT 0,
+        late_arrivals INTEGER NOT NULL DEFAULT 0,
+        suspensions INTEGER NOT NULL DEFAULT 0,
+        detention_hours REAL NOT NULL DEFAULT 0,
+        conduct_rating TEXT NOT NULL DEFAULT 'GOOD',
+        conduct_comment_en TEXT NOT NULL DEFAULT '',
+        conduct_comment_fr TEXT NOT NULL DEFAULT '',
+        class_teacher_comment TEXT NOT NULL DEFAULT '',
+        principal_comment TEXT NOT NULL DEFAULT '',
+        council_decision TEXT NOT NULL DEFAULT '',
+        recorded_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_student_conduct_term ON student_conduct_evaluations(school_id, student_id, academic_year_id, term);
+
+      CREATE TABLE IF NOT EXISTS report_card_versions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        record_id INTEGER NOT NULL REFERENCES report_card_records(id) ON DELETE CASCADE,
+        student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+        academic_year_id INTEGER NOT NULL REFERENCES academic_years(id) ON DELETE CASCADE,
+        term TEXT NOT NULL,
+        version_number INTEGER NOT NULL,
+        workflow_status TEXT NOT NULL,
+        amendment_reason TEXT NOT NULL DEFAULT '',
+        verification_code TEXT NOT NULL DEFAULT '',
+        snapshot_hash TEXT NOT NULL DEFAULT '',
+        document_sha256 TEXT NOT NULL DEFAULT '',
+        weighted_average REAL NOT NULL DEFAULT 0,
+        total_coefficient REAL NOT NULL DEFAULT 0,
+        language_mode TEXT NOT NULL DEFAULT 'bilingual',
+        currency_code TEXT NOT NULL DEFAULT 'XAF',
+        packet_json TEXT NOT NULL DEFAULT '{}',
+        pdf_file_uuid TEXT NOT NULL DEFAULT '',
+        pdf_stored_filename TEXT NOT NULL DEFAULT '',
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_report_card_version ON report_card_versions(record_id, version_number);
+    `);
   }
 
   // Seed default SaaS subscription plans ONLY when catalog is empty (works identically on Neon PostgreSQL & SQLite)
@@ -2910,8 +3270,13 @@ export async function initializeDatabase(): Promise<void> {
     '009_smis_enterprise_rbac_portals',
     'Dynamic RBAC roles/permissions, duty posts & reporting hierarchy, configurable duty portals, user provisioning, expenses, restricted payroll, inventory & procurement, campus security, secretary & verifiable certificates, welfare, student lifecycle, parent meetings, and centralized audit logs'
   );
+  await db.prepare(recMigSql).run(
+    '010_report_card_i18n_currency',
+    'Multi-page configurable digital report card templates, non-overlapping grading scales, competency remarks, bilingual comment bank, report card versioning/approval workflow, verified FX exchange rates, platform currencies, and persistent translation overrides'
+  );
 
-  // Seed enterprise RBAC catalog & default organizational structure for active schools
+  // Seed platform currencies, enterprise RBAC catalog & default organizational structure for active schools
+  await seedPlatformCurrencies();
   await seedRbacCatalog();
   const activeSchools = (await db.prepare(`SELECT id FROM schools WHERE is_active = 1`).all()) as Array<{ id: number }>;
   for (const s of activeSchools) {

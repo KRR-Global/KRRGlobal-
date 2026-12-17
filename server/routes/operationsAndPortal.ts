@@ -229,6 +229,63 @@ operationsAndPortalRouter.post('/auth/reset-password', rateLimit(10, 60_000), as
   res.json({ ok: true });
 });
 
+operationsAndPortalRouter.post('/auth/activate-account', rateLimit(15, 60_000), async (req, res) => {
+  const policy = await getAuthPolicySettings();
+  const minLen = policy.auth_min_password_length;
+  const { token, newPassword } = req.body ?? {};
+  if (!token || !newPassword || String(newPassword).length < minLen) {
+    res.status(400).json({ error: `Valid activation token and password (min ${minLen} chars) are required.` });
+    return;
+  }
+
+  const tokenHash = hashToken(String(token).trim());
+  const row = await db
+    .prepare(
+      `SELECT avt.*, u.school_id, u.email, u.is_active
+       FROM account_verification_tokens avt
+       JOIN users u ON u.id = avt.user_id
+       WHERE avt.token_hash = ?`
+    )
+    .get<{
+      id: number;
+      user_id: number;
+      school_id: number | null;
+      email: string;
+      expires_at: string;
+      verified_at: string | null;
+      is_active: number;
+    }>(tokenHash);
+
+  if (!row || !row.is_active || row.verified_at || new Date(row.expires_at).getTime() < Date.now()) {
+    res.status(400).json({ error: 'Activation token is invalid or has expired.' });
+    return;
+  }
+
+  const newHash = hashPassword(String(newPassword));
+  await db.transaction(async () => {
+    await db
+      .prepare(
+        `UPDATE users SET password_hash = ?, must_change_password = 0, last_password_changed_at = datetime('now')
+         WHERE id = ?`
+      )
+      .run(newHash, row.user_id);
+    await db
+      .prepare(`UPDATE account_verification_tokens SET verified_at = datetime('now') WHERE id = ?`)
+      .run(row.id);
+    await db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(row.user_id);
+    await logAudit({
+      schoolId: row.school_id,
+      actorUserId: row.user_id,
+      entityType: 'user_security',
+      entityId: row.user_id,
+      action: 'ACCOUNT_ACTIVATED_WITH_PASSWORD',
+      ipAddress: req.ip,
+    });
+  });
+
+  res.json({ ok: true, email: row.email });
+});
+
 // ---------------------------------------------------------------------------
 // 2. CONFIGURABLE SCHOOL MODULE SETTINGS
 // ---------------------------------------------------------------------------

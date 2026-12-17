@@ -48,6 +48,7 @@ import type {
   User,
 } from '../types';
 import { ChangePasswordCard } from './ChangePasswordCard';
+import { ReportCardDocument } from './report-card/ReportCardDocument';
 
 interface ParentPortalProps {
   user: User;
@@ -114,6 +115,8 @@ export function ParentPortal({
     selectedElectiveIds: number[];
   } | null>(null);
   const [reportCard, setReportCard] = useState<ReportCardResponse | null>(null);
+  const [selectedRcVersion, setSelectedRcVersion] = useState<number | null>(null);
+  const [reportCardNotice, setReportCardNotice] = useState('');
   const [savingElectives, setSavingElectives] = useState(false);
 
   // Admission form state (supports saving & resuming drafts + cascading system/pathway/trade/stream/electives)
@@ -478,10 +481,13 @@ export function ParentPortal({
     }
   }
 
-  async function viewStudentAcademics(studentId: number, termOverride?: string) {
+  async function viewStudentAcademics(studentId: number, termOverride?: string, versionOverride?: number) {
     const activeTerm = termOverride ?? reportTerm;
+    setReportCardNotice('');
     try {
-      const [data, subjRes, rcRes] = await Promise.all([
+      const qs = new URLSearchParams({ term: activeTerm, format: 'json' });
+      if (versionOverride) qs.set('version', String(versionOverride));
+      const [acadRes, subjRes, rcSettled] = await Promise.all([
         apiJson<{
           student: Student;
           results: Array<Record<string, unknown>>;
@@ -498,9 +504,11 @@ export function ParentPortal({
             coefficient: number;
           }>;
         }>(`/api/students/${studentId}/subjects`),
-        apiJson<ReportCardResponse>(`/api/students/${studentId}/report-card?term=${encodeURIComponent(activeTerm)}&format=json`),
+        apiJson<ReportCardResponse>(`/api/students/${studentId}/report-card?${qs.toString()}`)
+          .then((ok) => ({ status: 'fulfilled' as const, value: ok }))
+          .catch((err) => ({ status: 'rejected' as const, reason: err })),
       ]);
-      setSelectedStudentAcademics(data);
+      setSelectedStudentAcademics(acadRes);
       setStudentSubjectsData({
         enrolled: subjRes.enrolled,
         availableCurriculum: subjRes.availableCurriculum,
@@ -508,7 +516,20 @@ export function ParentPortal({
           .filter((e) => e.enrolment_type === 'ELECTIVE')
           .map((e) => e.subject_id),
       });
-      setReportCard(rcRes);
+      if (rcSettled.status === 'fulfilled') {
+        setReportCard(rcSettled.value);
+        setSelectedRcVersion(versionOverride ?? rcSettled.value.packet?.versionNumber ?? null);
+      } else {
+        setReportCard(null);
+        setSelectedRcVersion(null);
+        const msg = (rcSettled.reason as Error)?.message || '';
+        setReportCardNotice(
+          msg ||
+            (lang === 'fr'
+              ? 'Le bulletin officiel de ce trimestre est en cours de validation et apparaîtra ici dès sa publication par l’administration.'
+              : "This term's official report card is under academic review and will appear here once published by school administration.")
+        );
+      }
     } catch (err) {
       setBannerError((err as Error).message);
     }
@@ -901,7 +922,7 @@ export function ParentPortal({
                           {reportCard?.tradeOrStreamLabel ? ` · ${reportCard.tradeOrStreamLabel}` : ''}
                         </p>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="no-print flex flex-wrap items-center gap-2">
                         <select
                           value={reportTerm}
                           onChange={(e) => {
@@ -915,23 +936,27 @@ export function ParentPortal({
                           <option value="Term 2">Term 2</option>
                           <option value="Term 3">Term 3</option>
                         </select>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openProtectedFile(
-                              `/api/students/${selectedStudentAcademics.student.id}/report-card?term=${encodeURIComponent(reportTerm)}&format=pdf`
-                            )
-                          }
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-md bg-[#0F2942] text-white"
-                        >
-                          <Download className="w-3.5 h-3.5" /> Report Card PDF
-                        </button>
+                        {reportCard && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openProtectedFile(
+                                `/api/students/${selectedStudentAcademics.student.id}/report-card?term=${encodeURIComponent(reportTerm)}&format=pdf`
+                              )
+                            }
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-md bg-[#0F2942] text-white"
+                          >
+                            <Download className="w-3.5 h-3.5" /> Report Card PDF
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => {
                             setSelectedStudentAcademics(null);
                             setStudentSubjectsData(null);
                             setReportCard(null);
+                            setSelectedRcVersion(null);
+                            setReportCardNotice('');
                           }}
                           className="text-xs font-semibold px-3 py-1 border border-slate-300 dark:border-slate-700 rounded-md"
                         >
@@ -999,54 +1024,70 @@ export function ParentPortal({
                       </div>
                     )}
 
-                    {reportCard && (
-                      <div className="space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span className="font-semibold">
-                            Official Term Report Card ({reportCard.term})
-                            {reportCard.verificationCode ? ` · Code: ${reportCard.verificationCode}` : ''}
-                          </span>
-                          <span className="font-mono font-bold">
-                            Total Coef: {reportCard.totalCoefficient} · Term Weighted Average: {reportCard.weightedAverage.toFixed(2)} / 20
-                          </span>
-                        </div>
-                        {reportCard.subjects.length === 0 ? (
-                          <p className="text-sm text-slate-500">No published subject results for {reportCard.term} yet.</p>
-                        ) : (
-                          <div className="overflow-x-auto">
-                            <table className="w-full text-sm text-left">
-                              <thead className="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-                                <tr>
-                                  <th className="py-2 pr-4">Subject</th>
-                                  <th className="py-2 pr-3 text-right">Coef</th>
-                                  <th className="py-2 pr-3 text-right">CA</th>
-                                  <th className="py-2 pr-3 text-right">Prac</th>
-                                  <th className="py-2 pr-3 text-right">Exam</th>
-                                  <th className="py-2 pr-3 text-right">Total / 20</th>
-                                  <th className="py-2 pr-3 text-right">Weighted</th>
-                                  <th className="py-2">Grade</th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                                {reportCard.subjects.map((r) => (
-                                  <tr key={r.subjectId}>
-                                    <td className="py-2 pr-4 font-medium">
-                                      {r.subjectCode} — {r.subjectName}
-                                    </td>
-                                    <td className="py-2 pr-3 text-right font-mono tabular-nums">{r.coefficient}</td>
-                                    <td className="py-2 pr-3 text-right font-mono tabular-nums">{r.hasResult ? r.caScore : '—'}</td>
-                                    <td className="py-2 pr-3 text-right font-mono tabular-nums">{r.hasResult && r.hasPractical ? r.practicalScore : '—'}</td>
-                                    <td className="py-2 pr-3 text-right font-mono tabular-nums">{r.hasResult ? r.examScore : '—'}</td>
-                                    <td className="py-2 pr-3 text-right font-mono font-bold tabular-nums">{r.hasResult ? r.totalScore : '—'}</td>
-                                    <td className="py-2 pr-3 text-right font-mono tabular-nums">{r.hasResult ? r.weightedScore : '—'}</td>
-                                    <td className="py-2 font-mono">{r.gradeLetter}</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
-                        )}
+                    {reportCardNotice && !reportCard && (
+                      <div className="p-4 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-xs text-amber-800 dark:text-amber-200">
+                        {reportCardNotice}
                       </div>
+                    )}
+
+                    {reportCard?.packet ? (
+                      <ReportCardDocument
+                        packet={reportCard.packet}
+                        selectedVersion={selectedRcVersion}
+                        onSelectVersion={(v) =>
+                          viewStudentAcademics(selectedStudentAcademics.student.id, reportTerm, v)
+                        }
+                      />
+                    ) : (
+                      reportCard && (
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold">
+                              Official Term Report Card ({reportCard.term})
+                              {reportCard.verificationCode ? ` · Code: ${reportCard.verificationCode}` : ''}
+                            </span>
+                            <span className="font-mono font-bold tabular-nums">
+                              Total Coef: {reportCard.totalCoefficient} · Term Weighted Average: {reportCard.weightedAverage.toFixed(2)} / 20
+                            </span>
+                          </div>
+                          {reportCard.subjects.length === 0 ? (
+                            <p className="text-sm text-slate-500">No published subject results for {reportCard.term} yet.</p>
+                          ) : (
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-sm text-left">
+                                <thead className="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+                                  <tr>
+                                    <th className="py-2 pr-4">Subject</th>
+                                    <th className="py-2 pr-3 text-right">Coef</th>
+                                    <th className="py-2 pr-3 text-right">CA</th>
+                                    <th className="py-2 pr-3 text-right">Prac</th>
+                                    <th className="py-2 pr-3 text-right">Exam</th>
+                                    <th className="py-2 pr-3 text-right">Total / 20</th>
+                                    <th className="py-2 pr-3 text-right">Weighted</th>
+                                    <th className="py-2">Grade</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                                  {reportCard.subjects.map((r) => (
+                                    <tr key={r.subjectId}>
+                                      <td className="py-2 pr-4 font-medium">
+                                        {r.subjectCode} — {r.subjectName}
+                                      </td>
+                                      <td className="py-2 pr-3 text-right font-mono tabular-nums">{r.coefficient}</td>
+                                      <td className="py-2 pr-3 text-right font-mono tabular-nums">{r.hasResult ? r.caScore : '—'}</td>
+                                      <td className="py-2 pr-3 text-right font-mono tabular-nums">{r.hasResult && r.hasPractical ? r.practicalScore : '—'}</td>
+                                      <td className="py-2 pr-3 text-right font-mono tabular-nums">{r.hasResult ? r.examScore : '—'}</td>
+                                      <td className="py-2 pr-3 text-right font-mono font-bold tabular-nums">{r.hasResult ? r.totalScore : '—'}</td>
+                                      <td className="py-2 pr-3 text-right font-mono tabular-nums">{r.hasResult ? r.weightedScore : '—'}</td>
+                                      <td className="py-2 font-mono">{r.gradeLetter}</td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
+                        </div>
+                      )
                     )}
                   </div>
                 )}

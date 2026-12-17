@@ -1,7 +1,9 @@
 import crypto from 'crypto';
 import { db, logAudit } from '../db.ts';
 import { ensureCompleteCameroonClassesForSchool } from './feeSnapshotService.ts';
+import { getCurrencyCatalogEntry } from './currencyAndI18nService.ts';
 import { seedSchoolOrganizationDefaults } from './rbacService.ts';
+import { seedSchoolReportCardDefaults } from './reportCardDefaults.ts';
 
 export function slugify(input: string): string {
   return input
@@ -55,6 +57,7 @@ export async function seedStandardSchoolStructure(schoolId: number, currency: st
   ).run(schoolId, academicYearId, currency === 'XAF' ? 15000 : 50);
 
   await seedSchoolOrganizationDefaults(schoolId);
+  await seedSchoolReportCardDefaults(schoolId);
 }
 
 export class SaasLimitError extends Error {
@@ -448,22 +451,32 @@ export async function activateSchoolFromApplication(params: {
       slug = `${baseSlug}-${counter}`;
     }
 
-    const cleanCurrency = String(app.currency || plan.currency || 'XAF').toUpperCase().slice(0, 6);
+    const countryCode = String(app.country || 'CM').trim().toUpperCase();
+    const rawCurrency = String(app.currency || '').trim().toUpperCase();
+    const cleanCurrency = (rawCurrency || (countryCode === 'CM' ? 'XAF' : plan.currency || 'XAF')).slice(0, 6);
+    const currencyMeta = await getCurrencyCatalogEntry(cleanCurrency);
+    const schoolLang = app.language === 'fr' ? 'fr' : 'en';
     const schoolName = String(app.school_name).trim();
     const sRes = await db
       .prepare(
         `INSERT INTO schools (
-          slug, name, school_type, registration_number, country, currency, city, address,
-          phone, email, seo_title, seo_description, public_description, subscription_plan, subscription_status, is_active
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', 1)`
+          slug, name, school_type, registration_number, country, currency, currency_symbol, currency_precision, currency_locale,
+          allowed_currencies_json, default_language, allowed_languages_json, available_languages_json, bilingual_enabled,
+          city, address, phone, email, seo_title, seo_description, public_description, subscription_plan, subscription_status, is_active
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '["en","fr"]', '["en","fr"]', 1, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', 1)`
       )
       .run(
         slug,
         schoolName,
         String(app.school_type || 'BILINGUAL_SECONDARY'),
         String(app.registration_number || ''),
-        String(app.country || 'CM'),
-        cleanCurrency,
+        countryCode,
+        currencyMeta.code,
+        currencyMeta.symbol,
+        currencyMeta.decimal_precision,
+        currencyMeta.locale,
+        JSON.stringify([currencyMeta.code]),
+        schoolLang,
         String(app.city || ''),
         String(app.address || ''),
         String(app.school_phone || app.admin_phone || ''),
