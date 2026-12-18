@@ -31,8 +31,10 @@ import {
 } from '../services/migrationService.ts';
 import {
   getResolvedSmtpConfig,
+  isWhatsAppConfigured,
   sendEmailNotification,
   testSmtpConnection,
+  testWhatsAppConnection,
 } from '../services/notificationService.ts';
 import {
   CLOUD_STORAGE_BUCKETS,
@@ -954,5 +956,174 @@ infrastructureAndFilesRouter.get(
     } catch (err) {
       res.status(404).json({ error: (err as Error).message });
     }
+  }
+);
+
+infrastructureAndFilesRouter.get(
+  '/infrastructure/secrets-status',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (req, res) => {
+    const runProbe = String(req.query.probe || '') === '1';
+    const checkedAt = new Date().toISOString();
+
+    const dbSummary = getDatabaseDiagnosticsSummary();
+    const dbConn = await testDatabaseConnection();
+    const smtpCfg = await getResolvedSmtpConfig();
+
+    const storageProbe = runProbe ? await testCloudStorageConnectivity() : null;
+    const smtpProbe = runProbe ? await testSmtpConnection() : null;
+    const whatsappProbe = runProbe ? await testWhatsAppConnection() : null;
+
+    const secrets = [
+      {
+        key: 'DATABASE_URL',
+        label: 'Neon PostgreSQL Database Connection',
+        category: 'DATABASE',
+        configured: Boolean(process.env.DATABASE_URL?.trim()) || dbSummary.isPostgres,
+        source: process.env.DATABASE_URL?.trim() ? 'ENV' : dbSummary.driver,
+        probeStatus: dbConn.ok ? 'OPERATIONAL' : 'FAILED',
+        probeLatencyMs: dbConn.latencyMs ?? null,
+        detail: dbConn.ok ? `${dbSummary.driver} connected` : dbConn.error || 'Connection probe failed',
+        lastCheckedAt: checkedAt,
+      },
+      {
+        key: 'SUPABASE_STORAGE',
+        label: 'Supabase Storage (URL & Service Role Key)',
+        category: 'STORAGE',
+        configured: isSupabaseConfigured(),
+        source: isSupabaseConfigured() ? 'ENV' : 'UNCONFIGURED',
+        probeStatus: storageProbe
+          ? !storageProbe.supabase.configured
+            ? 'NOT_CONFIGURED'
+            : storageProbe.supabase.connected
+              ? 'OPERATIONAL'
+              : 'FAILED'
+          : isSupabaseConfigured()
+            ? 'CONFIGURED'
+            : 'NOT_CONFIGURED',
+        probeLatencyMs: null,
+        detail: storageProbe
+          ? storageProbe.supabase.connected
+            ? `Connected (${storageProbe.supabase.bucketCount} bucket(s) accessible).`
+            : storageProbe.supabase.error || 'Supabase credentials not configured.'
+          : isSupabaseConfigured()
+            ? 'Supabase credentials configured; click Run Live Probes to verify bucket API.'
+            : 'SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not configured.',
+        lastCheckedAt: checkedAt,
+      },
+      {
+        key: 'CLOUDINARY',
+        label: 'Cloudinary Media Optimization',
+        category: 'STORAGE',
+        configured: isCloudinaryConfigured(),
+        source: isCloudinaryConfigured() ? 'ENV' : 'UNCONFIGURED',
+        probeStatus: storageProbe
+          ? !storageProbe.cloudinary.configured
+            ? 'NOT_CONFIGURED'
+            : storageProbe.cloudinary.connected
+              ? 'OPERATIONAL'
+              : 'FAILED'
+          : isCloudinaryConfigured()
+            ? 'CONFIGURED'
+            : 'NOT_CONFIGURED',
+        probeLatencyMs: null,
+        detail: storageProbe
+          ? storageProbe.cloudinary.connected
+            ? `Connected (cloud: ${storageProbe.cloudinary.cloudName}).`
+            : storageProbe.cloudinary.error || 'Cloudinary credentials not configured.'
+          : isCloudinaryConfigured()
+            ? 'Cloudinary cloud name & API credentials present.'
+            : 'CLOUDINARY_CLOUD_NAME / API_KEY / API_SECRET not configured.',
+        lastCheckedAt: checkedAt,
+      },
+      {
+        key: 'SMTP_MAILER',
+        label: 'SMTP Transactional Email Service',
+        category: 'MESSAGING',
+        configured: smtpCfg.configured,
+        source: smtpCfg.source,
+        probeStatus: smtpProbe
+          ? smtpProbe.status
+          : smtpCfg.configured
+            ? 'CONFIGURED'
+            : 'NOT_CONFIGURED',
+        probeLatencyMs: null,
+        detail: smtpProbe
+          ? smtpProbe.detail
+          : smtpCfg.configured
+            ? `${smtpCfg.host}:${smtpCfg.port} (${smtpCfg.source})`
+            : 'SMTP_HOST, SMTP_USER, or SMTP_PASS missing.',
+        lastCheckedAt: checkedAt,
+      },
+      {
+        key: 'WHATSAPP_CLOUD',
+        label: 'WhatsApp Business Cloud API',
+        category: 'MESSAGING',
+        configured: isWhatsAppConfigured(),
+        source: isWhatsAppConfigured() ? 'ENV' : 'UNCONFIGURED',
+        probeStatus: whatsappProbe
+          ? whatsappProbe.status
+          : isWhatsAppConfigured()
+            ? 'CONFIGURED'
+            : 'AWAITING_CREDENTIALS',
+        probeLatencyMs: null,
+        detail: whatsappProbe
+          ? whatsappProbe.detail
+          : isWhatsAppConfigured()
+            ? 'WhatsApp Phone ID and Access Token configured.'
+            : 'WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_ACCESS_TOKEN missing.',
+        lastCheckedAt: checkedAt,
+      },
+      {
+        key: 'INFRA_SECRET_KEY',
+        label: 'Infrastructure AES-256-GCM Master Key',
+        category: 'SECURITY',
+        configured: Boolean(process.env.INFRA_SECRET_KEY?.trim() || process.env.SESSION_SECRET?.trim()),
+        source: process.env.INFRA_SECRET_KEY?.trim()
+          ? 'ENV (INFRA_SECRET_KEY)'
+          : process.env.SESSION_SECRET?.trim()
+            ? 'ENV (SESSION_SECRET fallback)'
+            : 'FALLBACK',
+        probeStatus: process.env.INFRA_SECRET_KEY?.trim() ? 'OPERATIONAL' : 'WARNING',
+        probeLatencyMs: null,
+        detail: process.env.INFRA_SECRET_KEY?.trim()
+          ? 'Dedicated encryption key active for SMTP passwords and webhook secrets.'
+          : 'Dedicated INFRA_SECRET_KEY env var not set; using fallback key chain.',
+        lastCheckedAt: checkedAt,
+      },
+      {
+        key: 'CRON_SECRET',
+        label: 'Scheduled Reminders Cron Bearer Secret',
+        category: 'SECURITY',
+        configured: Boolean(process.env.CRON_SECRET?.trim()),
+        source: process.env.CRON_SECRET?.trim() ? 'ENV' : 'UNCONFIGURED',
+        probeStatus: process.env.CRON_SECRET?.trim() ? 'OPERATIONAL' : 'NOT_CONFIGURED',
+        probeLatencyMs: null,
+        detail: process.env.CRON_SECRET?.trim()
+          ? 'Bearer token protecting /api/cron/reminders is configured.'
+          : 'CRON_SECRET missing; /api/cron/reminders rejects unauthenticated runs.',
+        lastCheckedAt: checkedAt,
+      },
+      {
+        key: 'GEMINI_API_KEY',
+        label: 'Gemini Document Vision / Scanner Key',
+        category: 'AI',
+        configured: Boolean(process.env.GEMINI_API_KEY?.trim()),
+        source: process.env.GEMINI_API_KEY?.trim() ? 'ENV' : 'OPTIONAL',
+        probeStatus: process.env.GEMINI_API_KEY?.trim() ? 'CONFIGURED' : 'NOT_CONFIGURED',
+        probeLatencyMs: null,
+        detail: process.env.GEMINI_API_KEY?.trim()
+          ? 'Server-side GEMINI_API_KEY configured.'
+          : 'Optional GEMINI_API_KEY not configured.',
+        lastCheckedAt: checkedAt,
+      },
+    ];
+
+    res.json({
+      checkedAt,
+      probedLive: runProbe,
+      secrets,
+    });
   }
 );

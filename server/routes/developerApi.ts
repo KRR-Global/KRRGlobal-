@@ -18,6 +18,14 @@ import {
 import { sendEmailNotification } from '../services/notificationService.ts';
 import { getPlatformSettings, parseJsonSafe } from '../services/saasService.ts';
 import { readLegacyOrCloudBuffer, uploadCloudObject } from '../services/storageService.ts';
+import {
+  assertSafeWebhookUrl,
+  dispatchWebhookEvent,
+  encryptWebhookSecret,
+  isSafeOptionalWebhookUrl,
+  sendTestWebhook,
+  SUPPORTED_WEBHOOK_EVENTS,
+} from '../services/webhookService.ts';
 
 export const developerApiRouter = wrapRouterAsync(Router());
 
@@ -69,12 +77,19 @@ declare global {
   }
 }
 
-function generateRawApiKey(): { rawKey: string; keyPrefix: string; keyHash: string } {
+function generateRawApiKey(environment: 'live' | 'test' = 'live'): {
+  rawKey: string;
+  keyPrefix: string;
+  keyHash: string;
+  environment: 'live' | 'test';
+} {
+  const env: 'live' | 'test' = environment === 'test' ? 'test' : 'live';
   const prefixHex = crypto.randomBytes(4).toString('hex');
   const secretHex = crypto.randomBytes(20).toString('hex');
-  const rawKey = `krr_live_${prefixHex}_${secretHex}`;
-  const keyPrefix = `krr_live_${prefixHex}`;
-  return { rawKey, keyPrefix, keyHash: hashToken(rawKey) };
+  const tag = env === 'test' ? 'krr_test_' : 'krr_live_';
+  const rawKey = `${tag}${prefixHex}_${secretHex}`;
+  const keyPrefix = `${tag}${prefixHex}`;
+  return { rawKey, keyPrefix, keyHash: hashToken(rawKey), environment: env };
 }
 
 function generateDevOrderNumber(): string {
@@ -146,27 +161,7 @@ async function authenticateDeveloper(req: Request, res: Response, next: NextFunc
 }
 
 function isSafeWebhookUrl(rawUrl: string): boolean {
-  if (!rawUrl.trim()) return true;
-  try {
-    const parsed = new URL(rawUrl.trim());
-    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '127.0.0.1' ||
-      host === '0.0.0.0' ||
-      host === '::1' ||
-      host === '169.254.169.254' ||
-      host.startsWith('10.') ||
-      host.startsWith('192.168.') ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
-    ) {
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
+  return isSafeOptionalWebhookUrl(rawUrl);
 }
 
 // Per-API-key in-memory sliding minute rate limiter
@@ -178,12 +173,15 @@ function authenticateDeveloperApiKey(requiredScope: DeveloperScope) {
       const startedAt = Date.now();
       const xApiKey = typeof req.headers['x-api-key'] === 'string' ? req.headers['x-api-key'].trim() : '';
       const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
-      const bearerKey = authHeader.startsWith('Bearer krr_live_') ? authHeader.slice(7).trim() : '';
+      const bearerKey =
+        authHeader.startsWith('Bearer krr_live_') || authHeader.startsWith('Bearer krr_test_')
+          ? authHeader.slice(7).trim()
+          : '';
       const rawKey = xApiKey || bearerKey;
 
-      if (!rawKey || !rawKey.startsWith('krr_live_')) {
+      if (!rawKey || (!rawKey.startsWith('krr_live_') && !rawKey.startsWith('krr_test_'))) {
         res.status(401).json({
-          error: 'Valid API key required via X-API-Key header or Authorization: Bearer krr_live_... header.',
+          error: 'Valid API key required via X-API-Key header or Authorization: Bearer krr_live_.../krr_test_... header.',
         });
         return;
       }
@@ -191,7 +189,7 @@ function authenticateDeveloperApiKey(requiredScope: DeveloperScope) {
       const row = await db
         .prepare(
           `SELECT k.id AS key_id, k.developer_id, k.subscription_id, k.school_id, k.scopes_json,
-                  k.allowed_ips, k.status AS key_status,
+                  k.allowed_ips, k.status AS key_status, k.expires_at AS key_expires_at, k.environment,
                   s.status AS sub_status, s.expires_at, s.monthly_request_quota, s.rate_limit_per_minute,
                   s.requests_used_month, s.quota_reset_at,
                   d.status AS dev_status
@@ -208,6 +206,8 @@ function authenticateDeveloperApiKey(requiredScope: DeveloperScope) {
           scopes_json: string;
           allowed_ips: string;
           key_status: string;
+          key_expires_at: string | null;
+          environment: string | null;
           sub_status: string;
           expires_at: string;
           monthly_request_quota: number;
@@ -219,6 +219,11 @@ function authenticateDeveloperApiKey(requiredScope: DeveloperScope) {
 
       if (!row || row.key_status !== 'ACTIVE' || row.dev_status !== 'ACTIVE') {
         res.status(401).json({ error: 'API key is invalid, revoked, or account suspended.' });
+        return;
+      }
+
+      if (row.key_expires_at && Date.parse(row.key_expires_at) < Date.now()) {
+        res.status(401).json({ error: 'This API key has reached its configured expiration timestamp.' });
         return;
       }
 
@@ -253,6 +258,11 @@ function authenticateDeveloperApiKey(requiredScope: DeveloperScope) {
       if (usedMonth >= monthlyQuota) {
         res.setHeader('X-Quota-Limit', String(monthlyQuota));
         res.setHeader('X-Quota-Remaining', '0');
+        void dispatchWebhookEvent(row.developer_id, 'api_quota.exceeded', {
+          subscriptionId: row.subscription_id,
+          monthlyQuota,
+          requestsUsedMonth: usedMonth,
+        });
         res.status(429).json({ error: 'Monthly API request quota exceeded for your current plan.' });
         return;
       }
@@ -344,6 +354,9 @@ developerApiRouter.get('/public/developer-api/catalog', async (req, res) => {
   const plans = (await db
     .prepare(`SELECT * FROM developer_api_plans WHERE is_active = 1 ORDER BY sort_order ASC, id ASC`)
     .all()) as Array<Record<string, unknown>>;
+  const products = (await db
+    .prepare(`SELECT * FROM developer_api_products WHERE is_active = 1 ORDER BY sort_order ASC, id ASC`)
+    .all()) as Array<Record<string, unknown>>;
 
   const baseUrl =
     settings.canonical_base_url?.replace(/\/$/, '') ||
@@ -354,6 +367,7 @@ developerApiRouter.get('/public/developer-api/catalog', async (req, res) => {
     baseUrl,
     openApiUrl: `${baseUrl}/api/v1/openapi.json`,
     scopes: DEVELOPER_API_SCOPES,
+    webhookEvents: SUPPORTED_WEBHOOK_EVENTS,
     paymentChannels: {
       mtn_momo_enabled: Boolean(settings.mtn_momo_enabled),
       mtn_momo_number: settings.mtn_momo_enabled ? settings.mtn_momo_number : '',
@@ -365,6 +379,11 @@ developerApiRouter.get('/public/developer-api/catalog', async (req, res) => {
       orange_money_instructions: settings.orange_money_enabled ? settings.orange_money_instructions : '',
       support_email: settings.support_email,
     },
+    products: products.map((prod) => ({
+      ...prod,
+      endpoints: parseJsonSafe<string[]>(String(prod.endpoints_json || '[]'), []),
+      is_active: Boolean(prod.is_active),
+    })),
     plans: plans.map((p) => ({
       ...p,
       allowed_scopes: parseJsonSafe<string[]>(String(p.allowed_scopes_json || '[]'), []),
@@ -390,6 +409,12 @@ developerApiRouter.get('/public/developer-api/catalog', async (req, res) => {
         path: '/api/v1/schools/{slug}/structure',
         scope: 'academics:read',
         summary: 'Retrieve education systems, classes (Year 1–7, Form 1–Upper Sixth, Francophone), technical trades, streams, and subjects.',
+      },
+      {
+        method: 'GET',
+        path: '/api/v1/schools/{slug}/grading-scales',
+        scope: 'academics:read',
+        summary: 'Retrieve bilingual school grading scales, mark thresholds, competency descriptors, and report-card performance bands.',
       },
       {
         method: 'GET',
@@ -467,6 +492,13 @@ developerApiRouter.get('/v1/openapi.json', async (req, res) => {
           summary: 'Get academic structure, classes, trades & subjects',
           parameters: [{ name: 'slug', in: 'path', required: true, schema: { type: 'string' } }],
           responses: { '200': { description: 'School classes, pathways, trades, streams, subjects' } },
+        },
+      },
+      '/api/v1/schools/{slug}/grading-scales': {
+        get: {
+          summary: 'Get bilingual school grading scales, thresholds & performance bands',
+          parameters: [{ name: 'slug', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { '200': { description: 'Active grading scales and grade boundaries' } },
         },
       },
       '/api/v1/schools/{slug}/fee-schedule': {
@@ -648,16 +680,54 @@ developerApiRouter.get('/developer/dashboard', authenticateDeveloper, async (req
 
   const keys = (await db
     .prepare(
-      `SELECT k.id, k.subscription_id, k.school_id, k.key_name, k.key_prefix, k.scopes_json,
-              k.allowed_ips, k.webhook_url, k.status, k.last_used_at, k.total_requests, k.created_at, k.revoked_at,
-              p.name_en AS plan_name
+      `SELECT k.id, k.subscription_id, k.application_id, k.school_id, k.key_name, k.key_prefix, k.environment,
+              k.expires_at, k.scopes_json, k.allowed_ips, k.webhook_url, k.status, k.last_used_at,
+              k.total_requests, k.created_at, k.revoked_at,
+              p.name_en AS plan_name, da.name AS application_name
        FROM developer_api_keys k
        JOIN developer_api_subscriptions s ON s.id = k.subscription_id
        JOIN developer_api_plans p ON p.id = s.plan_id
+       LEFT JOIN developer_applications da ON da.id = k.application_id
        WHERE k.developer_id = ?
        ORDER BY k.created_at DESC`
     )
     .all(devId)) as Array<Record<string, unknown>>;
+
+  const apps = await db
+    .prepare(
+      `SELECT a.*,
+              (SELECT COUNT(*) FROM developer_api_keys k WHERE k.application_id = a.id AND k.status = 'ACTIVE') AS active_keys_count
+       FROM developer_applications a
+       WHERE a.developer_id = ?
+       ORDER BY a.id DESC`
+    )
+    .all(devId);
+
+  const webhooks = (await db
+    .prepare(
+      `SELECT id, developer_id, application_id, api_key_id, url, secret_prefix, events_json,
+              description, is_active, last_status_code, last_delivery_at, failure_count, created_at, updated_at
+       FROM developer_webhooks
+       WHERE developer_id = ?
+       ORDER BY id DESC`
+    )
+    .all(devId)) as Array<Record<string, unknown>>;
+
+  const webhookDeliveries = await db
+    .prepare(
+      `SELECT d.id, d.webhook_id, d.event_id, d.event_type, d.signature_header, d.status, d.http_status,
+              d.attempt_count, d.duration_ms, d.error_message, d.delivered_at, d.created_at, w.url AS webhook_url
+       FROM developer_webhook_deliveries d
+       JOIN developer_webhooks w ON w.id = d.webhook_id
+       WHERE d.developer_id = ?
+       ORDER BY d.id DESC
+       LIMIT 40`
+    )
+    .all(devId);
+
+  const products = (await db
+    .prepare(`SELECT * FROM developer_api_products WHERE is_active = 1 ORDER BY sort_order ASC, id ASC`)
+    .all()) as Array<Record<string, unknown>>;
 
   const recentUsage = await db
     .prepare(
@@ -677,6 +747,19 @@ developerApiRouter.get('/developer/dashboard', authenticateDeveloper, async (req
       allowed_scopes: parseJsonSafe<string[]>(String(s.allowed_scopes_json || '[]'), []),
     })),
     orders,
+    apps,
+    webhooks: webhooks.map((w) => ({
+      ...w,
+      events: parseJsonSafe<string[]>(String(w.events_json || '["*"]'), ['*']),
+      is_active: Boolean(w.is_active),
+    })),
+    webhookDeliveries,
+    webhookEvents: SUPPORTED_WEBHOOK_EVENTS,
+    products: products.map((prod) => ({
+      ...prod,
+      endpoints: parseJsonSafe<string[]>(String(prod.endpoints_json || '[]'), []),
+      is_active: Boolean(prod.is_active),
+    })),
     keys: keys.map((k) => ({
       ...k,
       scopes: parseJsonSafe<string[]>(String(k.scopes_json || '[]'), []),
@@ -684,6 +767,210 @@ developerApiRouter.get('/developer/dashboard', authenticateDeveloper, async (req
     })),
     recentUsage,
   });
+});
+
+// Developer Applications CRUD
+developerApiRouter.post('/developer/apps', authenticateDeveloper, async (req, res) => {
+  const { name, description, websiteUrl, callbackUrl, environment } = req.body ?? {};
+  const cleanName = String(name || '').trim();
+  if (cleanName.length < 2) {
+    res.status(400).json({ error: 'Application name (minimum 2 characters) is required.' });
+    return;
+  }
+  const cleanCallback = String(callbackUrl || '').trim();
+  if (cleanCallback && !isSafeWebhookUrl(cleanCallback)) {
+    res.status(400).json({ error: 'Callback URL must be a valid public HTTP/HTTPS URL.' });
+    return;
+  }
+  const baseSlug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'app';
+  const slug = `${baseSlug}-${crypto.randomBytes(2).toString('hex')}`;
+  const env = environment === 'test' ? 'test' : 'live';
+
+  const ins = await db
+    .prepare(
+      `INSERT INTO developer_applications (
+        developer_id, name, slug, description, website_url, callback_url, environment, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVE')`
+    )
+    .run(
+      req.developer!.id,
+      cleanName.slice(0, 120),
+      slug,
+      String(description || '').trim().slice(0, 500),
+      String(websiteUrl || '').trim().slice(0, 250),
+      cleanCallback.slice(0, 250),
+      env
+    );
+  const created = await db.prepare(`SELECT * FROM developer_applications WHERE id = ?`).get(ins.lastInsertRowid);
+  res.status(201).json({ application: created });
+});
+
+developerApiRouter.patch('/developer/apps/:id', authenticateDeveloper, async (req, res) => {
+  const appId = Number(req.params.id);
+  const existing = (await db
+    .prepare(`SELECT * FROM developer_applications WHERE id = ? AND developer_id = ?`)
+    .get(appId, req.developer!.id)) as Record<string, unknown> | undefined;
+  if (!existing) {
+    res.status(404).json({ error: 'Developer application not found.' });
+    return;
+  }
+  const b = req.body ?? {};
+  const nextEnv = b.environment === 'test' ? 'test' : b.environment === 'live' ? 'live' : String(existing.environment || 'live');
+  const nextStatus = b.status === 'PAUSED' ? 'PAUSED' : b.status === 'ACTIVE' ? 'ACTIVE' : String(existing.status || 'ACTIVE');
+  const cleanCallback = b.callbackUrl !== undefined ? String(b.callbackUrl).trim() : String(existing.callback_url || '');
+  if (cleanCallback && !isSafeWebhookUrl(cleanCallback)) {
+    res.status(400).json({ error: 'Callback URL must be a valid public HTTP/HTTPS URL.' });
+    return;
+  }
+  await db
+    .prepare(
+      `UPDATE developer_applications
+       SET name = ?, description = ?, website_url = ?, callback_url = ?, environment = ?, status = ?, updated_at = datetime('now')
+       WHERE id = ? AND developer_id = ?`
+    )
+    .run(
+      b.name !== undefined ? String(b.name).trim().slice(0, 120) : String(existing.name),
+      b.description !== undefined ? String(b.description).trim().slice(0, 500) : String(existing.description || ''),
+      b.websiteUrl !== undefined ? String(b.websiteUrl).trim().slice(0, 250) : String(existing.website_url || ''),
+      cleanCallback.slice(0, 250),
+      nextEnv,
+      nextStatus,
+      appId,
+      req.developer!.id
+    );
+  res.json({ application: await db.prepare(`SELECT * FROM developer_applications WHERE id = ?`).get(appId) });
+});
+
+// Developer Webhooks CRUD & Signed Delivery Tests
+developerApiRouter.post('/developer/webhooks', authenticateDeveloper, async (req, res) => {
+  const { url, events, description, applicationId, apiKeyId } = req.body ?? {};
+  let validUrl: string;
+  try {
+    validUrl = assertSafeWebhookUrl(String(url || ''));
+  } catch (err) {
+    res.status(400).json({ error: (err as Error).message });
+    return;
+  }
+
+  const eventList = Array.isArray(events) && events.length > 0 ? events.map(String) : ['*'];
+  const rawSecret = `whsec_${crypto.randomBytes(24).toString('hex')}`;
+  const secretPrefix = rawSecret.slice(0, 12);
+  const encrypted = encryptWebhookSecret(rawSecret);
+
+  const ins = await db
+    .prepare(
+      `INSERT INTO developer_webhooks (
+        developer_id, application_id, api_key_id, url, signing_secret_encrypted,
+        secret_prefix, events_json, description, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`
+    )
+    .run(
+      req.developer!.id,
+      applicationId ? Number(applicationId) : null,
+      apiKeyId ? Number(apiKeyId) : null,
+      validUrl,
+      encrypted,
+      secretPrefix,
+      JSON.stringify(eventList),
+      String(description || '').trim().slice(0, 240)
+    );
+
+  const created = (await db
+    .prepare(
+      `SELECT id, developer_id, application_id, api_key_id, url, secret_prefix, events_json,
+              description, is_active, last_status_code, last_delivery_at, failure_count, created_at
+       FROM developer_webhooks WHERE id = ?`
+    )
+    .get(ins.lastInsertRowid)) as Record<string, unknown>;
+
+  res.status(201).json({
+    webhook: {
+      ...created,
+      events: eventList,
+      is_active: Boolean(created.is_active),
+    },
+    signingSecret: rawSecret,
+    notice: 'Save your HMAC-SHA256 signing secret now. Verify incoming X-KRR-Signature headers (t=<ts>,v1=<hmac>).',
+  });
+});
+
+developerApiRouter.patch('/developer/webhooks/:id', authenticateDeveloper, async (req, res) => {
+  const webhookId = Number(req.params.id);
+  const existing = (await db
+    .prepare(`SELECT * FROM developer_webhooks WHERE id = ? AND developer_id = ?`)
+    .get(webhookId, req.developer!.id)) as Record<string, unknown> | undefined;
+  if (!existing) {
+    res.status(404).json({ error: 'Webhook endpoint not found.' });
+    return;
+  }
+  const b = req.body ?? {};
+  let nextUrl = String(existing.url);
+  if (b.url !== undefined) {
+    try {
+      nextUrl = assertSafeWebhookUrl(String(b.url));
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+      return;
+    }
+  }
+  const nextEvents = Array.isArray(b.events) ? JSON.stringify(b.events.map(String)) : String(existing.events_json);
+  const nextActive = b.isActive !== undefined ? (b.isActive ? 1 : 0) : Number(existing.is_active ?? 1);
+  const nextDesc = b.description !== undefined ? String(b.description).trim().slice(0, 240) : String(existing.description || '');
+
+  await db
+    .prepare(
+      `UPDATE developer_webhooks
+       SET url = ?, events_json = ?, description = ?, is_active = ?, updated_at = datetime('now')
+       WHERE id = ? AND developer_id = ?`
+    )
+    .run(nextUrl, nextEvents, nextDesc, nextActive, webhookId, req.developer!.id);
+
+  res.json({ ok: true });
+});
+
+developerApiRouter.delete('/developer/webhooks/:id', authenticateDeveloper, async (req, res) => {
+  const webhookId = Number(req.params.id);
+  const existing = await db
+    .prepare(`SELECT id FROM developer_webhooks WHERE id = ? AND developer_id = ?`)
+    .get(webhookId, req.developer!.id);
+  if (!existing) {
+    res.status(404).json({ error: 'Webhook endpoint not found.' });
+    return;
+  }
+  await db.prepare(`DELETE FROM developer_webhooks WHERE id = ? AND developer_id = ?`).run(webhookId, req.developer!.id);
+  res.json({ ok: true });
+});
+
+developerApiRouter.post('/developer/webhooks/:id/test', authenticateDeveloper, async (req, res) => {
+  const webhookId = Number(req.params.id);
+  try {
+    const result = await sendTestWebhook(webhookId, req.developer!.id, String(req.body?.eventType || 'webhook.test'));
+    res.json({ ok: true, delivery: result });
+  } catch (err) {
+    res.status(404).json({ error: (err as Error).message });
+  }
+});
+
+developerApiRouter.get('/developer/webhooks/:id/deliveries', authenticateDeveloper, async (req, res) => {
+  const webhookId = Number(req.params.id);
+  const existing = await db
+    .prepare(`SELECT id FROM developer_webhooks WHERE id = ? AND developer_id = ?`)
+    .get(webhookId, req.developer!.id);
+  if (!existing) {
+    res.status(404).json({ error: 'Webhook endpoint not found.' });
+    return;
+  }
+  const deliveries = await db
+    .prepare(
+      `SELECT id, webhook_id, event_id, event_type, signature_header, status, http_status,
+              response_body, attempt_count, duration_ms, error_message, delivered_at, created_at
+       FROM developer_webhook_deliveries
+       WHERE webhook_id = ? AND developer_id = ?
+       ORDER BY id DESC
+       LIMIT 50`
+    )
+    .all(webhookId, req.developer!.id);
+  res.json({ deliveries });
 });
 
 developerApiRouter.post(
@@ -817,7 +1104,8 @@ developerApiRouter.post(
 );
 
 developerApiRouter.post('/developer/keys', authenticateDeveloper, async (req, res) => {
-  const { subscriptionId, keyName, scopes, allowedIps, webhookUrl, schoolId } = req.body ?? {};
+  const { subscriptionId, keyName, scopes, allowedIps, webhookUrl, schoolId, applicationId, environment, expiresAt } =
+    req.body ?? {};
   if (!subscriptionId || !keyName || !String(keyName).trim()) {
     res.status(400).json({ error: 'Active subscription ID and API key label are required.' });
     return;
@@ -833,6 +1121,28 @@ developerApiRouter.post('/developer/keys', authenticateDeveloper, async (req, re
   if (!sub || new Date(String(sub.expires_at)).getTime() < Date.now()) {
     res.status(403).json({ error: 'Active non-expired API subscription required to create API keys.' });
     return;
+  }
+
+  let validAppId: number | null = null;
+  if (applicationId) {
+    const appRow = await db
+      .prepare(`SELECT id FROM developer_applications WHERE id = ? AND developer_id = ?`)
+      .get<{ id: number }>(Number(applicationId), req.developer!.id);
+    if (!appRow) {
+      res.status(404).json({ error: 'Selected developer application not found.' });
+      return;
+    }
+    validAppId = appRow.id;
+  }
+
+  let cleanExpiresAt: string | null = null;
+  if (expiresAt) {
+    const parsedMs = Date.parse(String(expiresAt));
+    if (!Number.isFinite(parsedMs) || parsedMs <= Date.now()) {
+      res.status(400).json({ error: 'Key expiration date must be a valid future ISO timestamp.' });
+      return;
+    }
+    cleanExpiresAt = new Date(parsedMs).toISOString();
   }
 
   const activeKeyCount =
@@ -863,24 +1173,28 @@ developerApiRouter.post('/developer/keys', authenticateDeveloper, async (req, re
     return;
   }
 
-  const { rawKey, keyPrefix, keyHash } = generateRawApiKey();
+  const keyEnv: 'live' | 'test' = environment === 'test' ? 'test' : 'live';
+  const { rawKey, keyPrefix, keyHash } = generateRawApiKey(keyEnv);
   const webhookSecret = cleanWebhook ? `whsec_${crypto.randomBytes(16).toString('hex')}` : '';
   const pinnedSchoolId = sub.school_id ? Number(sub.school_id) : schoolId ? Number(schoolId) : null;
 
   const ins = await db
     .prepare(
       `INSERT INTO developer_api_keys (
-        developer_id, subscription_id, school_id, key_name, key_prefix, key_hash,
-        scopes_json, allowed_ips, webhook_url, webhook_secret_hash, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE')`
+        developer_id, subscription_id, application_id, school_id, key_name, key_prefix, key_hash,
+        environment, expires_at, scopes_json, allowed_ips, webhook_url, webhook_secret_hash, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE')`
     )
     .run(
       req.developer!.id,
       Number(sub.id),
+      validAppId,
       pinnedSchoolId,
       String(keyName).trim().slice(0, 120),
       keyPrefix,
       keyHash,
+      keyEnv,
+      cleanExpiresAt,
       JSON.stringify(grantedScopes),
       String(allowedIps || '').trim(),
       cleanWebhook,
@@ -891,6 +1205,9 @@ developerApiRouter.post('/developer/keys', authenticateDeveloper, async (req, re
     id: Number(ins.lastInsertRowid),
     keyName: String(keyName).trim(),
     keyPrefix,
+    environment: keyEnv,
+    expiresAt: cleanExpiresAt,
+    applicationId: validAppId,
     apiKey: rawKey,
     webhookSecret: webhookSecret || undefined,
     scopes: grantedScopes,
@@ -914,12 +1231,14 @@ developerApiRouter.post('/developer/keys/:id/rotate', authenticateDeveloper, asy
     return;
   }
 
-  const { rawKey, keyPrefix, keyHash } = generateRawApiKey();
+  const keyEnv: 'live' | 'test' = existing.environment === 'test' ? 'test' : 'live';
+  const { rawKey, keyPrefix, keyHash } = generateRawApiKey(keyEnv);
   await db.prepare(`UPDATE developer_api_keys SET key_prefix = ?, key_hash = ? WHERE id = ?`).run(keyPrefix, keyHash, keyId);
 
   res.json({
     id: keyId,
     keyPrefix,
+    environment: keyEnv,
     apiKey: rawKey,
     notice: 'Previous API key secret is now invalidated. Save your rotated key securely.',
   });
@@ -928,13 +1247,24 @@ developerApiRouter.post('/developer/keys/:id/rotate', authenticateDeveloper, asy
 developerApiRouter.post('/developer/keys/:id/revoke', authenticateDeveloper, async (req, res) => {
   const keyId = Number(req.params.id);
   const existing = await db
-    .prepare(`SELECT id FROM developer_api_keys WHERE id = ? AND developer_id = ?`)
-    .get(keyId, req.developer!.id);
+    .prepare(`SELECT id, key_prefix, key_name, application_id FROM developer_api_keys WHERE id = ? AND developer_id = ?`)
+    .get<{ id: number; key_prefix: string; key_name: string; application_id: number | null }>(keyId, req.developer!.id);
   if (!existing) {
     res.status(404).json({ error: 'API key not found.' });
     return;
   }
   await db.prepare(`UPDATE developer_api_keys SET status = 'REVOKED', revoked_at = datetime('now') WHERE id = ?`).run(keyId);
+  void dispatchWebhookEvent(
+    req.developer!.id,
+    'api_key.revoked',
+    {
+      keyId,
+      keyPrefix: existing.key_prefix,
+      keyName: existing.key_name,
+      revokedBy: 'developer',
+    },
+    { applicationId: existing.application_id }
+  );
   res.json({ ok: true });
 });
 
@@ -980,6 +1310,10 @@ developerApiRouter.get(
       )
       .all()) as Array<Record<string, unknown>>;
 
+    const products = (await db.prepare(`SELECT * FROM developer_api_products ORDER BY sort_order ASC, id ASC`).all()) as Array<
+      Record<string, unknown>
+    >;
+
     const metrics = await db
       .prepare(
         `SELECT
@@ -987,12 +1321,19 @@ developerApiRouter.get(
           (SELECT COUNT(*) FROM developer_api_orders WHERE status = 'PAYMENT_UNDER_REVIEW') AS pendingOrders,
           (SELECT COUNT(*) FROM developer_api_keys WHERE status = 'ACTIVE') AS activeKeys,
           (SELECT COALESCE(SUM(total_requests), 0) FROM developer_api_keys) AS totalApiCalls,
-          (SELECT COALESCE(SUM(amount), 0) FROM developer_api_orders WHERE status = 'APPROVED') AS totalApiRevenue`
+          (SELECT COALESCE(SUM(amount), 0) FROM developer_api_orders WHERE status = 'APPROVED') AS totalApiRevenue,
+          (SELECT COUNT(*) FROM developer_applications) AS totalApps,
+          (SELECT COUNT(*) FROM developer_webhooks WHERE is_active = 1) AS activeWebhooks`
       )
       .get();
 
     res.json({
       metrics,
+      products: products.map((prod) => ({
+        ...prod,
+        endpoints: parseJsonSafe<string[]>(String(prod.endpoints_json || '[]'), []),
+        is_active: Boolean(prod.is_active),
+      })),
       plans: plans.map((p) => ({
         ...p,
         allowed_scopes: parseJsonSafe<string[]>(String(p.allowed_scopes_json || '[]'), []),
@@ -1269,6 +1610,13 @@ developerApiRouter.post(
       html: `<p>Dear ${escapeHtml(order.dev_name)},</p><p>Your API license for <strong>${escapeHtml(order.plan_name)}</strong> (Order ${escapeHtml(order.order_number)}) is now <strong>ACTIVE</strong> until ${escapeHtml(expiresAt.slice(0, 10))}. Sign in to the Developer API Portal to generate your live API keys.</p>`,
     });
 
+    void dispatchWebhookEvent(Number(order.developer_id), 'api_subscription.activated', {
+      orderNumber: order.order_number,
+      subscriptionId,
+      planName: order.plan_name,
+      expiresAt,
+    });
+
     res.json({ ok: true, status: 'APPROVED', subscriptionId, expiresAt });
   }
 );
@@ -1279,6 +1627,9 @@ developerApiRouter.post(
   requireRoles('platform_super_admin'),
   async (req, res) => {
     const keyId = Number(req.params.id);
+    const keyRow = await db
+      .prepare(`SELECT developer_id, key_prefix, key_name, application_id FROM developer_api_keys WHERE id = ?`)
+      .get<{ developer_id: number; key_prefix: string; key_name: string; application_id: number | null }>(keyId);
     await db.prepare(`UPDATE developer_api_keys SET status = 'REVOKED', revoked_at = datetime('now') WHERE id = ?`).run(keyId);
     await logAudit({
       schoolId: null,
@@ -1288,6 +1639,19 @@ developerApiRouter.post(
       action: 'ADMIN_REVOKED_API_KEY',
       ipAddress: req.ip,
     });
+    if (keyRow) {
+      void dispatchWebhookEvent(
+        keyRow.developer_id,
+        'api_key.revoked',
+        {
+          keyId,
+          keyPrefix: keyRow.key_prefix,
+          keyName: keyRow.key_name,
+          revokedBy: 'platform_super_admin',
+        },
+        { applicationId: keyRow.application_id }
+      );
+    }
     res.json({ ok: true });
   }
 );
@@ -1419,6 +1783,47 @@ developerApiRouter.get('/v1/schools/:slug/structure', authenticateDeveloperApiKe
     trades,
     streams,
     subjects,
+  });
+});
+
+developerApiRouter.get('/v1/schools/:slug/grading-scales', authenticateDeveloperApiKey('academics:read'), async (req, res) => {
+  const ctx = req.apiKeyCtx!;
+  const school = await db
+    .prepare(`SELECT id, slug, name, default_language FROM schools WHERE slug = ? AND is_active = 1`)
+    .get<{ id: number; slug: string; name: string; default_language: string }>(req.params.slug);
+
+  if (!school) {
+    res.status(404).json({ error: 'Active school not found.' });
+    return;
+  }
+  if (ctx.schoolId && ctx.schoolId !== school.id) {
+    res.status(403).json({ error: 'API key is restricted to a different school tenant.' });
+    return;
+  }
+
+  const scales = (await db
+    .prepare(
+      `SELECT id, name_en, name_fr, education_system, pathway_type, max_score, passing_score, is_default, is_active
+       FROM grading_scales WHERE school_id = ? AND is_active = 1 ORDER BY is_default DESC, id ASC`
+    )
+    .all(school.id)) as Array<Record<string, unknown>>;
+
+  const bands = (await db
+    .prepare(
+      `SELECT id, scale_id, min_score, max_score, min_inclusive, max_inclusive, grade_letter,
+              gpa_points, remark_en, remark_fr, description_en, description_fr, is_passing, color_hex, sort_order
+       FROM grading_scale_bands WHERE school_id = ? ORDER BY sort_order ASC, min_score DESC`
+    )
+    .all(school.id)) as Array<Record<string, unknown>>;
+
+  res.json({
+    school,
+    scales: scales.map((sc) => ({
+      ...sc,
+      name: String(sc.name_en || ''),
+      bands: bands.filter((b) => Number(b.scale_id) === Number(sc.id)),
+      is_default: Boolean(sc.is_default),
+    })),
   });
 });
 
@@ -1677,6 +2082,13 @@ developerApiRouter.post('/v1/admissions', authenticateDeveloperApiKey('admission
       );
 
     return { admissionId: Number(admRes.lastInsertRowid), parentId: parentRow.id };
+    });
+    void dispatchWebhookEvent(ctx.developerId, 'admission.submitted', {
+      admissionId: out.admissionId,
+      applicationNumber: appNumber,
+      schoolSlug: school.slug,
+      studentFullName: String(studentFullName).trim(),
+      status: 'SUBMITTED',
     });
     res.status(201).json({
       ok: true,

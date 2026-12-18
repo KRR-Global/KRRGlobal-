@@ -16,7 +16,10 @@ import {
   validateUploadedFile,
   wrapRouterAsync,
 } from '../security.ts';
-import { sendEmailNotification } from '../services/notificationService.ts';
+import {
+  processSubscriptionExpiryNotifications,
+  sendEmailNotification,
+} from '../services/notificationService.ts';
 import {
   activateSchoolFromApplication,
   computeEndDates,
@@ -861,6 +864,7 @@ saasControlRouter.get('/saas/settings', authenticate, requireRoles('platform_sup
       onboarding_steps: parseJsonSafe(raw.onboarding_steps_json, []),
       faqs: parseJsonSafe(raw.faqs_json, []),
       visible_sections: parseJsonSafe(raw.visible_sections_json, {}),
+      expiry_reminder_days: parseJsonSafe<number[]>(raw.expiry_reminder_days_json, [14, 7, 3, 1, 0, -3]),
     },
   });
 });
@@ -910,7 +914,9 @@ saasControlRouter.put('/saas/settings', authenticate, requireRoles('platform_sup
       cookie_notice_en = ?, cookie_notice_fr = ?, cookie_consent_enabled = ?,
       seo_title = ?, seo_meta_description = ?, seo_keywords = ?, canonical_base_url = ?,
       og_title = ?, og_description = ?, og_image_url = ?, robots_directive = ?, sitemap_enabled = ?,
-      adsense_publisher_id = ?, adsense_enabled = ?, footer_copyright = ?, updated_at = datetime('now')
+      adsense_publisher_id = ?, adsense_enabled = ?, footer_copyright = ?,
+      expiry_reminder_days_json = ?, expiry_email_subject_en = ?, expiry_email_subject_fr = ?,
+      expiry_email_tpl_en = ?, expiry_email_tpl_fr = ?, updated_at = datetime('now')
      WHERE id = 1`
   ).run(
     str('platform_name'),
@@ -983,7 +989,12 @@ saasControlRouter.put('/saas/settings', authenticate, requireRoles('platform_sup
     boolInt('sitemap_enabled'),
     cleanPubId !== undefined ? cleanPubId : current.adsense_publisher_id,
     boolInt('adsense_enabled'),
-    str('footer_copyright')
+    str('footer_copyright'),
+    jsonStr('expiry_reminder_days', 'expiry_reminder_days_json'),
+    str('expiry_email_subject_en'),
+    str('expiry_email_subject_fr'),
+    str('expiry_email_tpl_en'),
+    str('expiry_email_tpl_fr')
   );
 
   await logAudit({
@@ -1645,6 +1656,44 @@ saasControlRouter.get(
       )
       .all(schoolId);
     res.json({ ...effective, history });
+  }
+);
+
+saasControlRouter.get(
+  '/saas/subscription-notifications',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (_req, res) => {
+    const notifications = await db
+      .prepare(
+        `SELECT sn.*, sc.name AS school_name, sc.slug AS school_slug, ss.plan_name, ss.ends_at, ss.status AS subscription_status
+         FROM subscription_notifications sn
+         JOIN schools sc ON sc.id = sn.school_id
+         JOIN school_subscriptions ss ON ss.id = sn.subscription_id
+         ORDER BY sn.created_at DESC
+         LIMIT 200`
+      )
+      .all();
+    res.json({ notifications });
+  }
+);
+
+saasControlRouter.post(
+  '/saas/subscription-notifications/run',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (req, res) => {
+    const summary = await processSubscriptionExpiryNotifications();
+    await logAudit({
+      schoolId: null,
+      actorUserId: req.user!.id,
+      entityType: 'subscription_notifications',
+      entityId: 'MANUAL_RUN',
+      action: 'SAAS_EXPIRY_REMINDERS_TRIGGERED',
+      details: summary,
+      ipAddress: req.ip,
+    });
+    res.json({ ok: true, summary });
   }
 );
 

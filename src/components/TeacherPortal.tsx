@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
-  Download,
   FileSpreadsheet,
   Globe,
   History,
@@ -22,7 +21,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../api';
+import { apiJson } from '../api';
 import { Lang, t } from '../i18n';
 import type {
   AssessmentType,
@@ -376,17 +375,6 @@ export function TeacherPortal({
         }),
       });
       setBannerSuccess(`Attendance saved for ${res.saved} students in ${cls.name} (${attendanceDate}).`);
-    } catch (err) {
-      setBannerError((err as Error).message);
-    }
-  }
-
-  async function openReportCardPdf(studentId: number) {
-    try {
-      const { blobUrl } = await fetchAuthenticatedBlob(
-        `/api/students/${studentId}/report-card?term=${encodeURIComponent(selectedTerm)}&format=pdf`
-      );
-      openBlobDocument(blobUrl, `report-card-${studentId}.pdf`);
     } catch (err) {
       setBannerError((err as Error).message);
     }
@@ -965,16 +953,9 @@ export function TeacherPortal({
                                     <button
                                       type="button"
                                       onClick={() => loadReportCardPreview(st.id, null)}
-                                      className="underline font-semibold"
+                                      className="underline font-semibold text-[#0F2942] dark:text-amber-400"
                                     >
-                                      Preview
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => openReportCardPdf(st.id)}
-                                      className="inline-flex items-center gap-1 underline font-semibold text-sky-700 dark:text-sky-400"
-                                    >
-                                      <Download className="w-3 h-3" /> PDF
+                                      Preview &amp; Export
                                     </button>
                                   </td>
                                 </tr>
@@ -1207,6 +1188,21 @@ export function TeacherPortal({
                         packet={reportCardView.packet}
                         selectedVersion={selectedRcVersion}
                         onSelectVersion={(v) => loadReportCardPreview(reportCardView.student.id, v)}
+                        translationCheck={reportCardView.translationCheck}
+                        canEditDraft
+                        onPacketUpdated={(nextPacket, nextCheck) => {
+                          setReportCardView((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  packet: nextPacket,
+                                  translationCheck: nextCheck ?? prev.translationCheck,
+                                  weightedAverage: nextPacket.summary.weightedAverage,
+                                  verificationCode: nextPacket.verificationCode,
+                                }
+                              : null
+                          );
+                        }}
                       />
                     ) : (
                       <div className="overflow-x-auto">

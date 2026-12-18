@@ -21,12 +21,13 @@ import {
   Users,
 } from 'lucide-react';
 import { apiFormData, apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../../api';
+import type { SecretsAuditItem } from '../../types';
 
 interface InfrastructureControlPanelProps {
   onNotify: (type: 'success' | 'error', message: string) => void;
 }
 
-type InfraSubTab = 'overview' | 'database' | 'storage' | 'auth' | 'email' | 'api_errors' | 'backups';
+type InfraSubTab = 'overview' | 'database' | 'storage' | 'auth' | 'email' | 'api_errors' | 'backups' | 'secrets';
 
 interface InfraSettings {
   active_storage_provider: 'AUTO' | 'SUPABASE' | 'LOCAL_PRIVATE';
@@ -241,6 +242,12 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
       created_at: string;
     }>
   >([]);
+  const [secretsAudit, setSecretsAudit] = useState<{
+    checkedAt: string;
+    probedLive: boolean;
+    secrets: SecretsAuditItem[];
+  } | null>(null);
+  const [probingSecrets, setProbingSecrets] = useState(false);
 
   async function loadOverview() {
     const res = await apiJson<InfraOverviewResponse>('/api/infrastructure/overview');
@@ -274,6 +281,11 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
       ]);
       setBackupsList(bRes.backups || []);
       setAuditLogs(aRes.logs || []);
+    } else if (targetTab === 'secrets') {
+      const res = await apiJson<{ checkedAt: string; probedLive: boolean; secrets: SecretsAuditItem[] }>(
+        '/api/infrastructure/secrets-status'
+      );
+      setSecretsAudit(res);
     }
   }
 
@@ -504,6 +516,21 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
     }
   }
 
+  async function handleRunSecretsProbe() {
+    setProbingSecrets(true);
+    try {
+      const res = await apiJson<{ checkedAt: string; probedLive: boolean; secrets: SecretsAuditItem[] }>(
+        '/api/infrastructure/secrets-status?probe=1'
+      );
+      setSecretsAudit(res);
+      onNotify('success', 'Live infrastructure & secrets readiness probes completed.');
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setProbingSecrets(false);
+    }
+  }
+
   const tabs: Array<{ id: InfraSubTab; label: string; icon: typeof Server }> = [
     { id: 'overview', label: 'Overview & Health', icon: Activity },
     { id: 'database', label: 'Neon DB & Migration', icon: Database },
@@ -512,6 +539,7 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
     { id: 'email', label: 'SMTP Email Server', icon: Mail },
     { id: 'api_errors', label: 'API, Maintenance & Errors', icon: ShieldAlert },
     { id: 'backups', label: 'Verified Backups & Audit', icon: History },
+    { id: 'secrets', label: 'Secrets & Env Audit', icon: KeyRound },
   ];
 
   return (
@@ -1663,6 +1691,80 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
               </table>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* 8. SECRETS & ENV CONFIGURATION AUDIT */}
+      {subTab === 'secrets' && (
+        <div className="space-y-5">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 className="font-display text-base font-bold flex items-center gap-2">
+                <KeyRound className="w-4 h-4 text-[#0F2942] dark:text-amber-400" />
+                Secrets &amp; Environment Configuration Readiness Audit
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
+                Zero raw secret values or credentials are ever transmitted. Shows configuration boolean status, source, and live service probe telemetry.
+              </p>
+              {secretsAudit?.checkedAt && (
+                <p className="text-[11px] font-mono text-slate-500 mt-1">
+                  Last Checked: {secretsAudit.checkedAt} · Mode: {secretsAudit.probedLive ? 'Live Service Probe' : 'Configuration Inspection'}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              disabled={probingSecrets}
+              onClick={handleRunSecretsProbe}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 text-xs font-semibold hover:opacity-95 disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${probingSecrets ? 'animate-spin' : ''}`} />
+              {probingSecrets ? 'Probing Live Services...' : 'Run Live Probes'}
+            </button>
+          </div>
+
+          {!secretsAudit ? (
+            <div className="p-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center text-xs text-slate-500">
+              Loading environment configuration readiness audit...
+            </div>
+          ) : (
+            <div className="grid sm:grid-cols-2 gap-4">
+              {secretsAudit.secrets.map((item) => (
+                <div
+                  key={item.key}
+                  className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                        {item.category} · {item.key}
+                      </span>
+                      <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white mt-0.5">{item.label}</h3>
+                    </div>
+                    <span
+                      className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded shrink-0 ${
+                        item.probeStatus === 'OPERATIONAL'
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
+                          : item.probeStatus === 'FAILED'
+                            ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300'
+                            : item.probeStatus === 'CONFIGURED'
+                              ? 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300'
+                              : 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
+                      }`}
+                    >
+                      {item.probeStatus}
+                    </span>
+                  </div>
+                  <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{item.detail}</p>
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-slate-500">
+                    <span>Configured: {item.configured ? 'YES' : 'NO'}</span>
+                    <span>Source: {item.source}</span>
+                    {item.probeLatencyMs !== null && <span className="tabular-nums">{item.probeLatencyMs} ms</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

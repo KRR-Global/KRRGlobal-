@@ -3,6 +3,8 @@ import express from 'express';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import zlib from 'zlib';
+import zlib from 'zlib';
 
 async function runAcceptanceSuite() {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'krr-global-test-'));
@@ -3710,6 +3712,370 @@ async function runAcceptanceSuite() {
     assert(visibleVers.some((v) => Number(v.version_number) === 1), 'v1 PUBLISHED snapshot must remain accessible');
 
     // =========================================================================
+    // 54. Report Card Draft Editing, Override Audit, Approval Gating & A4 DOCX
+    // =========================================================================
+    const pubPacketSubjects = ((parentPubRes.json.packet as { subjects?: Array<{ subjectId: number; subjectName: string }> })?.subjects || []);
+    const fallbackSubjRow = (await db
+      .prepare(`SELECT id FROM subjects WHERE school_id = ? ORDER BY id ASC LIMIT 1`)
+      .get(schoolAId)) as { id: number } | undefined;
+    const overrideSubjectId = Number(pubPacketSubjects[0]?.subjectId ?? fallbackSubjRow?.id ?? 0);
+    assert(overrideSubjectId > 0, 'A valid school subject must exist for draft override testing');
+
+    // v2 is currently DRAFT (from amendV2 above): official download & Word export MUST return 403!
+    const draftPdfBlocked = await fetch(`${base}/students/${studentId}/report-card?term=Term%203&format=pdf&download=1`, {
+      headers: { Authorization: `Bearer ${principalAcc.token}` },
+    });
+    assert.strictEqual(draftPdfBlocked.status, 403, 'Official PDF download of DRAFT v2 must be gated (403)');
+
+    const draftDocxBlocked = await fetch(`${base}/students/${studentId}/report-card?term=Term%203&format=docx`, {
+      headers: { Authorization: `Bearer ${principalAcc.token}` },
+    });
+    assert.strictEqual(draftDocxBlocked.status, 403, 'Official DOCX export of DRAFT v2 must be gated (403)');
+
+    // Inline draft edit via PATCH /api/students/:id/report-card/draft
+    const draftEditRes = await req(`/students/${studentId}/report-card/draft`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalAcc.token}` },
+      body: JSON.stringify({
+        term: 'Term 3',
+        conduct: {
+          conductRating: 'EXCELLENT',
+          conductCommentEn: 'Exemplary laboratory discipline and leadership.',
+          conductCommentFr: 'Discipline exemplaire et esprit d’initiative.',
+          classTeacherComment: 'Updated draft teacher appraisal after rounding correction.',
+          principalComment: 'Verified for official Term 3 publication.',
+          councilDecision: 'Promoted with Honours / Tableau d’Honneur',
+        },
+        gradeOverrides: [
+          {
+            subjectId: overrideSubjectId,
+            caScore: 17,
+            examScore: 18,
+            totalScore: 17.5,
+            remarks: 'Honours distinction after practical re-check',
+            reason: 'Practical script re-totaled in staff council',
+          },
+        ],
+      }),
+    });
+    assert.strictEqual(draftEditRes.status, 200, `Draft edit failed: ${draftEditRes.text}`);
+    assert(draftEditRes.json.translationCheck !== undefined, 'Draft edit must return translationCheck summary');
+    assert.strictEqual(Number(draftEditRes.json.overrideCount), 1);
+
+    const overrideAuditRow = (await db
+      .prepare(
+        `SELECT student_id, subject_id, reason FROM report_card_grade_overrides
+         WHERE school_id = ? AND student_id = ? AND subject_id = ? AND term = 'Term 3'
+         ORDER BY id DESC LIMIT 1`
+      )
+      .get(schoolAId, studentId, overrideSubjectId)) as { student_id: number; subject_id: number; reason: string } | undefined;
+    assert(overrideAuditRow && overrideAuditRow.reason.includes('Practical script'), 'Grade override audit row must be persisted');
+
+    // Transition v2 DRAFT -> SUBMIT -> VERIFY -> APPROVE -> PUBLISH
+    for (const action of ['SUBMIT', 'VERIFY', 'APPROVE', 'PUBLISH']) {
+      const wfStep = await req(`/students/${studentId}/report-card/workflow`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${principalAcc.token}` },
+        body: JSON.stringify({ action, term: 'Term 3' }),
+      });
+      assert.strictEqual(wfStep.status, 200, `Workflow ${action} on v2 failed: ${wfStep.text}`);
+    }
+
+    // Now v2 PDF download & genuine A4 .docx export succeed with Content-Disposition + Content-Length
+    const v2PdfDownload = await fetch(`${base}/students/${studentId}/report-card/versions/2/pdf?term=Term%203&download=1`, {
+      headers: { Authorization: `Bearer ${parentToken3}` },
+    });
+    assert.strictEqual(v2PdfDownload.status, 200);
+    assert(
+      (v2PdfDownload.headers.get('content-disposition') || '').includes('attachment'),
+      'PDF download=1 must send attachment Content-Disposition header'
+    );
+    assert(Number(v2PdfDownload.headers.get('content-length') || 0) > 100, 'PDF download must include Content-Length');
+    const v2PdfBuf = Buffer.from(await v2PdfDownload.arrayBuffer());
+    assert.strictEqual(v2PdfBuf.subarray(0, 5).toString('utf8'), '%PDF-');
+
+    const v2DocxRes = await fetch(`${base}/students/${studentId}/report-card/versions/2/docx?term=Term%203`, {
+      headers: { Authorization: `Bearer ${parentToken3}` },
+    });
+    assert.strictEqual(v2DocxRes.status, 200, 'Published v2 Word (.docx) export must succeed');
+    assert(
+      (v2DocxRes.headers.get('content-disposition') || '').includes('.docx'),
+      'Word export must expose .docx filename in Content-Disposition'
+    );
+    const docxBuf = Buffer.from(await v2DocxRes.arrayBuffer());
+    assert.strictEqual(docxBuf.subarray(0, 2).toString('utf8'), 'PK', 'DOCX export must be a valid ZIP archive');
+
+    // Parse ZIP central directory to extract word/document.xml and verify A4 twips (11906 x 16838)
+    const extractZipTextEntry = (zipBuf: Buffer, targetName: string): string => {
+      let eocdOffset = -1;
+      for (let i = zipBuf.length - 22; i >= 0 && i >= zipBuf.length - 65558; i--) {
+        if (zipBuf.readUInt32LE(i) === 0x06054b50) {
+          eocdOffset = i;
+          break;
+        }
+      }
+      assert(eocdOffset >= 0, 'ZIP EOCD header not found in DOCX');
+      const totalEntries = zipBuf.readUInt16LE(eocdOffset + 10);
+      let cdPtr = zipBuf.readUInt32LE(eocdOffset + 16);
+      for (let idx = 0; idx < totalEntries; idx++) {
+        assert.strictEqual(zipBuf.readUInt32LE(cdPtr), 0x02014b50, 'Invalid ZIP central directory entry');
+        const compMethod = zipBuf.readUInt16LE(cdPtr + 10);
+        const compSize = zipBuf.readUInt32LE(cdPtr + 20);
+        const nameLen = zipBuf.readUInt16LE(cdPtr + 28);
+        const extraLen = zipBuf.readUInt16LE(cdPtr + 30);
+        const commentLen = zipBuf.readUInt16LE(cdPtr + 32);
+        const localOffset = zipBuf.readUInt32LE(cdPtr + 42);
+        const entryName = zipBuf.subarray(cdPtr + 46, cdPtr + 46 + nameLen).toString('utf8');
+        if (entryName === targetName) {
+          const localNameLen = zipBuf.readUInt16LE(localOffset + 26);
+          const localExtraLen = zipBuf.readUInt16LE(localOffset + 28);
+          const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+          const rawSlice = zipBuf.subarray(dataStart, dataStart + compSize);
+          const outBuf = compMethod === 0 ? rawSlice : zlib.inflateRawSync(rawSlice);
+          return outBuf.toString('utf8');
+        }
+        cdPtr += 46 + nameLen + extraLen + commentLen;
+      }
+      throw new Error(`ZIP entry ${targetName} not found in DOCX`);
+    };
+
+    const documentXml = extractZipTextEntry(docxBuf, 'word/document.xml');
+    assert(documentXml.includes('w:w="11906"'), 'DOCX A4 width (11906 twips) must be encoded in word/document.xml');
+    assert(documentXml.includes('w:h="16838"'), 'DOCX A4 height (16838 twips) must be encoded in word/document.xml');
+
+    // =========================================================================
+    // 55. Visual Cover Designer Layout Save, Duplicate & Version History Restore
+    // =========================================================================
+    const currentTpl = rcCfgBefore.json.template as {
+      name: string;
+      coverLayout: {
+        front: Record<string, unknown>;
+        back: Record<string, unknown>;
+      };
+    };
+    const customCoverLayout = {
+      ...currentTpl.coverLayout,
+      front: {
+        ...currentTpl.coverLayout.front,
+        marginMm: 14,
+        borderHex: '#1D4ED8',
+      },
+      back: {
+        ...currentTpl.coverLayout.back,
+        marginMm: 14,
+        showQrVerification: true,
+      },
+    };
+    const tplSaveRes = await req('/school/report-card-config/template', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        name: 'KRR Designer Cover v2',
+        bannerColor: '#0F2942',
+        accentColor: '#1D4ED8',
+        coverLayout: customCoverLayout,
+        versionLabel: 'Designer Acceptance Snapshot',
+      }),
+    });
+    assert.strictEqual(tplSaveRes.status, 200, `Template coverLayout save failed: ${tplSaveRes.text}`);
+
+    const tplDupRes = await req('/school/report-card-config/template/duplicate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ name: 'KRR Designer Copy' }),
+    });
+    assert.strictEqual(tplDupRes.status, 201, `Template duplicate failed: ${tplDupRes.text}`);
+
+    const tplVersRes = await req('/school/report-card-config/template/versions', {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    assert.strictEqual(tplVersRes.status, 200);
+    const tplVersions = tplVersRes.json.versions as Array<{ id: number; version_number: number }>;
+    assert(tplVersions.length >= 2, 'Template version history must record save and duplicate snapshots');
+
+    const restoreTargetId = tplVersions[tplVersions.length - 1].id;
+    const tplRestoreRes = await req(`/school/report-card-config/template/versions/${restoreTargetId}/restore`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    assert.strictEqual(tplRestoreRes.status, 200, `Template version restore failed: ${tplRestoreRes.text}`);
+
+    // =========================================================================
+    // 56. Subscription Expiration Enforcement (HTTP 402) & Expiry Reminders
+    // =========================================================================
+    const savedSchoolASub = (await db
+      .prepare(`SELECT id, status, ends_at, grace_ends_at FROM school_subscriptions WHERE school_id = ? ORDER BY id DESC LIMIT 1`)
+      .get(schoolAId)) as { id: number; status: string; ends_at: string; grace_ends_at: string | null } | undefined;
+    assert(savedSchoolASub, 'School A must have a subscription row');
+
+    const pastEndsIso = new Date(Date.now() - 5 * 86_400_000).toISOString();
+    const pastGraceIso = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    await db
+      .prepare(`UPDATE school_subscriptions SET ends_at = ?, grace_ends_at = ? WHERE id = ?`)
+      .run(pastEndsIso, pastGraceIso, savedSchoolASub.id);
+
+    try {
+      const blockedTenantRes = await req('/students', {
+        headers: { Authorization: `Bearer ${tokenA}` },
+      });
+      assert.strictEqual(blockedTenantRes.status, 402, `Expired subscription must block tenant routes with 402, got ${blockedTenantRes.status}`);
+      assert.strictEqual(blockedTenantRes.json.code, 'SUBSCRIPTION_EXPIRED');
+
+      // Billing endpoint must remain reachable (200) for renewal proof submission
+      const allowedBillingRes = await req('/school/subscription', {
+        headers: { Authorization: `Bearer ${tokenA}` },
+      });
+      assert.strictEqual(allowedBillingRes.status, 200, 'Subscription renewal screen must remain accessible when expired');
+
+      // Tenant student data must remain 100% preserved in the database
+      const preservedCnt = (await db
+        .prepare(`SELECT COUNT(*) AS cnt FROM students WHERE school_id = ?`)
+        .get(schoolAId)) as { cnt: number };
+      assert(Number(preservedCnt.cnt) >= 1, 'Expired subscription must preserve all student records');
+
+      // Trigger automated subscription expiry reminders twice -> must persist & deduplicate
+      const remRun1 = await req('/saas/subscription-notifications/run', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${superToken}` },
+      });
+      assert.strictEqual(remRun1.status, 200, `Expiry reminder run failed: ${remRun1.text}`);
+
+      const notifCount1 = Number(
+        (
+          (await db
+            .prepare(`SELECT COUNT(*) AS cnt FROM subscription_notifications WHERE school_id = ?`)
+            .get(schoolAId)) as { cnt: number }
+        ).cnt
+      );
+      assert(notifCount1 >= 1, 'Overdue subscription notification log must be persisted');
+
+      const remRun2 = await req('/saas/subscription-notifications/run', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${superToken}` },
+      });
+      assert.strictEqual(remRun2.status, 200);
+      const notifCount2 = Number(
+        (
+          (await db
+            .prepare(`SELECT COUNT(*) AS cnt FROM subscription_notifications WHERE school_id = ?`)
+            .get(schoolAId)) as { cnt: number }
+        ).cnt
+      );
+      assert.strictEqual(notifCount2, notifCount1, 'Immediate re-run must deduplicate existing subscription reminders');
+
+      const saasNotifList = await req('/saas/subscription-notifications', {
+        headers: { Authorization: `Bearer ${superToken}` },
+      });
+      assert.strictEqual(saasNotifList.status, 200);
+      assert((saasNotifList.json.notifications as unknown[]).length >= 1);
+    } finally {
+      // Always restore School A active subscription so subsequent tests resume cleanly
+      await db
+        .prepare(`UPDATE school_subscriptions SET status = ?, ends_at = ?, grace_ends_at = ? WHERE id = ?`)
+        .run(savedSchoolASub.status, savedSchoolASub.ends_at, savedSchoolASub.grace_ends_at, savedSchoolASub.id);
+    }
+
+    const restoredTenantRes = await req('/students', {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    assert.strictEqual(restoredTenantRes.status, 200, 'Restoring active subscription must immediately restore tenant access');
+
+    // =========================================================================
+    // 57. Developer Apps, Sandbox/Live Keys & Expiry, Grading Scales & Webhooks
+    // =========================================================================
+    const devAppRes = await req('/developer/apps', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${devToken}` },
+      body: JSON.stringify({
+        name: 'Cameroon Parent Sync App',
+        description: 'Mobile report-card and grading scale synchronization',
+        websiteUrl: 'https://sync.edusync.example.org',
+        callbackUrl: 'https://sync.edusync.example.org/oauth/callback',
+        environment: 'test',
+      }),
+    });
+    assert.strictEqual(devAppRes.status, 201, `Developer app creation failed: ${devAppRes.text}`);
+    const devAppId = Number((devAppRes.json.application as { id: number }).id);
+
+    const sandboxKeyRes = await req('/developer/keys', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${devToken}` },
+      body: JSON.stringify({
+        subscriptionId: devSubId,
+        applicationId: devAppId,
+        keyName: 'Sandbox Grading Sync Key',
+        environment: 'test',
+        expiresAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+        scopes: ['usage:read', 'schools:read', 'academics:read'],
+      }),
+    });
+    assert.strictEqual(sandboxKeyRes.status, 201, `Sandbox API key creation failed: ${sandboxKeyRes.text}`);
+    const sandboxKeyId = Number(sandboxKeyRes.json.id);
+    const rawSandboxKey = String(sandboxKeyRes.json.apiKey);
+    assert(rawSandboxKey.startsWith('krr_test_'), 'Test environment API key must start with krr_test_');
+
+    // Consume new /api/v1/schools/:slug/grading-scales product endpoint
+    const v1ScalesRes = await req(`/v1/schools/${v1SchoolSlug}/grading-scales`, {
+      headers: { 'X-API-Key': rawSandboxKey },
+    });
+    assert.strictEqual(v1ScalesRes.status, 200, `Grading scales API endpoint failed: ${v1ScalesRes.text}`);
+    assert(Array.isArray(v1ScalesRes.json.scales) && (v1ScalesRes.json.scales as unknown[]).length >= 1);
+
+    // Backdate sandbox key expires_at -> must reject with 401
+    await db
+      .prepare(`UPDATE developer_api_keys SET expires_at = ? WHERE id = ?`)
+      .run(new Date(Date.now() - 3600_000).toISOString(), sandboxKeyId);
+    const expiredKeyRes = await req(`/v1/schools/${v1SchoolSlug}/grading-scales`, {
+      headers: { 'X-API-Key': rawSandboxKey },
+    });
+    assert.strictEqual(expiredKeyRes.status, 401, 'Expired developer API key must be rejected with 401');
+
+    // Signed Webhooks CRUD (SSR-safe HTTPS endpoint)
+    const webhookCreate = await req('/developer/webhooks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${devToken}` },
+      body: JSON.stringify({
+        applicationId: devAppId,
+        url: 'https://hooks.edusync.example.org/krr-events',
+        events: ['report_card.published', 'fee.receipt.issued'],
+        description: 'Primary event listener',
+      }),
+    });
+    assert.strictEqual(webhookCreate.status, 201, `Webhook create failed: ${webhookCreate.text}`);
+    assert(String(webhookCreate.json.signingSecret || '').startsWith('whsec_'), 'Webhook create must reveal whsec_ signing secret once');
+    const webhookId = Number((webhookCreate.json.webhook as { id: number }).id);
+
+    const webhookPatch = await req(`/developer/webhooks/${webhookId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${devToken}` },
+      body: JSON.stringify({ isActive: false, description: 'Paused listener' }),
+    });
+    assert.strictEqual(webhookPatch.status, 200);
+
+    const webhookDeliveries = await req(`/developer/webhooks/${webhookId}/deliveries`, {
+      headers: { Authorization: `Bearer ${devToken}` },
+    });
+    assert.strictEqual(webhookDeliveries.status, 200);
+    assert(Array.isArray(webhookDeliveries.json.deliveries));
+
+    const webhookDel = await req(`/developer/webhooks/${webhookId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${devToken}` },
+    });
+    assert.strictEqual(webhookDel.status, 200);
+
+    // =========================================================================
+    // 58. Infrastructure Secrets & Environment Configuration Audit Endpoint
+    // =========================================================================
+    const secretsAuditRes = await req('/infrastructure/secrets-status', {
+      headers: { Authorization: `Bearer ${superToken}` },
+    });
+    assert.strictEqual(secretsAuditRes.status, 200, `Secrets status audit failed: ${secretsAuditRes.text}`);
+    const secretsArr = secretsAuditRes.json.secrets as Array<{ key: string; configured: boolean; probeStatus: string }>;
+    assert(Array.isArray(secretsArr) && secretsArr.length >= 4, 'Secrets audit must return structured service descriptors');
+    assert(secretsArr.every((s) => typeof s.configured === 'boolean' && typeof s.probeStatus === 'string'));
+
+    // =========================================================================
     // 47. Production Fail-Closed Neon Guard & SQLite -> PostgreSQL Migration
     // =========================================================================
     const wasPostgres = db.isPostgres;
@@ -3810,7 +4176,7 @@ async function runAcceptanceSuite() {
     }
 
     console.log(
-      `ALL KRR GLOBAL CRITICAL ACCEPTANCE TESTS PASSED (SECTIONS 1–53: ${wasPostgres ? 'POSTGRESQL' : 'SQLITE'} + REPORT CARD ENGINE + I18N + CURRENCY + MIGRATION).`
+      `ALL KRR GLOBAL CRITICAL ACCEPTANCE TESTS PASSED (SECTIONS 1–58: ${wasPostgres ? 'POSTGRESQL' : 'SQLITE'} + REPORT CARD DOCX/DESIGNER + SUBSCRIPTION 402 + DEV APPS/WEBHOOKS + SECRETS AUDIT + MIGRATION).`
     );
   } finally {
     try {

@@ -9,7 +9,7 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react';
-import { apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../../api';
+import { apiJson } from '../../api';
 import { Lang } from '../../i18n';
 import type {
   AcademicClass,
@@ -317,15 +317,6 @@ export function TeacherManagementPanel({
       if (action === 'RETURN_FOR_CORRECTION') setReviewNote('');
       await loadMarksSubmissions();
       await loadAll();
-    } catch (err) {
-      onNotify('error', (err as Error).message);
-    }
-  }
-
-  async function downloadPdf(url: string) {
-    try {
-      const { blobUrl } = await fetchAuthenticatedBlob(url);
-      openBlobDocument(blobUrl);
     } catch (err) {
       onNotify('error', (err as Error).message);
     }
@@ -1261,18 +1252,9 @@ export function TeacherManagementPanel({
                                 onNotify('error', (err as Error).message);
                               }
                             }}
-                            className="underline font-semibold"
+                            className="underline font-semibold text-[#0F2942] dark:text-amber-400"
                           >
-                            Generate / View
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              downloadPdf(`/api/students/${c.studentId}/report-card?term=${encodeURIComponent(rcTerm)}&format=pdf`)
-                            }
-                            className="underline font-semibold text-sky-700 dark:text-sky-400"
-                          >
-                            PDF
+                            Preview / Edit &amp; Export
                           </button>
                         </td>
                       </tr>
@@ -1294,7 +1276,27 @@ export function TeacherManagementPanel({
                   Close Preview
                 </button>
               </div>
-              <ReportCardDocument packet={previewRc.packet} />
+              <ReportCardDocument
+                packet={previewRc.packet}
+                translationCheck={previewRc.translationCheck}
+                canEditDraft
+                canOverrideGrades
+                canApprovePublish
+                onPacketUpdated={(nextPacket, nextTranslationCheck) => {
+                  setPreviewRc((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          packet: nextPacket,
+                          translationCheck: nextTranslationCheck ?? prev.translationCheck,
+                          weightedAverage: nextPacket.summary.weightedAverage,
+                          verificationCode: nextPacket.verificationCode,
+                        }
+                      : null
+                  );
+                  void loadClassReportCards();
+                }}
+              />
             </div>
           )}
 
@@ -1314,17 +1316,6 @@ export function TeacherManagementPanel({
                   <span className="font-mono font-bold text-sm tabular-nums">
                     Average: {previewRc.weightedAverage.toFixed(2)} / 20
                   </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      downloadPdf(
-                        `/api/students/${previewRc.student.id}/report-card?term=${encodeURIComponent(previewRc.term)}&format=pdf`
-                      )
-                    }
-                    className="px-3 py-1.5 rounded bg-[#0F2942] text-white font-semibold"
-                  >
-                    Download Official PDF
-                  </button>
                   <button
                     type="button"
                     onClick={() => setPreviewRc(null)}

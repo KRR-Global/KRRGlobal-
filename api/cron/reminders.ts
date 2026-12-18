@@ -1,7 +1,11 @@
 import crypto from 'crypto';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { ensureAppInitialized } from '../../server/app.ts';
-import { processDueReminders } from '../../server/services/notificationService.ts';
+import {
+  processDueReminders,
+  processSubscriptionExpiryNotifications,
+} from '../../server/services/notificationService.ts';
+import { processDueWebhookRetries } from '../../server/services/webhookService.ts';
 
 function isAuthorizedCronRequest(req: IncomingMessage): boolean {
   const secret = String(process.env.CRON_SECRET || '').trim();
@@ -25,8 +29,18 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   try {
     await ensureAppInitialized();
     const summary = await processDueReminders();
+    const subscriptionReminders = await processSubscriptionExpiryNotifications();
+    const webhookRetries = await processDueWebhookRetries();
     res.statusCode = 200;
-    res.end(JSON.stringify({ ok: true, ...summary, executedAt: new Date().toISOString() }));
+    res.end(
+      JSON.stringify({
+        ok: true,
+        ...summary,
+        subscriptionReminders,
+        webhookRetries,
+        executedAt: new Date().toISOString(),
+      })
+    );
   } catch (err) {
     res.statusCode = 500;
     res.end(JSON.stringify({ ok: false, error: (err as Error).message }));

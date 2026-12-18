@@ -7,6 +7,7 @@ import {
   resolveStudentReportLanguage,
 } from './currencyAndI18nService.ts';
 import { seedSchoolReportCardDefaults } from './reportCardDefaults.ts';
+import { generateMultiPageReportCardDocx } from './reportCardDocxService.ts';
 import { getOrInitScannerConfig } from './reportCardScannerService.ts';
 import { readLegacyOrCloudBuffer, uploadCloudObject } from './storageService.ts';
 
@@ -91,6 +92,153 @@ export interface CommentCategoryDTO {
   items: CommentBankItemDTO[];
 }
 
+export interface CoverBlock {
+  id: string;
+  label: string;
+  kind: 'header' | 'banner' | 'title' | 'badge' | 'student_card' | 'footer' | 'photos' | 'text' | 'contact' | 'logo';
+  visible: boolean;
+  xPct: number;
+  yPct: number;
+  wPct: number;
+  hPct: number;
+  lockAspect?: boolean;
+  align?: 'left' | 'center' | 'right';
+  fit?: 'cover' | 'contain';
+  fontSizePt?: number;
+  fontWeight?: 'normal' | 'bold';
+  colorHex?: string;
+  bgHex?: string;
+  customTextEn?: string;
+  customTextFr?: string;
+}
+
+export interface CoverPageLayout {
+  backgroundHex: string;
+  borderHex: string;
+  borderWidthPt: number;
+  marginMm: number;
+  paddingMm: number;
+  blocks: CoverBlock[];
+  photoCaptions?: Record<string, string>;
+}
+
+export interface CoverLayoutConfig {
+  front: CoverPageLayout;
+  back: CoverPageLayout;
+}
+
+export const DEFAULT_COVER_LAYOUT: CoverLayoutConfig = {
+  front: {
+    backgroundHex: '#FFFFFF',
+    borderHex: '#0F2942',
+    borderWidthPt: 1.5,
+    marginMm: 12,
+    paddingMm: 6,
+    blocks: [
+      { id: 'ministry_header', label: 'Ministry Header', kind: 'header', visible: true, xPct: 5, yPct: 4, wPct: 90, hPct: 10, align: 'center', fontSizePt: 8, fontWeight: 'bold', colorHex: '#0F172A' },
+      { id: 'school_banner', label: 'School Banner & Logo', kind: 'banner', visible: true, xPct: 5, yPct: 15, wPct: 90, hPct: 11, align: 'center', fontSizePt: 15, fontWeight: 'bold', colorHex: '#FFFFFF', bgHex: '#0F2942' },
+      { id: 'report_title', label: 'Report Card Title', kind: 'title', visible: true, xPct: 8, yPct: 28, wPct: 84, hPct: 8, align: 'center', fontSizePt: 18, fontWeight: 'bold', colorHex: '#0F2942' },
+      { id: 'class_badge', label: 'Class Emblem', kind: 'badge', visible: true, xPct: 36, yPct: 38, wPct: 28, hPct: 11, lockAspect: true, align: 'center', fontSizePt: 14, fontWeight: 'bold', colorHex: '#0F2942' },
+      { id: 'student_card', label: 'Student Identification Card', kind: 'student_card', visible: true, xPct: 5, yPct: 52, wPct: 90, hPct: 29, align: 'left', fontSizePt: 9, fontWeight: 'normal', colorHex: '#0F172A', bgHex: '#F8FAFC' },
+      { id: 'cover_footer', label: 'QR Verification Footer', kind: 'footer', visible: true, xPct: 5, yPct: 85, wPct: 90, hPct: 10, align: 'left', fontSizePt: 8, fontWeight: 'normal', colorHex: '#475569', bgHex: '#F8FAFC' },
+    ],
+  },
+  back: {
+    backgroundHex: '#FFFFFF',
+    borderHex: '#0F2942',
+    borderWidthPt: 1.5,
+    marginMm: 12,
+    paddingMm: 6,
+    photoCaptions: {
+      CAMPUS_PHOTO: 'Main Campus',
+      LAB_PHOTO: 'Science & Computing Lab',
+      CAMPUS_PHOTO_2: 'Academic Block II',
+      TRADE_PHOTO: 'Technical & Vocational Showcase',
+      WORKSHOP_PHOTO: 'Practical Workshop',
+    },
+    blocks: [
+      { id: 'back_logo', label: 'Institution Emblem', kind: 'logo', visible: true, xPct: 42, yPct: 5, wPct: 16, hPct: 10, lockAspect: true, align: 'center', fit: 'contain' },
+      { id: 'back_headline', label: 'Back Cover Headline', kind: 'title', visible: true, xPct: 8, yPct: 17, wPct: 84, hPct: 9, align: 'center', fontSizePt: 15, fontWeight: 'bold', colorHex: '#0F2942' },
+      { id: 'back_body', label: 'Institution Overview & Programmes', kind: 'text', visible: true, xPct: 6, yPct: 28, wPct: 88, hPct: 26, align: 'left', fontSizePt: 9, fontWeight: 'normal', colorHex: '#1E293B', bgHex: '#F8FAFC' },
+      { id: 'school_photos', label: 'Campus & Workshop Gallery', kind: 'photos', visible: true, xPct: 6, yPct: 56, wPct: 88, hPct: 23, align: 'center', fit: 'cover' },
+      { id: 'back_contact', label: 'Contact & Verification Strip', kind: 'contact', visible: true, xPct: 6, yPct: 82, wPct: 88, hPct: 13, align: 'left', fontSizePt: 9, fontWeight: 'normal', colorHex: '#FFFFFF', bgHex: '#0F2942' },
+    ],
+  },
+};
+
+function sanitizeHex(raw: unknown, fallback: string): string {
+  const s = String(raw || '').trim();
+  return /^#[0-9A-Fa-f]{6}$/.test(s) ? s.toUpperCase() : fallback;
+}
+
+function clampNum(val: unknown, min: number, max: number, fallback: number): number {
+  const n = Number(val);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+
+export function normalizeCoverLayout(raw: unknown, bannerColor = '#0F2942', accentColor = '#15803D'): CoverLayoutConfig {
+  const src = (raw && typeof raw === 'object' ? raw : {}) as Partial<CoverLayoutConfig>;
+  const normalizeSide = (sideRaw: Partial<CoverPageLayout> | undefined, def: CoverPageLayout): CoverPageLayout => {
+    const rawBlocks = Array.isArray(sideRaw?.blocks) ? sideRaw!.blocks : [];
+    const byId = new Map(rawBlocks.filter((b) => b && b.id).map((b) => [b.id, b]));
+    const blocks = def.blocks.map((db) => {
+      const ov = byId.get(db.id);
+      if (!ov) {
+        return {
+          ...db,
+          ...(db.id === 'school_banner' || db.id === 'back_contact' ? { bgHex: sanitizeHex(bannerColor, db.bgHex || '#0F2942') } : {}),
+          ...(db.id === 'report_title' || db.id === 'back_headline' || db.id === 'class_badge'
+            ? { colorHex: sanitizeHex(bannerColor, db.colorHex || '#0F2942') }
+            : {}),
+        };
+      }
+      const xPct = clampNum(ov.xPct, 0, 90, db.xPct);
+      const yPct = clampNum(ov.yPct, 0, 90, db.yPct);
+      const wPct = clampNum(ov.wPct, 10, 100 - xPct, db.wPct);
+      const hPct = clampNum(ov.hPct, 4, 100 - yPct, db.hPct);
+      return {
+        ...db,
+        visible: ov.visible !== undefined ? Boolean(ov.visible) : db.visible,
+        xPct,
+        yPct,
+        wPct,
+        hPct,
+        lockAspect: ov.lockAspect !== undefined ? Boolean(ov.lockAspect) : db.lockAspect,
+        align: ov.align === 'left' || ov.align === 'center' || ov.align === 'right' ? ov.align : db.align,
+        fit: ov.fit === 'cover' || ov.fit === 'contain' ? ov.fit : db.fit,
+        fontSizePt: clampNum(ov.fontSizePt, 6, 32, db.fontSizePt || 10),
+        fontWeight: ov.fontWeight === 'bold' || ov.fontWeight === 'normal' ? ov.fontWeight : db.fontWeight,
+        colorHex: ov.colorHex ? sanitizeHex(ov.colorHex, db.colorHex || '#0F172A') : db.colorHex,
+        bgHex: ov.bgHex ? sanitizeHex(ov.bgHex, db.bgHex || '#FFFFFF') : db.bgHex,
+        customTextEn: typeof ov.customTextEn === 'string' ? ov.customTextEn.slice(0, 300) : db.customTextEn,
+        customTextFr: typeof ov.customTextFr === 'string' ? ov.customTextFr.slice(0, 300) : db.customTextFr,
+      };
+    });
+
+    const captions: Record<string, string> = { ...(def.photoCaptions || {}) };
+    if (sideRaw?.photoCaptions && typeof sideRaw.photoCaptions === 'object') {
+      for (const [k, v] of Object.entries(sideRaw.photoCaptions)) {
+        if (typeof v === 'string') captions[k] = v.slice(0, 120);
+      }
+    }
+
+    return {
+      backgroundHex: sanitizeHex(sideRaw?.backgroundHex, def.backgroundHex),
+      borderHex: sanitizeHex(sideRaw?.borderHex, sanitizeHex(bannerColor, accentColor)),
+      borderWidthPt: clampNum(sideRaw?.borderWidthPt, 0, 6, def.borderWidthPt),
+      marginMm: clampNum(sideRaw?.marginMm, 6, 28, def.marginMm),
+      paddingMm: clampNum(sideRaw?.paddingMm, 0, 20, def.paddingMm),
+      blocks,
+      ...(Object.keys(captions).length > 0 ? { photoCaptions: captions } : {}),
+    };
+  };
+
+  return {
+    front: normalizeSide(src.front, DEFAULT_COVER_LAYOUT.front),
+    back: normalizeSide(src.back, DEFAULT_COVER_LAYOUT.back),
+  };
+}
+
 export interface ReportCardTemplateDTO {
   id: number;
   name: string;
@@ -119,6 +267,8 @@ export interface ReportCardTemplateDTO {
   backCoverProgrammes: string[];
   footerNoteEn: string;
   footerNoteFr: string;
+  coverLayout: CoverLayoutConfig;
+  versionNumber: number;
 }
 
 export interface ReportCardSubjectRowDTO {
@@ -185,6 +335,7 @@ export interface ReportCardVersionSummaryDTO {
   weightedAverage: number;
   createdAt: string;
   hasPdf: boolean;
+  hasDocx: boolean;
 }
 
 export interface ReportCardPacket {
@@ -740,6 +891,12 @@ export async function loadSchoolGradingAndTemplateConfig(schoolId: number, educa
     backCoverProgrammes: safeParseJson<string[]>(String(tplRow.back_cover_programmes_json || ''), []),
     footerNoteEn: String(tplRow.footer_note_en || ''),
     footerNoteFr: String(tplRow.footer_note_fr || ''),
+    coverLayout: normalizeCoverLayout(
+      safeParseJson<unknown>(String(tplRow.cover_layout_json || ''), null),
+      String(tplRow.banner_color || '#0F2942'),
+      String(tplRow.accent_color || '#15803D')
+    ),
+    versionNumber: Number(tplRow.version_number ?? 1),
   };
 
   return {
@@ -813,7 +970,7 @@ export async function buildStudentReportCardPacket(params: {
   const allVersions = existingRecord
     ? ((await db
         .prepare(
-          `SELECT id, version_number, workflow_status, amendment_reason, verification_code, weighted_average, created_at, pdf_file_uuid, packet_json
+          `SELECT id, version_number, workflow_status, amendment_reason, verification_code, weighted_average, created_at, pdf_file_uuid, docx_file_uuid, packet_json
            FROM report_card_versions
            WHERE record_id = ? ${isParentOrStudent ? "AND workflow_status = 'PUBLISHED'" : ''}
            ORDER BY version_number DESC`
@@ -830,6 +987,7 @@ export async function buildStudentReportCardPacket(params: {
     weightedAverage: Number(v.weighted_average || 0),
     createdAt: String(v.created_at || ''),
     hasPdf: Boolean(v.pdf_file_uuid),
+    hasDocx: Boolean(v.docx_file_uuid),
   }));
 
   // Parent/Student strictly restricted to PUBLISHED snapshots!
@@ -1325,7 +1483,342 @@ export async function buildStudentReportCardPacket(params: {
   };
 }
 
-async function resolveOptionalAssetBuffer(
+export function validateReportCardTranslations(packet: ReportCardPacket): {
+  complete: boolean;
+  missing: string[];
+} {
+  const missing: string[] = [];
+  if (!packet.gradingScale?.bands?.length) {
+    missing.push('Grading scale bands missing');
+  } else {
+    for (const band of packet.gradingScale.bands) {
+      if (!String(band.remarkEn || '').trim()) missing.push(`Grading band ${band.gradeLetter}: missing English remark`);
+      if (!String(band.remarkFr || '').trim()) missing.push(`Grading band ${band.gradeLetter}: missing French remark`);
+    }
+  }
+  for (const c of packet.competencyRemarks || []) {
+    if (!String(c.labelEn || '').trim() || !String(c.labelFr || '').trim()) {
+      missing.push(`Competency ${c.code}: missing bilingual label`);
+    }
+  }
+  for (const s of packet.subjects || []) {
+    if (!String(s.subjectNameEn || '').trim()) missing.push(`Subject ${s.subjectCode}: missing English name`);
+    if (!String(s.subjectNameFr || '').trim()) missing.push(`Subject ${s.subjectCode}: missing French name`);
+  }
+  if (!String(packet.template?.ministryNameEn || '').trim() || !String(packet.template?.ministryNameFr || '').trim()) {
+    missing.push('Template: missing bilingual ministry header');
+  }
+  return { complete: missing.length === 0, missing };
+}
+
+export async function saveReportCardDraftEdits(params: {
+  schoolId: number;
+  studentId: number;
+  term: string;
+  academicYearId?: number | null;
+  actorUser: { id: number; role: string };
+  conduct?: {
+    unjustifiedAbsences?: number;
+    justifiedAbsences?: number;
+    lateArrivals?: number;
+    suspensions?: number;
+    detentionHours?: number;
+    conductRating?: string;
+    conductCommentEn?: string;
+    conductCommentFr?: string;
+    classTeacherComment?: string;
+    principalComment?: string;
+    councilDecision?: string;
+  };
+  gradeOverrides?: Array<{
+    subjectId: number;
+    caScore?: number;
+    classTestScore?: number;
+    assignmentScore?: number;
+    practicalScore?: number;
+    examScore?: number;
+    totalScore?: number;
+    remarks?: string;
+    reason?: string;
+  }>;
+  allowGradeOverrides?: boolean;
+  baseUrl?: string;
+}): Promise<{ packet: ReportCardPacket; translationCheck: { complete: boolean; missing: string[] }; overrideCount: number }> {
+  const { schoolId, studentId, term, actorUser } = params;
+  const student = (await db
+    .prepare(`SELECT id, class_id, academic_year_id, education_system FROM students WHERE id = ? AND school_id = ?`)
+    .get(studentId, schoolId)) as
+    | { id: number; class_id: number | null; academic_year_id: number | null; education_system?: string }
+    | undefined;
+  if (!student) {
+    throw new Error('Student not found.');
+  }
+
+  const academicYearId = params.academicYearId ?? student.academic_year_id;
+  if (!academicYearId) {
+    throw new ReportCardValidationError('Student is not assigned to an academic year.');
+  }
+
+  const rec = (await db
+    .prepare(
+      `SELECT id, workflow_status FROM report_card_records
+       WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND term = ?`
+    )
+    .get(schoolId, studentId, academicYearId, term)) as { id: number; workflow_status: string } | undefined;
+
+  if (rec && rec.workflow_status === 'PUBLISHED') {
+    throw new ReportCardValidationError(
+      'This report card is PUBLISHED. Request an Amendment (AMEND) to open a new editable draft version.'
+    );
+  }
+
+  const cfg = await loadSchoolGradingAndTemplateConfig(
+    schoolId,
+    String(student.education_system || 'ANGLOPHONE').toUpperCase()
+  );
+
+  // Upsert conduct & comments
+  if (params.conduct) {
+    const existingConduct = (await db
+      .prepare(
+        `SELECT * FROM student_conduct_evaluations
+         WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND term = ?`
+      )
+      .get(schoolId, studentId, academicYearId, term)) as Record<string, unknown> | undefined;
+
+    const c = params.conduct;
+    const unj = Math.max(0, Math.round(Number(c.unjustifiedAbsences ?? existingConduct?.unjustified_absences ?? 0)));
+    const jus = Math.max(0, Math.round(Number(c.justifiedAbsences ?? existingConduct?.justified_absences ?? 0)));
+    const late = Math.max(0, Math.round(Number(c.lateArrivals ?? existingConduct?.late_arrivals ?? 0)));
+    const susp = Math.max(0, Math.round(Number(c.suspensions ?? existingConduct?.suspensions ?? 0)));
+    const det = Math.max(0, Number(c.detentionHours ?? existingConduct?.detention_hours ?? 0));
+    const rating = String(c.conductRating ?? existingConduct?.conduct_rating ?? 'GOOD').trim().toUpperCase();
+    const commentEn = String(c.conductCommentEn ?? existingConduct?.conduct_comment_en ?? '').trim();
+    const commentFr = String(c.conductCommentFr ?? existingConduct?.conduct_comment_fr ?? '').trim();
+    const teacherCmt = String(c.classTeacherComment ?? existingConduct?.class_teacher_comment ?? '').trim();
+    const principalCmt = String(c.principalComment ?? existingConduct?.principal_comment ?? '').trim();
+    const decision = String(c.councilDecision ?? existingConduct?.council_decision ?? '').trim();
+
+    await db
+      .prepare(
+        `INSERT INTO student_conduct_evaluations (
+          school_id, student_id, academic_year_id, class_id, term,
+          unjustified_absences, justified_absences, late_arrivals,
+          suspensions, detention_hours, conduct_rating,
+          conduct_comment_en, conduct_comment_fr,
+          class_teacher_comment, principal_comment, council_decision, recorded_by, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+        ON CONFLICT(school_id, student_id, academic_year_id, term) DO UPDATE SET
+          class_id = excluded.class_id,
+          unjustified_absences = excluded.unjustified_absences,
+          justified_absences = excluded.justified_absences,
+          late_arrivals = excluded.late_arrivals,
+          suspensions = excluded.suspensions,
+          detention_hours = excluded.detention_hours,
+          conduct_rating = excluded.conduct_rating,
+          conduct_comment_en = excluded.conduct_comment_en,
+          conduct_comment_fr = excluded.conduct_comment_fr,
+          class_teacher_comment = excluded.class_teacher_comment,
+          principal_comment = excluded.principal_comment,
+          council_decision = excluded.council_decision,
+          recorded_by = excluded.recorded_by,
+          updated_at = datetime('now')`
+      )
+      .run(
+        schoolId,
+        studentId,
+        academicYearId,
+        student.class_id,
+        term,
+        unj,
+        jus,
+        late,
+        susp,
+        det,
+        rating,
+        commentEn,
+        commentFr,
+        teacherCmt,
+        principalCmt,
+        decision,
+        actorUser.id
+      );
+
+    if (rec) {
+      await db
+        .prepare(
+          `UPDATE report_card_records SET
+            class_teacher_comment = ?,
+            principal_comment = ?,
+            council_decision = ?,
+            updated_at = datetime('now')
+           WHERE id = ?`
+        )
+        .run(teacherCmt, principalCmt, decision, rec.id);
+    }
+  }
+
+  let overrideCount = 0;
+  if (Array.isArray(params.gradeOverrides) && params.gradeOverrides.length > 0) {
+    if (!params.allowGradeOverrides) {
+      throw new ReportCardValidationError('Your role is not authorized to override subject marks on report cards.');
+    }
+    const maxScale = cfg.gradingScale.maxScore || 20;
+    for (const ov of params.gradeOverrides) {
+      const subjId = Number(ov.subjectId);
+      if (!subjId) continue;
+
+      const existingRes = (await db
+        .prepare(
+          `SELECT * FROM academic_results
+           WHERE school_id = ? AND student_id = ? AND subject_id = ? AND academic_year_id = ? AND term = ?`
+        )
+        .get(schoolId, studentId, subjId, academicYearId, term)) as Record<string, unknown> | undefined;
+
+      const subjRow = (await db
+        .prepare(`SELECT id, code, name, name_en, coefficient FROM subjects WHERE id = ? AND school_id = ?`)
+        .get(subjId, schoolId)) as { id: number; code: string; name: string; name_en: string; coefficient: number } | undefined;
+      if (!subjRow) continue;
+
+      const caScore = ov.caScore !== undefined ? clampNum(ov.caScore, 0, maxScale, 0) : Number(existingRes?.ca_score ?? 0);
+      const classTestScore =
+        ov.classTestScore !== undefined ? clampNum(ov.classTestScore, 0, maxScale, 0) : Number(existingRes?.class_test_score ?? 0);
+      const assignmentScore =
+        ov.assignmentScore !== undefined ? clampNum(ov.assignmentScore, 0, maxScale, 0) : Number(existingRes?.assignment_score ?? 0);
+      const practicalScore =
+        ov.practicalScore !== undefined ? clampNum(ov.practicalScore, 0, maxScale, 0) : Number(existingRes?.practical_score ?? 0);
+      const examScore = ov.examScore !== undefined ? clampNum(ov.examScore, 0, maxScale, 0) : Number(existingRes?.exam_score ?? 0);
+
+      let totalScore: number;
+      if (ov.totalScore !== undefined && Number.isFinite(Number(ov.totalScore))) {
+        totalScore = clampNum(ov.totalScore, 0, maxScale, 0);
+      } else {
+        totalScore = Number(((caScore + examScore) / (caScore > 0 && examScore > 0 ? 2 : 1)).toFixed(2));
+        totalScore = Math.min(maxScale, totalScore);
+      }
+
+      const coef = Number(existingRes?.coefficient_snapshot ?? subjRow.coefficient ?? 1);
+      const weightedScore = Number((totalScore * coef).toFixed(2));
+      const percentage = Number(((totalScore / maxScale) * 100).toFixed(1));
+      const evalRes = evaluateScoreWithScale(totalScore, cfg.gradingScale.bands, cfg.competencyRemarks);
+      const gradeLetter = evalRes.band?.gradeLetter || '';
+      const remarkStr = String(ov.remarks ?? evalRes.band?.remarkEn ?? existingRes?.remarks ?? '').trim();
+
+      if (existingRes) {
+        await db
+          .prepare(
+            `UPDATE academic_results SET
+              ca_score = ?, class_test_score = ?, assignment_score = ?,
+              practical_score = ?, exam_score = ?, total_score = ?,
+              weighted_score = ?, percentage = ?, grade_letter = ?,
+              competency_code = ?, competency_label_en = ?, competency_label_fr = ?,
+              remarks = ?, updated_at = datetime('now')
+             WHERE id = ?`
+          )
+          .run(
+            caScore,
+            classTestScore,
+            assignmentScore,
+            practicalScore,
+            examScore,
+            totalScore,
+            weightedScore,
+            percentage,
+            gradeLetter,
+            evalRes.competency?.code || '',
+            evalRes.competency?.labelEn || '',
+            evalRes.competency?.labelFr || '',
+            remarkStr,
+            existingRes.id
+          );
+      } else {
+        await db
+          .prepare(
+            `INSERT INTO academic_results (
+              school_id, student_id, subject_id, class_id, academic_year_id, term,
+              ca_score, class_test_score, assignment_score, practical_score, exam_score,
+              total_score, max_score, weighted_score, percentage, grade_letter,
+              competency_code, competency_label_en, competency_label_fr,
+              coefficient_snapshot, subject_name_snapshot, remarks, recorded_by, submission_status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT')`
+          )
+          .run(
+            schoolId,
+            studentId,
+            subjId,
+            student.class_id,
+            academicYearId,
+            term,
+            caScore,
+            classTestScore,
+            assignmentScore,
+            practicalScore,
+            examScore,
+            totalScore,
+            maxScale,
+            weightedScore,
+            percentage,
+            gradeLetter,
+            evalRes.competency?.code || '',
+            evalRes.competency?.labelEn || '',
+            evalRes.competency?.labelFr || '',
+            coef,
+            subjRow.name_en || subjRow.name,
+            remarkStr,
+            actorUser.id
+          );
+      }
+
+      await db
+        .prepare(
+          `INSERT INTO report_card_grade_overrides (
+            school_id, record_id, student_id, subject_id, academic_year_id, term,
+            field_name, original_value, new_value, reason, overridden_by
+          ) VALUES (?, ?, ?, ?, ?, ?, 'total_score', ?, ?, ?, ?)`
+        )
+        .run(
+          schoolId,
+          rec?.id ?? null,
+          studentId,
+          subjId,
+          academicYearId,
+          term,
+          existingRes ? Number(existingRes.total_score ?? 0) : 0,
+          totalScore,
+          String(ov.reason || 'Authorized report-card review adjustment').trim().slice(0, 300),
+          actorUser.id
+        );
+
+      overrideCount += 1;
+    }
+  }
+
+  await logAudit({
+    schoolId,
+    actorUserId: actorUser.id,
+    entityType: 'report_card_draft',
+    entityId: studentId,
+    action: 'REPORT_CARD_DRAFT_SAVED',
+    details: { studentId, term, academicYearId, overrideCount, updatedConduct: Boolean(params.conduct) },
+  });
+
+  const packet = await buildStudentReportCardPacket({
+    schoolId,
+    studentId,
+    academicYearId,
+    term,
+    actorUser,
+    baseUrl: params.baseUrl,
+  });
+
+  return {
+    packet,
+    translationCheck: validateReportCardTranslations(packet),
+    overrideCount,
+  };
+}
+
+export async function resolveOptionalAssetBuffer(
   storedFilename: string | undefined,
   schoolId: number,
   legacyDir: string
@@ -1358,13 +1851,29 @@ export async function generateMultiPageReportCardPdf(packet: ReportCardPacket): 
     : null;
 
   const schoolId = packet.school.id;
-  const [mainLogoBuf, coatOfArmsBuf, stampBuf, sigBuf, campusBuf, labBuf, studentPhotoRow] = await Promise.all([
+  const [
+    mainLogoBuf,
+    coatOfArmsBuf,
+    frontBannerBuf,
+    stampBuf,
+    sigBuf,
+    campusBuf,
+    labBuf,
+    campus2Buf,
+    tradeBuf,
+    workshopBuf,
+    studentPhotoRow,
+  ] = await Promise.all([
     resolveOptionalAssetBuffer(packet.brandingAssets.MAIN_LOGO?.storedFilename, schoolId, BRANDING_DIR),
     resolveOptionalAssetBuffer(packet.brandingAssets.COAT_OF_ARMS?.storedFilename, schoolId, BRANDING_DIR),
+    resolveOptionalAssetBuffer(packet.brandingAssets.FRONT_BANNER?.storedFilename, schoolId, BRANDING_DIR),
     resolveOptionalAssetBuffer(packet.brandingAssets.STAMP?.storedFilename, schoolId, BRANDING_DIR),
     resolveOptionalAssetBuffer(packet.signatures[0]?.storedFilename, schoolId, SIGNATURES_DIR),
     resolveOptionalAssetBuffer(packet.brandingAssets.CAMPUS_PHOTO?.storedFilename, schoolId, BRANDING_DIR),
     resolveOptionalAssetBuffer(packet.brandingAssets.LAB_PHOTO?.storedFilename, schoolId, BRANDING_DIR),
+    resolveOptionalAssetBuffer(packet.brandingAssets.CAMPUS_PHOTO_2?.storedFilename, schoolId, BRANDING_DIR),
+    resolveOptionalAssetBuffer(packet.brandingAssets.TRADE_PHOTO?.storedFilename, schoolId, BRANDING_DIR),
+    resolveOptionalAssetBuffer(packet.brandingAssets.WORKSHOP_PHOTO?.storedFilename, schoolId, BRANDING_DIR),
     packet.student.photoDocumentId
       ? (db
           .prepare(`SELECT stored_filename FROM documents WHERE id = ? AND school_id = ?`)
@@ -1378,9 +1887,12 @@ export async function generateMultiPageReportCardPdf(packet: ReportCardPacket): 
 
   const bannerColor = packet.template.bannerColor || '#0F2942';
   const accentColor = packet.template.accentColor || '#15803D';
+  const coverLayout = packet.template.coverLayout || normalizeCoverLayout(null, bannerColor, accentColor);
+  const isOfficial = packet.workflowStatus === 'APPROVED' || packet.workflowStatus === 'PUBLISHED';
 
   return new Promise<Buffer>((resolve, reject) => {
-    const doc = new PDFDocument({ size: 'A4', margin: 36 });
+    const marginPts = Math.round(clampNum(coverLayout.front.marginMm, 8, 26, 12) * 2.83465);
+    const doc = new PDFDocument({ size: 'A4', margin: marginPts });
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));
     doc.on('end', () => resolve(Buffer.concat(chunks)));
@@ -1388,13 +1900,26 @@ export async function generateMultiPageReportCardPdf(packet: ReportCardPacket): 
 
     const W = doc.page.width; // 595.28
     const H = doc.page.height; // 841.89
-    const margin = 36;
+    const margin = marginPts;
     const innerW = W - margin * 2;
     let firstPage = true;
+
+    const drawDraftWatermarkIfNeeded = () => {
+      if (isOfficial) return;
+      doc.save();
+      doc.fillColor('#94A3B8').fillOpacity(0.16);
+      doc.rotate(-35, { origin: [W / 2, H / 2] });
+      doc.font('Helvetica-Bold').fontSize(32).text(`DRAFT PREVIEW (${packet.workflowStatus})`, 40, H / 2 - 20, {
+        width: W - 80,
+        align: 'center',
+      });
+      doc.restore();
+    };
 
     const startPage = () => {
       if (!firstPage) doc.addPage();
       firstPage = false;
+      drawDraftWatermarkIfNeeded();
     };
 
     const drawOfficialBilingualHeader = (yStart: number): number => {
@@ -1439,135 +1964,178 @@ export async function generateMultiPageReportCardPdf(packet: ReportCardPacket): 
       : ['front_cover', 'academic_pages', 'grading_reference', 'comment_bank', 'back_cover'];
 
     for (const section of pageOrder) {
-      // 1. FRONT COVER
+      // 1. FRONT COVER (respecting CoverLayoutConfig)
       if (section === 'front_cover' && packet.template.includeFrontCover) {
         startPage();
-        doc.rect(20, 20, W - 40, H - 40).lineWidth(1.5).stroke(bannerColor);
-        doc.rect(25, 25, W - 50, H - 50).lineWidth(0.5).stroke('#94A3B8');
+        const frontCfg = coverLayout.front;
+        const frontBg = frontCfg.backgroundHex || '#FFFFFF';
+        if (frontBg !== '#FFFFFF') {
+          doc.rect(0, 0, W, H).fill(frontBg);
+          drawDraftWatermarkIfNeeded();
+        }
+        const bBorder = frontCfg.borderHex || bannerColor;
+        const bWidth = Math.max(0.5, frontCfg.borderWidthPt || 1.5);
+        doc.rect(margin * 0.55, margin * 0.55, W - margin * 1.1, H - margin * 1.1).lineWidth(bWidth).stroke(bBorder);
+        doc.rect(margin * 0.7, margin * 0.7, W - margin * 1.4, H - margin * 1.4).lineWidth(0.5).stroke('#94A3B8');
 
-        let y = drawOfficialBilingualHeader(38);
-        doc.moveTo(margin, y).lineTo(W - margin, y).lineWidth(1).stroke(accentColor);
-        y += 14;
+        const fBlock = (id: string) => frontCfg.blocks.find((b) => b.id === id);
+        const headerBlk = fBlock('ministry_header');
+        const bannerBlk = fBlock('school_banner');
+        const titleBlk = fBlock('report_title');
+        const badgeBlk = fBlock('class_badge');
+        const cardBlk = fBlock('student_card');
+        const footerBlk = fBlock('cover_footer');
 
-        // Banner
-        doc.rect(margin, y, innerW, 64).fill(bannerColor);
-        if (mainLogoBuf) {
+        let y = margin + 4;
+        if (!headerBlk || headerBlk.visible) {
+          y = drawOfficialBilingualHeader(y);
+          doc.moveTo(margin, y).lineTo(W - margin, y).lineWidth(1).stroke(accentColor);
+          y += 10;
+        }
+
+        if (frontBannerBuf) {
           try {
-            doc.rect(margin + 10, y + 8, 48, 48).fill('#FFFFFF');
-            doc.image(mainLogoBuf, margin + 12, y + 10, { fit: [44, 44], align: 'center', valign: 'center' });
+            doc.image(frontBannerBuf, margin, y, { fit: [innerW, 56], align: 'center', valign: 'center' });
+            y += 62;
           } catch {
             // ignore
           }
         }
-        doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(15).text(pdfSafeText(packet.school.name), margin + 70, y + 12, {
-          width: innerW - 84,
-          align: 'center',
-        });
-        doc.font('Helvetica-Oblique').fontSize(9).fillColor('#E2E8F0').text(
-          pdfSafeText(packet.template.schoolMottoEn || packet.school.slogan || ''),
-          margin + 70,
-          y + 34,
-          { width: innerW - 84, align: 'center' }
-        );
-        y += 82;
+
+        // School Banner
+        if (!bannerBlk || bannerBlk.visible) {
+          const bFill = bannerBlk?.bgHex || bannerColor;
+          doc.rect(margin, y, innerW, 64).fill(bFill);
+          if (mainLogoBuf) {
+            try {
+              doc.rect(margin + 10, y + 8, 48, 48).fill('#FFFFFF');
+              doc.image(mainLogoBuf, margin + 12, y + 10, { fit: [44, 44], align: 'center', valign: 'center' });
+            } catch {
+              // ignore
+            }
+          }
+          doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(bannerBlk?.fontSizePt || 15).text(
+            pdfSafeText(bannerBlk?.customTextEn || packet.school.name),
+            margin + 70,
+            y + 12,
+            { width: innerW - 84, align: bannerBlk?.align || 'center' }
+          );
+          doc.font('Helvetica-Oblique').fontSize(9).fillColor('#E2E8F0').text(
+            pdfSafeText(bannerBlk?.customTextFr || packet.template.schoolMottoEn || packet.school.slogan || ''),
+            margin + 70,
+            y + 34,
+            { width: innerW - 84, align: bannerBlk?.align || 'center' }
+          );
+          y += 78;
+        }
 
         // Booklet Title
-        doc.fillColor('#0F2942').font('Helvetica-Bold').fontSize(18).text(
-          pdfSafeText(
-            packet.languageMode === 'fr'
-              ? 'BULLETIN DE NOTES OFFICIEL'
-              : packet.languageMode === 'en'
-              ? 'OFFICIAL ACADEMIC REPORT CARD'
-              : 'BULLETIN DE NOTES OFFICIEL / OFFICIAL ACADEMIC REPORT CARD'
-          ),
-          margin,
-          y,
-          { width: innerW, align: 'center' }
-        );
-        y += 28;
-        doc.font('Helvetica').fontSize(11).fillColor('#334155').text(
-          pdfSafeText(`${packet.term}  •  ${packet.academicYearName}  •  Version ${packet.versionNumber} (${packet.workflowStatus})`),
-          margin,
-          y,
-          { width: innerW, align: 'center' }
-        );
-        y += 30;
+        if (!titleBlk || titleBlk.visible) {
+          doc.fillColor(titleBlk?.colorHex || bannerColor).font('Helvetica-Bold').fontSize(titleBlk?.fontSizePt || 18).text(
+            pdfSafeText(
+              titleBlk?.customTextEn ||
+                (packet.languageMode === 'fr'
+                  ? 'BULLETIN DE NOTES OFFICIEL'
+                  : packet.languageMode === 'en'
+                  ? 'OFFICIAL ACADEMIC REPORT CARD'
+                  : 'BULLETIN DE NOTES OFFICIEL / OFFICIAL ACADEMIC REPORT CARD')
+            ),
+            margin,
+            y,
+            { width: innerW, align: titleBlk?.align || 'center' }
+          );
+          y += 26;
+          doc.font('Helvetica').fontSize(10.5).fillColor('#334155').text(
+            pdfSafeText(`${packet.term}  •  ${packet.academicYearName}  •  Version ${packet.versionNumber} (${packet.workflowStatus})`),
+            margin,
+            y,
+            { width: innerW, align: titleBlk?.align || 'center' }
+          );
+          y += 28;
+        }
 
         // Circular Class Badge
-        const cx = W / 2;
-        doc.circle(cx, y + 36, 36).lineWidth(2.5).stroke(accentColor);
-        doc.fillColor(bannerColor).font('Helvetica-Bold').fontSize(14).text(
-          pdfSafeText(packet.student.classBadgeLabel),
-          cx - 32,
-          y + 24,
-          { width: 64, align: 'center' }
-        );
-        doc.font('Helvetica').fontSize(7.5).fillColor('#475569').text(
-          pdfSafeText(packet.student.className),
-          cx - 60,
-          y + 42,
-          { width: 120, align: 'center' }
-        );
-        y += 92;
+        if (!badgeBlk || badgeBlk.visible) {
+          const cx = W / 2;
+          doc.circle(cx, y + 36, 36).lineWidth(2.5).stroke(accentColor);
+          doc.fillColor(badgeBlk?.colorHex || bannerColor).font('Helvetica-Bold').fontSize(badgeBlk?.fontSizePt || 14).text(
+            pdfSafeText(packet.student.classBadgeLabel),
+            cx - 32,
+            y + 24,
+            { width: 64, align: 'center' }
+          );
+          doc.font('Helvetica').fontSize(7.5).fillColor('#475569').text(
+            pdfSafeText(packet.student.className),
+            cx - 60,
+            y + 42,
+            { width: 120, align: 'center' }
+          );
+          y += 88;
+        }
 
         // Student Identification Card on Front Cover
-        doc.rect(margin, y, innerW, 190).fill('#F8FAFC').stroke('#CBD5E1');
-        doc.rect(margin, y, innerW, 24).fill(accentColor);
-        doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(10).text(
-          pdfSafeText('STUDENT IDENTIFICATION / FICHE DE L’ÉLÈVE'),
-          margin + 12,
-          y + 7
-        );
+        if (!cardBlk || cardBlk.visible) {
+          const cardH = Math.min(190, Math.max(150, H - margin - 88 - y));
+          doc.rect(margin, y, innerW, cardH).fill(cardBlk?.bgHex || '#F8FAFC').stroke('#CBD5E1');
+          doc.rect(margin, y, innerW, 24).fill(accentColor);
+          doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(10).text(
+            pdfSafeText('STUDENT IDENTIFICATION / FICHE DE L’ÉLÈVE'),
+            margin + 12,
+            y + 7
+          );
 
-        const bioW = studentPhotoBuf ? innerW - 120 : innerW - 24;
-        if (studentPhotoBuf) {
-          try {
-            doc.rect(W - margin - 102, y + 36, 88, 108).stroke('#94A3B8');
-            doc.image(studentPhotoBuf, W - margin - 100, y + 38, { fit: [84, 104], align: 'center', valign: 'center' });
-          } catch {
-            // ignore
+          const bioW = studentPhotoBuf ? innerW - 120 : innerW - 24;
+          if (studentPhotoBuf) {
+            try {
+              doc.rect(W - margin - 102, y + 34, 88, 108).stroke('#94A3B8');
+              doc.image(studentPhotoBuf, W - margin - 100, y + 36, { fit: [84, 104], align: 'center', valign: 'center' });
+            } catch {
+              // ignore
+            }
+          }
+
+          const bioRows: Array<[string, string]> = [
+            ['Full Name / Nom Complet', packet.student.fullName],
+            ['Registration No. / Matricule', packet.student.studentRegNo],
+            ['Class & Section / Classe', `${packet.student.className} (${packet.student.academicSection})`],
+            ['Date & Place of Birth / Né(e) le', [packet.student.dateOfBirth, packet.student.placeOfBirth].filter(Boolean).join(' — ') || 'N/A'],
+            ['Gender & Nationality / Sexe', [packet.student.gender, packet.student.nationality].filter(Boolean).join(' · ') || 'N/A'],
+            ['Pathway / Filière', packet.student.tradeOrStreamLabel || packet.student.pathwayType],
+            ['Parent / Guardian', `${packet.student.parentName} (${packet.student.guardianPhone || packet.student.parentPhone || 'N/A'})`],
+          ];
+          let bioY = y + 34;
+          for (const [k, v] of bioRows) {
+            doc.font('Helvetica-Bold').fontSize(8.2).fillColor('#475569').text(pdfSafeText(k + ':'), margin + 12, bioY, { width: 155 });
+            doc.font('Helvetica').fontSize(8.6).fillColor(cardBlk?.colorHex || '#0F172A').text(pdfSafeText(v), margin + 170, bioY, { width: Math.max(120, bioW - 165) });
+            bioY += Math.min(20, (cardH - 38) / bioRows.length);
           }
         }
 
-        const bioRows: Array<[string, string]> = [
-          ['Full Name / Nom Complet', packet.student.fullName],
-          ['Registration No. / Matricule', packet.student.studentRegNo],
-          ['Class & Section / Classe', `${packet.student.className} (${packet.student.academicSection})`],
-          ['Date & Place of Birth / Né(e) le', [packet.student.dateOfBirth, packet.student.placeOfBirth].filter(Boolean).join(' — ') || 'N/A'],
-          ['Gender & Nationality / Sexe', [packet.student.gender, packet.student.nationality].filter(Boolean).join(' · ') || 'N/A'],
-          ['Pathway / Filière', packet.student.tradeOrStreamLabel || packet.student.pathwayType],
-          ['Parent / Guardian', `${packet.student.parentName} (${packet.student.guardianPhone || packet.student.parentPhone || 'N/A'})`],
-        ];
-        let bioY = y + 36;
-        for (const [k, v] of bioRows) {
-          doc.font('Helvetica-Bold').fontSize(8.5).fillColor('#475569').text(pdfSafeText(k + ':'), margin + 12, bioY, { width: 155 });
-          doc.font('Helvetica').fontSize(9).fillColor('#0F172A').text(pdfSafeText(v), margin + 170, bioY, { width: Math.max(120, bioW - 165) });
-          bioY += 20;
-        }
-        y += 210;
-
         // Verification footer on cover
-        doc.rect(margin, H - 120, innerW, 64).fill('#F8FAFC').stroke('#CBD5E1');
-        if (qrBuffer) {
-          doc.image(qrBuffer, margin + 10, H - 114, { width: 52 });
+        if (!footerBlk || footerBlk.visible) {
+          const footerY = H - margin - 72;
+          doc.rect(margin, footerY, innerW, 64).fill(footerBlk?.bgHex || '#F8FAFC').stroke('#CBD5E1');
+          if (qrBuffer) {
+            doc.image(qrBuffer, margin + 10, footerY + 6, { width: 52 });
+          }
+          doc.font('Helvetica-Bold').fontSize(9).fillColor(bannerColor).text(
+            pdfSafeText(`Verification Code: ${packet.verificationCode}`),
+            margin + 74,
+            footerY + 12
+          );
+          doc.font('Helvetica').fontSize(8).fillColor('#475569').text(
+            pdfSafeText(`${packet.school.city ? packet.school.city + ' · ' : ''}${packet.school.phone || ''} ${packet.school.email ? '· ' + packet.school.email : ''}`),
+            margin + 74,
+            footerY + 28,
+            { width: innerW - 88 }
+          );
+          doc.font('Helvetica').fontSize(7.5).fillColor(footerBlk?.colorHex || '#64748B').text(
+            pdfSafeText(packet.template.footerNoteEn),
+            margin + 74,
+            footerY + 42,
+            { width: innerW - 88 }
+          );
         }
-        doc.font('Helvetica-Bold').fontSize(9).fillColor('#0F2942').text(
-          pdfSafeText(`Verification Code: ${packet.verificationCode}`),
-          margin + 74,
-          H - 108
-        );
-        doc.font('Helvetica').fontSize(8).fillColor('#475569').text(
-          pdfSafeText(`${packet.school.city ? packet.school.city + ' · ' : ''}${packet.school.phone || ''} ${packet.school.email ? '· ' + packet.school.email : ''}`),
-          margin + 74,
-          H - 92,
-          { width: innerW - 88 }
-        );
-        doc.font('Helvetica').fontSize(7.5).fillColor('#64748B').text(
-          pdfSafeText(packet.template.footerNoteEn),
-          margin + 74,
-          H - 76,
-          { width: innerW - 88 }
-        );
       }
 
       // 2. ACADEMIC EVALUATION PAGES
@@ -1957,12 +2525,27 @@ export async function generateMultiPageReportCardPdf(packet: ReportCardPacket): 
         }
       }
 
-      // 5. BACK COVER
+      // 5. BACK COVER (respecting CoverLayoutConfig + multi-slot photos & captions)
       if (section === 'back_cover' && packet.template.includeBackCover) {
         startPage();
-        doc.rect(20, 20, W - 40, H - 40).lineWidth(1.5).stroke(bannerColor);
-        let y = 52;
-        if (mainLogoBuf) {
+        const backCfg = coverLayout.back;
+        if (backCfg.backgroundHex && backCfg.backgroundHex !== '#FFFFFF') {
+          doc.rect(0, 0, W, H).fill(backCfg.backgroundHex);
+          drawDraftWatermarkIfNeeded();
+        }
+        doc.rect(margin * 0.55, margin * 0.55, W - margin * 1.1, H - margin * 1.1)
+          .lineWidth(Math.max(0.5, backCfg.borderWidthPt || 1.5))
+          .stroke(backCfg.borderHex || bannerColor);
+
+        const bBlock = (id: string) => backCfg.blocks.find((b) => b.id === id);
+        const logoBlk = bBlock('back_logo');
+        const headBlk = bBlock('back_headline');
+        const bodyBlk = bBlock('back_body');
+        const photosBlk = bBlock('school_photos');
+        const contactBlk = bBlock('back_contact');
+
+        let y = margin + 12;
+        if (mainLogoBuf && (!logoBlk || logoBlk.visible)) {
           try {
             doc.image(mainLogoBuf, W / 2 - 32, y, { fit: [64, 64], align: 'center', valign: 'center' });
             y += 74;
@@ -1970,105 +2553,133 @@ export async function generateMultiPageReportCardPdf(packet: ReportCardPacket): 
             // ignore
           }
         }
-        doc.font('Helvetica-Bold').fontSize(15).fillColor(bannerColor).text(
-          pdfSafeText(packet.template.backCoverHeadlineEn || packet.school.name),
-          margin,
-          y,
-          { width: innerW, align: 'center' }
-        );
-        y += 22;
-        doc.font('Helvetica-Oblique').fontSize(11).fillColor(accentColor).text(
-          pdfSafeText(packet.template.backCoverHeadlineFr || packet.school.slogan),
-          margin,
-          y,
-          { width: innerW, align: 'center' }
-        );
-        y += 28;
+        if (!headBlk || headBlk.visible) {
+          doc.font('Helvetica-Bold').fontSize(headBlk?.fontSizePt || 15).fillColor(headBlk?.colorHex || bannerColor).text(
+            pdfSafeText(headBlk?.customTextEn || packet.template.backCoverHeadlineEn || packet.school.name),
+            margin,
+            y,
+            { width: innerW, align: headBlk?.align || 'center' }
+          );
+          y += 22;
+          doc.font('Helvetica-Oblique').fontSize(11).fillColor(accentColor).text(
+            pdfSafeText(headBlk?.customTextFr || packet.template.backCoverHeadlineFr || packet.school.slogan),
+            margin,
+            y,
+            { width: innerW, align: headBlk?.align || 'center' }
+          );
+          y += 26;
+        }
 
-        doc.rect(margin, y, innerW, 92).fill('#F8FAFC').stroke('#CBD5E1');
-        doc.font('Helvetica').fontSize(9).fillColor('#1E293B').text(
-          pdfSafeText(`${packet.template.backCoverBodyEn}\n\n${packet.template.backCoverBodyFr}`),
-          margin + 12,
-          y + 12,
-          { width: innerW - 24 }
-        );
-        y += 108;
+        if (!bodyBlk || bodyBlk.visible) {
+          doc.rect(margin, y, innerW, 88).fill(bodyBlk?.bgHex || '#F8FAFC').stroke('#CBD5E1');
+          doc.font('Helvetica').fontSize(bodyBlk?.fontSizePt || 9).fillColor(bodyBlk?.colorHex || '#1E293B').text(
+            pdfSafeText(`${packet.template.backCoverBodyEn}\n\n${packet.template.backCoverBodyFr}`),
+            margin + 12,
+            y + 10,
+            { width: innerW - 24 }
+          );
+          y += 102;
+        }
 
         if (packet.template.backCoverProgrammes.length > 0) {
-          doc.font('Helvetica-Bold').fontSize(10).fillColor('#0F2942').text(
+          doc.font('Helvetica-Bold').fontSize(10).fillColor(bannerColor).text(
             'ACADEMIC PROGRAMMES / FILIÈRES D’ENSEIGNEMENT',
             margin,
             y
           );
-          y += 16;
-          for (const prog of packet.template.backCoverProgrammes.slice(0, 10)) {
-            doc.font('Helvetica').fontSize(9).fillColor('#334155').text(
+          y += 15;
+          for (const prog of packet.template.backCoverProgrammes.slice(0, 8)) {
+            doc.font('Helvetica').fontSize(8.8).fillColor('#334155').text(
               pdfSafeText(`• ${prog}`),
               margin + 10,
               y,
               { width: innerW - 20 }
             );
-            y += 15;
+            y += 14;
           }
-          y += 12;
+          y += 10;
         }
 
-        // Real uploaded campus/lab photos ONLY (never fabricate!)
-        const realPhotos = [campusBuf, labBuf].filter(Boolean) as Buffer[];
-        if (realPhotos.length > 0) {
-          const photoW = realPhotos.length === 2 ? (innerW - 14) / 2 : innerW * 0.65;
-          const startX = realPhotos.length === 2 ? margin : (W - photoW) / 2;
-          realPhotos.forEach((pBuf, idx) => {
-            try {
-              const px = startX + idx * (photoW + 14);
-              doc.rect(px, y, photoW, 140).stroke('#CBD5E1');
-              doc.image(pBuf, px + 2, y + 2, { fit: [photoW - 4, 136], align: 'center', valign: 'center' });
-            } catch {
-              // ignore
+        // Real uploaded campus/lab/trade/workshop photos ONLY (never fabricate!)
+        const captions = backCfg.photoCaptions || {};
+        const realPhotoSlots = [
+          { buf: campusBuf, caption: captions.CAMPUS_PHOTO || 'Main Campus' },
+          { buf: labBuf, caption: captions.LAB_PHOTO || 'Science & Computing Lab' },
+          { buf: campus2Buf, caption: captions.CAMPUS_PHOTO_2 || 'Academic Block II' },
+          { buf: tradeBuf, caption: captions.TRADE_PHOTO || 'Trade Showcase' },
+          { buf: workshopBuf, caption: captions.WORKSHOP_PHOTO || 'Practical Workshop' },
+        ].filter((p): p is { buf: Buffer; caption: string } => Boolean(p.buf));
+
+        if (realPhotoSlots.length > 0 && (!photosBlk || photosBlk.visible)) {
+          const displayed = realPhotoSlots.slice(0, 4);
+          const cols = displayed.length === 1 ? 1 : 2;
+          const photoW = cols === 2 ? (innerW - 14) / 2 : innerW * 0.65;
+          const startX = cols === 2 ? margin : (W - photoW) / 2;
+          const boxH = displayed.length > 2 ? 96 : 132;
+          displayed.forEach((slot, idx) => {
+            const col = idx % 2;
+            const row = Math.floor(idx / 2);
+            const px = cols === 1 ? startX : startX + col * (photoW + 14);
+            const py = y + row * (boxH + 22);
+            if (py + boxH + 16 < H - margin - 102) {
+              try {
+                doc.rect(px, py, photoW, boxH).stroke('#CBD5E1');
+                doc.image(slot.buf, px + 2, py + 2, { fit: [photoW - 4, boxH - 4], align: 'center', valign: 'center' });
+                doc.font('Helvetica').fontSize(7.2).fillColor('#475569').text(
+                  pdfSafeText(slot.caption),
+                  px,
+                  py + boxH + 3,
+                  { width: photoW, align: 'center' }
+                );
+              } catch {
+                // ignore
+              }
             }
           });
-          y += 156;
         }
 
         // Contact Block at bottom of back cover
-        doc.rect(margin, H - 145, innerW, 90).fill(bannerColor);
-        doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(10.5).text(
-          pdfSafeText(packet.school.name),
-          margin + 14,
-          H - 132
-        );
-        doc.font('Helvetica').fontSize(8.5).fillColor('#E2E8F0').text(
-          pdfSafeText(
-            [
-              packet.school.address,
-              packet.school.city,
-              packet.school.region,
-              packet.school.country,
-            ]
-              .filter(Boolean)
-              .join(', ')
-          ),
-          margin + 14,
-          H - 114
-        );
-        doc.text(
-          pdfSafeText(
-            [
-              packet.school.phone ? `Tel: ${packet.school.phone}` : '',
-              packet.school.email ? `Email: ${packet.school.email}` : '',
-              packet.school.website ? `Web: ${packet.school.website}` : '',
-            ]
-              .filter(Boolean)
-              .join('  |  ')
-          ),
-          margin + 14,
-          H - 96
-        );
-        doc.fontSize(7.5).fillColor('#CBD5E1').text(
-          pdfSafeText(`Document Ref: ${packet.verificationCode} · SHA-256: ${packet.snapshotHash.slice(0, 24)}...`),
-          margin + 14,
-          H - 74
-        );
+        if (!contactBlk || contactBlk.visible) {
+          const cY = H - margin - 94;
+          doc.rect(margin, cY, innerW, 88).fill(contactBlk?.bgHex || bannerColor);
+          doc.fillColor(contactBlk?.colorHex || '#FFFFFF').font('Helvetica-Bold').fontSize(10.5).text(
+            pdfSafeText(packet.school.name),
+            margin + 14,
+            cY + 12
+          );
+          doc.font('Helvetica').fontSize(8.5).fillColor('#E2E8F0').text(
+            pdfSafeText(
+              [
+                packet.school.address,
+                packet.school.city,
+                packet.school.region,
+                packet.school.country,
+              ]
+                .filter(Boolean)
+                .join(', ')
+            ),
+            margin + 14,
+            cY + 29
+          );
+          doc.text(
+            pdfSafeText(
+              [
+                packet.school.phone ? `Tel: ${packet.school.phone}` : '',
+                packet.school.email ? `Email: ${packet.school.email}` : '',
+                packet.school.website ? `Web: ${packet.school.website}` : '',
+              ]
+                .filter(Boolean)
+                .join('  |  ')
+            ),
+            margin + 14,
+            cY + 46
+          );
+          doc.fontSize(7.5).fillColor('#CBD5E1').text(
+            pdfSafeText(`Document Ref: ${packet.verificationCode} · SHA-256: ${packet.snapshotHash.slice(0, 24)}...`),
+            margin + 14,
+            cY + 66
+          );
+        }
       }
     }
 
@@ -2386,7 +2997,10 @@ export async function transitionReportCardWorkflow(params: {
   if (params.principalComment) packet.conduct.principalComment = params.principalComment;
   if (params.councilDecision) packet.conduct.councilDecision = params.councilDecision;
 
-  const pdfBuffer = await generateMultiPageReportCardPdf(packet);
+  const [pdfBuffer, docxBuffer] = await Promise.all([
+    generateMultiPageReportCardPdf(packet),
+    generateMultiPageReportCardDocx(packet),
+  ]);
   const docSha256 = crypto.createHash('sha256').update(pdfBuffer).digest('hex');
   packet.documentSha256 = docSha256;
 
@@ -2400,6 +3014,18 @@ export async function transitionReportCardWorkflow(params: {
     buffer: pdfBuffer,
     mimeType: 'application/pdf',
     ext: '.pdf',
+  });
+
+  const docxCloudObj = await uploadCloudObject({
+    schoolId,
+    ownerUserId: actorUser.id,
+    bucket: 'generated-pdfs',
+    entityType: 'report_card_docx',
+    entityId: `${recordId}_v${currentVer}`,
+    originalFilename: `report-card-${packet.student.studentRegNo}-${term.replace(/\s+/g, '_')}-v${currentVer}.docx`,
+    buffer: docxBuffer,
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ext: '.docx',
   });
 
   const packetJson = JSON.stringify(packet);
@@ -2439,6 +3065,8 @@ export async function transitionReportCardWorkflow(params: {
           frozen_signatures_json = ?,
           pdf_file_uuid = ?,
           pdf_stored_filename = ?,
+          docx_file_uuid = ?,
+          docx_stored_filename = ?,
           updated_at = datetime('now')
          WHERE id = ?`
       )
@@ -2471,6 +3099,8 @@ export async function transitionReportCardWorkflow(params: {
         JSON.stringify(packet.signatures),
         cloudObj.file_uuid,
         cloudObj.object_key,
+        docxCloudObj.file_uuid,
+        docxCloudObj.object_key,
         recordId
       );
 
@@ -2480,8 +3110,8 @@ export async function transitionReportCardWorkflow(params: {
           school_id, record_id, student_id, academic_year_id, term, version_number,
           workflow_status, amendment_reason, verification_code, snapshot_hash, document_sha256,
           weighted_average, total_coefficient, language_mode, currency_code,
-          packet_json, pdf_file_uuid, pdf_stored_filename, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, 'PUBLISHED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          packet_json, pdf_file_uuid, pdf_stored_filename, docx_file_uuid, docx_stored_filename, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, 'PUBLISHED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(record_id, version_number) DO UPDATE SET
           workflow_status = 'PUBLISHED',
           snapshot_hash = excluded.snapshot_hash,
@@ -2490,7 +3120,9 @@ export async function transitionReportCardWorkflow(params: {
           total_coefficient = excluded.total_coefficient,
           packet_json = excluded.packet_json,
           pdf_file_uuid = excluded.pdf_file_uuid,
-          pdf_stored_filename = excluded.pdf_stored_filename`
+          pdf_stored_filename = excluded.pdf_stored_filename,
+          docx_file_uuid = excluded.docx_file_uuid,
+          docx_stored_filename = excluded.docx_stored_filename`
       )
       .run(
         schoolId,
@@ -2510,6 +3142,8 @@ export async function transitionReportCardWorkflow(params: {
         packetJson,
         cloudObj.file_uuid,
         cloudObj.object_key,
+        docxCloudObj.file_uuid,
+        docxCloudObj.object_key,
         actorUser.id
       );
 
@@ -2528,7 +3162,14 @@ export async function transitionReportCardWorkflow(params: {
     entityType: 'report_card_record',
     entityId: recordId,
     action: 'REPORT_CARD_PUBLISHED',
-    details: { studentId, term, version: currentVer, pdfFileUuid: cloudObj.file_uuid, docSha256 },
+    details: {
+      studentId,
+      term,
+      version: currentVer,
+      pdfFileUuid: cloudObj.file_uuid,
+      docxFileUuid: docxCloudObj.file_uuid,
+      docSha256,
+    },
   });
 
   return {

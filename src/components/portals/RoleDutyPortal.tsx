@@ -33,7 +33,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../../api';
+import { apiJson, fetchAuthenticatedBlob, isSubscriptionBlockedError, openBlobDocument } from '../../api';
 import { formatMoney, Lang, t } from '../../i18n';
 import type {
   AcademicClass,
@@ -44,6 +44,7 @@ import type {
   ParentMeetingRequestRecord,
   PaymentAccount,
   PaymentSubmission,
+  ReportCardResponse,
   School,
   StaffProfile,
   Student,
@@ -51,6 +52,7 @@ import type {
   User,
 } from '../../types';
 import { ChangePasswordCard } from '../ChangePasswordCard';
+import { ReportCardDocument } from '../report-card/ReportCardDocument';
 import { AcademicStructurePanel } from '../admin/AcademicStructurePanel';
 import { BrandingAndSignaturePanel } from '../admin/BrandingAndSignaturePanel';
 import {
@@ -159,6 +161,7 @@ export function RoleDutyPortal({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [activeSchool, setActiveSchool] = useState<School>(school);
   const [bannerError, setBannerError] = useState('');
+  const [subscriptionBlocked, setSubscriptionBlocked] = useState(false);
   const [bannerSuccess, setBannerSuccess] = useState('');
 
   const [execSummary, setExecSummary] = useState<{
@@ -173,6 +176,9 @@ export function RoleDutyPortal({
 
   const [students, setStudents] = useState<Student[]>([]);
   const [studentSearch, setStudentSearch] = useState('');
+  const [roleRcPreview, setRoleRcPreview] = useState<ReportCardResponse | null>(null);
+  const [roleRcTerm, setRoleRcTerm] = useState('Term 1');
+  const [roleRcVersion, setRoleRcVersion] = useState<number | null>(null);
   const [admissions, setAdmissions] = useState<Admission[]>([]);
   const [assignClassByAdm, setAssignClassByAdm] = useState<Record<number, string>>({});
   const [admNoteById, setAdmNoteById] = useState<Record<number, string>>({});
@@ -307,6 +313,9 @@ export function RoleDutyPortal({
         }
       }
     } catch (err) {
+      if (isSubscriptionBlockedError(err)) {
+        setSubscriptionBlocked(true);
+      }
       setBannerError((err as Error).message);
     }
   }
@@ -329,6 +338,22 @@ export function RoleDutyPortal({
     try {
       const { blobUrl } = await fetchAuthenticatedBlob(url);
       openBlobDocument(blobUrl);
+    } catch (err) {
+      if (isSubscriptionBlockedError(err)) {
+        setSubscriptionBlocked(true);
+      }
+      setBannerError((err as Error).message);
+    }
+  }
+
+  async function openRoleReportCardPreview(studentId: number, term = roleRcTerm, versionNumber?: number | null) {
+    setBannerError('');
+    try {
+      const qs = new URLSearchParams({ term });
+      if (versionNumber) qs.set('version', String(versionNumber));
+      const rc = await apiJson<ReportCardResponse>(`/api/students/${studentId}/report-card?${qs.toString()}`);
+      setRoleRcPreview(rc);
+      setRoleRcVersion(versionNumber ?? rc.packet?.versionNumber ?? null);
     } catch (err) {
       setBannerError((err as Error).message);
     }
@@ -578,6 +603,22 @@ export function RoleDutyPortal({
           </div>
         )}
 
+        {subscriptionBlocked && (
+          <div className="p-4 rounded-xl border border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-sm text-amber-900 dark:text-amber-200 flex items-center gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+            <span>
+              <strong>School Subscription Locked:</strong> Access is temporarily restricted pending subscription renewal. Please notify your School Administrator or Proprietor to submit renewal proof.
+            </span>
+          </div>
+        )}
+        {subscriptionBlocked && (
+          <div className="p-4 rounded-xl border border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-sm text-amber-900 dark:text-amber-200 flex items-center gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+            <span>
+              <strong>School Subscription Locked:</strong> Access is temporarily restricted pending subscription renewal. Please notify your School Administrator or Proprietor to submit renewal proof.
+            </span>
+          </div>
+        )}
         {bannerError && (
           <div className="p-4 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-sm text-rose-800 dark:text-rose-200 flex items-center justify-between gap-4">
             <span>{bannerError}</span>
@@ -1059,50 +1100,102 @@ export function RoleDutyPortal({
         )}
 
         {tab === 'students_directory' && canStudents && (
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="font-display text-lg font-bold">Enrolled Students Registry ({filteredStudents.length})</h2>
-              <input
-                value={studentSearch}
-                onChange={(e) => setStudentSearch(e.target.value)}
-                placeholder="Search student name, reg no, or class..."
-                className="w-full sm:w-72 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-              />
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                  <tr>
-                    <th className="py-2 pr-4">Reg No</th>
-                    <th className="py-2 pr-4">Full Name</th>
-                    <th className="py-2 pr-4">Class</th>
-                    <th className="py-2 pr-4">Parent</th>
-                    <th className="py-2 pr-4">Status</th>
-                    <th className="py-2 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredStudents.map((s) => (
-                    <tr key={s.id}>
-                      <td className="py-2.5 pr-4 font-mono font-semibold">{s.student_reg_no}</td>
-                      <td className="py-2.5 pr-4">{s.full_name}</td>
-                      <td className="py-2.5 pr-4">{s.class_name || '—'}</td>
-                      <td className="py-2.5 pr-4">{s.parent_name || '—'}</td>
-                      <td className="py-2.5 pr-4 font-mono">{s.status}</td>
-                      <td className="py-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => downloadProtectedUrl(`/api/students/${s.id}/report-card?term=Term%201&format=pdf`)}
-                          className="underline font-semibold text-[#0F2942] dark:text-amber-400"
-                        >
-                          Report Card PDF
-                        </button>
-                      </td>
+          <div className="space-y-6">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-lg font-bold">Enrolled Students Registry ({filteredStudents.length})</h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={roleRcTerm}
+                    onChange={(e) => setRoleRcTerm(e.target.value)}
+                    className="px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  >
+                    <option value="Term 1">Term 1</option>
+                    <option value="Term 2">Term 2</option>
+                    <option value="Term 3">Term 3</option>
+                  </select>
+                  <input
+                    value={studentSearch}
+                    onChange={(e) => setStudentSearch(e.target.value)}
+                    placeholder="Search student name, reg no, or class..."
+                    className="w-full sm:w-72 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left">
+                  <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                    <tr>
+                      <th className="py-2 pr-4">Reg No</th>
+                      <th className="py-2 pr-4">Full Name</th>
+                      <th className="py-2 pr-4">Class</th>
+                      <th className="py-2 pr-4">Parent</th>
+                      <th className="py-2 pr-4">Status</th>
+                      <th className="py-2 text-right">Report Card</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredStudents.map((s) => (
+                      <tr key={s.id}>
+                        <td className="py-2.5 pr-4 font-mono font-semibold">{s.student_reg_no}</td>
+                        <td className="py-2.5 pr-4">{s.full_name}</td>
+                        <td className="py-2.5 pr-4">{s.class_name || '—'}</td>
+                        <td className="py-2.5 pr-4">{s.parent_name || '—'}</td>
+                        <td className="py-2.5 pr-4 font-mono">{s.status}</td>
+                        <td className="py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => openRoleReportCardPreview(s.id, roleRcTerm, null)}
+                            className="underline font-semibold text-[#0F2942] dark:text-amber-400"
+                          >
+                            Preview &amp; Export
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
+
+            {roleRcPreview?.packet && (
+              <div className="space-y-3">
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRoleRcPreview(null);
+                      setRoleRcVersion(null);
+                    }}
+                    className="px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 text-xs font-semibold"
+                  >
+                    Close Report Card Preview
+                  </button>
+                </div>
+                <ReportCardDocument
+                  packet={roleRcPreview.packet}
+                  selectedVersion={roleRcVersion}
+                  onSelectVersion={(v) => openRoleReportCardPreview(roleRcPreview.student.id, roleRcPreview.term, v)}
+                  translationCheck={roleRcPreview.translationCheck}
+                  canEditDraft={canMarksReview || hasPerm(user, 'report_cards:approve') || hasPerm(user, 'report_cards:publish')}
+                  canOverrideGrades={hasPerm(user, 'marks:review') || hasPerm(user, 'report_cards:approve') || hasPerm(user, 'academics:manage')}
+                  canApprovePublish={hasPerm(user, 'report_cards:approve') || hasPerm(user, 'report_cards:publish') || hasPerm(user, 'marks:review')}
+                  onPacketUpdated={(nextPacket, nextCheck) => {
+                    setRoleRcPreview((prev) =>
+                      prev
+                        ? {
+                            ...prev,
+                            packet: nextPacket,
+                            translationCheck: nextCheck ?? prev.translationCheck,
+                            weightedAverage: nextPacket.summary.weightedAverage,
+                            verificationCode: nextPacket.verificationCode,
+                          }
+                        : null
+                    );
+                  }}
+                />
+              </div>
+            )}
           </div>
         )}
 

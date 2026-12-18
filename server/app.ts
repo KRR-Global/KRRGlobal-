@@ -27,7 +27,7 @@ import { teacherPortalRouter } from './routes/teacherPortal.ts';
 import { wordpressBridgeRouter } from './routes/wordpressBridge.ts';
 import { hashToken, isAllowedSuperAdminEmail } from './security.ts';
 import { backfillCompleteClassesForAllSchools } from './services/feeSnapshotService.ts';
-import { getPlatformSettings } from './services/saasService.ts';
+import { getEffectiveSchoolSubscription, getPlatformSettings } from './services/saasService.ts';
 
 dotenv.config();
 
@@ -56,6 +56,29 @@ const MAINTENANCE_BYPASS_PREFIXES = [
   '/auth/setup',
   '/infrastructure',
 ];
+
+const SUBSCRIPTION_BYPASS_PREFIXES = [
+  '/health',
+  '/system/health',
+  '/auth',
+  '/public',
+  '/developer',
+  '/v1',
+  '/cron',
+  '/infrastructure',
+  '/saas',
+  '/platform',
+  '/deployment',
+  '/school/subscription',
+  '/schools/slug',
+  '/verify',
+];
+
+function isSubscriptionBypassPath(method: string, reqPath: string): boolean {
+  const p = reqPath || '/';
+  if (p === '/schools' && method.toUpperCase() === 'GET') return true;
+  return SUBSCRIPTION_BYPASS_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
+}
 
 async function isActiveSuperAdminBearer(authHeader: string | undefined): Promise<boolean> {
   if (!authHeader || !authHeader.startsWith('Bearer ')) return false;
@@ -126,6 +149,10 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-School-Id, X-API-Key, X-Requested-With, Accept');
+      res.setHeader(
+        'Access-Control-Expose-Headers',
+        'Content-Disposition, Content-Length, X-RateLimit-Limit, X-RateLimit-Remaining, X-Quota-Limit, X-Quota-Remaining, X-Subscription-Status'
+      );
     }
     if (req.method === 'OPTIONS') {
       res.status(204).end();
@@ -328,6 +355,91 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
       });
     } catch (err) {
       res.status(503).json({ ok: false, database: 'CONNECTION_FAILED', error: (err as Error).message });
+    }
+  });
+
+  // Centralized Tenant Subscription Expiration Enforcement Middleware
+  app.use('/api', async (req, res, next) => {
+    try {
+      if (req.method === 'OPTIONS' || isSubscriptionBypassPath(req.method, req.path)) {
+        next();
+        return;
+      }
+
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        next();
+        return;
+      }
+      const token = authHeader.slice(7).trim();
+      if (!token || token.startsWith('krr_live_') || token.startsWith('krr_test_')) {
+        next();
+        return;
+      }
+
+      const sessionUser = (await db
+        .prepare(
+          `SELECT u.id, u.role, u.school_id, u.email, u.is_active, s.expires_at
+           FROM sessions s
+           JOIN users u ON u.id = s.user_id
+           WHERE s.token_hash = ?`
+        )
+        .get(hashToken(token))) as
+        | {
+            id: number;
+            role: string;
+            school_id: number | null;
+            email: string;
+            is_active: number;
+            expires_at: string;
+          }
+        | undefined;
+
+      if (!sessionUser || !sessionUser.is_active) {
+        next();
+        return;
+      }
+      if (new Date(sessionUser.expires_at).getTime() < Date.now()) {
+        next();
+        return;
+      }
+
+      if (sessionUser.role === 'platform_super_admin' && isAllowedSuperAdminEmail(sessionUser.email)) {
+        res.setHeader('X-Subscription-Status', 'SUPER_ADMIN_BYPASS');
+        next();
+        return;
+      }
+
+      const headerSchoolId =
+        typeof req.headers['x-school-id'] === 'string' && req.headers['x-school-id'].trim()
+          ? Number(req.headers['x-school-id'])
+          : null;
+      const effectiveSchoolId = sessionUser.school_id ?? (headerSchoolId && Number.isFinite(headerSchoolId) ? headerSchoolId : null);
+
+      if (!effectiveSchoolId) {
+        next();
+        return;
+      }
+
+      const subStatus = await getEffectiveSchoolSubscription(effectiveSchoolId);
+      res.setHeader('X-Subscription-Status', subStatus.effectiveStatus);
+
+      if (subStatus.isSuspendedBlocked || subStatus.isExpiredBlocked) {
+        res.status(402).json({
+          error: subStatus.isSuspendedBlocked
+            ? 'This school subscription is suspended. Tenant data remains intact; contact KRR GLOBAL billing or submit renewal payment proof.'
+            : 'Your school subscription and grace period have expired. Tenant data remains preserved. Submit verified Mobile Money renewal proof under School Subscription to restore full access.',
+          code: subStatus.isSuspendedBlocked ? 'SUBSCRIPTION_SUSPENDED' : 'SUBSCRIPTION_EXPIRED',
+          subscriptionStatus: subStatus.effectiveStatus,
+          renewalRequired: true,
+          schoolId: effectiveSchoolId,
+        });
+        return;
+      }
+
+      next();
+    } catch (err) {
+      next(err);
     }
   });
 

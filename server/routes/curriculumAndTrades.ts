@@ -1401,6 +1401,7 @@ curriculumAndTradesRouter.get('/students/:id/report-card', authenticate, require
   }
 
   const baseUrl = process.env.APP_URL?.replace(/\/$/, '') || `${req.protocol}://${req.get('host')}`;
+  const isDownload = String(req.query.download || '') === '1' || format === 'docx';
 
   try {
     const packet = await buildStudentReportCardPacket({
@@ -1413,18 +1414,49 @@ curriculumAndTradesRouter.get('/students/:id/report-card', authenticate, require
       baseUrl,
     });
 
+    const isParentOrStudent = req.user!.role === 'parent' || req.user!.role === 'student';
+    if (isDownload) {
+      if (isParentOrStudent && packet.workflowStatus !== 'PUBLISHED') {
+        res.status(403).json({ error: 'Only PUBLISHED report cards can be downloaded by students or parents.' });
+        return;
+      }
+      if (!isParentOrStudent && format === 'docx' && !['APPROVED', 'PUBLISHED'].includes(packet.workflowStatus)) {
+        res.status(403).json({ error: 'Official Word (.docx) export requires APPROVED or PUBLISHED workflow status.' });
+        return;
+      }
+      if (!isParentOrStudent && format === 'pdf' && String(req.query.download || '') === '1' && !['APPROVED', 'PUBLISHED'].includes(packet.workflowStatus)) {
+        res.status(403).json({ error: 'Official PDF download requires APPROVED or PUBLISHED workflow status.' });
+        return;
+      }
+    }
+
+    if (format === 'docx') {
+      const { generateMultiPageReportCardDocx } = await import('../services/reportCardDocxService.ts');
+      const docxBuf = await generateMultiPageReportCardDocx(packet);
+      const fname = `report-card-${packet.student.studentRegNo || studentId}-${term.replace(/\s+/g, '_')}.docx`;
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      res.setHeader('Content-Disposition', `attachment; filename="${fname}"`);
+      res.setHeader('Content-Length', String(docxBuf.length));
+      res.send(docxBuf);
+      return;
+    }
+
     if (format === 'pdf') {
       const pdfBuf = await generateMultiPageReportCardPdf(packet);
       if (packet.recordId) {
         const docSha = crypto.createHash('sha256').update(pdfBuf).digest('hex');
         await db.prepare(`UPDATE report_card_records SET document_sha256 = ? WHERE id = ?`).run(docSha, packet.recordId);
       }
+      const fname = `report-card-${packet.student.studentRegNo || studentId}-${term.replace(/\s+/g, '_')}.pdf`;
+      const disp = String(req.query.download || '') === '1' ? 'attachment' : 'inline';
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `inline; filename="report-card-${packet.student.studentRegNo}.pdf"`);
+      res.setHeader('Content-Disposition', `${disp}; filename="${fname}"`);
+      res.setHeader('Content-Length', String(pdfBuf.length));
       res.send(pdfBuf);
       return;
     }
 
+    const { validateReportCardTranslations } = await import('../services/reportCardService.ts');
     res.json({
       student,
       term: packet.term,
@@ -1435,6 +1467,7 @@ curriculumAndTradesRouter.get('/students/:id/report-card', authenticate, require
       verificationStatus: packet.verificationStatus || null,
       snapshotHash: packet.snapshotHash || null,
       subjects: packet.subjects,
+      translationCheck: validateReportCardTranslations(packet),
       packet,
     });
   } catch (err) {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Activity,
   AlertCircle,
+  AppWindow,
   Check,
   CheckCircle2,
   Code2,
@@ -13,11 +14,13 @@ import {
   Play,
   RefreshCw,
   RotateCw,
+  Send,
   ShieldCheck,
   Smartphone,
   Terminal,
   Trash2,
   Upload,
+  Webhook,
 } from 'lucide-react';
 import { resolveApiUrl } from '../api';
 import { getDefaultDeveloperApiCatalog } from '../defaults/publicCatalogDefaults';
@@ -28,8 +31,12 @@ import type {
   DeveloperApiKey,
   DeveloperApiOrder,
   DeveloperApiPlan,
+  DeveloperApiProduct,
   DeveloperApiSubscription,
   DeveloperApiUsageLog,
+  DeveloperApplication,
+  DeveloperWebhook,
+  DeveloperWebhookDelivery,
 } from '../types';
 
 interface DeveloperApiPortalProps {
@@ -45,6 +52,11 @@ interface DeveloperDashboardPayload {
   developer: DeveloperAccount;
   subscriptions: DeveloperApiSubscription[];
   orders: DeveloperApiOrder[];
+  apps?: DeveloperApplication[];
+  webhooks?: DeveloperWebhook[];
+  webhookDeliveries?: DeveloperWebhookDelivery[];
+  webhookEvents?: string[];
+  products?: DeveloperApiProduct[];
   keys: DeveloperApiKey[];
   recentUsage: DeveloperApiUsageLog[];
 }
@@ -94,6 +106,9 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
   // API key creation & one-time reveal
   const [newKeySubId, setNewKeySubId] = useState<number>(0);
   const [newKeyName, setNewKeyName] = useState('');
+  const [newKeyEnv, setNewKeyEnv] = useState<'live' | 'test'>('live');
+  const [newKeyAppId, setNewKeyAppId] = useState('');
+  const [newKeyExpiresAt, setNewKeyExpiresAt] = useState('');
   const [newKeyScopes, setNewKeyScopes] = useState<string[]>([]);
   const [newKeyAllowedIps, setNewKeyAllowedIps] = useState('');
   const [newKeyWebhookUrl, setNewKeyWebhookUrl] = useState('');
@@ -106,6 +121,35 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
     notice: string;
   } | null>(null);
   const [copiedId, setCopiedId] = useState<string>('');
+
+  // Developer Applications state
+  const [appForm, setAppForm] = useState({
+    name: '',
+    description: '',
+    websiteUrl: '',
+    callbackUrl: '',
+    environment: 'live' as 'live' | 'test',
+  });
+  const [appBusy, setAppBusy] = useState(false);
+  const [appMsg, setAppMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Webhooks & Signed Deliveries state
+  const [webhookForm, setWebhookForm] = useState({
+    url: '',
+    description: '',
+    applicationId: '',
+    events: ['*'] as string[],
+  });
+  const [webhookBusy, setWebhookBusy] = useState(false);
+  const [webhookMsg, setWebhookMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [revealedWebhookSecret, setRevealedWebhookSecret] = useState<{
+    url: string;
+    signingSecret: string;
+    notice: string;
+  } | null>(null);
+  const [selectedWebhookId, setSelectedWebhookId] = useState<number | null>(null);
+  const [selectedDeliveries, setSelectedDeliveries] = useState<DeveloperWebhookDelivery[]>([]);
+  const [loadingDeliveries, setLoadingDeliveries] = useState(false);
 
   // Interactive Docs & Playground
   const [selectedEndpointIdx, setSelectedEndpointIdx] = useState(0);
@@ -358,6 +402,9 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
         body: JSON.stringify({
           subscriptionId: newKeySubId,
           keyName: newKeyName,
+          environment: newKeyEnv,
+          applicationId: newKeyAppId ? Number(newKeyAppId) : undefined,
+          expiresAt: newKeyExpiresAt ? `${newKeyExpiresAt}T23:59:59.000Z` : undefined,
           scopes: newKeyScopes,
           allowedIps: newKeyAllowedIps,
           webhookUrl: newKeyWebhookUrl,
@@ -375,14 +422,167 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
       });
       setPlaygroundApiKey(rawApiKey);
       setNewKeyName('');
+      setNewKeyExpiresAt('');
       setNewKeyAllowedIps('');
       setNewKeyWebhookUrl('');
-      setKeyMsg({ type: 'success', text: 'New API key issued.' });
+      setKeyMsg({ type: 'success', text: `New ${newKeyEnv === 'test' ? 'Sandbox (test)' : 'Live'} API key issued.` });
       await loadDashboard();
     } catch (err) {
       setKeyMsg({ type: 'error', text: (err as Error).message });
     } finally {
       setKeyBusy(false);
+    }
+  }
+
+  async function handleCreateApp(e: React.FormEvent) {
+    e.preventDefault();
+    if (!devToken) return;
+    setAppBusy(true);
+    setAppMsg(null);
+    try {
+      const res = await fetch(resolveApiUrl('/api/developer/apps'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${devToken}` },
+        body: JSON.stringify(appForm),
+      });
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Failed to create application'));
+      setAppForm({ name: '', description: '', websiteUrl: '', callbackUrl: '', environment: 'live' });
+      setAppMsg({ type: 'success', text: 'Developer application registered.' });
+      await loadDashboard();
+    } catch (err) {
+      setAppMsg({ type: 'error', text: (err as Error).message });
+    } finally {
+      setAppBusy(false);
+    }
+  }
+
+  async function handleToggleAppStatus(app: DeveloperApplication) {
+    if (!devToken) return;
+    setAppMsg(null);
+    const nextStatus = app.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
+    try {
+      const res = await fetch(resolveApiUrl(`/api/developer/apps/${app.id}`), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${devToken}` },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Failed to update application'));
+      setAppMsg({ type: 'success', text: `Application "${app.name}" marked ${nextStatus}.` });
+      await loadDashboard();
+    } catch (err) {
+      setAppMsg({ type: 'error', text: (err as Error).message });
+    }
+  }
+
+  async function handleCreateWebhook(e: React.FormEvent) {
+    e.preventDefault();
+    if (!devToken) return;
+    setWebhookBusy(true);
+    setWebhookMsg(null);
+    try {
+      const res = await fetch(resolveApiUrl('/api/developer/webhooks'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${devToken}` },
+        body: JSON.stringify({
+          url: webhookForm.url,
+          description: webhookForm.description,
+          applicationId: webhookForm.applicationId ? Number(webhookForm.applicationId) : undefined,
+          events: webhookForm.events.length > 0 ? webhookForm.events : ['*'],
+        }),
+      });
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Failed to create webhook'));
+      setRevealedWebhookSecret({
+        url: webhookForm.url,
+        signingSecret: String(parsed.data.signingSecret || ''),
+        notice: String(parsed.data.notice || ''),
+      });
+      setWebhookForm({ url: '', description: '', applicationId: '', events: ['*'] });
+      setWebhookMsg({ type: 'success', text: 'Signed HMAC-SHA256 webhook endpoint registered.' });
+      await loadDashboard();
+    } catch (err) {
+      setWebhookMsg({ type: 'error', text: (err as Error).message });
+    } finally {
+      setWebhookBusy(false);
+    }
+  }
+
+  async function handleToggleWebhook(wh: DeveloperWebhook) {
+    if (!devToken) return;
+    try {
+      const res = await fetch(resolveApiUrl(`/api/developer/webhooks/${wh.id}`), {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${devToken}` },
+        body: JSON.stringify({ isActive: !Boolean(wh.is_active) }),
+      });
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Failed to update webhook'));
+      await loadDashboard();
+    } catch (err) {
+      setWebhookMsg({ type: 'error', text: (err as Error).message });
+    }
+  }
+
+  async function handleDeleteWebhook(webhookId: number) {
+    if (!devToken) return;
+    try {
+      const res = await fetch(resolveApiUrl(`/api/developer/webhooks/${webhookId}`), {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${devToken}` },
+      });
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Failed to delete webhook'));
+      if (selectedWebhookId === webhookId) {
+        setSelectedWebhookId(null);
+        setSelectedDeliveries([]);
+      }
+      setWebhookMsg({ type: 'success', text: 'Webhook endpoint removed.' });
+      await loadDashboard();
+    } catch (err) {
+      setWebhookMsg({ type: 'error', text: (err as Error).message });
+    }
+  }
+
+  async function handleTestWebhook(webhookId: number) {
+    if (!devToken) return;
+    setWebhookMsg(null);
+    try {
+      const res = await fetch(resolveApiUrl(`/api/developer/webhooks/${webhookId}/test`), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${devToken}` },
+        body: JSON.stringify({ eventType: 'webhook.test' }),
+      });
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Webhook test delivery failed'));
+      const d = parsed.data.delivery as DeveloperWebhookDelivery | undefined;
+      setWebhookMsg({
+        type: d?.status === 'DELIVERED' ? 'success' : 'error',
+        text: `Test event signed & dispatched: ${d?.status || 'SENT'}${d?.http_status ? ` (HTTP ${d.http_status})` : ''}${d?.error_message ? ` — ${d.error_message}` : ''}`,
+      });
+      await loadWebhookDeliveries(webhookId);
+      await loadDashboard();
+    } catch (err) {
+      setWebhookMsg({ type: 'error', text: (err as Error).message });
+    }
+  }
+
+  async function loadWebhookDeliveries(webhookId: number) {
+    if (!devToken) return;
+    setSelectedWebhookId(webhookId);
+    setLoadingDeliveries(true);
+    try {
+      const res = await fetch(resolveApiUrl(`/api/developer/webhooks/${webhookId}/deliveries`), {
+        headers: { Authorization: `Bearer ${devToken}` },
+      });
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Failed to load deliveries'));
+      setSelectedDeliveries((parsed.data.deliveries as DeveloperWebhookDelivery[]) || []);
+    } catch (err) {
+      setWebhookMsg({ type: 'error', text: (err as Error).message });
+    } finally {
+      setLoadingDeliveries(false);
     }
   }
 
@@ -700,6 +900,88 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
                   </button>
                 </div>
               ))}
+            </div>
+          )}
+
+          {/* Published API Products Catalog */}
+          {catalog?.products && catalog.products.length > 0 && (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                  API Product Suite
+                </span>
+                <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white mt-0.5">
+                  Published KRR GLOBAL API Products
+                </h2>
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+                {catalog.products.map((prod) => (
+                  <div
+                    key={prod.code}
+                    className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/60 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+                        {lang === 'fr' ? prod.name_fr || prod.name_en : prod.name_en}
+                      </h3>
+                      <code className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                        {prod.required_scope}
+                      </code>
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                      {lang === 'fr' ? prod.description_fr || prod.description_en : prod.description_en}
+                    </p>
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {prod.endpoints.map((ep, i) => (
+                        <code key={i} className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                          {typeof ep === 'string' ? ep : `${ep.method} ${ep.path}`}
+                        </code>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Published API Products Catalog */}
+          {catalog?.products && catalog.products.length > 0 && (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                  API Product Suite
+                </span>
+                <h2 className="font-display text-xl font-bold text-slate-900 dark:text-white mt-0.5">
+                  Published KRR GLOBAL API Products
+                </h2>
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+                {catalog.products.map((prod) => (
+                  <div
+                    key={prod.code}
+                    className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/60 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+                        {lang === 'fr' ? prod.name_fr || prod.name_en : prod.name_en}
+                      </h3>
+                      <code className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">
+                        {prod.required_scope}
+                      </code>
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                      {lang === 'fr' ? prod.description_fr || prod.description_en : prod.description_en}
+                    </p>
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {prod.endpoints.map((ep, i) => (
+                        <code key={i} className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                          {typeof ep === 'string' ? ep : `${ep.method} ${ep.path}`}
+                        </code>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
@@ -1259,7 +1541,7 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
                     <span className="font-mono text-[11px] text-slate-500">Plan: {activeSub.plan_name}</span>
                   </div>
 
-                  <div className="grid sm:grid-cols-3 gap-3">
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
                     <div>
                       <label className="block font-semibold mb-1">Key Label *</label>
                       <input
@@ -1271,24 +1553,60 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold mb-1">Allowed Server IPs (optional)</label>
+                      <label className="block font-semibold mb-1">Environment</label>
+                      <select
+                        value={newKeyEnv}
+                        onChange={(e) => setNewKeyEnv(e.target.value === 'test' ? 'test' : 'live')}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                      >
+                        <option value="live">Live (krr_live_...)</option>
+                        <option value="test">Sandbox (krr_test_...)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Developer App (optional)</label>
+                      <select
+                        value={newKeyAppId}
+                        onChange={(e) => setNewKeyAppId(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      >
+                        <option value="">Account-wide key</option>
+                        {(dashboard.apps || []).map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.name} ({a.environment})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Key Expiration (optional)</label>
                       <input
-                        placeholder="Comma-separated e.g. 41.202.1.5"
+                        type="date"
+                        value={newKeyExpiresAt}
+                        onChange={(e) => setNewKeyExpiresAt(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Allowed IPs (optional)</label>
+                      <input
+                        placeholder="e.g. 41.202.1.5"
                         value={newKeyAllowedIps}
                         onChange={(e) => setNewKeyAllowedIps(e.target.value)}
                         className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
                       />
                     </div>
-                    <div>
-                      <label className="block font-semibold mb-1">Webhook Callback URL (optional)</label>
-                      <input
-                        type="url"
-                        placeholder="https://api.yourapp.com/krr-webhook"
-                        value={newKeyWebhookUrl}
-                        onChange={(e) => setNewKeyWebhookUrl(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
-                      />
-                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold mb-1">Key-Level Callback URL (optional)</label>
+                    <input
+                      type="url"
+                      placeholder="https://api.yourapp.com/krr-webhook"
+                      value={newKeyWebhookUrl}
+                      onChange={(e) => setNewKeyWebhookUrl(e.target.value)}
+                      className="w-full sm:w-1/2 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                    />
                   </div>
 
                   <div>
@@ -1326,7 +1644,7 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
                       disabled={keyBusy}
                       className="px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold hover:bg-[#163A5C] disabled:opacity-50"
                     >
-                      {keyBusy ? 'Generating Key...' : 'Generate API Key'}
+                      {keyBusy ? 'Generating Key...' : `Generate ${newKeyEnv === 'test' ? 'Sandbox' : 'Live'} API Key`}
                     </button>
                   </div>
                 </form>
@@ -1362,8 +1680,9 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
                     <thead className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-500">
                       <tr>
                         <th className="p-3">Label / Masked Key</th>
+                        <th className="p-3">Env / App</th>
                         <th className="p-3">Scopes</th>
-                        <th className="p-3">Requests</th>
+                        <th className="p-3">Requests / Expiry</th>
                         <th className="p-3">Status</th>
                         <th className="p-3 text-right">Actions</th>
                       </tr>
@@ -1371,7 +1690,7 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {dashboard.keys.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="p-4 text-center text-slate-500">
+                          <td colSpan={6} className="p-4 text-center text-slate-500">
                             No API keys generated yet.
                           </td>
                         </tr>
@@ -1381,6 +1700,20 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
                             <td className="p-3">
                               <div className="font-semibold text-slate-900 dark:text-white">{k.key_name}</div>
                               <div className="font-mono text-[11px] text-slate-500">{k.masked_key || k.key_prefix}</div>
+                            </td>
+                            <td className="p-3">
+                              <span
+                                className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded uppercase ${
+                                  k.environment === 'test'
+                                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
+                                    : 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300'
+                                }`}
+                              >
+                                {k.environment === 'test' ? 'SANDBOX' : 'LIVE'}
+                              </span>
+                              {k.application_name && (
+                                <div className="text-[11px] text-slate-500 mt-0.5">{k.application_name}</div>
+                              )}
                             </td>
                             <td className="p-3">
                               <div className="flex flex-wrap gap-1">
@@ -1396,6 +1729,11 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
                               <div className="text-[10px] text-slate-500">
                                 {k.last_used_at ? `Last: ${k.last_used_at.slice(0, 16)}` : 'Never used'}
                               </div>
+                              {k.expires_at && (
+                                <div className="text-[10px] text-amber-700 dark:text-amber-400">
+                                  Expires: {k.expires_at.slice(0, 10)}
+                                </div>
+                              )}
                             </td>
                             <td className="p-3">
                               <span
@@ -1436,6 +1774,315 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
                     </tbody>
                   </table>
                 </div>
+              </div>
+
+              {/* Developer Applications Section */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 text-xs">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <AppWindow className="w-4 h-4 text-[#0F2942] dark:text-amber-400" />
+                    Registered Applications ({dashboard.apps?.length || 0})
+                  </h3>
+                  <span className="text-[11px] text-slate-500">Group API keys &amp; webhooks per client app</span>
+                </div>
+
+                {appMsg && (
+                  <div
+                    className={`p-3 rounded-lg border font-medium ${
+                      appMsg.type === 'success'
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                        : 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
+                    }`}
+                  >
+                    {appMsg.text}
+                  </div>
+                )}
+
+                <form onSubmit={handleCreateApp} className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                  <input
+                    required
+                    placeholder="App Name * (e.g. Campus Sync)"
+                    value={appForm.name}
+                    onChange={(e) => setAppForm({ ...appForm, name: e.target.value })}
+                    className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                  <select
+                    value={appForm.environment}
+                    onChange={(e) => setAppForm({ ...appForm, environment: e.target.value === 'test' ? 'test' : 'live' })}
+                    className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                  >
+                    <option value="live">Live App</option>
+                    <option value="test">Sandbox App</option>
+                  </select>
+                  <input
+                    type="url"
+                    placeholder="Website URL"
+                    value={appForm.websiteUrl}
+                    onChange={(e) => setAppForm({ ...appForm, websiteUrl: e.target.value })}
+                    className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                  <input
+                    type="url"
+                    placeholder="Callback URL (https://...)"
+                    value={appForm.callbackUrl}
+                    onChange={(e) => setAppForm({ ...appForm, callbackUrl: e.target.value })}
+                    className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                  />
+                  <button
+                    type="submit"
+                    disabled={appBusy}
+                    className="px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold disabled:opacity-50"
+                  >
+                    {appBusy ? 'Registering...' : 'Register App'}
+                  </button>
+                </form>
+
+                {dashboard.apps && dashboard.apps.length > 0 && (
+                  <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {dashboard.apps.map((app) => (
+                      <div key={app.id} className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-slate-900 dark:text-white">{app.name}</span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800 uppercase">
+                              {app.environment}
+                            </span>
+                            <span
+                              className={`font-mono text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                                app.status === 'ACTIVE'
+                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
+                                  : 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
+                              }`}
+                            >
+                              {app.status}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="font-mono text-[10px] text-slate-500">Slug: {app.slug} · Active Keys: {app.active_keys_count ?? 0}</div>
+                        {app.callback_url && <div className="font-mono text-[10px] text-slate-500 truncate">{app.callback_url}</div>}
+                        <div className="pt-1 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleAppStatus(app)}
+                            className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                          >
+                            {app.status === 'ACTIVE' ? 'Pause App' : 'Activate App'}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Signed Webhooks & Delivery Logs Section */}
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-display text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                      <Webhook className="w-4 h-4 text-[#0F2942] dark:text-amber-400" />
+                      HMAC-SHA256 Signed Webhooks ({dashboard.webhooks?.length || 0})
+                    </h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Every delivery is signed with <code className="font-mono">X-KRR-Signature: t=&lt;ts&gt;,v1=&lt;hmac_sha256&gt;</code>.
+                    </p>
+                  </div>
+                </div>
+
+                {revealedWebhookSecret && (
+                  <div className="rounded-xl border-2 border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-emerald-800 dark:text-emerald-300">
+                        Signing Secret for {revealedWebhookSecret.url}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setRevealedWebhookSecret(null)}
+                        className="px-2 py-0.5 rounded border border-emerald-400 font-semibold"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                    <p className="text-emerald-800 dark:text-emerald-200">{revealedWebhookSecret.notice}</p>
+                    <div className="flex items-center gap-2 bg-slate-950 text-emerald-300 px-3 py-2 rounded font-mono">
+                      <span className="break-all flex-1">{revealedWebhookSecret.signingSecret}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy('whSecret', revealedWebhookSecret.signingSecret)}
+                        className="px-2.5 py-1 rounded bg-emerald-700 text-white font-sans font-semibold shrink-0"
+                      >
+                        {copiedId === 'whSecret' ? 'Copied' : 'Copy Secret'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {webhookMsg && (
+                  <div
+                    className={`p-3 rounded-lg border font-medium ${
+                      webhookMsg.type === 'success'
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                        : 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
+                    }`}
+                  >
+                    {webhookMsg.text}
+                  </div>
+                )}
+
+                <form onSubmit={handleCreateWebhook} className="space-y-3 p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40">
+                  <div className="grid sm:grid-cols-3 gap-2.5">
+                    <input
+                      required
+                      type="url"
+                      placeholder="Webhook URL * (https://your-server.com/webhooks/krr)"
+                      value={webhookForm.url}
+                      onChange={(e) => setWebhookForm({ ...webhookForm, url: e.target.value })}
+                      className="sm:col-span-2 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                    />
+                    <select
+                      value={webhookForm.applicationId}
+                      onChange={(e) => setWebhookForm({ ...webhookForm, applicationId: e.target.value })}
+                      className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    >
+                      <option value="">All developer apps</option>
+                      {(dashboard.apps || []).map((a) => (
+                        <option key={a.id} value={a.id}>
+                          App: {a.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-slate-600 dark:text-slate-300">Subscribed Events:</span>
+                    {['*', ...(dashboard.webhookEvents || catalog?.webhookEvents || [])].map((ev) => {
+                      const checked = webhookForm.events.includes(ev);
+                      return (
+                        <label key={ev} className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono text-[11px]">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              if (ev === '*') {
+                                setWebhookForm({ ...webhookForm, events: e.target.checked ? ['*'] : [] });
+                              } else {
+                                const withoutWild = webhookForm.events.filter((x) => x !== '*');
+                                const next = e.target.checked
+                                  ? [...withoutWild, ev]
+                                  : withoutWild.filter((x) => x !== ev);
+                                setWebhookForm({ ...webhookForm, events: next.length ? next : ['*'] });
+                              }
+                            }}
+                          />
+                          <span>{ev === '*' ? 'All Events (*)' : ev}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <input
+                      placeholder="Short description (optional)"
+                      value={webhookForm.description}
+                      onChange={(e) => setWebhookForm({ ...webhookForm, description: e.target.value })}
+                      className="flex-1 min-w-48 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                    <button
+                      type="submit"
+                      disabled={webhookBusy}
+                      className="px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold disabled:opacity-50"
+                    >
+                      {webhookBusy ? 'Registering Webhook...' : 'Register Webhook Endpoint'}
+                    </button>
+                  </div>
+                </form>
+
+                {dashboard.webhooks && dashboard.webhooks.length > 0 && (
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg">
+                    {dashboard.webhooks.map((wh) => (
+                      <div key={wh.id} className="p-3.5 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="font-mono font-bold text-slate-900 dark:text-white break-all">{wh.url}</div>
+                            <div className="text-[11px] text-slate-500 mt-0.5 flex flex-wrap gap-2">
+                              <span>Secret: {wh.secret_prefix}…</span>
+                              <span>Events: {wh.events.join(', ')}</span>
+                              {wh.last_status_code !== null && <span>Last HTTP: {wh.last_status_code}</span>}
+                              {wh.failure_count > 0 && <span className="text-rose-600">Failures: {wh.failure_count}</span>}
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleTestWebhook(wh.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#0F2942] text-white dark:bg-amber-600 font-semibold"
+                            >
+                              <Send className="w-3 h-3" />
+                              Send Test Event
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => loadWebhookDeliveries(wh.id)}
+                              className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 font-semibold"
+                            >
+                              Deliveries
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleWebhook(wh)}
+                              className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 font-semibold"
+                            >
+                              {wh.is_active ? 'Pause' : 'Enable'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteWebhook(wh.id)}
+                              className="px-2 py-1 rounded border border-rose-300 text-rose-700 dark:border-rose-800 dark:text-rose-300 font-semibold"
+                            >
+                              Delete
+                            </button>
+                          </div>
+                        </div>
+
+                        {selectedWebhookId === wh.id && (
+                          <div className="mt-2 p-3 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+                            <div className="flex items-center justify-between font-semibold">
+                              <span>Recent Signed Deliveries ({selectedDeliveries.length})</span>
+                              <button
+                                type="button"
+                                onClick={() => setSelectedWebhookId(null)}
+                                className="text-[11px] underline"
+                              >
+                                Close
+                              </button>
+                            </div>
+                            {loadingDeliveries ? (
+                              <p className="text-slate-500">Loading delivery logs...</p>
+                            ) : selectedDeliveries.length === 0 ? (
+                              <p className="text-slate-500">No deliveries logged for this endpoint yet.</p>
+                            ) : (
+                              <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-48 overflow-y-auto font-mono text-[11px]">
+                                {selectedDeliveries.map((del) => (
+                                  <div key={del.id} className="py-1.5 flex flex-wrap justify-between gap-2">
+                                    <div>
+                                      <span className="font-bold">{del.event_type}</span> ·{' '}
+                                      <span className={del.status === 'DELIVERED' ? 'text-emerald-600' : 'text-rose-600'}>
+                                        {del.status} {del.http_status ? `(HTTP ${del.http_status})` : ''}
+                                      </span>
+                                      {del.error_message && <div className="text-rose-600">{del.error_message}</div>}
+                                    </div>
+                                    <div className="text-slate-500">
+                                      {del.duration_ms ? `${del.duration_ms}ms · ` : ''}
+                                      {(del.delivered_at || del.created_at || '').slice(0, 19)}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Orders & Telemetry Grid */}

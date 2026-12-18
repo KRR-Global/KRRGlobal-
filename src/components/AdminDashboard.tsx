@@ -40,7 +40,14 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { apiFormData, apiJson, fetchAuthenticatedBlob, openBlobDocument, setActiveSchoolOverride } from '../api';
+import {
+  apiFormData,
+  apiJson,
+  fetchAuthenticatedBlob,
+  isSubscriptionBlockedError,
+  openBlobDocument,
+  setActiveSchoolOverride,
+} from '../api';
 import { formatMoney, Lang, t } from '../i18n';
 import type {
   AcademicClass,
@@ -192,6 +199,7 @@ export function AdminDashboard({
   const [selectedSchoolId, setSelectedSchoolId] = useState<number | null>(initialSchool?.id ?? null);
 
   const [bannerError, setBannerError] = useState('');
+  const [subscriptionBlocked, setSubscriptionBlocked] = useState(false);
   const [bannerSuccess, setBannerSuccess] = useState('');
 
   // Finance state
@@ -515,6 +523,7 @@ export function AdminDashboard({
           setStaffList(stfRes.staff);
           if (subRes) {
             setTenantSub(subRes);
+            setSubscriptionBlocked(Boolean(subRes.isExpiredBlocked || subRes.isSuspendedBlocked));
             const fallbackPlan = subRes.plan || subRes.availablePlans?.[0];
             if (fallbackPlan) {
               setRenewForm((prev) => ({
@@ -578,6 +587,9 @@ export function AdminDashboard({
       setHealth(hlth);
       setDeliverables(deliv.targets);
     } catch (err) {
+      if (isSubscriptionBlockedError(err)) {
+        setSubscriptionBlocked(true);
+      }
       setBannerError((err as Error).message);
     }
   }
@@ -1471,12 +1483,40 @@ export function AdminDashboard({
 
       {/* Main Content */}
       <main className="flex-1 min-w-0 p-4 sm:p-8 max-w-6xl">
-        {bannerError && (
-          <div className="mb-5 p-4 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-sm text-rose-800 dark:text-rose-200 flex items-center justify-between gap-4">
-            <span>{bannerError}</span>
-            <button type="button" onClick={() => setBannerError('')} className="text-xs font-semibold underline">
-              Dismiss
+        {subscriptionBlocked && canSettings && tab !== 'subscription' && (
+          <div className="mb-5 p-4 rounded-xl border border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-sm text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-2.5">
+              <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0" />
+              <span>
+                <strong>Subscription Renewal Required:</strong> Your school&apos;s SaaS plan is currently expired or suspended. Operational writes and academic features are locked until renewed.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTab('subscription')}
+              className="px-3.5 py-1.5 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 text-xs font-semibold whitespace-nowrap"
+            >
+              Go to Plan &amp; Renewal
             </button>
+          </div>
+        )}
+        {bannerError && (
+          <div className="mb-5 p-4 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-sm text-rose-800 dark:text-rose-200 flex flex-wrap items-center justify-between gap-4">
+            <span>{bannerError}</span>
+            <div className="flex items-center gap-3">
+              {canSettings && tab !== 'subscription' && /subscription|expired|suspended/i.test(bannerError) && (
+                <button
+                  type="button"
+                  onClick={() => setTab('subscription')}
+                  className="px-3 py-1 rounded-md bg-[#0F2942] text-white dark:bg-amber-600 text-xs font-semibold"
+                >
+                  Open Subscription Billing
+                </button>
+              )}
+              <button type="button" onClick={() => setBannerError('')} className="text-xs font-semibold underline">
+                Dismiss
+              </button>
+            </div>
           </div>
         )}
         {bannerSuccess && (
@@ -2502,18 +2542,7 @@ export function AdminDashboard({
                                   }}
                                   className="underline font-semibold text-[#0F2942] dark:text-amber-400"
                                 >
-                                  View Card
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    downloadProtectedUrl(
-                                      `/api/students/${s.id}/report-card?term=${encodeURIComponent(gradeForm.term || 'Term 1')}&format=pdf`
-                                    )
-                                  }
-                                  className="underline font-semibold"
-                                >
-                                  PDF
+                                  Preview / Edit &amp; Export Card
                                 </button>
                                 <button
                                   type="button"
@@ -2901,6 +2930,27 @@ export function AdminDashboard({
                           openAdminReportCard(reportCardView.student.id, reportCardView.term, v).catch((err) =>
                             setBannerError((err as Error).message)
                           );
+                        }}
+                        translationCheck={reportCardView.translationCheck}
+                        canEditDraft
+                        canOverrideGrades
+                        canApprovePublish
+                        onPacketUpdated={(nextPacket, nextCheck) => {
+                          setReportCardView((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  packet: nextPacket,
+                                  translationCheck: nextCheck ?? prev.translationCheck,
+                                  weightedAverage: nextPacket.summary.weightedAverage,
+                                  verificationCode: nextPacket.verificationCode,
+                                }
+                              : null
+                          );
+                          syncRcConductFromPacket({
+                            ...reportCardView,
+                            packet: nextPacket,
+                          });
                         }}
                       />
                     ) : reportCardView.subjects.length === 0 ? (

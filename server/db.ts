@@ -2577,7 +2577,19 @@ export async function initializeDatabase(): Promise<void> {
     await ensureColumn('report_card_records', 'frozen_signatures_json', `TEXT NOT NULL DEFAULT '[]'`);
     await ensureColumn('report_card_records', 'pdf_file_uuid', `TEXT NOT NULL DEFAULT ''`);
     await ensureColumn('report_card_records', 'pdf_stored_filename', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('report_card_records', 'docx_file_uuid', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('report_card_records', 'docx_stored_filename', `TEXT NOT NULL DEFAULT ''`);
     await ensureColumn('report_card_records', 'updated_at', `TEXT NOT NULL DEFAULT ''`);
+
+    await ensureColumn('saas_platform_settings', 'expiry_reminder_days_json', `TEXT NOT NULL DEFAULT '[14,7,3,1,0,-3]'`);
+    await ensureColumn('saas_platform_settings', 'expiry_email_subject_en', `TEXT NOT NULL DEFAULT 'Action Required: KRR GLOBAL School Subscription Notice ({schoolName})'`);
+    await ensureColumn('saas_platform_settings', 'expiry_email_subject_fr', `TEXT NOT NULL DEFAULT 'Action requise : Avis d''abonnement KRR GLOBAL ({schoolName})'`);
+    await ensureColumn('saas_platform_settings', 'expiry_email_tpl_en', `TEXT NOT NULL DEFAULT 'Hello {schoolName}, your {planName} subscription expires on {endsAt} ({statusLabel}). Submit Mobile Money renewal proof in your school portal to avoid service interruption.'`);
+    await ensureColumn('saas_platform_settings', 'expiry_email_tpl_fr', `TEXT NOT NULL DEFAULT 'Bonjour {schoolName}, votre abonnement {planName} expire le {endsAt} ({statusLabel}). Soumettez votre preuve de renouvellement Mobile Money dans votre portail établissement.'`);
+
+    await ensureColumn('developer_api_keys', 'application_id', 'INTEGER');
+    await ensureColumn('developer_api_keys', 'environment', `TEXT NOT NULL DEFAULT 'live'`);
+    await ensureColumn('developer_api_keys', 'expires_at', 'TEXT');
 
     await ensureColumn('student_invoices', 'currency_snapshot', `TEXT NOT NULL DEFAULT ''`);
     await ensureColumn('student_invoices', 'currency_label_snapshot', `TEXT NOT NULL DEFAULT ''`);
@@ -2782,6 +2794,9 @@ export async function initializeDatabase(): Promise<void> {
         back_cover_programmes_json TEXT NOT NULL DEFAULT '[]',
         footer_note_en TEXT NOT NULL DEFAULT '',
         footer_note_fr TEXT NOT NULL DEFAULT '',
+        cover_layout_json TEXT NOT NULL DEFAULT '{}',
+        version_number INTEGER NOT NULL DEFAULT 1,
+        source_template_id INTEGER,
         is_default INTEGER NOT NULL DEFAULT 1,
         is_active INTEGER NOT NULL DEFAULT 1,
         updated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -2832,10 +2847,195 @@ export async function initializeDatabase(): Promise<void> {
         packet_json TEXT NOT NULL DEFAULT '{}',
         pdf_file_uuid TEXT NOT NULL DEFAULT '',
         pdf_stored_filename TEXT NOT NULL DEFAULT '',
+        docx_file_uuid TEXT NOT NULL DEFAULT '',
+        docx_stored_filename TEXT NOT NULL DEFAULT '',
         created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
       CREATE UNIQUE INDEX IF NOT EXISTS uq_report_card_version ON report_card_versions(record_id, version_number);
+
+      CREATE TABLE IF NOT EXISTS report_card_template_versions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        template_id INTEGER NOT NULL REFERENCES report_card_templates(id) ON DELETE CASCADE,
+        version_number INTEGER NOT NULL,
+        label TEXT NOT NULL DEFAULT '',
+        template_snapshot_json TEXT NOT NULL DEFAULT '{}',
+        cover_layout_json TEXT NOT NULL DEFAULT '{}',
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_rc_template_version ON report_card_template_versions(template_id, version_number);
+
+      CREATE TABLE IF NOT EXISTS report_card_grade_overrides (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        record_id INTEGER REFERENCES report_card_records(id) ON DELETE SET NULL,
+        student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+        subject_id INTEGER NOT NULL REFERENCES subjects(id) ON DELETE CASCADE,
+        academic_year_id INTEGER NOT NULL REFERENCES academic_years(id) ON DELETE CASCADE,
+        term TEXT NOT NULL,
+        field_name TEXT NOT NULL DEFAULT 'total_score',
+        original_value REAL NOT NULL DEFAULT 0,
+        new_value REAL NOT NULL DEFAULT 0,
+        reason TEXT NOT NULL DEFAULT '',
+        overridden_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_rc_grade_overrides_student ON report_card_grade_overrides(school_id, student_id, term);
+
+      CREATE TABLE IF NOT EXISTS subscription_notifications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        subscription_id INTEGER NOT NULL REFERENCES school_subscriptions(id) ON DELETE CASCADE,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        recipient_email TEXT NOT NULL,
+        interval_key TEXT NOT NULL,
+        channel TEXT NOT NULL DEFAULT 'EMAIL',
+        locale TEXT NOT NULL DEFAULT 'en',
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        attempts INTEGER NOT NULL DEFAULT 0,
+        max_attempts INTEGER NOT NULL DEFAULT 3,
+        next_retry_at TEXT,
+        last_error TEXT NOT NULL DEFAULT '',
+        email_log_id INTEGER,
+        sent_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_sub_notif_dedup ON subscription_notifications(subscription_id, interval_key, channel);
+      CREATE INDEX IF NOT EXISTS idx_sub_notif_status ON subscription_notifications(status, next_retry_at);
+
+      CREATE TABLE IF NOT EXISTS developer_applications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        developer_id INTEGER NOT NULL REFERENCES developer_accounts(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        slug TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        website_url TEXT NOT NULL DEFAULT '',
+        callback_url TEXT NOT NULL DEFAULT '',
+        environment TEXT NOT NULL DEFAULT 'live',
+        status TEXT NOT NULL DEFAULT 'ACTIVE',
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_dev_apps_dev_slug ON developer_applications(developer_id, slug);
+
+      CREATE TABLE IF NOT EXISTS developer_api_products (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT NOT NULL UNIQUE,
+        name_en TEXT NOT NULL,
+        name_fr TEXT NOT NULL DEFAULT '',
+        category TEXT NOT NULL DEFAULT 'CORE',
+        description_en TEXT NOT NULL DEFAULT '',
+        description_fr TEXT NOT NULL DEFAULT '',
+        required_scope TEXT NOT NULL,
+        endpoints_json TEXT NOT NULL DEFAULT '[]',
+        is_active INTEGER NOT NULL DEFAULT 1,
+        sort_order INTEGER NOT NULL DEFAULT 10
+      );
+
+      CREATE TABLE IF NOT EXISTS developer_webhooks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        developer_id INTEGER NOT NULL REFERENCES developer_accounts(id) ON DELETE CASCADE,
+        application_id INTEGER REFERENCES developer_applications(id) ON DELETE SET NULL,
+        api_key_id INTEGER REFERENCES developer_api_keys(id) ON DELETE SET NULL,
+        url TEXT NOT NULL,
+        signing_secret_encrypted TEXT NOT NULL DEFAULT '',
+        secret_prefix TEXT NOT NULL DEFAULT '',
+        events_json TEXT NOT NULL DEFAULT '["*"]',
+        description TEXT NOT NULL DEFAULT '',
+        is_active INTEGER NOT NULL DEFAULT 1,
+        last_status_code INTEGER,
+        last_delivery_at TEXT,
+        failure_count INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_dev_webhooks_dev ON developer_webhooks(developer_id, is_active);
+
+      CREATE TABLE IF NOT EXISTS developer_webhook_deliveries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        webhook_id INTEGER NOT NULL REFERENCES developer_webhooks(id) ON DELETE CASCADE,
+        developer_id INTEGER NOT NULL REFERENCES developer_accounts(id) ON DELETE CASCADE,
+        event_id TEXT NOT NULL,
+        event_type TEXT NOT NULL,
+        payload_json TEXT NOT NULL,
+        signature_header TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        http_status INTEGER,
+        response_body TEXT NOT NULL DEFAULT '',
+        attempt_count INTEGER NOT NULL DEFAULT 0,
+        max_attempts INTEGER NOT NULL DEFAULT 3,
+        next_retry_at TEXT,
+        duration_ms INTEGER NOT NULL DEFAULT 0,
+        error_message TEXT NOT NULL DEFAULT '',
+        delivered_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_dev_webhook_deliv_wh ON developer_webhook_deliveries(webhook_id, created_at);
+      CREATE INDEX IF NOT EXISTS idx_dev_webhook_deliv_retry ON developer_webhook_deliveries(status, next_retry_at);
+    `);
+
+    await ensureColumn('report_card_templates', 'cover_layout_json', `TEXT NOT NULL DEFAULT '{}'`);
+    await ensureColumn('report_card_templates', 'version_number', 'INTEGER NOT NULL DEFAULT 1');
+    await ensureColumn('report_card_templates', 'source_template_id', 'INTEGER');
+    await ensureColumn('report_card_versions', 'docx_file_uuid', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('report_card_versions', 'docx_stored_filename', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('report_card_template_versions', 'label', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('report_card_template_versions', 'template_snapshot_json', `TEXT NOT NULL DEFAULT '{}'`);
+    await ensureColumn('report_card_template_versions', 'cover_layout_json', `TEXT NOT NULL DEFAULT '{}'`);
+
+    // Migration 012: Multi-portal auth, Super Admin allowlist, parent verification & platform initialization gates
+    await ensureColumn('schools', 'institution_initialized', 'INTEGER NOT NULL DEFAULT 1');
+    await ensureColumn('users', 'username', `TEXT DEFAULT ''`);
+    await ensureColumn('users', 'email_verified', 'INTEGER NOT NULL DEFAULT 0');
+    await ensureColumn('users', 'last_login_at', 'TEXT');
+    await ensureColumn('users', 'invited_at', 'TEXT');
+    await ensureColumn('parents', 'verification_status', `TEXT NOT NULL DEFAULT 'PENDING'`);
+    await ensureColumn('parents', 'verified_by', 'INTEGER');
+    await ensureColumn('parents', 'verified_at', 'TEXT');
+    await ensureColumn('portal_configurations', 'route_slug', `TEXT NOT NULL DEFAULT ''`);
+    await ensureColumn('portal_configurations', 'portal_branding_json', `TEXT NOT NULL DEFAULT '{}'`);
+    await ensureColumn('portal_configurations', 'login_policy_json', `TEXT NOT NULL DEFAULT '{}'`);
+    await ensureColumn('saas_platform_settings', 'platform_initialized', 'INTEGER NOT NULL DEFAULT 0');
+    await ensureColumn('saas_platform_settings', 'platform_initialized_at', 'TEXT');
+    await ensureColumn('saas_platform_settings', 'platform_initialized_by', 'INTEGER');
+    await ensureColumn('saas_platform_settings', 'auth_portal_settings_json', `TEXT NOT NULL DEFAULT '{}'`);
+    await ensureColumn('saas_platform_settings', 'registration_settings_json', `TEXT NOT NULL DEFAULT '{}'`);
+    await ensureColumn('saas_platform_settings', 'email_templates_json', `TEXT NOT NULL DEFAULT '{}'`);
+
+    await db.exec(`
+      CREATE TABLE IF NOT EXISTS super_admin_allowlist (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        email TEXT NOT NULL UNIQUE,
+        full_name TEXT NOT NULL DEFAULT '',
+        is_active INTEGER NOT NULL DEFAULT 1,
+        email_verified INTEGER NOT NULL DEFAULT 0,
+        verification_token_hash TEXT DEFAULT '',
+        verification_expires_at TEXT,
+        last_login_at TEXT,
+        created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_super_admin_allowlist_active ON super_admin_allowlist(is_active, email_verified);
+
+      CREATE TABLE IF NOT EXISTS parent_student_link_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        school_id INTEGER NOT NULL REFERENCES schools(id) ON DELETE CASCADE,
+        parent_id INTEGER NOT NULL REFERENCES parents(id) ON DELETE CASCADE,
+        student_id INTEGER REFERENCES students(id) ON DELETE SET NULL,
+        student_reg_no TEXT NOT NULL DEFAULT '',
+        student_name_hint TEXT NOT NULL DEFAULT '',
+        relationship TEXT NOT NULL DEFAULT 'PARENT',
+        status TEXT NOT NULL DEFAULT 'PENDING',
+        review_note TEXT NOT NULL DEFAULT '',
+        reviewed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        reviewed_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE INDEX IF NOT EXISTS idx_parent_link_req_school ON parent_student_link_requests(school_id, status);
+      CREATE INDEX IF NOT EXISTS idx_parent_link_req_parent ON parent_student_link_requests(parent_id, status);
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_users_username_nonempty ON users(LOWER(username)) WHERE username IS NOT NULL AND username != '';
     `);
   }
 
@@ -3270,10 +3470,104 @@ export async function initializeDatabase(): Promise<void> {
     '009_smis_enterprise_rbac_portals',
     'Dynamic RBAC roles/permissions, duty posts & reporting hierarchy, configurable duty portals, user provisioning, expenses, restricted payroll, inventory & procurement, campus security, secretary & verifiable certificates, welfare, student lifecycle, parent meetings, and centralized audit logs'
   );
+  // Seed Developer API Products catalog when empty
+  const devProductsCountRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM developer_api_products`).get<{ cnt: number }>();
+  if (Number(devProductsCountRow?.cnt ?? 0) === 0) {
+    const insProdSql = `INSERT INTO developer_api_products (
+      code, name_en, name_fr, category, description_en, description_fr, required_scope, endpoints_json, is_active, sort_order
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`;
+    await db.prepare(insProdSql).run(
+      'PROD_SCHOOLS_DIRECTORY',
+      'Tenant Directory & Profile API',
+      'API Annuaire des Établissements',
+      'DIRECTORY',
+      'Read public school metadata, supported academic systems, contact details, and tenant status.',
+      'Consulter les établissements actifs, systèmes éducatifs et coordonnées officielles.',
+      'schools:read',
+      JSON.stringify(['GET /api/v1/schools']),
+      1
+    );
+    await db.prepare(insProdSql).run(
+      'PROD_ACADEMIC_STRUCTURE',
+      'Academic Pathways, Trades & Classes API',
+      'API Filières, Métiers & Classes',
+      'ACADEMICS',
+      'Retrieve Anglophone & Francophone classes, streams, technical CAP trades, and published fee schedules.',
+      'Récupérer les classes, filières, spécialités techniques et grilles de frais scolaires.',
+      'academics:read',
+      JSON.stringify(['GET /api/v1/schools/{slug}/classes', 'GET /api/v1/schools/{slug}/fee-schedules']),
+      2
+    );
+    await db.prepare(insProdSql).run(
+      'PROD_GRADING_SCALES',
+      'Bilingual Grading Scales & CBC Grid API',
+      'API Barèmes & Compétences CBC',
+      'ACADEMICS',
+      'Access institutional grading bands, GPA conversions, bilingual mentions, and competency grids.',
+      'Accéder aux barèmes bilingues, mentions et grilles de compétences CBC.',
+      'academics:read',
+      JSON.stringify(['GET /api/v1/schools/{slug}/grading-scales']),
+      3
+    );
+    await db.prepare(insProdSql).run(
+      'PROD_DOCUMENT_VERIFICATION',
+      'QR Receipt & Report Card Verification API',
+      'API Vérification Reçus & Bulletins',
+      'VERIFICATION',
+      'Cryptographic anti-fraud verification for official tuition receipts and digital report cards.',
+      'Authentification cryptographique des reçus officiels et bulletins scolaires.',
+      'verify:read',
+      JSON.stringify(['GET /api/v1/verify/{code}']),
+      4
+    );
+    await db.prepare(insProdSql).run(
+      'PROD_ONLINE_ADMISSIONS',
+      'Programmatic Student Admissions API',
+      'API Inscriptions & Admissions en Ligne',
+      'ADMISSIONS',
+      'Submit structured bilingual online student admission applications into an accredited school.',
+      'Soumettre des dossiers d’admission d’élèves par voie programmatique.',
+      'admissions:write',
+      JSON.stringify(['POST /api/v1/admissions']),
+      5
+    );
+  }
+
   await db.prepare(recMigSql).run(
     '010_report_card_i18n_currency',
     'Multi-page configurable digital report card templates, non-overlapping grading scales, competency remarks, bilingual comment bank, report card versioning/approval workflow, verified FX exchange rates, platform currencies, and persistent translation overrides'
   );
+  await db.prepare(recMigSql).run(
+    '011_report_card_docx_cover_subs_webhooks',
+    'A4 Word (.docx) export, visual resizable Front/Back Cover designer with template versions, authorized grade override audit log, automated subscription expiry alerts, commercial developer applications, environment-scoped API keys, grading-scales API product, and HMAC-signed webhooks'
+  );
+  await db.prepare(recMigSql).run(
+    '012_multi_portal_auth_rbac',
+    'Database-persisted Super Admin allowlist, platform/institution initialization gates, username & email login, dedicated portal route slugs, welfare portal, and parent-student link verification requests'
+  );
+
+  // Seed official Super Admin email allowlist idempotently when table is empty
+  const allowlistCountRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM super_admin_allowlist`).get<{ cnt: number }>();
+  if (Number(allowlistCountRow?.cnt ?? 0) === 0) {
+    const defaultSuperAdminEmails = [
+      'kreboya603@gmail.com',
+      'archinova360@gmail.com',
+      'madecccons@gmail.com',
+      'madeccco@gmail.com',
+      'archinova075@gmail.com',
+      'aiinternationalnewschannels@gmail.com',
+    ];
+    for (const email of defaultSuperAdminEmails) {
+      await db
+        .prepare(
+          `INSERT OR IGNORE INTO super_admin_allowlist (email, full_name, is_active, email_verified)
+           VALUES (?, 'Authorized Platform Super Administrator', 1, 1)`
+        )
+        .run(email);
+    }
+  }
+  const { refreshSuperAdminAllowlistCache } = await import('./security.ts');
+  await refreshSuperAdminAllowlistCache();
 
   // Seed platform currencies, enterprise RBAC catalog & default organizational structure for active schools
   await seedPlatformCurrencies();

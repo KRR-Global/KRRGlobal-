@@ -141,10 +141,10 @@ export async function sendEmailNotification(params: {
   subject: string;
   html: string;
   category: string;
-}): Promise<{ sent: boolean; status: string; detail: string }> {
+}): Promise<{ sent: boolean; status: string; detail: string; emailLogId: number | null }> {
   const cfg = await getResolvedSmtpConfig();
   if (!cfg.configured) {
-    await db
+    const ins = await db
       .prepare(
         `INSERT INTO email_logs (school_id, recipient_email, subject, category, status, provider_response)
          VALUES (?, ?, ?, ?, 'QUEUED_NO_SMTP', 'SMTP credentials not configured in server environment.')`
@@ -155,6 +155,7 @@ export async function sendEmailNotification(params: {
       sent: false,
       status: 'QUEUED_NO_SMTP',
       detail: 'SMTP credentials not configured.',
+      emailLogId: Number(ins.lastInsertRowid) || null,
     };
   }
 
@@ -166,22 +167,32 @@ export async function sendEmailNotification(params: {
       subject: params.subject,
       html: params.html,
     });
-    await db
+    const ins = await db
       .prepare(
         `INSERT INTO email_logs (school_id, recipient_email, subject, category, status, provider_response)
          VALUES (?, ?, ?, ?, 'SENT', ?)`
       )
       .run(params.schoolId, params.to, params.subject, params.category, info.messageId || 'Accepted');
-    return { sent: true, status: 'SENT', detail: info.messageId || 'Sent' };
+    return {
+      sent: true,
+      status: 'SENT',
+      detail: info.messageId || 'Sent',
+      emailLogId: Number(ins.lastInsertRowid) || null,
+    };
   } catch (err) {
     const msg = (err as Error).message;
-    await db
+    const ins = await db
       .prepare(
         `INSERT INTO email_logs (school_id, recipient_email, subject, category, status, provider_response)
          VALUES (?, ?, ?, ?, 'FAILED', ?)`
       )
       .run(params.schoolId, params.to, params.subject, params.category, msg);
-    return { sent: false, status: 'FAILED', detail: msg };
+    return {
+      sent: false,
+      status: 'FAILED',
+      detail: msg,
+      emailLogId: Number(ins.lastInsertRowid) || null,
+    };
   }
 }
 
@@ -446,4 +457,252 @@ export async function processDueReminders(): Promise<{ processed: number; sent: 
   }
 
   return { processed, sent, cancelled };
+}
+
+function renderSubscriptionReminderTemplate(tpl: string, vars: Record<string, string>): string {
+  let out = tpl || '';
+  for (const [k, v] of Object.entries(vars)) {
+    out = out.split(`{${k}}`).join(v);
+  }
+  return out;
+}
+
+export async function processSubscriptionExpiryNotifications(): Promise<{
+  evaluated: number;
+  sent: number;
+  queued: number;
+  retried: number;
+  skipped: number;
+}> {
+  const settings = (await db
+    .prepare(
+      `SELECT expiry_reminder_days_json, expiry_email_subject_en, expiry_email_subject_fr,
+              expiry_email_tpl_en, expiry_email_tpl_fr
+       FROM saas_platform_settings WHERE id = 1`
+    )
+    .get()) as
+    | {
+        expiry_reminder_days_json?: string;
+        expiry_email_subject_en?: string;
+        expiry_email_subject_fr?: string;
+        expiry_email_tpl_en?: string;
+        expiry_email_tpl_fr?: string;
+      }
+    | undefined;
+
+  let offsets = [14, 7, 3, 1, 0, -3];
+  if (settings?.expiry_reminder_days_json) {
+    try {
+      const parsed = JSON.parse(settings.expiry_reminder_days_json);
+      if (Array.isArray(parsed)) {
+        const clean = parsed.map((n) => Number(n)).filter((n) => Number.isFinite(n));
+        if (clean.length > 0) offsets = Array.from(new Set(clean)).sort((a, b) => b - a);
+      }
+    } catch {
+      // use defaults
+    }
+  }
+
+  const subjectEnTpl =
+    settings?.expiry_email_subject_en?.trim() ||
+    'Action Required: KRR GLOBAL School Subscription Notice ({schoolName})';
+  const subjectFrTpl =
+    settings?.expiry_email_subject_fr?.trim() ||
+    "Action requise : Avis d'abonnement KRR GLOBAL ({schoolName})";
+  const bodyEnTpl =
+    settings?.expiry_email_tpl_en?.trim() ||
+    'Hello {schoolName}, your {planName} subscription expires on {endsAt} ({statusLabel}). Submit Mobile Money renewal proof in your school portal to avoid service interruption.';
+  const bodyFrTpl =
+    settings?.expiry_email_tpl_fr?.trim() ||
+    'Bonjour {schoolName}, votre abonnement {planName} expire le {endsAt} ({statusLabel}). Soumettez votre preuve de renouvellement Mobile Money dans votre portail établissement.';
+
+  const subs = (await db
+    .prepare(
+      `SELECT ss.id AS subscription_id, ss.school_id, ss.plan_name, ss.status, ss.ends_at, ss.grace_ends_at,
+              sc.name AS school_name, sc.email AS school_email, sc.default_language, sc.is_active,
+              p.name_en AS plan_name_en, p.name_fr AS plan_name_fr
+       FROM school_subscriptions ss
+       JOIN schools sc ON sc.id = ss.school_id
+       LEFT JOIN saas_subscription_plans p ON p.id = ss.plan_id
+       WHERE sc.is_active = 1
+         AND ss.ends_at IS NOT NULL
+         AND ss.status IN ('ACTIVE', 'TRIAL', 'GRACE_PERIOD', 'EXPIRED')`
+    )
+    .all()) as Array<{
+    subscription_id: number;
+    school_id: number;
+    plan_name: string;
+    status: string;
+    ends_at: string;
+    grace_ends_at: string | null;
+    school_name: string;
+    school_email: string;
+    default_language: string;
+    is_active: number;
+    plan_name_en: string | null;
+    plan_name_fr: string | null;
+  }>;
+
+  let evaluated = 0;
+  let sent = 0;
+  let queued = 0;
+  let retried = 0;
+  let skipped = 0;
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+
+  for (const sub of subs) {
+    evaluated += 1;
+    const endsMs = Date.parse(sub.ends_at);
+    if (!Number.isFinite(endsMs)) {
+      skipped += 1;
+      continue;
+    }
+
+    const diffDays = Math.ceil((endsMs - nowMs) / 86_400_000);
+    // Match nearest offset that applies: if diffDays <= D, find the smallest offset D >= diffDays?
+    // Actually trigger exact offset match OR overdue escalation (-3 triggers once when diffDays <= -3).
+    const matchedOffsets = offsets.filter((d) => (d >= 0 ? diffDays <= d && diffDays >= d - 1 : diffDays <= d));
+    if (matchedOffsets.length === 0) {
+      continue;
+    }
+
+    const ownerUser = (await db
+      .prepare(
+        `SELECT email, language FROM users
+         WHERE school_id = ? AND is_active = 1 AND role IN ('school_owner', 'principal', 'school_administrator')
+         ORDER BY CASE role WHEN 'school_owner' THEN 0 WHEN 'principal' THEN 1 ELSE 2 END, id ASC
+         LIMIT 1`
+      )
+      .get(sub.school_id)) as { email: string; language: string } | undefined;
+
+    const recipientEmail = (ownerUser?.email || sub.school_email || '').trim().toLowerCase();
+    if (!recipientEmail) {
+      skipped += 1;
+      continue;
+    }
+
+    const locale = (ownerUser?.language || sub.default_language || 'en') === 'fr' ? 'fr' : 'en';
+
+    for (const offset of matchedOffsets) {
+      const intervalKey = offset > 0 ? `EXPIRY_MINUS_${offset}D` : offset === 0 ? 'EXPIRY_DAY_0' : `EXPIRY_OVERDUE_${Math.abs(offset)}D`;
+      const existing = (await db
+        .prepare(
+          `SELECT id, status, attempts, max_attempts, next_retry_at
+           FROM subscription_notifications
+           WHERE subscription_id = ? AND interval_key = ? AND channel = 'EMAIL'`
+        )
+        .get(sub.subscription_id, intervalKey)) as
+        | { id: number; status: string; attempts: number; max_attempts: number; next_retry_at: string | null }
+        | undefined;
+
+      if (existing && existing.status === 'SENT') {
+        continue;
+      }
+      if (existing && existing.attempts >= existing.max_attempts) {
+        continue;
+      }
+      if (existing && existing.next_retry_at && existing.next_retry_at > nowIso) {
+        continue;
+      }
+
+      const statusLabel =
+        locale === 'fr'
+          ? diffDays > 0
+            ? `expire dans ${diffDays} jour(s)`
+            : diffDays === 0
+              ? "expire aujourd'hui"
+              : `expiré depuis ${Math.abs(diffDays)} jour(s)`
+          : diffDays > 0
+            ? `expires in ${diffDays} day(s)`
+            : diffDays === 0
+              ? 'expires today'
+              : `overdue by ${Math.abs(diffDays)} day(s)`;
+
+      const vars = {
+        schoolName: sub.school_name,
+        planName:
+          locale === 'fr'
+            ? sub.plan_name_fr || sub.plan_name_en || sub.plan_name
+            : sub.plan_name_en || sub.plan_name,
+        endsAt: sub.ends_at.slice(0, 10),
+        graceEndsAt: sub.grace_ends_at ? sub.grace_ends_at.slice(0, 10) : sub.ends_at.slice(0, 10),
+        daysRemaining: String(diffDays),
+        statusLabel,
+      };
+
+      const subject = renderSubscriptionReminderTemplate(locale === 'fr' ? subjectFrTpl : subjectEnTpl, vars);
+      const bodyText = renderSubscriptionReminderTemplate(locale === 'fr' ? bodyFrTpl : bodyEnTpl, vars);
+
+      const res = await sendEmailNotification({
+        schoolId: sub.school_id,
+        to: recipientEmail,
+        subject,
+        category: `SUBSCRIPTION_${intervalKey}`,
+        html: `<p>${escapeHtml(bodyText)}</p><p style="color:#64748b;font-size:12px;">KRR GLOBAL SaaS Billing &amp; School Continuity</p>`,
+      });
+
+      const nextAttempts = (existing?.attempts ?? 0) + 1;
+      const nextRetryAt =
+        !res.sent && nextAttempts < 3
+          ? new Date(Date.now() + nextAttempts * 6 * 60 * 60 * 1000).toISOString()
+          : null;
+      const nextStatus = res.sent
+        ? 'SENT'
+        : res.status === 'QUEUED_NO_SMTP'
+          ? 'QUEUED_NO_SMTP'
+          : 'FAILED';
+
+      if (existing) {
+        retried += 1;
+        await db
+          .prepare(
+            `UPDATE subscription_notifications
+             SET recipient_email = ?, locale = ?, status = ?, attempts = ?, next_retry_at = ?,
+                 last_error = ?, email_log_id = ?, sent_at = CASE WHEN ? = 'SENT' THEN ? ELSE sent_at END
+             WHERE id = ?`
+          )
+          .run(
+            recipientEmail,
+            locale,
+            nextStatus,
+            nextAttempts,
+            nextRetryAt,
+            res.sent ? '' : res.detail,
+            res.emailLogId,
+            nextStatus,
+            nowIso,
+            existing.id
+          );
+      } else {
+        await db
+          .prepare(
+            `INSERT INTO subscription_notifications (
+              subscription_id, school_id, recipient_email, interval_key, channel, locale,
+              status, attempts, max_attempts, next_retry_at, last_error, email_log_id, sent_at
+            ) VALUES (?, ?, ?, ?, 'EMAIL', ?, ?, 1, 3, ?, ?, ?, ?)`
+          )
+          .run(
+            sub.subscription_id,
+            sub.school_id,
+            recipientEmail,
+            intervalKey,
+            locale,
+            nextStatus,
+            nextRetryAt,
+            res.sent ? '' : res.detail,
+            res.emailLogId,
+            res.sent ? nowIso : null
+          );
+      }
+
+      if (res.sent) {
+        sent += 1;
+      } else {
+        queued += 1;
+      }
+    }
+  }
+
+  return { evaluated, sent, queued, retried, skipped };
 }

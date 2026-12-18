@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  Bell,
   Building2,
   CheckCircle2,
   Clock,
@@ -28,6 +29,7 @@ import type {
   SaasSchoolApplication,
   SaasSubscriptionPlan,
   School,
+  SubscriptionNotificationLog,
 } from '../../types';
 import { DeveloperApiAdminPanel } from './DeveloperApiAdminPanel';
 
@@ -119,6 +121,16 @@ interface SaasSettingsForm {
   email_more_info_tpl: string;
   email_rejected_tpl: string;
   email_activated_tpl: string;
+  expiry_reminder_days_csv: string;
+  expiry_email_subject_en: string;
+  expiry_email_subject_fr: string;
+  expiry_email_tpl_en: string;
+  expiry_email_tpl_fr: string;
+  expiry_reminder_days_csv: string;
+  expiry_email_subject_en: string;
+  expiry_email_subject_fr: string;
+  expiry_email_tpl_en: string;
+  expiry_email_tpl_fr: string;
   hero_headline_en: string;
   hero_headline_fr: string;
   hero_subheadline_en: string;
@@ -293,11 +305,13 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
   const [schoolCurrencyPerms, setSchoolCurrencyPerms] = useState<
     Record<number, { allowedCurrencies: string; multiCurrencyEnabled: boolean; defaultCurrency: string }>
   >({});
+  const [subNotifications, setSubNotifications] = useState<SubscriptionNotificationLog[]>([]);
+  const [runningReminders, setRunningReminders] = useState(false);
 
   async function loadAll(filterStatus = appStatusFilter) {
     setLoading(true);
     try {
-      const [ov, appRes, plansRes, schoolsRes, setRes, saRes, inqRes, curRes] = await Promise.all([
+      const [ov, appRes, plansRes, schoolsRes, setRes, saRes, inqRes, curRes, subNotifRes] = await Promise.all([
         apiJson<NonNullable<typeof overview>>('/api/saas/overview'),
         apiJson<{ applications: SaasSchoolApplication[]; renewalPayments: SaasPaymentSubmission[] }>(
           `/api/saas/applications${filterStatus ? `?status=${encodeURIComponent(filterStatus)}` : ''}`
@@ -320,6 +334,9 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
         apiJson<{ currencies: PlatformCurrency[] }>('/api/platform/currencies?includeInactive=1').catch(() => ({
           currencies: [],
         })),
+        apiJson<{ notifications: SubscriptionNotificationLog[] }>('/api/saas/subscription-notifications').catch(() => ({
+          notifications: [],
+        })),
       ]);
 
       setOverview(ov);
@@ -328,6 +345,7 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
       setPlans(plansRes.plans);
       setSchools(schoolsRes.schools);
       setPlatformCurrencies(curRes.currencies || []);
+      setSubNotifications(subNotifRes.notifications || []);
       setInquiries(inqRes.inquiries || []);
       setAllowedSuperAdminEmails(saRes.allowedEmails || []);
       setSuperAdmins(saRes.superAdmins || []);
@@ -378,6 +396,20 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
         email_more_info_tpl: String(raw.email_more_info_tpl ?? ''),
         email_rejected_tpl: String(raw.email_rejected_tpl ?? ''),
         email_activated_tpl: String(raw.email_activated_tpl ?? ''),
+        expiry_reminder_days_csv: Array.isArray(raw.expiry_reminder_days)
+          ? (raw.expiry_reminder_days as number[]).join(', ')
+          : '14, 7, 3, 1, 0, -3',
+        expiry_email_subject_en: String(raw.expiry_email_subject_en ?? ''),
+        expiry_email_subject_fr: String(raw.expiry_email_subject_fr ?? ''),
+        expiry_email_tpl_en: String(raw.expiry_email_tpl_en ?? ''),
+        expiry_email_tpl_fr: String(raw.expiry_email_tpl_fr ?? ''),
+        expiry_reminder_days_csv: Array.isArray(raw.expiry_reminder_days)
+          ? (raw.expiry_reminder_days as number[]).join(', ')
+          : '14, 7, 3, 1, 0, -3',
+        expiry_email_subject_en: String(raw.expiry_email_subject_en ?? ''),
+        expiry_email_subject_fr: String(raw.expiry_email_subject_fr ?? ''),
+        expiry_email_tpl_en: String(raw.expiry_email_tpl_en ?? ''),
+        expiry_email_tpl_fr: String(raw.expiry_email_tpl_fr ?? ''),
         hero_headline_en: String(raw.hero_headline_en ?? ''),
         hero_headline_fr: String(raw.hero_headline_fr ?? ''),
         hero_subheadline_en: String(raw.hero_subheadline_en ?? ''),
@@ -686,19 +718,45 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
         .split(',')
         .map((c) => c.trim().toUpperCase())
         .filter(Boolean);
+      const parsedOffsets = settingsForm.expiry_reminder_days_csv
+        .split(',')
+        .map((v) => Number(v.trim()))
+        .filter((n) => Number.isFinite(n));
+      const { expiry_reminder_days_csv: _discardCsv, ...settingsPayload } = settingsForm;
       await apiJson('/api/saas/settings', {
         method: 'PUT',
         body: JSON.stringify({
-          ...settingsForm,
+          ...settingsPayload,
           accepted_currencies: accepted_currencies.length > 0 ? accepted_currencies : ['XAF'],
+          expiry_reminder_days: parsedOffsets.length > 0 ? parsedOffsets : [14, 7, 3, 1, 0, -3],
         }),
       });
-      onNotify('success', 'Platform SaaS, Mobile Money, onboarding, and SEO settings saved.');
+      onNotify('success', 'Platform SaaS, Mobile Money, onboarding, expiry reminder, and SEO settings saved.');
       await loadAll();
     } catch (err) {
       onNotify('error', (err as Error).message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function runExpiryRemindersNow() {
+    setRunningReminders(true);
+    try {
+      const res = await apiJson<{
+        ok: boolean;
+        summary: { evaluated: number; sent: number; queued: number; retried: number; skipped: number };
+      }>('/api/saas/subscription-notifications/run', { method: 'POST' });
+      const s = res.summary;
+      onNotify(
+        'success',
+        `Expiry reminder pass finished: ${s.evaluated} evaluated, ${s.sent} sent, ${s.queued} queued/awaiting SMTP, ${s.retried} retried.`
+      );
+      await loadAll();
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setRunningReminders(false);
     }
   }
 
@@ -1470,6 +1528,79 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
               ))}
             </div>
           )}
+
+          {/* Subscription Expiry Notifications Ledger */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display text-base font-bold flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-[#0F2942] dark:text-amber-400" />
+                  Subscription Expiry Notifications Ledger ({subNotifications.length})
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Automated &amp; manual bilingual expiry alerts deduplicated per subscription interval ({settingsForm?.expiry_reminder_days_csv || '14, 7, 3, 1, 0, -3'} days).
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={runningReminders}
+                onClick={runExpiryRemindersNow}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 text-xs font-semibold hover:opacity-95 disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${runningReminders ? 'animate-spin' : ''}`} />
+                {runningReminders ? 'Running Reminders...' : 'Run Expiry Reminders Now'}
+              </button>
+            </div>
+
+            {subNotifications.length === 0 ? (
+              <p className="text-xs text-slate-500">
+                No subscription expiry notifications dispatched yet. Trigger a manual pass or wait for the scheduled cron run.
+              </p>
+            ) : (
+              <div className="overflow-x-auto max-h-72 overflow-y-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                    <tr>
+                      <th className="py-2 pr-3">School</th>
+                      <th className="py-2 pr-3">Recipient</th>
+                      <th className="py-2 pr-3">Interval</th>
+                      <th className="py-2 pr-3">Locale</th>
+                      <th className="py-2 pr-3">Status</th>
+                      <th className="py-2 pr-3">Attempts</th>
+                      <th className="py-2">Timestamp</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {subNotifications.map((sn) => (
+                      <tr key={sn.id}>
+                        <td className="py-2 pr-3 font-semibold">{sn.school_name || `School #${sn.school_id}`}</td>
+                        <td className="py-2 pr-3 font-mono">{sn.recipient_email}</td>
+                        <td className="py-2 pr-3 font-mono">{sn.interval_key}</td>
+                        <td className="py-2 pr-3 uppercase font-mono">{sn.locale}</td>
+                        <td className="py-2 pr-3">
+                          <span
+                            className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded ${
+                              sn.status === 'SENT'
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
+                                : sn.status === 'FAILED'
+                                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300'
+                                  : 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
+                            }`}
+                          >
+                            {sn.status}
+                          </span>
+                        </td>
+                        <td className="py-2 pr-3 font-mono tabular-nums">
+                          {sn.attempts}/{sn.max_attempts}
+                        </td>
+                        <td className="py-2 font-mono text-slate-500">{(sn.sent_at || sn.created_at || '').slice(0, 16)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -2174,6 +2305,63 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                 />
               </div>
             </div>
+
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
+              <h3 className="font-display text-sm font-bold flex items-center gap-2">
+                <Bell className="w-4 h-4 text-[#0F2942] dark:text-amber-400" />
+                Subscription Expiry Reminder Schedule &amp; Bilingual Templates (EN / FR)
+              </h3>
+              <div>
+                <label className="block font-semibold mb-1">
+                  Reminder Lead Offsets (comma-separated days; negative = overdue escalation)
+                </label>
+                <input
+                  value={settingsForm.expiry_reminder_days_csv}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, expiry_reminder_days_csv: e.target.value })}
+                  placeholder="14, 7, 3, 1, 0, -3"
+                  className="w-full sm:w-80 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Placeholders: {'{schoolName}'}, {'{planName}'}, {'{endsAt}'}, {'{graceEndsAt}'}, {'{daysRemaining}'}, {'{statusLabel}'}
+                </p>
+              </div>
+              <div className="grid md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Expiry Reminder Subject (English)</label>
+                  <input
+                    value={settingsForm.expiry_email_subject_en}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, expiry_email_subject_en: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Expiry Reminder Subject (French)</label>
+                  <input
+                    value={settingsForm.expiry_email_subject_fr}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, expiry_email_subject_fr: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Expiry Reminder Body Template (English)</label>
+                  <textarea
+                    rows={3}
+                    value={settingsForm.expiry_email_tpl_en}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, expiry_email_tpl_en: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Expiry Reminder Body Template (French)</label>
+                  <textarea
+                    rows={3}
+                    value={settingsForm.expiry_email_tpl_fr}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, expiry_email_tpl_fr: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
 
           <div className="flex justify-end">
@@ -2750,6 +2938,79 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
               ))}
             </div>
           )}
+
+          {/* Subscription Expiry Notifications Ledger */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-display text-base font-bold flex items-center gap-2">
+                  <Bell className="w-4 h-4 text-[#0F2942] dark:text-amber-400" />
+                  Subscription Expiry Notifications Ledger ({subNotifications.length})
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Automated &amp; manual bilingual expiry alerts deduplicated per subscription interval ({settingsForm?.expiry_reminder_days_csv || '14, 7, 3, 1, 0, -3'} days).
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={runningReminders}
+                onClick={runExpiryRemindersNow}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 text-xs font-semibold hover:opacity-95 disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${runningReminders ? 'animate-spin' : ''}`} />
+                {runningReminders ? 'Running Reminders...' : 'Run Expiry Reminders Now'}
+              </button>
+            </div>
+
+            {subNotifications.length === 0 ? (
+              <p className="text-xs text-slate-500">
+                No subscription expiry notifications dispatched yet. Trigger a manual pass or wait for the scheduled cron run.
+              </p>
+            ) : (
+              <div className="overflow-x-auto max-h-72 overflow-y-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                    <tr>
+                      <th className="py-2 pr-3">School</th>
+                      <th className="py-2 pr-3">Recipient</th>
+                      <th className="py-2 pr-3">Interval</th>
+                      <th className="py-2 pr-3">Locale</th>
+                      <th className="py-2 pr-3">Status</th>
+                      <th className="py-2 pr-3">Attempts</th>
+                      <th className="py-2">Timestamp</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {subNotifications.map((sn) => (
+                      <tr key={sn.id}>
+                        <td className="py-2 pr-3 font-semibold">{sn.school_name || `School #${sn.school_id}`}</td>
+                        <td className="py-2 pr-3 font-mono">{sn.recipient_email}</td>
+                        <td className="py-2 pr-3 font-mono">{sn.interval_key}</td>
+                        <td className="py-2 pr-3 uppercase font-mono">{sn.locale}</td>
+                        <td className="py-2 pr-3">
+                          <span
+                            className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded ${
+                              sn.status === 'SENT'
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
+                                : sn.status === 'FAILED'
+                                  ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300'
+                                  : 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
+                            }`}
+                          >
+                            {sn.status}
+                          </span>
+                        </td>
+                        <td className="py-2 pr-3 font-mono tabular-nums">
+                          {sn.attempts}/{sn.max_attempts}
+                        </td>
+                        <td className="py-2 font-mono text-slate-500">{(sn.sent_at || sn.created_at || '').slice(0, 16)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

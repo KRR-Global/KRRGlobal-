@@ -936,19 +936,6 @@ export function ParentPortal({
                           <option value="Term 2">Term 2</option>
                           <option value="Term 3">Term 3</option>
                         </select>
-                        {reportCard && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openProtectedFile(
-                                `/api/students/${selectedStudentAcademics.student.id}/report-card?term=${encodeURIComponent(reportTerm)}&format=pdf`
-                              )
-                            }
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-md bg-[#0F2942] text-white"
-                          >
-                            <Download className="w-3.5 h-3.5" /> Report Card PDF
-                          </button>
-                        )}
                         <button
                           type="button"
                           onClick={() => {
@@ -1037,6 +1024,7 @@ export function ParentPortal({
                         onSelectVersion={(v) =>
                           viewStudentAcademics(selectedStudentAcademics.student.id, reportTerm, v)
                         }
+                        translationCheck={reportCard.translationCheck}
                       />
                     ) : (
                       reportCard && (

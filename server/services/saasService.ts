@@ -170,7 +170,68 @@ export interface SaasPlatformSettings {
   adsense_publisher_id: string;
   adsense_enabled: number;
   footer_copyright: string;
+  expiry_reminder_days_json: string;
+  expiry_email_subject_en: string;
+  expiry_email_subject_fr: string;
+  expiry_email_tpl_en: string;
+  expiry_email_tpl_fr: string;
+  platform_initialized: number;
+  platform_initialized_at: string | null;
+  platform_initialized_by: number | null;
+  auth_portal_settings_json: string;
+  registration_settings_json: string;
+  email_templates_json: string;
   updated_at: string;
+}
+
+export interface AuthPortalSettings {
+  portal_title: string;
+  welcome_headline_en: string;
+  welcome_headline_fr: string;
+  welcome_subtitle_en: string;
+  welcome_subtitle_fr: string;
+  support_notice: string;
+  show_duty_post_cards: boolean;
+  allow_username_login: boolean;
+}
+
+export interface RegistrationPolicySettings {
+  parent_registration_enabled: boolean;
+  parent_require_email_verification: boolean;
+  parent_require_approval: boolean;
+  parent_link_requires_approval: boolean;
+  allow_direct_student_portal_reg: boolean;
+}
+
+export function getAuthPortalSettingsFromRow(row: Partial<SaasPlatformSettings>): AuthPortalSettings {
+  const parsed = parseJsonSafe<Partial<AuthPortalSettings>>(row.auth_portal_settings_json, {});
+  return {
+    portal_title: parsed.portal_title || `${row.platform_name || 'KRR GLOBAL'} Academic Portal`,
+    welcome_headline_en: parsed.welcome_headline_en || 'Welcome to the Official Academic Portal',
+    welcome_headline_fr: parsed.welcome_headline_fr || 'Bienvenue sur le Portail Académique Officiel',
+    welcome_subtitle_en:
+      parsed.welcome_subtitle_en ||
+      'Please sign in with your verified institutional credentials to access your authorized academic dashboard.',
+    welcome_subtitle_fr:
+      parsed.welcome_subtitle_fr ||
+      'Veuillez vous connecter avec vos identifiants institutionnels vérifiés pour accéder à votre espace autorisé.',
+    support_notice:
+      parsed.support_notice ||
+      'Institutional staff, teacher, and student accounts are centrally provisioned by authorized school administrators.',
+    show_duty_post_cards: parsed.show_duty_post_cards !== false,
+    allow_username_login: parsed.allow_username_login !== false,
+  };
+}
+
+export function getRegistrationPolicyFromRow(row: Partial<SaasPlatformSettings>): RegistrationPolicySettings {
+  const parsed = parseJsonSafe<Partial<RegistrationPolicySettings>>(row.registration_settings_json, {});
+  return {
+    parent_registration_enabled: parsed.parent_registration_enabled !== false,
+    parent_require_email_verification: Boolean(parsed.parent_require_email_verification ?? false),
+    parent_require_approval: Boolean(parsed.parent_require_approval ?? false),
+    parent_link_requires_approval: parsed.parent_link_requires_approval !== false,
+    allow_direct_student_portal_reg: false,
+  };
 }
 
 export async function getPlatformSettings(): Promise<SaasPlatformSettings> {

@@ -76,6 +76,7 @@ export const schools = pgTable('schools', {
   regional_delegation_fr: text('regional_delegation_fr').notNull().default(""),
   divisional_delegation_en: text('divisional_delegation_en').notNull().default(""),
   divisional_delegation_fr: text('divisional_delegation_fr').notNull().default(""),
+  institution_initialized: integer('institution_initialized').notNull().default(1),
 });
 
 export const users = pgTable('users', {
@@ -83,17 +84,21 @@ export const users = pgTable('users', {
   school_id: integer('school_id').references(() => schools.id, { onDelete: 'cascade' }),
   full_name: text('full_name').notNull(),
   email: text('email').notNull().unique(),
+  username: text('username').default(""),
   phone: text('phone').default(""),
   password_hash: text('password_hash').notNull(),
   role: text('role').notNull(),
   language: text('language').notNull().default("en"),
   mfa_enabled: integer('mfa_enabled').notNull().default(0),
+  email_verified: integer('email_verified').notNull().default(0),
   is_active: integer('is_active').notNull().default(1),
   duty_post_id: integer('duty_post_id'),
   department_id: integer('department_id'),
   portal_key: text('portal_key').default(""),
   must_change_password: integer('must_change_password').notNull().default(0),
   last_password_changed_at: text('last_password_changed_at').default(""),
+  last_login_at: text('last_login_at'),
+  invited_at: text('invited_at'),
   suspended_reason: text('suspended_reason').default(""),
   created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
 });
@@ -227,6 +232,9 @@ export const parents = pgTable('parents', {
   emergency_contact: text('emergency_contact').default(""),
   email_opt_in: integer('email_opt_in').notNull().default(1),
   whatsapp_opt_in: integer('whatsapp_opt_in').notNull().default(1),
+  verification_status: text('verification_status').notNull().default("PENDING"),
+  verified_by: integer('verified_by'),
+  verified_at: text('verified_at'),
   created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
 }, (table) => [
   uniqueIndex('uq_parents_school_id_user_id').on(table.school_id, table.user_id),
@@ -639,25 +647,101 @@ export const developer_api_subscriptions = pgTable('developer_api_subscriptions'
   index('idx_dev_subs_dev').on(table.developer_id, table.status),
 ]);
 
+export const developer_applications = pgTable('developer_applications', {
+  id: serial('id').primaryKey(),
+  developer_id: integer('developer_id').notNull().references(() => developer_accounts.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  slug: text('slug').notNull(),
+  description: text('description').notNull().default(""),
+  website_url: text('website_url').notNull().default(""),
+  callback_url: text('callback_url').notNull().default(""),
+  environment: text('environment').notNull().default("live"),
+  status: text('status').notNull().default("ACTIVE"),
+  created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+  updated_at: text('updated_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+}, (table) => [
+  uniqueIndex('uq_dev_apps_dev_slug').on(table.developer_id, table.slug),
+]);
+
 export const developer_api_keys = pgTable('developer_api_keys', {
   id: serial('id').primaryKey(),
   developer_id: integer('developer_id').notNull().references(() => developer_accounts.id, { onDelete: 'cascade' }),
   subscription_id: integer('subscription_id').notNull().references(() => developer_api_subscriptions.id, { onDelete: 'cascade' }),
+  application_id: integer('application_id').references(() => developer_applications.id, { onDelete: 'set null' }),
   school_id: integer('school_id').references(() => schools.id, { onDelete: 'set null' }),
   key_name: text('key_name').notNull(),
   key_prefix: text('key_prefix').notNull(),
   key_hash: text('key_hash').notNull().unique(),
+  environment: text('environment').notNull().default("live"),
   scopes_json: text('scopes_json').notNull().default("[\"usage:read\",\"schools:read\",\"academics:read\",\"verify:read\"]"),
   allowed_ips: text('allowed_ips').notNull().default(""),
   webhook_url: text('webhook_url').notNull().default(""),
   webhook_secret_hash: text('webhook_secret_hash').notNull().default(""),
   status: text('status').notNull().default("ACTIVE"),
+  expires_at: text('expires_at'),
   last_used_at: text('last_used_at'),
   total_requests: integer('total_requests').notNull().default(0),
   created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
   revoked_at: text('revoked_at'),
 }, (table) => [
   index('idx_dev_keys_hash').on(table.key_hash, table.status),
+]);
+
+export const developer_api_products = pgTable('developer_api_products', {
+  id: serial('id').primaryKey(),
+  code: text('code').notNull().unique(),
+  name_en: text('name_en').notNull(),
+  name_fr: text('name_fr').notNull().default(""),
+  category: text('category').notNull().default("CORE"),
+  description_en: text('description_en').notNull().default(""),
+  description_fr: text('description_fr').notNull().default(""),
+  required_scope: text('required_scope').notNull(),
+  endpoints_json: text('endpoints_json').notNull().default("[]"),
+  is_active: integer('is_active').notNull().default(1),
+  sort_order: integer('sort_order').notNull().default(10),
+});
+
+export const developer_webhooks = pgTable('developer_webhooks', {
+  id: serial('id').primaryKey(),
+  developer_id: integer('developer_id').notNull().references(() => developer_accounts.id, { onDelete: 'cascade' }),
+  application_id: integer('application_id').references(() => developer_applications.id, { onDelete: 'set null' }),
+  api_key_id: integer('api_key_id').references(() => developer_api_keys.id, { onDelete: 'set null' }),
+  url: text('url').notNull(),
+  signing_secret_encrypted: text('signing_secret_encrypted').notNull().default(""),
+  secret_prefix: text('secret_prefix').notNull().default(""),
+  events_json: text('events_json').notNull().default("[\"*\"]"),
+  description: text('description').notNull().default(""),
+  is_active: integer('is_active').notNull().default(1),
+  last_status_code: integer('last_status_code'),
+  last_delivery_at: text('last_delivery_at'),
+  failure_count: integer('failure_count').notNull().default(0),
+  created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+  updated_at: text('updated_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+}, (table) => [
+  index('idx_dev_webhooks_dev').on(table.developer_id, table.is_active),
+]);
+
+export const developer_webhook_deliveries = pgTable('developer_webhook_deliveries', {
+  id: serial('id').primaryKey(),
+  webhook_id: integer('webhook_id').notNull().references(() => developer_webhooks.id, { onDelete: 'cascade' }),
+  developer_id: integer('developer_id').notNull().references(() => developer_accounts.id, { onDelete: 'cascade' }),
+  event_id: text('event_id').notNull(),
+  event_type: text('event_type').notNull(),
+  payload_json: text('payload_json').notNull(),
+  signature_header: text('signature_header').notNull().default(""),
+  status: text('status').notNull().default("PENDING"),
+  http_status: integer('http_status'),
+  response_body: text('response_body').notNull().default(""),
+  attempt_count: integer('attempt_count').notNull().default(0),
+  max_attempts: integer('max_attempts').notNull().default(3),
+  next_retry_at: text('next_retry_at'),
+  duration_ms: integer('duration_ms').notNull().default(0),
+  error_message: text('error_message').notNull().default(""),
+  delivered_at: text('delivered_at'),
+  created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+}, (table) => [
+  index('idx_dev_webhook_deliv_wh').on(table.webhook_id, table.created_at),
+  index('idx_dev_webhook_deliv_retry').on(table.status, table.next_retry_at),
 ]);
 
 export const developer_api_usage_logs = pgTable('developer_api_usage_logs', {
@@ -1239,6 +1323,8 @@ export const report_card_records = pgTable('report_card_records', {
   frozen_signatures_json: text('frozen_signatures_json').notNull().default("[]"),
   pdf_file_uuid: text('pdf_file_uuid').notNull().default(""),
   pdf_stored_filename: text('pdf_stored_filename').notNull().default(""),
+  docx_file_uuid: text('docx_file_uuid').notNull().default(""),
+  docx_stored_filename: text('docx_stored_filename').notNull().default(""),
   updated_at: text('updated_at').notNull().default(""),
 }, (table) => [
   uniqueIndex('uq_report_card_records_school_id_student_id_academic_year_id_t').on(table.school_id, table.student_id, table.academic_year_id, table.term),
@@ -1476,6 +1562,17 @@ export const saas_platform_settings = pgTable('saas_platform_settings', {
   adsense_publisher_id: text('adsense_publisher_id').notNull().default(""),
   adsense_enabled: integer('adsense_enabled').notNull().default(0),
   footer_copyright: text('footer_copyright').notNull().default("KRR GLOBAL. All rights reserved."),
+  expiry_reminder_days_json: text('expiry_reminder_days_json').notNull().default("[14,7,3,1,0,-3]"),
+  expiry_email_subject_en: text('expiry_email_subject_en').notNull().default("Action Required: KRR GLOBAL School Subscription Notice ({schoolName})"),
+  expiry_email_subject_fr: text('expiry_email_subject_fr').notNull().default("Action requise : Avis d'abonnement KRR GLOBAL ({schoolName})"),
+  expiry_email_tpl_en: text('expiry_email_tpl_en').notNull().default("Hello {schoolName}, your {planName} subscription expires on {endsAt} ({statusLabel}). Submit Mobile Money renewal proof in your school portal to avoid service interruption."),
+  expiry_email_tpl_fr: text('expiry_email_tpl_fr').notNull().default("Bonjour {schoolName}, votre abonnement {planName} expire le {endsAt} ({statusLabel}). Soumettez votre preuve de renouvellement Mobile Money dans votre portail établissement."),
+  platform_initialized: integer('platform_initialized').notNull().default(0),
+  platform_initialized_at: text('platform_initialized_at'),
+  platform_initialized_by: integer('platform_initialized_by'),
+  auth_portal_settings_json: text('auth_portal_settings_json').notNull().default("{}"),
+  registration_settings_json: text('registration_settings_json').notNull().default("{}"),
+  email_templates_json: text('email_templates_json').notNull().default("{}"),
   updated_at: text('updated_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
 });
 
@@ -2058,6 +2155,9 @@ export const portal_configurations = pgTable('portal_configurations', {
   title_en: text('title_en').notNull(),
   title_fr: text('title_fr').default(""),
   description: text('description').default(""),
+  route_slug: text('route_slug').notNull().default(""),
+  portal_branding_json: text('portal_branding_json').notNull().default("{}"),
+  login_policy_json: text('login_policy_json').notNull().default("{}"),
   allowed_modules_json: text('allowed_modules_json').notNull().default("[]"),
   allowed_widgets_json: text('allowed_widgets_json').notNull().default("[]"),
   is_active: integer('is_active').notNull().default(1),
@@ -2611,12 +2711,68 @@ export const report_card_templates = pgTable('report_card_templates', {
   back_cover_programmes_json: text('back_cover_programmes_json').notNull().default("[]"),
   footer_note_en: text('footer_note_en').notNull().default(""),
   footer_note_fr: text('footer_note_fr').notNull().default(""),
+  cover_layout_json: text('cover_layout_json').notNull().default("{}"),
+  version_number: integer('version_number').notNull().default(1),
+  source_template_id: integer('source_template_id'),
   is_default: integer('is_default').notNull().default(1),
   is_active: integer('is_active').notNull().default(1),
   updated_by: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
   updated_at: text('updated_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
 }, (table) => [
   index('idx_rc_templates_school').on(table.school_id, table.is_default, table.is_active),
+]);
+
+export const report_card_template_versions = pgTable('report_card_template_versions', {
+  id: serial('id').primaryKey(),
+  school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  template_id: integer('template_id').notNull().references(() => report_card_templates.id, { onDelete: 'cascade' }),
+  version_number: integer('version_number').notNull(),
+  label: text('label').notNull().default(""),
+  template_snapshot_json: text('template_snapshot_json').notNull().default("{}"),
+  cover_layout_json: text('cover_layout_json').notNull().default("{}"),
+  created_by: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+  created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+}, (table) => [
+  uniqueIndex('uq_rc_template_version').on(table.template_id, table.version_number),
+]);
+
+export const report_card_grade_overrides = pgTable('report_card_grade_overrides', {
+  id: serial('id').primaryKey(),
+  school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  record_id: integer('record_id').references(() => report_card_records.id, { onDelete: 'set null' }),
+  student_id: integer('student_id').notNull().references(() => students.id, { onDelete: 'cascade' }),
+  subject_id: integer('subject_id').notNull().references(() => subjects.id, { onDelete: 'cascade' }),
+  academic_year_id: integer('academic_year_id').notNull().references(() => academic_years.id, { onDelete: 'cascade' }),
+  term: text('term').notNull(),
+  field_name: text('field_name').notNull().default("total_score"),
+  original_value: doublePrecision('original_value').notNull().default(0),
+  new_value: doublePrecision('new_value').notNull().default(0),
+  reason: text('reason').notNull().default(""),
+  overridden_by: integer('overridden_by').references(() => users.id, { onDelete: 'set null' }),
+  created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+}, (table) => [
+  index('idx_rc_grade_overrides_student').on(table.school_id, table.student_id, table.term),
+]);
+
+export const subscription_notifications = pgTable('subscription_notifications', {
+  id: serial('id').primaryKey(),
+  subscription_id: integer('subscription_id').notNull().references(() => school_subscriptions.id, { onDelete: 'cascade' }),
+  school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  recipient_email: text('recipient_email').notNull(),
+  interval_key: text('interval_key').notNull(),
+  channel: text('channel').notNull().default("EMAIL"),
+  locale: text('locale').notNull().default("en"),
+  status: text('status').notNull().default("PENDING"),
+  attempts: integer('attempts').notNull().default(0),
+  max_attempts: integer('max_attempts').notNull().default(3),
+  next_retry_at: text('next_retry_at'),
+  last_error: text('last_error').notNull().default(""),
+  email_log_id: integer('email_log_id'),
+  sent_at: text('sent_at'),
+  created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+}, (table) => [
+  uniqueIndex('uq_sub_notif_dedup').on(table.subscription_id, table.interval_key, table.channel),
+  index('idx_sub_notif_status').on(table.status, table.next_retry_at),
 ]);
 
 export const student_conduct_evaluations = pgTable('student_conduct_evaluations', {
@@ -2663,13 +2819,49 @@ export const report_card_versions = pgTable('report_card_versions', {
   packet_json: text('packet_json').notNull().default("{}"),
   pdf_file_uuid: text('pdf_file_uuid').notNull().default(""),
   pdf_stored_filename: text('pdf_stored_filename').notNull().default(""),
+  docx_file_uuid: text('docx_file_uuid').notNull().default(""),
+  docx_stored_filename: text('docx_stored_filename').notNull().default(""),
   created_by: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
   created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
 }, (table) => [
   uniqueIndex('uq_report_card_version').on(table.record_id, table.version_number),
 ]);
 
-export const ALL_TABLES_IN_FK_ORDER = ["schools","users","platform_currencies","exchange_rates","translation_overrides","grading_scales","grading_scale_bands","competency_remarks","performance_level_descriptions","teacher_comment_categories","teacher_comment_bank","report_card_templates","education_streams","technical_trades","education_pathways","academic_years","classes","curriculum_versions","parents","admissions","documents","students","academic_history","subjects","academic_results","school_branding_assets","administrator_signatures","announcements","attendance","boarding_allocations","subject_elective_groups","class_subject_assignments","contact_inquiries","departments","developer_accounts","developer_api_plans","developer_api_orders","developer_api_subscriptions","developer_api_keys","developer_api_usage_logs","developer_sessions","disciplinary_records","education_systems","email_logs","fee_discounts","student_invoices","fee_adjustments","school_fee_schedules","fee_structures","installment_policies","installment_plans","installment_schedules","payment_submissions","payment_transactions","financial_ledger","leave_requests","library_books","library_loans","marks_submission_logs","notification_preferences","ocr_extractions","official_receipts","password_reset_tokens","payment_allocations","payment_audit_logs","payment_proofs","payment_verifications","portal_messages","practical_assessments","receipt_signature_records","receipt_verifications","refund_records","report_card_records","report_card_versions","student_conduct_evaluations","report_card_scanner_configs","report_card_scans","saas_subscription_plans","saas_school_applications","saas_application_documents","saas_payment_submissions","saas_platform_settings","saas_subscription_history","scheduled_reminders","schema_migrations","school_events","school_module_settings","school_payment_accounts","school_public_pages","school_resources","school_subscriptions","sessions","staff_attendance","staff_profiles","student_assessments","student_fee_snapshots","student_subject_enrolments","system_configurations","teacher_assignments","timetable_slots","transport_routes","transport_allocations","website_advertising_settings","whatsapp_logs","cloud_storage_objects","infrastructure_settings","infrastructure_audit_logs","system_error_logs","cloud_backup_records","user_login_history","account_verification_tokens","rbac_roles","rbac_permissions","rbac_role_permissions","duty_posts","user_role_assignments","portal_configurations","portal_config_alerts","approval_workflows","approval_requests","school_expenses","staff_payroll_records","inventory_suppliers","inventory_items","inventory_stock_movements","purchase_requests","security_visitors","security_incidents","security_patrols","student_pickups","official_correspondence","issued_certificates","executive_tasks","management_meetings","student_welfare_records","student_lifecycle_events","parent_meeting_requests","audit_logs"] as const;
+export const super_admin_allowlist = pgTable('super_admin_allowlist', {
+  id: serial('id').primaryKey(),
+  email: text('email').notNull().unique(),
+  full_name: text('full_name').notNull().default(""),
+  is_active: integer('is_active').notNull().default(1),
+  email_verified: integer('email_verified').notNull().default(0),
+  verification_token_hash: text('verification_token_hash').default(""),
+  verification_expires_at: text('verification_expires_at'),
+  last_login_at: text('last_login_at'),
+  created_by: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+  created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+  updated_at: text('updated_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+}, (table) => [
+  index('idx_super_admin_allowlist_active').on(table.is_active, table.email_verified),
+]);
+
+export const parent_student_link_requests = pgTable('parent_student_link_requests', {
+  id: serial('id').primaryKey(),
+  school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  parent_id: integer('parent_id').notNull().references(() => parents.id, { onDelete: 'cascade' }),
+  student_id: integer('student_id').references(() => students.id, { onDelete: 'set null' }),
+  student_reg_no: text('student_reg_no').notNull().default(""),
+  student_name_hint: text('student_name_hint').notNull().default(""),
+  relationship: text('relationship').notNull().default("PARENT"),
+  status: text('status').notNull().default("PENDING"),
+  review_note: text('review_note').notNull().default(""),
+  reviewed_by: integer('reviewed_by').references(() => users.id, { onDelete: 'set null' }),
+  reviewed_at: text('reviewed_at'),
+  created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+}, (table) => [
+  index('idx_parent_link_req_school').on(table.school_id, table.status),
+  index('idx_parent_link_req_parent').on(table.parent_id, table.status),
+]);
+
+export const ALL_TABLES_IN_FK_ORDER = ["schools","users","super_admin_allowlist","platform_currencies","exchange_rates","translation_overrides","grading_scales","grading_scale_bands","competency_remarks","performance_level_descriptions","teacher_comment_categories","teacher_comment_bank","report_card_templates","report_card_template_versions","education_streams","technical_trades","education_pathways","academic_years","classes","curriculum_versions","parents","admissions","documents","students","parent_student_link_requests","academic_history","subjects","academic_results","school_branding_assets","administrator_signatures","announcements","attendance","boarding_allocations","subject_elective_groups","class_subject_assignments","contact_inquiries","departments","developer_accounts","developer_applications","developer_api_plans","developer_api_products","developer_api_orders","developer_api_subscriptions","developer_api_keys","developer_api_usage_logs","developer_sessions","developer_webhooks","developer_webhook_deliveries","disciplinary_records","education_systems","email_logs","fee_discounts","student_invoices","fee_adjustments","school_fee_schedules","fee_structures","installment_policies","installment_plans","installment_schedules","payment_submissions","payment_transactions","financial_ledger","leave_requests","library_books","library_loans","marks_submission_logs","notification_preferences","ocr_extractions","official_receipts","password_reset_tokens","payment_allocations","payment_audit_logs","payment_proofs","payment_verifications","portal_messages","practical_assessments","receipt_signature_records","receipt_verifications","refund_records","report_card_records","report_card_versions","report_card_grade_overrides","student_conduct_evaluations","report_card_scanner_configs","report_card_scans","saas_subscription_plans","saas_school_applications","saas_application_documents","saas_payment_submissions","saas_platform_settings","saas_subscription_history","scheduled_reminders","schema_migrations","school_events","school_module_settings","school_payment_accounts","school_public_pages","school_resources","school_subscriptions","subscription_notifications","sessions","staff_attendance","staff_profiles","student_assessments","student_fee_snapshots","student_subject_enrolments","system_configurations","teacher_assignments","timetable_slots","transport_routes","transport_allocations","website_advertising_settings","whatsapp_logs","cloud_storage_objects","infrastructure_settings","infrastructure_audit_logs","system_error_logs","cloud_backup_records","user_login_history","account_verification_tokens","rbac_roles","rbac_permissions","rbac_role_permissions","duty_posts","user_role_assignments","portal_configurations","portal_config_alerts","approval_workflows","approval_requests","school_expenses","staff_payroll_records","inventory_suppliers","inventory_items","inventory_stock_movements","purchase_requests","security_visitors","security_incidents","security_patrols","student_pickups","official_correspondence","issued_certificates","executive_tasks","management_meetings","student_welfare_records","student_lifecycle_events","parent_meeting_requests","audit_logs"] as const;
 
 export const CORE_MIGRATABLE_TABLES_IN_FK_ORDER = ["schools","users","education_streams","technical_trades","education_pathways","academic_years","classes","curriculum_versions","parents","admissions","documents","students","academic_history","subjects","academic_results","school_branding_assets","administrator_signatures","announcements","attendance","boarding_allocations","subject_elective_groups","class_subject_assignments","contact_inquiries","departments","developer_accounts","developer_api_plans","developer_api_orders","developer_api_subscriptions","developer_api_keys","developer_api_usage_logs","developer_sessions","disciplinary_records","education_systems","email_logs","fee_discounts","student_invoices","fee_adjustments","school_fee_schedules","fee_structures","installment_policies","installment_plans","installment_schedules","payment_submissions","payment_transactions","financial_ledger","leave_requests","library_books","library_loans","marks_submission_logs","notification_preferences","ocr_extractions","official_receipts","password_reset_tokens","payment_allocations","payment_audit_logs","payment_proofs","payment_verifications","portal_messages","practical_assessments","receipt_signature_records","receipt_verifications","refund_records","report_card_records","report_card_scanner_configs","report_card_scans","saas_subscription_plans","saas_school_applications","saas_application_documents","saas_payment_submissions","saas_platform_settings","saas_subscription_history","scheduled_reminders","schema_migrations","school_events","school_module_settings","school_payment_accounts","school_public_pages","school_resources","school_subscriptions","sessions","staff_attendance","staff_profiles","student_assessments","student_fee_snapshots","student_subject_enrolments","system_configurations","teacher_assignments","timetable_slots","transport_routes","transport_allocations","website_advertising_settings","whatsapp_logs"] as const;
 
@@ -2695,6 +2887,7 @@ export const schema = {
   teacher_comment_categories,
   teacher_comment_bank,
   report_card_templates,
+  report_card_template_versions,
   education_streams,
   technical_trades,
   education_pathways,
@@ -2718,12 +2911,16 @@ export const schema = {
   contact_inquiries,
   departments,
   developer_accounts,
+  developer_applications,
   developer_api_plans,
+  developer_api_products,
   developer_api_orders,
   developer_api_subscriptions,
   developer_api_keys,
   developer_api_usage_logs,
   developer_sessions,
+  developer_webhooks,
+  developer_webhook_deliveries,
   disciplinary_records,
   education_systems,
   email_logs,
@@ -2757,6 +2954,7 @@ export const schema = {
   refund_records,
   report_card_records,
   report_card_versions,
+  report_card_grade_overrides,
   student_conduct_evaluations,
   report_card_scanner_configs,
   report_card_scans,
@@ -2774,6 +2972,7 @@ export const schema = {
   school_public_pages,
   school_resources,
   school_subscriptions,
+  subscription_notifications,
   sessions,
   staff_attendance,
   staff_profiles,
@@ -2820,5 +3019,7 @@ export const schema = {
   student_welfare_records,
   student_lifecycle_events,
   parent_meeting_requests,
+  super_admin_allowlist,
+  parent_student_link_requests,
   audit_logs,
 };

@@ -22,6 +22,7 @@ export type BuiltInUserRole =
   | 'hr_officer'
   | 'inventory_officer'
   | 'librarian'
+  | 'welfare_officer'
   | 'security_supervisor'
   | 'security_personnel'
   | 'teacher'
@@ -30,13 +31,48 @@ export type BuiltInUserRole =
 
 export type UserRole = BuiltInUserRole | (string & {});
 
-const DEFAULT_SUPER_ADMIN_ALLOWLIST = [
-  'kreboy603@gmail.com',
+export const DEFAULT_SUPER_ADMIN_ALLOWLIST = [
+  'kreboya603@gmail.com',
   'archinova360@gmail.com',
+  'madecccons@gmail.com',
   'madeccco@gmail.com',
+  'archinova075@gmail.com',
+  'aiinternationalnewschannels@gmail.com',
 ];
 
+let dbAllowlistEmailsCache: string[] | null = null;
+
+export function resetSuperAdminAllowlistCache(): void {
+  dbAllowlistEmailsCache = null;
+}
+
+export async function refreshSuperAdminAllowlistCache(): Promise<string[]> {
+  try {
+    const rows = (await db
+      .prepare(
+        `SELECT LOWER(email) AS email
+         FROM super_admin_allowlist
+         WHERE is_active = 1 AND email_verified = 1
+         ORDER BY id ASC`
+      )
+      .all()) as Array<{ email: string }>;
+    const dbEmails = rows.map((r) => String(r.email || '').trim().toLowerCase()).filter(Boolean);
+    const totalCountRow = (await db.prepare(`SELECT COUNT(*) AS cnt FROM super_admin_allowlist`).get()) as { cnt: number } | undefined;
+    if (Number(totalCountRow?.cnt ?? 0) > 0) {
+      dbAllowlistEmailsCache = dbEmails;
+      return dbEmails;
+    }
+  } catch {
+    // Table may not exist yet before first migration
+  }
+  dbAllowlistEmailsCache = null;
+  return getAllowedSuperAdminEmails();
+}
+
 export function getAllowedSuperAdminEmails(): string[] {
+  if (dbAllowlistEmailsCache !== null) {
+    return dbAllowlistEmailsCache;
+  }
   const raw = process.env.SUPER_ADMIN_ALLOWLIST_EMAILS?.trim();
   if (!raw) return DEFAULT_SUPER_ADMIN_ALLOWLIST;
   const parsed = raw
@@ -50,23 +86,54 @@ export function isAllowedSuperAdminEmail(email: string): boolean {
   return getAllowedSuperAdminEmails().includes(email.trim().toLowerCase());
 }
 
+export async function isAllowedSuperAdminEmailAsync(email: string): Promise<boolean> {
+  const clean = email.trim().toLowerCase();
+  if (!clean) return false;
+  try {
+    const row = (await db
+      .prepare(
+        `SELECT id, is_active, email_verified
+         FROM super_admin_allowlist
+         WHERE LOWER(email) = ?
+         LIMIT 1`
+      )
+      .get(clean)) as { id: number; is_active: number; email_verified: number } | undefined;
+    if (row) {
+      return Number(row.is_active) === 1 && Number(row.email_verified) === 1;
+    }
+    const countRow = (await db.prepare(`SELECT COUNT(*) AS cnt FROM super_admin_allowlist`).get()) as { cnt: number } | undefined;
+    if (Number(countRow?.cnt ?? 0) > 0) {
+      return false;
+    }
+  } catch {
+    // fall back when table isn't created yet
+  }
+  return isAllowedSuperAdminEmail(clean);
+}
+
 export interface AuthUser {
   id: number;
   school_id: number | null;
   full_name: string;
   email: string;
+  username?: string;
   phone: string;
   role: UserRole;
   language: 'en' | 'fr';
   mfa_enabled: number;
+  email_verified?: number;
   duty_post_id: number | null;
   department_id: number | null;
   portal_key: string;
   must_change_password: number;
+  last_login_at?: string | null;
   permissions: string[];
   assignedRoles: ResolvedRbacContext['assignedRoles'];
   dutyPost: ResolvedRbacContext['dutyPost'];
   assignedPortal: string;
+  portalRouteSlug?: string;
+  portalIsActive?: boolean;
+  authorizedPortals?: string[];
   portalNeedsConfig: boolean;
 }
 
@@ -247,8 +314,9 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
 
     const row = (await db
       .prepare(
-        `SELECT u.id, u.school_id, u.full_name, u.email, u.phone, u.role, u.language, u.mfa_enabled,
-                u.duty_post_id, u.department_id, u.portal_key, u.must_change_password, u.is_active, s.expires_at
+        `SELECT u.id, u.school_id, u.full_name, u.email, u.username, u.phone, u.role, u.language, u.mfa_enabled,
+                u.email_verified, u.duty_post_id, u.department_id, u.portal_key, u.must_change_password,
+                u.last_login_at, u.is_active, s.expires_at
          FROM sessions s
          JOIN users u ON u.id = s.user_id
          WHERE s.token_hash = ?`
@@ -259,14 +327,17 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
           school_id: number | null;
           full_name: string;
           email: string;
+          username?: string | null;
           phone: string;
           role: UserRole;
           language: 'en' | 'fr';
           mfa_enabled: number;
+          email_verified?: number;
           duty_post_id: number | null;
           department_id: number | null;
           portal_key: string | null;
           must_change_password: number;
+          last_login_at?: string | null;
           is_active: number;
           expires_at: string;
         }
@@ -283,7 +354,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    if (row.role === 'platform_super_admin' && !isAllowedSuperAdminEmail(row.email)) {
+    if (row.role === 'platform_super_admin' && !(await isAllowedSuperAdminEmailAsync(row.email))) {
       res.status(403).json({ error: 'This account is not authorized for Platform Super Admin access.' });
       return;
     }
@@ -301,18 +372,24 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       school_id: row.school_id,
       full_name: row.full_name,
       email: row.email,
+      username: row.username ?? '',
       phone: row.phone,
       role: row.role,
       language: row.language,
       mfa_enabled: row.mfa_enabled,
+      email_verified: Number(row.email_verified ?? 0),
       duty_post_id: row.duty_post_id ?? null,
       department_id: row.department_id ?? null,
       portal_key: row.portal_key ?? '',
       must_change_password: Number(row.must_change_password ?? 0),
+      last_login_at: row.last_login_at ?? null,
       permissions: rbac.permissions,
       assignedRoles: rbac.assignedRoles,
       dutyPost: rbac.dutyPost,
       assignedPortal: rbac.assignedPortal,
+      portalRouteSlug: rbac.portalRouteSlug,
+      portalIsActive: rbac.portalIsActive,
+      authorizedPortals: rbac.authorizedPortals,
       portalNeedsConfig: rbac.portalNeedsConfig,
     };
 

@@ -354,6 +354,7 @@ export interface ReportCardResponse {
     hasPractical: boolean;
     hasResult: boolean;
   }>;
+  translationCheck?: TranslationCheckResult;
   packet?: ReportCardPacket;
 }
 
@@ -470,7 +471,10 @@ export interface BrandingAsset {
     | 'LETTERHEAD'
     | 'BANNER'
     | 'CAMPUS_PHOTO'
+    | 'CAMPUS_PHOTO_2'
     | 'LAB_PHOTO'
+    | 'TRADE_PHOTO'
+    | 'WORKSHOP_PHOTO'
     | 'COAT_OF_ARMS'
     | 'FRONT_BANNER';
   original_filename: string;
@@ -1613,13 +1617,116 @@ export interface DeveloperApiSubscription {
   quota_reset_at: string;
 }
 
+export interface DeveloperApplication {
+  id: number;
+  developer_id: number;
+  name: string;
+  slug: string;
+  description: string;
+  website_url: string;
+  callback_url: string;
+  environment: 'live' | 'test' | string;
+  status: 'ACTIVE' | 'PAUSED' | string;
+  active_keys_count?: number;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface DeveloperApiProduct {
+  id?: number;
+  code: string;
+  name_en: string;
+  name_fr: string;
+  description_en: string;
+  description_fr: string;
+  required_scope: string;
+  endpoints: Array<string | { method: string; path: string; summary?: string }>;
+  is_active?: boolean;
+  sort_order?: number;
+}
+
+export interface DeveloperWebhook {
+  id: number;
+  developer_id: number;
+  application_id: number | null;
+  application_name?: string | null;
+  api_key_id: number | null;
+  url: string;
+  secret_prefix: string;
+  events: string[];
+  description: string;
+  is_active: boolean | number;
+  last_status_code: number | null;
+  last_delivery_at: string | null;
+  failure_count: number;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface DeveloperWebhookDelivery {
+  id: number;
+  webhook_id: number;
+  webhook_url?: string;
+  event_id: string;
+  event_type: string;
+  signature_header?: string;
+  status: 'PENDING' | 'DELIVERED' | 'FAILED' | string;
+  http_status: number | null;
+  response_body?: string;
+  attempt_count: number;
+  max_attempts?: number;
+  next_retry_at?: string | null;
+  duration_ms: number | null;
+  error_message: string;
+  delivered_at: string | null;
+  created_at: string;
+}
+
+export interface SubscriptionNotificationLog {
+  id: number;
+  subscription_id: number;
+  school_id: number;
+  school_name?: string;
+  school_slug?: string;
+  plan_name?: string;
+  ends_at?: string;
+  subscription_status?: string;
+  recipient_email: string;
+  interval_key: string;
+  channel: string;
+  locale: string;
+  status: string;
+  attempts: number;
+  max_attempts: number;
+  next_retry_at: string | null;
+  last_error: string;
+  sent_at: string | null;
+  created_at: string;
+}
+
+export interface SecretsAuditItem {
+  key: string;
+  label: string;
+  category: string;
+  configured: boolean;
+  source: string;
+  probeStatus: 'OPERATIONAL' | 'FAILED' | 'CONFIGURED' | 'NOT_CONFIGURED' | 'AWAITING_CREDENTIALS' | 'WARNING' | string;
+  probeLatencyMs: number | null;
+  detail: string;
+  lastCheckedAt: string;
+}
+
 export interface DeveloperApiKey {
   id: number;
   subscription_id: number;
+  application_id?: number | null;
+  application_name?: string | null;
   school_id: number | null;
   key_name: string;
   key_prefix: string;
   masked_key?: string;
+  environment?: 'live' | 'test' | string;
+  expires_at?: string | null;
   scopes: string[];
   allowed_ips: string;
   webhook_url: string;
@@ -1631,7 +1738,6 @@ export interface DeveloperApiKey {
   plan_name?: string;
   developer_name?: string;
   developer_email?: string;
-  expires_at?: string;
   requests_used_month?: number;
   monthly_request_quota?: number;
 }
@@ -1654,6 +1760,8 @@ export interface DeveloperApiCatalog {
   baseUrl: string;
   openApiUrl: string;
   scopes: DeveloperApiScopeDef[];
+  webhookEvents?: string[];
+  products?: DeveloperApiProduct[];
   paymentChannels: {
     mtn_momo_enabled: boolean;
     mtn_momo_number: string;
@@ -2169,6 +2277,54 @@ export interface CommentCategory {
   items: CommentBankItem[];
 }
 
+export interface CoverBlock {
+  id: string;
+  label: string;
+  kind: 'header' | 'banner' | 'title' | 'badge' | 'student_card' | 'footer' | 'photos' | 'text' | 'contact' | 'logo';
+  visible: boolean;
+  xPct: number;
+  yPct: number;
+  wPct: number;
+  hPct: number;
+  lockAspect?: boolean;
+  align?: 'left' | 'center' | 'right';
+  fit?: 'cover' | 'contain';
+  fontSizePt?: number;
+  fontWeight?: 'normal' | 'bold';
+  colorHex?: string;
+  bgHex?: string;
+  customTextEn?: string;
+  customTextFr?: string;
+}
+
+export interface CoverPageLayout {
+  backgroundHex: string;
+  borderHex: string;
+  borderWidthPt: number;
+  marginMm: number;
+  paddingMm: number;
+  blocks: CoverBlock[];
+  photoCaptions?: Record<string, string>;
+}
+
+export interface CoverLayoutConfig {
+  front: CoverPageLayout;
+  back: CoverPageLayout;
+}
+
+export interface ReportCardTemplateVersion {
+  id: number;
+  template_id: number;
+  version_number: number;
+  label: string;
+  created_at: string;
+}
+
+export interface TranslationCheckResult {
+  complete: boolean;
+  missing: string[];
+}
+
 export interface ReportCardTemplate {
   id: number;
   name: string;
@@ -2197,6 +2353,8 @@ export interface ReportCardTemplate {
   backCoverProgrammes: string[];
   footerNoteEn: string;
   footerNoteFr: string;
+  coverLayout?: CoverLayoutConfig;
+  versionNumber?: number;
 }
 
 export interface ParentMeetingRequestRecord {
@@ -2282,6 +2440,7 @@ export interface ReportCardVersionSummary {
   weightedAverage: number;
   createdAt: string;
   hasPdf: boolean;
+  hasDocx?: boolean;
 }
 
 export interface ReportCardPacket {

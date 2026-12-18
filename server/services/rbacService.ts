@@ -16,6 +16,7 @@ export interface PortalConfigDef {
   title_en: string;
   title_fr: string;
   description: string;
+  route_slug: string;
   allowed_modules: string[];
   allowed_widgets: string[];
 }
@@ -38,6 +39,7 @@ export const KNOWN_PORTAL_KEYS = [
   'bursar_portal',
   'secretary_portal',
   'discipline_portal',
+  'welfare_portal',
   'security_portal',
   'hod_portal',
   'exam_officer_portal',
@@ -51,12 +53,35 @@ export const KNOWN_PORTAL_KEYS = [
   'staff_workspace',
 ] as const;
 
+export const DEFAULT_PORTAL_ROUTE_SLUGS: Record<string, string> = {
+  super_admin: '/super-admin',
+  executive_admin: '/executive-admin',
+  principal_portal: '/principal',
+  vice_principal_portal: '/vice-principal',
+  bursar_portal: '/bursar',
+  secretary_portal: '/secretary',
+  discipline_portal: '/discipline-master',
+  welfare_portal: '/welfare',
+  security_portal: '/security',
+  hod_portal: '/hod',
+  exam_officer_portal: '/exam-officer',
+  academic_coordinator_portal: '/academic-coordinator',
+  hr_portal: '/hr',
+  inventory_portal: '/inventory',
+  library_portal: '/library',
+  teacher_portal: '/teacher',
+  parent_portal: '/parent',
+  student_portal: '/student',
+  staff_workspace: '/staff',
+};
+
 export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
   {
     portal_key: 'super_admin',
     title_en: 'Platform Super Administration Headquarters',
     title_fr: 'Quartier Général Super Administration',
     description: 'Full multi-tenant platform authority, RBAC governance, user provisioning, cloud infrastructure, and SaaS control.',
+    route_slug: '/super-admin',
     allowed_modules: ['saas_control', 'infrastructure_cloud', 'rbac_center', 'user_provisioning', 'org_structure', 'overview', 'finance', 'academics', 'operations', 'inventory', 'security', 'secretary', 'discipline', 'hr_payroll', 'audit', 'reports'],
     allowed_widgets: ['platform_kpis', 'portal_alerts', 'tenant_health', 'audit_stream', 'revenue_overview'],
   },
@@ -65,6 +90,7 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     title_en: 'School Executive Administration Portal',
     title_fr: 'Portail Direction Générale Établissement',
     description: 'Proprietor and School Administrator control center across academics, finance, staff, and campus operations.',
+    route_slug: '/executive-admin',
     allowed_modules: ['overview', 'rbac_center', 'user_provisioning', 'org_structure', 'verify_payments', 'fees_config', 'admissions_ocr', 'academics', 'teachers_marks', 'operations', 'hr_staff', 'hr_payroll', 'inventory', 'security', 'secretary', 'discipline', 'reports', 'audit', 'settings'],
     allowed_widgets: ['enrollment_kpis', 'finance_summary', 'approvals_queue', 'staff_attendance', 'audit_stream'],
   },
@@ -73,6 +99,7 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     title_en: 'Principal Command Portal',
     title_fr: 'Portail du Chef d’Établissement',
     description: 'Academic oversight, approvals, staff performance, financial authorization summary, discipline escalation, and executive reporting.',
+    route_slug: '/principal',
     allowed_modules: ['overview', 'academics', 'teachers_marks', 'approvals', 'executive_tasks', 'hr_staff', 'discipline', 'welfare', 'secretary', 'inventory', 'security', 'finance_overview', 'reports', 'audit', 'messaging'],
     allowed_widgets: ['academic_performance', 'approvals_queue', 'discipline_summary', 'finance_summary', 'executive_tasks'],
   },
@@ -81,6 +108,7 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     title_en: 'Vice Principal Academic & Operations Portal',
     title_fr: 'Portail du Censeur / Vice-Principal',
     description: 'Timetables, curriculum coverage, teacher supervision, marks verification, student attendance, and leave coordination.',
+    route_slug: '/vice-principal',
     allowed_modules: ['academics', 'teachers_marks', 'timetable', 'curriculum_trades', 'operations', 'discipline', 'welfare', 'leave_requests', 'executive_tasks', 'reports', 'messaging'],
     allowed_widgets: ['marks_progress', 'attendance_today', 'timetable_overview', 'leave_queue', 'executive_tasks'],
   },
@@ -89,6 +117,7 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     title_en: 'Bursar & School Finance Portal',
     title_fr: 'Portail Économat & Finance Scolaire',
     description: 'Tuition fee structures, Mobile Money verification, official PDF receipts, cashbook expenditures, debtors, payroll & purchase review.',
+    route_slug: '/bursar',
     allowed_modules: ['verify_payments', 'momo_config', 'fees_config', 'receipts', 'expenses', 'hr_payroll', 'purchase_requests', 'financial_reports', 'reminders', 'messaging'],
     allowed_widgets: ['collections_summary', 'pending_momo_verifications', 'expense_cashbook', 'debtor_aging', 'payroll_status'],
   },
@@ -97,22 +126,34 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     title_en: 'School Secretary & Registry Portal',
     title_fr: 'Portail Secrétariat & Registre Scolaire',
     description: 'Admissions registration, student files, parent communication, correspondence registry, certificates/attestations, and official notices.',
+    route_slug: '/secretary',
     allowed_modules: ['admissions_ocr', 'students_registry', 'correspondence', 'certificates', 'parent_meetings', 'announcements', 'events', 'messaging'],
     allowed_widgets: ['pending_admissions', 'correspondence_inbox', 'certificates_issued', 'meeting_requests'],
   },
   {
     portal_key: 'discipline_portal',
-    title_en: 'Discipline Master & Student Welfare Portal',
+    title_en: 'Discipline Master & Conduct Portal',
     title_fr: 'Portail Surveillance Générale & Discipline',
-    description: 'Student conduct incidents, hearings, lateness/absenteeism monitoring, parent summons, suspension recommendations, and welfare interventions.',
+    description: 'Student conduct incidents, hearings, lateness/absenteeism monitoring, parent summons, suspension recommendations, and welfare escalation.',
+    route_slug: '/discipline-master',
     allowed_modules: ['discipline', 'attendance', 'welfare', 'parent_meetings', 'approvals', 'security_incidents', 'messaging'],
     allowed_widgets: ['open_incidents', 'repeat_absences', 'welfare_cases', 'parent_summons'],
+  },
+  {
+    portal_key: 'welfare_portal',
+    title_en: 'Student Welfare, Counseling & Health Portal',
+    title_fr: 'Portail Suivi Social, Santé & Bien-Être',
+    description: 'Student counseling interventions, clinic records, special-needs care, lifecycle tracking, and parent support coordination.',
+    route_slug: '/welfare',
+    allowed_modules: ['welfare', 'parent_meetings', 'students_registry', 'discipline', 'messaging'],
+    allowed_widgets: ['welfare_cases', 'meeting_requests', 'announcements'],
   },
   {
     portal_key: 'security_portal',
     title_en: 'Campus Security & Gate Control Portal',
     title_fr: 'Portail Sécurité & Contrôle d’Accès',
     description: 'Duty rosters, visitor & vehicle check-in/out badges, authorized student pickups, campus patrols, lost & found, and emergency incidents.',
+    route_slug: '/security',
     allowed_modules: ['security_visitors', 'security_pickups', 'security_patrols', 'security_incidents', 'announcements'],
     allowed_widgets: ['visitors_onsite', 'active_incidents', 'pickup_logs', 'patrol_checklist'],
   },
@@ -121,6 +162,7 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     title_en: 'Head of Department Workspace',
     title_fr: 'Espace Chef de Département',
     description: 'Departmental teachers, subject coverage, marks moderation, resource distribution, and purchase requests.',
+    route_slug: '/hod',
     allowed_modules: ['academics', 'teachers_marks', 'curriculum_trades', 'resources', 'purchase_requests', 'executive_tasks', 'messaging'],
     allowed_widgets: ['dept_marks_progress', 'dept_staff', 'dept_requests'],
   },
@@ -129,6 +171,7 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     title_en: 'Examinations & Report Card Moderation Portal',
     title_fr: 'Portail Examens & Contrôle des Notes',
     description: 'Marks submission tracking, grade moderation, merit rankings, report card verification, and anti-fraud scanner.',
+    route_slug: '/exam-officer',
     allowed_modules: ['teachers_marks', 'academics', 'report_scanner', 'certificates', 'reports', 'messaging'],
     allowed_widgets: ['marks_progress', 'rankings_summary', 'scanner_alerts'],
   },
@@ -137,6 +180,7 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     title_en: 'Academic Coordinator Portal',
     title_fr: 'Portail Coordination Pédagogique',
     description: 'Pathways, streams, technical trades, curriculum versioning, timetables, and academic progress monitoring.',
+    route_slug: '/academic-coordinator',
     allowed_modules: ['academic_structure', 'curriculum_trades', 'timetable', 'teachers_marks', 'resources', 'reports', 'messaging'],
     allowed_widgets: ['curriculum_status', 'marks_progress', 'timetable_overview'],
   },
@@ -145,6 +189,7 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     title_en: 'Human Resources & Payroll Portal',
     title_fr: 'Portail Ressources Humaines & Paie',
     description: 'Staff lifecycle, contracts, duty post assignments, attendance logs, leave approvals, and restricted payroll runs.',
+    route_slug: '/hr',
     allowed_modules: ['hr_staff', 'hr_payroll', 'staff_attendance', 'leave_requests', 'departments', 'messaging'],
     allowed_widgets: ['staff_headcount', 'pending_leaves', 'payroll_summary'],
   },
@@ -153,6 +198,7 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     title_en: 'Inventory, Stores & Procurement Portal',
     title_fr: 'Portail Stocks, Équipements & Achats',
     description: 'Consumables & asset register, low-stock alerts, stock movements, supplier directory, and procurement requests.',
+    route_slug: '/inventory',
     allowed_modules: ['inventory', 'suppliers', 'purchase_requests', 'messaging'],
     allowed_widgets: ['low_stock_alerts', 'pending_purchases', 'asset_valuation'],
   },
@@ -161,6 +207,7 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     title_en: 'Library & Learning Resources Portal',
     title_fr: 'Portail Bibliothèque & Ressources',
     description: 'Book catalog, student borrowing & returns, overdue follow-up, and digital learning materials.',
+    route_slug: '/library',
     allowed_modules: ['library', 'resources', 'messaging'],
     allowed_widgets: ['active_loans', 'overdue_books', 'catalog_stats'],
   },
@@ -169,6 +216,7 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     title_en: 'Teacher Classroom & Assessment Portal',
     title_fr: 'Portail Enseignant',
     description: 'Assigned classes & subjects, mark entry & submissions, attendance register, timetable, and parent messaging.',
+    route_slug: '/teacher',
     allowed_modules: ['teacher_classes', 'teacher_marks', 'attendance', 'timetable', 'resources', 'messaging'],
     allowed_widgets: ['assigned_classes', 'marks_deadlines', 'returned_alerts'],
   },
@@ -177,6 +225,7 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     title_en: 'Parent & Guardian Portal',
     title_fr: 'Portail Parent / Tuteur',
     description: 'Admissions tracking, children academics & attendance, fee invoices & Mobile Money proof submission, receipts, and meeting requests.',
+    route_slug: '/parent',
     allowed_modules: ['parent_children', 'parent_admissions', 'parent_fees', 'parent_meetings', 'messaging'],
     allowed_widgets: ['children_cards', 'fee_balances', 'upcoming_events'],
   },
@@ -185,6 +234,7 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     title_en: 'Student Learning Portal',
     title_fr: 'Portail Élève',
     description: 'Personal timetable, published report cards & results, attendance, fee summary, resources, and staff messaging.',
+    route_slug: '/student',
     allowed_modules: ['student_profile', 'student_timetable', 'student_results', 'student_attendance', 'resources', 'messaging'],
     allowed_widgets: ['today_timetable', 'latest_results', 'attendance_summary'],
   },
@@ -193,6 +243,7 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     title_en: 'Configurable Duty Workspace',
     title_fr: 'Espace Fonctionnel Configurable',
     description: 'Dynamic permission-driven staff workspace rendering only modules explicitly authorized for this duty post.',
+    route_slug: '/staff',
     allowed_modules: ['overview', 'messaging', 'announcements', 'events'],
     allowed_widgets: ['authorized_modules', 'executive_tasks', 'announcements'],
   },
@@ -464,6 +515,17 @@ export const SYSTEM_ROLE_TEMPLATES: SystemRoleTemplate[] = [
     ],
   },
   {
+    code: 'welfare_officer',
+    name_en: 'Student Welfare & Counseling Officer',
+    name_fr: 'Conseiller Social & Bien-Être Scolaire',
+    description: 'Manage student counseling, medical welfare logs, special support interventions, and parent meetings.',
+    portal_key: 'welfare_portal',
+    hierarchy_level: 60,
+    permissions: [
+      'dashboard:view', 'students:view', 'welfare:view', 'welfare:manage', 'discipline:view', 'messaging:use', 'reports:view',
+    ],
+  },
+  {
     code: 'security_supervisor',
     name_en: 'Chief Security Supervisor',
     name_fr: 'Chef de Sécurité du Campus',
@@ -540,6 +602,9 @@ export interface ResolvedRbacContext {
     approval_authority_level: number;
   } | null;
   assignedPortal: string;
+  portalRouteSlug: string;
+  portalIsActive: boolean;
+  authorizedPortals: string[];
   portalNeedsConfig: boolean;
 }
 
@@ -553,6 +618,7 @@ const ROLE_TO_DEFAULT_PORTAL: Record<string, string> = {
   school_secretary: 'secretary_portal',
   admissions_officer: 'secretary_portal',
   discipline_master: 'discipline_portal',
+  welfare_officer: 'welfare_portal',
   hod: 'hod_portal',
   exam_officer: 'exam_officer_portal',
   academic_coordinator: 'academic_coordinator_portal',
@@ -568,6 +634,10 @@ const ROLE_TO_DEFAULT_PORTAL: Record<string, string> = {
 };
 
 let rbacSeedDone = false;
+
+export function resetRbacSeedCache(): void {
+  rbacSeedDone = false;
+}
 
 export async function seedRbacCatalog(): Promise<void> {
   if (rbacSeedDone) return;
@@ -598,23 +668,28 @@ export async function seedRbacCatalog(): Promise<void> {
 
   for (const portal of DEFAULT_PORTAL_CONFIGS) {
     const existingPortal = await db
-      .prepare(`SELECT id FROM portal_configurations WHERE school_id IS NULL AND portal_key = ?`)
-      .get<{ id: number }>(portal.portal_key);
+      .prepare(`SELECT id, route_slug FROM portal_configurations WHERE school_id IS NULL AND portal_key = ?`)
+      .get<{ id: number; route_slug?: string }>(portal.portal_key);
     if (!existingPortal) {
       await db
         .prepare(
           `INSERT INTO portal_configurations (
-            school_id, portal_key, title_en, title_fr, description, allowed_modules_json, allowed_widgets_json, is_active
-          ) VALUES (NULL, ?, ?, ?, ?, ?, ?, 1)`
+            school_id, portal_key, title_en, title_fr, description, route_slug, allowed_modules_json, allowed_widgets_json, is_active
+          ) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, 1)`
         )
         .run(
           portal.portal_key,
           portal.title_en,
           portal.title_fr,
           portal.description,
+          portal.route_slug,
           JSON.stringify(portal.allowed_modules),
           JSON.stringify(portal.allowed_widgets)
         );
+    } else if (!existingPortal.route_slug) {
+      await db
+        .prepare(`UPDATE portal_configurations SET route_slug = ? WHERE id = ?`)
+        .run(portal.route_slug, existingPortal.id);
     }
   }
 
@@ -703,6 +778,7 @@ export async function seedSchoolOrganizationDefaults(schoolId: number): Promise<
       { code: 'SECRETARY', titleEn: 'School Secretary / Registrar', titleFr: 'Secrétaire Général', category: 'ADMINISTRATIVE', deptCode: 'SEC', roleCode: 'school_secretary', portalKey: 'secretary_portal', authority: 3, reportsToCode: 'PRINCIPAL' },
       { code: 'ADMISSIONS', titleEn: 'Admissions Officer', titleFr: 'Chargé des Admissions', category: 'ADMINISTRATIVE', deptCode: 'SEC', roleCode: 'admissions_officer', portalKey: 'secretary_portal', authority: 2, reportsToCode: 'SECRETARY' },
       { code: 'DISCIPLINE_MASTER', titleEn: 'Discipline Master', titleFr: 'Surveillant Général', category: 'DISCIPLINE', deptCode: 'DISC', roleCode: 'discipline_master', portalKey: 'discipline_portal', authority: 3, reportsToCode: 'VICE_PRINCIPAL' },
+      { code: 'WELFARE_OFFICER', titleEn: 'Student Welfare & Counseling Officer', titleFr: 'Conseiller Social & Bien-Être', category: 'DISCIPLINE', deptCode: 'DISC', roleCode: 'welfare_officer', portalKey: 'welfare_portal', authority: 2, reportsToCode: 'DISCIPLINE_MASTER' },
       { code: 'EXAM_OFFICER', titleEn: 'Examinations Officer', titleFr: 'Chargé des Examens', category: 'ACADEMIC', deptCode: 'ACAD', roleCode: 'exam_officer', portalKey: 'exam_officer_portal', authority: 3, reportsToCode: 'VICE_PRINCIPAL' },
       { code: 'HOD_ACADEMIC', titleEn: 'Head of Department', titleFr: 'Chef de Département', category: 'ACADEMIC', deptCode: 'ACAD', roleCode: 'hod', portalKey: 'hod_portal', authority: 2, reportsToCode: 'VICE_PRINCIPAL' },
       { code: 'TEACHER', titleEn: 'Subject / Classroom Teacher', titleFr: 'Enseignant', category: 'TEACHING', deptCode: 'ACAD', roleCode: 'teacher', portalKey: 'teacher_portal', authority: 1, reportsToCode: 'HOD_ACADEMIC' },
@@ -787,6 +863,9 @@ export async function resolveUserRbacContext(userRow: {
       ],
       dutyPost: null,
       assignedPortal: 'super_admin',
+      portalRouteSlug: '/super-admin',
+      portalIsActive: true,
+      authorizedPortals: [...KNOWN_PORTAL_KEYS],
       portalNeedsConfig: false,
     };
   }
@@ -961,11 +1040,12 @@ export async function resolveUserRbacContext(userRow: {
   if (!knownSet.has(candidatePortal)) {
     const customPortal = await db
       .prepare(
-        `SELECT portal_key FROM portal_configurations
-         WHERE portal_key = ? AND is_active = 1 AND (school_id = ? OR school_id IS NULL)
+        `SELECT portal_key, is_active FROM portal_configurations
+         WHERE portal_key = ? AND (school_id = ? OR school_id IS NULL)
+         ORDER BY CASE WHEN school_id IS NOT NULL THEN 0 ELSE 1 END
          LIMIT 1`
       )
-      .get<{ portal_key: string }>(candidatePortal, userRow.school_id);
+      .get<{ portal_key: string; is_active: number }>(candidatePortal, userRow.school_id);
     if (!customPortal) {
       portalNeedsConfig = true;
       assignedPortal = 'staff_workspace';
@@ -997,11 +1077,37 @@ export async function resolveUserRbacContext(userRow: {
     }
   }
 
+  const portalMeta = (await db
+    .prepare(
+      `SELECT route_slug, is_active FROM portal_configurations
+       WHERE portal_key = ? AND (school_id = ? OR school_id IS NULL)
+       ORDER BY CASE WHEN school_id IS NOT NULL THEN 0 ELSE 1 END
+       LIMIT 1`
+    )
+    .get(assignedPortal, userRow.school_id)) as { route_slug?: string; is_active?: number } | undefined;
+
+  const portalIsActive = portalMeta ? Number(portalMeta.is_active) === 1 : true;
+  const portalRouteSlug = portalMeta?.route_slug?.trim() || DEFAULT_PORTAL_ROUTE_SLUGS[assignedPortal] || '/staff';
+
+  const authPortalsSet = new Set<string>([assignedPortal]);
+  if (userRow.portal_key?.trim()) authPortalsSet.add(userRow.portal_key.trim());
+  if (dutyPost?.portal_key?.trim()) authPortalsSet.add(dutyPost.portal_key.trim());
+  for (const r of assignedRoles) {
+    if (r.portal_key?.trim()) authPortalsSet.add(r.portal_key.trim());
+  }
+  if (userRow.role === 'school_owner' || userRow.role === 'school_administrator') {
+    authPortalsSet.add('executive_admin');
+    authPortalsSet.add('principal_portal');
+  }
+
   return {
     permissions: Array.from(permSet),
     assignedRoles,
     dutyPost,
     assignedPortal,
+    portalRouteSlug,
+    portalIsActive,
+    authorizedPortals: Array.from(authPortalsSet),
     portalNeedsConfig,
   };
 }

@@ -11,6 +11,7 @@ import type {
   PerformanceLevel,
   ReportCardTemplate,
 } from '../../types';
+import { CoverDesignerEditor } from '../report-card/CoverDesignerEditor';
 
 interface ReportCardConfigPanelProps {
   lang: Lang;
@@ -942,14 +943,24 @@ export function ReportCardConfigPanel({ lang, onNotify }: ReportCardConfigPanelP
         </div>
       )}
 
-      {/* TAB 4: TEMPLATE LAYOUT & PAGE ORDER */}
+      {/* TAB 4: TEMPLATE LAYOUT, VISUAL COVER DESIGNER & PAGE ORDER */}
       {subTab === 'template' && templateForm && (
-        <form
-          onSubmit={handleSaveTemplate}
-          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5"
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-base font-bold">Multi-Page A4 Template Configuration</h3>
+        <div className="space-y-6">
+          <CoverDesignerEditor
+            template={templateForm}
+            assets={assets}
+            onTemplateUpdated={(next) => {
+              setTemplateForm(next);
+              setProgrammesText((next.backCoverProgrammes || []).join('\n'));
+            }}
+            onNotify={onNotify}
+          />
+          <form
+            onSubmit={handleSaveTemplate}
+            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-base font-bold">Multi-Page A4 Template Content & Page Order</h3>
             <button
               type="submit"
               disabled={saving}
@@ -1168,7 +1179,8 @@ export function ReportCardConfigPanel({ lang, onNotify }: ReportCardConfigPanelP
               className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 sm:col-span-2"
             />
           </div>
-        </form>
+          </form>
+        </div>
       )}
 
       {/* TAB 5: OFFICIAL BRANDING & REAL CAMPUS/LAB PHOTOS */}
@@ -1194,8 +1206,11 @@ export function ReportCardConfigPanel({ lang, onNotify }: ReportCardConfigPanelP
                 <option value="FRONT_BANNER">FRONT_BANNER (Front Cover Banner Photo)</option>
                 <option value="MAIN_LOGO">MAIN_LOGO (School Logo)</option>
                 <option value="STAMP">STAMP (Official School Stamp)</option>
-                <option value="CAMPUS_PHOTO">CAMPUS_PHOTO (Back Cover Campus Photo)</option>
-                <option value="LAB_PHOTO">LAB_PHOTO (Back Cover Lab / Workshop Photo)</option>
+                <option value="CAMPUS_PHOTO">CAMPUS_PHOTO (Back Cover Main Campus Photo)</option>
+                <option value="CAMPUS_PHOTO_2">CAMPUS_PHOTO_2 (Back Cover Academic Block II Photo)</option>
+                <option value="LAB_PHOTO">LAB_PHOTO (Back Cover Science / Computing Lab Photo)</option>
+                <option value="TRADE_PHOTO">TRADE_PHOTO (Back Cover Trade / Technical Programme Photo)</option>
+                <option value="WORKSHOP_PHOTO">WORKSHOP_PHOTO (Back Cover Practical Workshop Photo)</option>
               </select>
               <input
                 type="file"

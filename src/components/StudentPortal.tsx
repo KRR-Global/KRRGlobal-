@@ -468,6 +468,7 @@ export function StudentPortal({
                       packet={reportCard.packet}
                       selectedVersion={selectedRcVersion}
                       onSelectVersion={(v) => handleLoadReportCard(rcTerm, v)}
+                      translationCheck={reportCard.translationCheck}
                     />
                   )}
                 </div>

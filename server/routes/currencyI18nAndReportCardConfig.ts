@@ -24,14 +24,18 @@ import {
   VerifiedFxRateMissingError,
 } from '../services/currencyAndI18nService.ts';
 import { seedSchoolReportCardDefaults } from '../services/reportCardDefaults.ts';
+import { generateMultiPageReportCardDocx } from '../services/reportCardDocxService.ts';
 import {
   buildStudentReportCardPacket,
+  DEFAULT_COVER_LAYOUT,
   evaluateScoreWithScale,
   generateMultiPageReportCardPdf,
   GradingBandInput,
   loadSchoolGradingAndTemplateConfig,
+  normalizeCoverLayout,
   ReportCardNotPublishedError,
   ReportCardValidationError,
+  saveReportCardDraftEdits,
   transitionReportCardWorkflow,
   validateGradingBands,
 } from '../services/reportCardService.ts';
@@ -56,6 +60,9 @@ const REPORT_CARD_ASSET_TYPES = new Set([
   'BANNER',
   'CAMPUS_PHOTO',
   'LAB_PHOTO',
+  'CAMPUS_PHOTO_2',
+  'TRADE_PHOTO',
+  'WORKSHOP_PHOTO',
   'COAT_OF_ARMS',
   'FRONT_BANNER',
 ]);
@@ -1185,8 +1192,8 @@ currencyI18nAndReportCardConfigRouter.put(
     const sid = req.effectiveSchoolId!;
     await seedSchoolReportCardDefaults(sid);
     const tpl = await db
-      .prepare(`SELECT id FROM report_card_templates WHERE school_id = ? AND is_active = 1 ORDER BY is_default DESC, id DESC LIMIT 1`)
-      .get<{ id: number }>(sid);
+      .prepare(`SELECT * FROM report_card_templates WHERE school_id = ? AND is_active = 1 ORDER BY is_default DESC, id DESC LIMIT 1`)
+      .get<Record<string, unknown>>(sid);
 
     if (!tpl) {
       res.status(404).json({ error: 'Report card template not found.' });
@@ -1194,6 +1201,14 @@ currencyI18nAndReportCardConfigRouter.put(
     }
 
     const b = req.body ?? {};
+    const nextBanner = String(b.bannerColor || tpl.banner_color || '#0F2942');
+    const nextAccent = String(b.accentColor || tpl.accent_color || '#15803D');
+    const normalizedCoverJson =
+      b.coverLayout !== undefined
+        ? JSON.stringify(normalizeCoverLayout(b.coverLayout, nextBanner, nextAccent))
+        : null;
+    const nextVer = Number(tpl.version_number ?? 1) + 1;
+
     await db
       .prepare(
         `UPDATE report_card_templates SET
@@ -1222,6 +1237,8 @@ currencyI18nAndReportCardConfigRouter.put(
           back_cover_programmes_json = COALESCE(?, back_cover_programmes_json),
           footer_note_en = COALESCE(?, footer_note_en),
           footer_note_fr = COALESCE(?, footer_note_fr),
+          cover_layout_json = COALESCE(?, cover_layout_json),
+          version_number = ?,
           updated_at = datetime('now')
          WHERE id = ? AND school_id = ?`
       )
@@ -1251,11 +1268,272 @@ currencyI18nAndReportCardConfigRouter.put(
         Array.isArray(b.backCoverProgrammes) ? JSON.stringify(b.backCoverProgrammes) : null,
         b.footerNoteEn ?? null,
         b.footerNoteFr ?? null,
+        normalizedCoverJson,
+        nextVer,
+        Number(tpl.id),
+        sid
+      );
+
+    const updated = await loadSchoolGradingAndTemplateConfig(sid);
+    await db
+      .prepare(
+        `INSERT INTO report_card_template_versions (
+          school_id, template_id, version_number, label, template_snapshot_json, cover_layout_json, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        sid,
+        updated.template.id,
+        nextVer,
+        String(b.versionLabel || `v${nextVer} — ${updated.template.name}`).slice(0, 120),
+        JSON.stringify(updated.template),
+        JSON.stringify(updated.template.coverLayout),
+        req.user!.id
+      );
+
+    await logAudit({
+      schoolId: sid,
+      actorUserId: req.user!.id,
+      entityType: 'report_card_template',
+      entityId: updated.template.id,
+      action: 'TEMPLATE_UPDATED',
+      details: { versionNumber: nextVer },
+    });
+
+    res.json({ ok: true, template: updated.template });
+  }
+);
+
+currencyI18nAndReportCardConfigRouter.get(
+  '/school/report-card-config/template/versions',
+  authenticate,
+  requireSchoolContext,
+  requirePermission('report_cards:configure'),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const versions = await db
+      .prepare(
+        `SELECT id, template_id, version_number, label, created_at
+         FROM report_card_template_versions
+         WHERE school_id = ?
+         ORDER BY version_number DESC, id DESC
+         LIMIT 40`
+      )
+      .all(sid);
+    res.json({ versions });
+  }
+);
+
+currencyI18nAndReportCardConfigRouter.post(
+  '/school/report-card-config/template/duplicate',
+  authenticate,
+  requireSchoolContext,
+  requirePermission('report_cards:configure'),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    await seedSchoolReportCardDefaults(sid);
+    const tpl = await db
+      .prepare(`SELECT * FROM report_card_templates WHERE school_id = ? AND is_active = 1 ORDER BY is_default DESC, id DESC LIMIT 1`)
+      .get<Record<string, unknown>>(sid);
+    if (!tpl) {
+      res.status(404).json({ error: 'Report card template not found.' });
+      return;
+    }
+
+    const newName = String(req.body?.name || `${String(tpl.name || 'Template')} (Copy)`).trim();
+    const code = `CUSTOM_${Date.now().toString(36).toUpperCase()}`;
+    await db.prepare(`UPDATE report_card_templates SET is_default = 0 WHERE school_id = ?`).run(sid);
+    const ins = await db
+      .prepare(
+        `INSERT INTO report_card_templates (
+          school_id, name, template_code, header_style, banner_color, accent_color,
+          ministry_name_en, ministry_name_fr, regional_delegation_en, regional_delegation_fr,
+          divisional_delegation_en, divisional_delegation_fr, school_motto_en, school_motto_fr,
+          page_order_json, include_front_cover, include_grading_reference, include_comment_bank,
+          include_conduct_section, include_back_cover, back_cover_headline_en, back_cover_headline_fr,
+          back_cover_body_en, back_cover_body_fr, back_cover_programmes_json, footer_note_en, footer_note_fr,
+          cover_layout_json, version_number, source_template_id, is_default, is_active, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 1, 1, datetime('now'))`
+      )
+      .run(
+        sid,
+        newName,
+        code,
+        tpl.header_style,
+        tpl.banner_color,
+        tpl.accent_color,
+        tpl.ministry_name_en,
+        tpl.ministry_name_fr,
+        tpl.regional_delegation_en,
+        tpl.regional_delegation_fr,
+        tpl.divisional_delegation_en,
+        tpl.divisional_delegation_fr,
+        tpl.school_motto_en,
+        tpl.school_motto_fr,
+        tpl.page_order_json,
+        tpl.include_front_cover,
+        tpl.include_grading_reference,
+        tpl.include_comment_bank,
+        tpl.include_conduct_section,
+        tpl.include_back_cover,
+        tpl.back_cover_headline_en,
+        tpl.back_cover_headline_fr,
+        tpl.back_cover_body_en,
+        tpl.back_cover_body_fr,
+        tpl.back_cover_programmes_json,
+        tpl.footer_note_en,
+        tpl.footer_note_fr,
+        tpl.cover_layout_json,
+        Number(tpl.id)
+      );
+
+    const updated = await loadSchoolGradingAndTemplateConfig(sid);
+    await db
+      .prepare(
+        `INSERT INTO report_card_template_versions (
+          school_id, template_id, version_number, label, template_snapshot_json, cover_layout_json, created_by
+        ) VALUES (?, ?, 1, ?, ?, ?, ?)`
+      )
+      .run(
+        sid,
+        Number(ins.lastInsertRowid),
+        `Duplicated: ${newName}`,
+        JSON.stringify(updated.template),
+        JSON.stringify(updated.template.coverLayout),
+        req.user!.id
+      );
+
+    res.status(201).json({ ok: true, template: updated.template });
+  }
+);
+
+currencyI18nAndReportCardConfigRouter.post(
+  '/school/report-card-config/template/reset',
+  authenticate,
+  requireSchoolContext,
+  requirePermission('report_cards:configure'),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const tpl = await db
+      .prepare(`SELECT * FROM report_card_templates WHERE school_id = ? AND is_active = 1 ORDER BY is_default DESC, id DESC LIMIT 1`)
+      .get<Record<string, unknown>>(sid);
+    if (!tpl) {
+      res.status(404).json({ error: 'Report card template not found.' });
+      return;
+    }
+
+    const defaultCover = normalizeCoverLayout(
+      DEFAULT_COVER_LAYOUT,
+      String(tpl.banner_color || '#0F2942'),
+      String(tpl.accent_color || '#15803D')
+    );
+    const nextVer = Number(tpl.version_number ?? 1) + 1;
+    await db
+      .prepare(
+        `UPDATE report_card_templates SET
+          cover_layout_json = ?,
+          version_number = ?,
+          updated_at = datetime('now')
+         WHERE id = ? AND school_id = ?`
+      )
+      .run(JSON.stringify(defaultCover), nextVer, Number(tpl.id), sid);
+
+    const updated = await loadSchoolGradingAndTemplateConfig(sid);
+    await db
+      .prepare(
+        `INSERT INTO report_card_template_versions (
+          school_id, template_id, version_number, label, template_snapshot_json, cover_layout_json, created_by
+        ) VALUES (?, ?, ?, 'Reset to default cover layout', ?, ?, ?)`
+      )
+      .run(sid, updated.template.id, nextVer, JSON.stringify(updated.template), JSON.stringify(defaultCover), req.user!.id);
+
+    res.json({ ok: true, template: updated.template });
+  }
+);
+
+currencyI18nAndReportCardConfigRouter.post(
+  '/school/report-card-config/template/versions/:vid/restore',
+  authenticate,
+  requireSchoolContext,
+  requirePermission('report_cards:configure'),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const vid = Number(req.params.vid);
+    const verRow = await db
+      .prepare(`SELECT * FROM report_card_template_versions WHERE id = ? AND school_id = ?`)
+      .get<Record<string, unknown>>(vid, sid);
+    if (!verRow) {
+      res.status(404).json({ error: 'Template version snapshot not found.' });
+      return;
+    }
+
+    const snap = JSON.parse(String(verRow.template_snapshot_json || '{}')) as Record<string, unknown>;
+    const coverSnap = verRow.cover_layout_json ? JSON.parse(String(verRow.cover_layout_json)) : snap.coverLayout;
+    const tpl = await db
+      .prepare(`SELECT id, version_number FROM report_card_templates WHERE school_id = ? AND is_active = 1 ORDER BY is_default DESC, id DESC LIMIT 1`)
+      .get<{ id: number; version_number: number }>(sid);
+    if (!tpl) {
+      res.status(404).json({ error: 'Active template not found.' });
+      return;
+    }
+
+    const nextVer = Number(tpl.version_number ?? 1) + 1;
+    const normalizedCover = normalizeCoverLayout(
+      coverSnap,
+      String(snap.bannerColor || '#0F2942'),
+      String(snap.accentColor || '#15803D')
+    );
+
+    await db
+      .prepare(
+        `UPDATE report_card_templates SET
+          name = COALESCE(?, name),
+          banner_color = COALESCE(?, banner_color),
+          accent_color = COALESCE(?, accent_color),
+          back_cover_headline_en = COALESCE(?, back_cover_headline_en),
+          back_cover_headline_fr = COALESCE(?, back_cover_headline_fr),
+          back_cover_body_en = COALESCE(?, back_cover_body_en),
+          back_cover_body_fr = COALESCE(?, back_cover_body_fr),
+          footer_note_en = COALESCE(?, footer_note_en),
+          footer_note_fr = COALESCE(?, footer_note_fr),
+          cover_layout_json = ?,
+          version_number = ?,
+          updated_at = datetime('now')
+         WHERE id = ? AND school_id = ?`
+      )
+      .run(
+        snap.name ?? null,
+        snap.bannerColor ?? null,
+        snap.accentColor ?? null,
+        snap.backCoverHeadlineEn ?? null,
+        snap.backCoverHeadlineFr ?? null,
+        snap.backCoverBodyEn ?? null,
+        snap.backCoverBodyFr ?? null,
+        snap.footerNoteEn ?? null,
+        snap.footerNoteFr ?? null,
+        JSON.stringify(normalizedCover),
+        nextVer,
         tpl.id,
         sid
       );
 
     const updated = await loadSchoolGradingAndTemplateConfig(sid);
+    await db
+      .prepare(
+        `INSERT INTO report_card_template_versions (
+          school_id, template_id, version_number, label, template_snapshot_json, cover_layout_json, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        sid,
+        updated.template.id,
+        nextVer,
+        `Restored from v${verRow.version_number}`,
+        JSON.stringify(updated.template),
+        JSON.stringify(updated.template.coverLayout),
+        req.user!.id
+      );
+
     res.json({ ok: true, template: updated.template });
   }
 );
@@ -1518,6 +1796,68 @@ currencyI18nAndReportCardConfigRouter.post('/students/:id/report-card/workflow',
   }
 });
 
+currencyI18nAndReportCardConfigRouter.patch(
+  '/students/:id/report-card/draft',
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const studentId = Number(req.params.id);
+    const access = await assertCanAccessStudent(req, sid, studentId, true);
+    if (!access.allowed || !access.student) {
+      res.status(access.reason === 'Student not found.' ? 404 : 403).json({ error: access.reason || 'Access denied.' });
+      return;
+    }
+
+    const role = req.user!.role;
+    const isExecutive = ['platform_super_admin', 'school_owner', 'principal', 'vice_principal', 'exam_officer', 'academic_coordinator'].includes(role);
+    const canEditDraft =
+      isExecutive ||
+      role === 'teacher' ||
+      hasPermission(req.user!, 'marks:enter') ||
+      hasPermission(req.user!, 'marks:review') ||
+      hasPermission(req.user!, 'report_cards:approve') ||
+      hasPermission(req.user!, 'report_cards:publish');
+
+    if (!canEditDraft) {
+      res.status(403).json({ error: 'Insufficient permission to edit report card draft.' });
+      return;
+    }
+
+    const allowGradeOverrides =
+      isExecutive ||
+      hasPermission(req.user!, 'marks:review') ||
+      hasPermission(req.user!, 'report_cards:approve') ||
+      hasPermission(req.user!, 'report_cards:publish') ||
+      hasPermission(req.user!, 'academics:manage');
+
+    const b = req.body ?? {};
+    const term = String(b.term || 'Term 1').trim();
+    const baseUrl = process.env.APP_URL?.replace(/\/$/, '') || `${req.protocol}://${req.get('host')}`;
+
+    try {
+      const result = await saveReportCardDraftEdits({
+        schoolId: sid,
+        studentId,
+        term,
+        academicYearId: b.academicYearId ? Number(b.academicYearId) : undefined,
+        actorUser: { id: req.user!.id, role: req.user!.role },
+        conduct: b.conduct,
+        gradeOverrides: Array.isArray(b.gradeOverrides) ? b.gradeOverrides : undefined,
+        allowGradeOverrides,
+        baseUrl,
+      });
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      if (err instanceof ReportCardValidationError) {
+        res.status(400).json({ error: err.message });
+        return;
+      }
+      throw err;
+    }
+  }
+);
+
 currencyI18nAndReportCardConfigRouter.get('/students/:id/report-card/versions', authenticate, requireSchoolContext, async (req, res) => {
   const sid = req.effectiveSchoolId!;
   const studentId = Number(req.params.id);
@@ -1547,7 +1887,7 @@ currencyI18nAndReportCardConfigRouter.get('/students/:id/report-card/versions', 
   const versions = await db
     .prepare(
       `SELECT id, version_number, workflow_status, amendment_reason, verification_code, snapshot_hash,
-              weighted_average, total_coefficient, language_mode, currency_code, pdf_file_uuid, created_at
+              weighted_average, total_coefficient, language_mode, currency_code, pdf_file_uuid, docx_file_uuid, created_at
        FROM report_card_versions
        WHERE record_id = ? ${isParentOrStudent ? "AND workflow_status = 'PUBLISHED'" : ''}
        ORDER BY version_number DESC`
@@ -1559,6 +1899,90 @@ currencyI18nAndReportCardConfigRouter.get('/students/:id/report-card/versions', 
 
 currencyI18nAndReportCardConfigRouter.get(
   '/students/:id/report-card/versions/:versionNumber/pdf',
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const studentId = Number(req.params.id);
+    const versionNumber = Number(req.params.versionNumber);
+    const term = String(req.query.term || 'Term 1').trim();
+    const isDownload = String(req.query.download || '') === '1';
+
+    const access = await assertCanAccessStudent(req, sid, studentId, false);
+    if (!access.allowed || !access.student) {
+      res.status(access.reason === 'Student not found.' ? 404 : 403).json({ error: access.reason || 'Access denied.' });
+      return;
+    }
+
+    const isParentOrStudent = req.user!.role === 'parent' || req.user!.role === 'student';
+    const verRow = await db
+      .prepare(
+        `SELECT * FROM report_card_versions
+         WHERE school_id = ? AND student_id = ? AND term = ? AND version_number = ?`
+      )
+      .get<Record<string, unknown>>(sid, studentId, term, versionNumber);
+
+    if (!verRow) {
+      res.status(404).json({ error: 'Report card version not found.' });
+      return;
+    }
+    if (isParentOrStudent && verRow.workflow_status !== 'PUBLISHED') {
+      res.status(403).json({ error: 'This report card version has not been published.' });
+      return;
+    }
+    if (isDownload && !['APPROVED', 'PUBLISHED'].includes(String(verRow.workflow_status || ''))) {
+      res.status(403).json({ error: 'Official PDF download requires APPROVED or PUBLISHED workflow status.' });
+      return;
+    }
+
+    const fname = `report-card-${String(access.student.student_reg_no || studentId)}-v${versionNumber}.pdf`;
+    const disposition = isDownload ? 'attachment' : 'inline';
+
+    if (verRow.pdf_file_uuid || verRow.pdf_stored_filename) {
+      try {
+        const storedKey = String(verRow.pdf_stored_filename || verRow.pdf_file_uuid);
+        const { buffer } = await readLegacyOrCloudBuffer({
+          storedFilename: storedKey,
+          schoolId: sid,
+          legacyDir: DOCUMENTS_DIR,
+        });
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `${disposition}; filename="${fname}"`);
+        res.setHeader('Content-Length', String(buffer.length));
+        res.send(buffer);
+        return;
+      } catch {
+        // Fallback: regenerate from frozen packet JSON if cloud buffer unavailable
+      }
+    }
+
+    try {
+      const baseUrl = process.env.APP_URL?.replace(/\/$/, '') || `${req.protocol}://${req.get('host')}`;
+      const packet = await buildStudentReportCardPacket({
+        schoolId: sid,
+        studentId,
+        term,
+        versionNumber,
+        actorUser: { id: req.user!.id, role: req.user!.role },
+        baseUrl,
+      });
+      const pdfBuf = await generateMultiPageReportCardPdf(packet);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `${disposition}; filename="${fname}"`);
+      res.setHeader('Content-Length', String(pdfBuf.length));
+      res.send(pdfBuf);
+    } catch (err) {
+      if (err instanceof ReportCardNotPublishedError) {
+        res.status(403).json({ error: err.message });
+        return;
+      }
+      throw err;
+    }
+  }
+);
+
+currencyI18nAndReportCardConfigRouter.get(
+  '/students/:id/report-card/versions/:versionNumber/docx',
   authenticate,
   requireSchoolContext,
   async (req, res) => {
@@ -1589,24 +2013,29 @@ currencyI18nAndReportCardConfigRouter.get(
       res.status(403).json({ error: 'This report card version has not been published.' });
       return;
     }
+    if (!['APPROVED', 'PUBLISHED'].includes(String(verRow.workflow_status || ''))) {
+      res.status(403).json({ error: 'Official Word (.docx) export requires APPROVED or PUBLISHED workflow status.' });
+      return;
+    }
 
-    if (verRow.pdf_file_uuid || verRow.pdf_stored_filename) {
+    const fname = `report-card-${String(access.student.student_reg_no || studentId)}-v${versionNumber}.docx`;
+    const docxMime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+    if (verRow.docx_file_uuid || verRow.docx_stored_filename) {
       try {
-        const storedKey = String(verRow.pdf_stored_filename || verRow.pdf_file_uuid);
+        const storedKey = String(verRow.docx_stored_filename || verRow.docx_file_uuid);
         const { buffer } = await readLegacyOrCloudBuffer({
           storedFilename: storedKey,
           schoolId: sid,
           legacyDir: DOCUMENTS_DIR,
         });
-        res.setHeader('Content-Type', 'application/pdf');
-        res.setHeader(
-          'Content-Disposition',
-          `inline; filename="report-card-${String(access.student.student_reg_no || studentId)}-v${versionNumber}.pdf"`
-        );
+        res.setHeader('Content-Type', docxMime);
+        res.setHeader('Content-Disposition', `attachment; filename="${fname}"`);
+        res.setHeader('Content-Length', String(buffer.length));
         res.send(buffer);
         return;
       } catch {
-        // Fallback: regenerate from frozen packet JSON if cloud buffer unavailable
+        // Fallback: regenerate from frozen packet
       }
     }
 
@@ -1620,13 +2049,11 @@ currencyI18nAndReportCardConfigRouter.get(
         actorUser: { id: req.user!.id, role: req.user!.role },
         baseUrl,
       });
-      const pdfBuf = await generateMultiPageReportCardPdf(packet);
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader(
-        'Content-Disposition',
-        `inline; filename="report-card-${packet.student.studentRegNo}-v${versionNumber}.pdf"`
-      );
-      res.send(pdfBuf);
+      const docxBuf = await generateMultiPageReportCardDocx(packet);
+      res.setHeader('Content-Type', docxMime);
+      res.setHeader('Content-Disposition', `attachment; filename="${fname}"`);
+      res.setHeader('Content-Length', String(docxBuf.length));
+      res.send(docxBuf);
     } catch (err) {
       if (err instanceof ReportCardNotPublishedError) {
         res.status(403).json({ error: err.message });

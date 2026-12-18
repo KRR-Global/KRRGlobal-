@@ -17,6 +17,7 @@ import type {
   DeveloperApiKey,
   DeveloperApiOrder,
   DeveloperApiPlan,
+  DeveloperApiProduct,
 } from '../../types';
 
 interface DeveloperApiAdminPanelProps {
@@ -31,7 +32,10 @@ interface AdminApiOverviewPayload {
     activeKeys: number;
     totalApiCalls: number;
     totalApiRevenue: number;
+    totalApps?: number;
+    activeWebhooks?: number;
   };
+  products?: DeveloperApiProduct[];
   plans: DeveloperApiPlan[];
   developers: DeveloperAccount[];
   orders: DeveloperApiOrder[];
@@ -257,10 +261,18 @@ export function DeveloperApiAdminPanel({ lang, onNotify }: DeveloperApiAdminPane
 
       {/* Metrics Strip */}
       {metrics && (
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-7 gap-3">
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
             <span className="text-xs text-slate-500">Developers</span>
             <p className="mt-1 font-mono text-2xl font-bold tabular-nums">{metrics.totalDevelopers}</p>
+          </div>
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <span className="text-xs text-slate-500">Registered Apps</span>
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums">{metrics.totalApps ?? 0}</p>
+          </div>
+          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <span className="text-xs text-slate-500">Active Webhooks</span>
+            <p className="mt-1 font-mono text-2xl font-bold tabular-nums">{metrics.activeWebhooks ?? 0}</p>
           </div>
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
             <span className="text-xs text-slate-500">Pending API Orders</span>
@@ -285,6 +297,40 @@ export function DeveloperApiAdminPanel({ lang, onNotify }: DeveloperApiAdminPane
             <p className="mt-1 font-mono text-xl font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
               {formatMoney(metrics.totalApiRevenue, 'XAF', lang)}
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* Published API Products Catalog */}
+      {data?.products && data.products.length > 0 && (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="font-display text-sm font-bold">Commercial API Products Catalog ({data.products.length})</h3>
+            <span className="text-[11px] font-mono text-slate-500">OpenAPI 3.1 Scoped Modules</span>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+            {data.products.map((prod) => (
+              <div key={prod.code} className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-900 dark:text-white">
+                    {lang === 'fr' ? prod.name_fr || prod.name_en : prod.name_en}
+                  </span>
+                  <code className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-800">
+                    {prod.required_scope}
+                  </code>
+                </div>
+                <p className="text-slate-600 dark:text-slate-400 text-[11px]">
+                  {lang === 'fr' ? prod.description_fr || prod.description_en : prod.description_en}
+                </p>
+                <div className="flex flex-wrap gap-1 pt-1">
+                  {prod.endpoints.map((ep, idx) => (
+                    <code key={idx} className="font-mono text-[10px] text-slate-500">
+                      {typeof ep === 'string' ? ep : `${ep.method} ${ep.path}`}
+                    </code>
+                  ))}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
