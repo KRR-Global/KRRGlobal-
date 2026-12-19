@@ -1,6 +1,8 @@
 # KRR GLOBAL — Production Vercel + Neon + Supabase + Cloudinary Guide (`https://krrglobal.online`)
 
-KRR GLOBAL runs full-stack on **Vercel** using the root `vercel.json`, Vite static build (`dist/`), and serverless Express entrypoint `api/[...route].ts` + cron worker `api/cron/reminders.ts` under your custom domain **`https://krrglobal.online`** (`https://krrglobal.online/api/*`).
+KRR GLOBAL runs full-stack on **Vercel** using the root `vercel.json`, Vite static build (`dist/`), and pre-bundled serverless ESM Express entrypoint `api/index.mjs` + daily cron worker `api/cron/reminders.mjs` under your custom domain **`https://krrglobal.online`** (`https://krrglobal.online/api/*`). Rebuild the serverless bundles after editing backend files with `npm run build:api`.
+
+> **Hobby vs Pro Cron Note:** `vercel.json` schedules `/api/cron/reminders` daily (`0 6 * * *`) so deployments succeed on both Vercel Hobby and Pro plans. On Pro (or with an external scheduler sending `Authorization: Bearer $CRON_SECRET`), you may invoke `/api/cron/reminders` hourly.
 
 > **Strict Separation Notice:** This configuration applies **only** to **KRR GLOBAL** (`krrglobal.online`). Do **not** alter, connect, or modify MADECC GROUP (`madeccgroup.online`).
 

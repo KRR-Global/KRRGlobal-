@@ -1,11 +1,11 @@
 import crypto from 'crypto';
 import type { IncomingMessage, ServerResponse } from 'http';
-import { ensureAppInitialized } from '../../server/app.ts';
+import { ensureAppInitialized } from '../app.ts';
 import {
   processDueReminders,
   processSubscriptionExpiryNotifications,
-} from '../../server/services/notificationService.ts';
-import { processDueWebhookRetries } from '../../server/services/webhookService.ts';
+} from '../services/notificationService.ts';
+import { processDueWebhookRetries } from '../services/webhookService.ts';
 
 function isAuthorizedCronRequest(req: IncomingMessage): boolean {
   const secret = String(process.env.CRON_SECRET || '').trim();

@@ -38,6 +38,12 @@ function main() {
     });
   }
 
+  console.log('Building Vercel serverless ESM API bundles...');
+  execFileSync('node', [path.join(ROOT, 'scripts/build_vercel_api.mjs')], {
+    cwd: ROOT,
+    stdio: 'inherit',
+  });
+
   console.log('Refreshing installable WordPress Theme & Plugin ZIP archives...');
   execFileSync('node', [path.join(ROOT, 'scripts/package_wordpress.mjs')], {
     cwd: ROOT,

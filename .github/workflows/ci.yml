@@ -22,8 +22,10 @@ jobs:
             npm install --no-audit --no-fund
           fi
       - run: npm run lint
+      - name: Build Vercel serverless API bundles
+        run: npm run build:api
       - run: npm run build
-      - name: Run automated acceptance tests (Sections 1-44)
+      - name: Run automated acceptance tests
         run: npx tsx tests/acceptance.ts
       - name: Build WordPress Theme & Plugin ZIP packages
         run: npm run package:wordpress

@@ -601,8 +601,8 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
       {
         id: 'vercel-neon-supabase',
         name: 'Vercel Full-Stack Serverless + Neon PostgreSQL + Supabase Storage',
-        path: 'api/[...route].ts · vercel.json',
-        notes: 'Official krrglobal.online production topology: Vercel Vite SPA + Serverless Node Express API (/api/[...route].ts + /api/cron/reminders.ts), Neon PostgreSQL via Drizzle ORM, Supabase Storage (13 private/public buckets), and Cloudinary media optimization.',
+        path: 'api/index.mjs · vercel.json',
+        notes: 'Official krrglobal.online production topology: Vercel Vite SPA + pre-bundled Serverless Node Express API (api/index.mjs + api/cron/reminders.mjs), Neon PostgreSQL via Drizzle ORM, Supabase Storage (13 private/public buckets), and Cloudinary media optimization.',
       },
       {
         id: 'drizzle-migrations',

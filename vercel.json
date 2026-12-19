@@ -4,17 +4,19 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/[...route].ts": {
-      "maxDuration": 60
+    "api/index.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "drizzle/**"
     },
-    "api/cron/reminders.ts": {
-      "maxDuration": 60
+    "api/cron/reminders.mjs": {
+      "maxDuration": 60,
+      "includeFiles": "drizzle/**"
     }
   },
   "crons": [
     {
       "path": "/api/cron/reminders",
-      "schedule": "0 * * * *"
+      "schedule": "0 6 * * *"
     }
   ],
   "headers": [
@@ -54,15 +56,19 @@
   "rewrites": [
     {
       "source": "/sitemap.xml",
-      "destination": "/api/sitemap.xml"
+      "destination": "/api/index?__krr_path=/sitemap.xml"
     },
     {
       "source": "/robots.txt",
-      "destination": "/api/robots.txt"
+      "destination": "/api/index?__krr_path=/robots.txt"
     },
     {
       "source": "/ads.txt",
-      "destination": "/api/ads.txt"
+      "destination": "/api/index?__krr_path=/ads.txt"
+    },
+    {
+      "source": "/api/((?!cron/reminders/?$).*)",
+      "destination": "/api/index?__krr_path=/api/$1"
     },
     {
       "source": "/((?!api/|assets/|favicon\\.ico|favicon-.*\\.png|apple-touch-icon\\.png|icon-.*\\.png|pwa-.*\\.png|manifest\\.webmanifest|site\\.webmanifest|sw\\.js|workbox-.*\\.js|robots\\.txt|sitemap\\.xml|ads\\.txt).*)",

@@ -1,0 +1,67 @@
+import type express from 'express';
+import type { IncomingMessage, ServerResponse } from 'http';
+import { createExpressApp, ensureAppInitialized } from '../app.ts';
+
+const app = createExpressApp({ attachErrorHandlerImmediately: true });
+
+function isAllowedRewrittenPath(candidate: string): boolean {
+  if (!candidate.startsWith('/') || candidate.startsWith('//')) return false;
+  if (candidate.includes('..') || candidate.includes('\r') || candidate.includes('\n')) return false;
+  return (
+    candidate.startsWith('/api/') ||
+    candidate === '/api' ||
+    candidate === '/sitemap.xml' ||
+    candidate === '/robots.txt' ||
+    candidate === '/ads.txt'
+  );
+}
+
+function resolveExpressUrl(rawUrl: string, headers: IncomingMessage['headers']): string {
+  const parsed = new URL(rawUrl || '/api/health', 'http://localhost');
+  const rewrittenPath = parsed.searchParams.get('__krr_path');
+
+  if (rewrittenPath && isAllowedRewrittenPath(rewrittenPath)) {
+    parsed.searchParams.delete('__krr_path');
+    const remaining = parsed.searchParams.toString();
+    const targetPath =
+      rewrittenPath === '/api/sitemap.xml' ||
+      rewrittenPath === '/api/robots.txt' ||
+      rewrittenPath === '/api/ads.txt'
+        ? rewrittenPath.slice(4)
+        : rewrittenPath;
+    return `${targetPath}${remaining ? `?${remaining}` : ''}`;
+  }
+
+  let pathname = parsed.pathname;
+  if (pathname === '/api/index' || pathname === '/api/index.mjs') {
+    const matched = String(headers['x-matched-path'] || '').trim();
+    if (matched && matched !== pathname && isAllowedRewrittenPath(matched)) {
+      pathname = matched;
+    }
+  }
+
+  if (pathname === '/api/sitemap.xml' || pathname === '/api/robots.txt' || pathname === '/api/ads.txt') {
+    pathname = pathname.slice(4);
+  } else if (
+    !pathname.startsWith('/api') &&
+    pathname !== '/sitemap.xml' &&
+    pathname !== '/robots.txt' &&
+    pathname !== '/ads.txt'
+  ) {
+    pathname = `/api${pathname.startsWith('/') ? '' : '/'}${pathname}`;
+  }
+
+  const query = parsed.searchParams.toString();
+  return `${pathname}${query ? `?${query}` : ''}`;
+}
+
+export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  await ensureAppInitialized();
+  req.url = resolveExpressUrl(req.url || '/api/health', req.headers);
+
+  return new Promise<void>((resolve) => {
+    res.on('finish', () => resolve());
+    res.on('close', () => resolve());
+    app(req as unknown as express.Request, res as unknown as express.Response);
+  });
+}

@@ -3,9 +3,13 @@
   "private": true,
   "version": "2.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build",
+    "build:api": "node scripts/build_vercel_api.mjs",
     "start": "tsx server.ts --prod",
     "start:prod": "tsx server.ts --prod",
     "preview": "vite preview",
@@ -22,7 +26,7 @@
     "package:wordpress": "node scripts/package_wordpress.mjs",
     "export:wp": "node scripts/export_to_wp_migration.mjs",
     "export:desktop": "node scripts/export_desktop_package.mjs",
-    "prepare:export": "npm run lint && npm run build && npm test && npm run package:deployments && npm run export:desktop"
+    "prepare:export": "npm run lint && npm run build:api && npm run build && npm test && npm run package:deployments && npm run export:desktop"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
