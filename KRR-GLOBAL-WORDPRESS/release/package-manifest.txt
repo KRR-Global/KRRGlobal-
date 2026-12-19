@@ -1,6 +1,6 @@
 KRR GLOBAL WORDPRESS RELEASE PACKAGE MANIFEST
 Version: 2.0.1
-Generated: 2026-12-19T15:02:58.487Z
+Generated: 2026-12-19T16:40:26.375Z
 Requires WordPress: 6.0+ | Requires PHP: 8.0+
 
 KRR GLOBAL WordPress Theme

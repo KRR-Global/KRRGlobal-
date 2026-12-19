@@ -417,13 +417,11 @@ infrastructureAndFilesRouter.get(
     const backups = await listCloudBackups(5);
     const resolvedSmtp = await getResolvedSmtpConfig();
 
-    const localSqlitePath = path.join(DATA_DIR, 'krr_global.db');
-
     res.json({
       database: {
         ...dbSummary,
         connection: dbConn,
-        localSqliteSourceAvailable: fs.existsSync(localSqlitePath),
+        localSqliteSourceAvailable: false,
         schemaMigrations,
         recentMigrations,
       },
@@ -655,44 +653,11 @@ infrastructureAndFilesRouter.post(
   '/infrastructure/database/migrate-sqlite',
   authenticate,
   requireRoles('platform_super_admin'),
-  async (req, res) => {
-    const adapter = getDatabaseAdapter();
-    if (!adapter.isPostgres) {
-      res.status(400).json({
-        error:
-          'Active runtime is currently SQLite Local Dev. Configure DATABASE_URL (Neon PostgreSQL) or DB_DRIVER=pglite to run SQLite-to-PostgreSQL migration.',
-      });
-      return;
-    }
-
-    const dryRun = Boolean(req.body?.dryRun);
-    if (!dryRun) {
-      await createVerifiedSnapshotBackup({
-        triggeredByUserId: req.user!.id,
-        backupType: 'PRE_MIGRATION',
-        notes: 'Automatic verified pre-migration snapshot',
-      });
-    }
-
-    const report = await migrateSqliteToPostgres({ dryRun });
-    await logInfrastructureAudit({
-      actorUserId: req.user!.id,
-      actorEmail: req.user!.email,
-      category: 'DATABASE_MIGRATION',
-      configKey: 'sqlite_to_postgres',
-      newValue: {
-        migrationId: report.migrationId,
-        dryRun: report.dryRun,
-        matchedTablesCount: report.matchedTablesCount,
-        failedTablesCount: report.failedTablesCount,
-        totalSourceRows: report.totalSourceRows,
-        totalTargetRows: report.totalTargetRows,
-      },
-      status: report.failedTablesCount === 0 ? 'SUCCESS' : 'FAILED',
-      ipAddress: req.ip,
+  async (_req, res) => {
+    res.status(410).json({
+      error:
+        'SQLite has been completely removed from KRR GLOBAL. The platform now runs exclusively on PostgreSQL (Neon PostgreSQL in production and embedded PGlite PostgreSQL in local development/tests).',
     });
-
-    res.json({ report });
   }
 );
 

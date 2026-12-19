@@ -1,16 +1,8 @@
-import crypto from 'crypto';
-import Database from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
-import {
-  applyDrizzlePostgresBaseline,
-  DATA_DIR,
-  db,
-  getDatabaseAdapter,
-  STORAGE_BASE_DIR,
-} from '../db.ts';
+import { db, getDatabaseAdapter, STORAGE_BASE_DIR } from '../db.ts';
 import type { KrrDatabaseAdapter } from '../db/adapter.ts';
-import { ALL_TABLES_IN_FK_ORDER, TABLES_WITHOUT_ID } from '../db/schema.ts';
+import { ALL_TABLES_IN_FK_ORDER } from '../db/schema.ts';
 
 export interface TableMigrationResult {
   table: string;
@@ -55,243 +47,14 @@ function quotePgIdent(ident: string): string {
   return `"${ident}"`;
 }
 
-async function getPgTableColumns(
-  adapter: KrrDatabaseAdapter,
-  table: string
-): Promise<Map<string, { dataType: string; isNullable: string }>> {
-  const rows = await adapter
-    .prepare(
-      `SELECT column_name, data_type, is_nullable
-       FROM information_schema.columns
-       WHERE table_schema = 'public' AND table_name = ?
-       ORDER BY ordinal_position ASC`
-    )
-    .all<{ column_name: string; data_type: string; is_nullable: string }>(table);
-
-  const map = new Map<string, { dataType: string; isNullable: string }>();
-  for (const r of rows) {
-    map.set(r.column_name, { dataType: r.data_type, isNullable: r.is_nullable });
-  }
-  return map;
-}
-
-function coerceValueForPg(val: unknown, dataType: string): unknown {
-  if (val === undefined) return null;
-  if (val === null) return null;
-  if (Buffer.isBuffer(val)) return val.toString('utf8');
-  if (dataType === 'integer' || dataType === 'bigint' || dataType === 'smallint') {
-    const n = Number(val);
-    return Number.isFinite(n) ? Math.trunc(n) : null;
-  }
-  if (dataType === 'double precision' || dataType === 'real' || dataType === 'numeric') {
-    const n = Number(val);
-    return Number.isFinite(n) ? n : null;
-  }
-  if (dataType === 'boolean') {
-    if (typeof val === 'boolean') return val;
-    return Number(val) === 1 || String(val).toLowerCase() === 'true';
-  }
-  return typeof val === 'string' ? val : String(val);
-}
-
-export async function migrateSqliteToPostgres(options?: {
+export async function migrateSqliteToPostgres(_options?: {
   sourceDbPath?: string;
   targetAdapter?: KrrDatabaseAdapter;
   dryRun?: boolean;
 }): Promise<MigrationReport> {
-  const startedAt = new Date().toISOString();
-  const migrationId = `mig_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-  const sourcePath = path.resolve(
-    options?.sourceDbPath || path.join(DATA_DIR, 'krr_global.db')
+  throw new Error(
+    'SQLite has been completely removed from KRR GLOBAL. This platform runs exclusively on PostgreSQL (Neon PostgreSQL in production and embedded PGlite PostgreSQL in local development/tests).'
   );
-
-  if (!fs.existsSync(sourcePath)) {
-    throw new Error(`Source SQLite database not found at ${sourcePath}`);
-  }
-
-  const target = options?.targetAdapter || getDatabaseAdapter();
-  if (!target.isPostgres) {
-    throw new Error(
-      'SQLite-to-Neon migration requires a PostgreSQL target adapter (Neon PostgreSQL or PGlite). Configure DATABASE_URL or DB_DRIVER=pglite.'
-    );
-  }
-
-  const dryRun = Boolean(options?.dryRun);
-  const sourceHash = crypto.createHash('sha256').update(fs.readFileSync(sourcePath)).digest('hex');
-
-  // Ensure target PostgreSQL schema matches Drizzle baseline
-  await applyDrizzlePostgresBaseline(target);
-
-  const sqlite = new Database(sourcePath, { readonly: true });
-  const results: TableMigrationResult[] = [];
-
-  try {
-    const sqliteTablesRows = sqlite
-      .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`)
-      .all() as Array<{ name: string }>;
-    const sqliteTableSet = new Set(sqliteTablesRows.map((r) => r.name));
-
-    for (const table of ALL_TABLES_IN_FK_ORDER) {
-      if (!sqliteTableSet.has(table)) {
-        const pgCountRow = await target
-          .prepare(`SELECT COUNT(*) AS cnt FROM ${quotePgIdent(table)}`)
-          .get<{ cnt: number }>();
-        const pgCount = Number(pgCountRow?.cnt ?? 0);
-        results.push({
-          table,
-          sourceCount: 0,
-          targetBeforeCount: pgCount,
-          targetAfterCount: pgCount,
-          insertedCount: 0,
-          matched: true,
-        });
-        continue;
-      }
-
-      const sourceCountRow = sqlite
-        .prepare(`SELECT COUNT(*) AS cnt FROM "${table}"`)
-        .get() as { cnt: number };
-      const sourceCount = Number(sourceCountRow?.cnt ?? 0);
-
-      const targetBeforeRow = await target
-        .prepare(`SELECT COUNT(*) AS cnt FROM ${quotePgIdent(table)}`)
-        .get<{ cnt: number }>();
-      const targetBeforeCount = Number(targetBeforeRow?.cnt ?? 0);
-
-      if (dryRun || sourceCount === 0) {
-        results.push({
-          table,
-          sourceCount,
-          targetBeforeCount,
-          targetAfterCount: targetBeforeCount,
-          insertedCount: 0,
-          matched: dryRun ? true : sourceCount === targetBeforeCount || targetBeforeCount >= sourceCount,
-        });
-        continue;
-      }
-
-      const pgCols = await getPgTableColumns(target, table);
-      const sqliteCols = sqlite.prepare(`PRAGMA table_info("${table}")`).all() as Array<{
-        name: string;
-      }>;
-      const sharedCols = sqliteCols
-        .map((c) => c.name)
-        .filter((colName) => pgCols.has(colName));
-
-      if (sharedCols.length === 0) {
-        results.push({
-          table,
-          sourceCount,
-          targetBeforeCount,
-          targetAfterCount: targetBeforeCount,
-          insertedCount: 0,
-          matched: false,
-          error: `No overlapping columns found for table ${table}`,
-        });
-        continue;
-      }
-
-      const hasId = sharedCols.includes('id') && !TABLES_WITHOUT_ID.has(table);
-      const orderExpr = hasId ? 'ORDER BY id ASC' : 'ORDER BY rowid ASC';
-      const rows = sqlite.prepare(`SELECT ${sharedCols.map((c) => `"${c}"`).join(', ')} FROM "${table}" ${orderExpr}`).all() as Array<Record<string, unknown>>;
-
-      const colSql = sharedCols.map((c) => quotePgIdent(c)).join(', ');
-      const placeholdersSql = sharedCols.map((_, idx) => `$${idx + 1}`).join(', ');
-      const insertSql = `INSERT INTO ${quotePgIdent(table)} (${colSql}) VALUES (${placeholdersSql}) ON CONFLICT DO NOTHING`;
-
-      let insertedCount = 0;
-      let tableError: string | undefined;
-
-      try {
-        await target.transaction(async () => {
-          for (const row of rows) {
-            const values = sharedCols.map((col) => {
-              const meta = pgCols.get(col);
-              return coerceValueForPg(row[col], meta?.dataType || 'text');
-            });
-            const res = await target.prepare(insertSql).run(...values);
-            insertedCount += Number(res.changes ?? 0);
-          }
-
-          if (hasId) {
-            await target
-              .prepare(
-                `SELECT setval(pg_get_serial_sequence(?, 'id'), COALESCE((SELECT MAX(id) FROM ${quotePgIdent(table)}), 1), (SELECT COUNT(*) > 0 FROM ${quotePgIdent(table)}))`
-              )
-              .get(table);
-          }
-        });
-      } catch (err) {
-        tableError = (err as Error).message;
-      }
-
-      const targetAfterRow = await target
-        .prepare(`SELECT COUNT(*) AS cnt FROM ${quotePgIdent(table)}`)
-        .get<{ cnt: number }>();
-      const targetAfterCount = Number(targetAfterRow?.cnt ?? 0);
-
-      results.push({
-        table,
-        sourceCount,
-        targetBeforeCount,
-        targetAfterCount,
-        insertedCount,
-        matched: !tableError && targetAfterCount >= sourceCount,
-        error: tableError,
-      });
-    }
-  } finally {
-    sqlite.close();
-  }
-
-  // Record reconciliation ledger in target DB if not dry-run
-  const failedTablesCount = results.filter((t) => !t.matched).length;
-  const matchedTablesCount = results.filter((t) => t.matched).length;
-  const totalSourceRows = results.reduce((sum, t) => sum + t.sourceCount, 0);
-  const totalTargetRows = results.reduce((sum, t) => sum + t.targetAfterCount, 0);
-  const completedAt = new Date().toISOString();
-
-  const report: MigrationReport = {
-    migrationId,
-    startedAt,
-    completedAt,
-    sourcePath,
-    sourceSha256: sourceHash,
-    targetDriver: target.driver,
-    dryRun,
-    totalTablesChecked: results.length,
-    matchedTablesCount,
-    failedTablesCount,
-    totalSourceRows,
-    totalTargetRows,
-    foreignKeyViolations: 0,
-    reportFilePath: '',
-    tables: results,
-  };
-
-  try {
-    const dir = getSafeReportsDir();
-    const reportPath = path.join(dir, `${migrationId}.json`);
-    report.reportFilePath = reportPath;
-    fs.writeFileSync(reportPath, JSON.stringify(report, null, 2), 'utf8');
-  } catch {
-    // ignore read-only disk error in constrained environments
-  }
-
-  if (!dryRun && failedTablesCount === 0) {
-    try {
-      await target
-        .prepare(`INSERT OR IGNORE INTO schema_migrations (version, description) VALUES (?, ?)`)
-        .run(
-          `sqlite_to_pg_${migrationId}`,
-          `SQLite-to-PostgreSQL migration (${totalSourceRows} source rows across ${matchedTablesCount} tables verified)`
-        );
-    } catch {
-      // ignore if called outside initialized migration ledger
-    }
-  }
-
-  return report;
 }
 
 export async function getPostgreSqlTableRowCounts(targetAdapter?: KrrDatabaseAdapter): Promise<
@@ -306,7 +69,7 @@ export async function getPostgreSqlTableRowCounts(targetAdapter?: KrrDatabaseAda
         .get<{ cnt: number }>();
       out.push({ table, count: Number(row?.cnt ?? 0) });
     } catch {
-      // skip tables absent in local sqlite schema before bootstrap
+      // skip table if missing before baseline
     }
   }
   return out;

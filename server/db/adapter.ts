@@ -1,19 +1,18 @@
-import { PGlite } from '@electric-sql/pglite';
 import { AsyncLocalStorage } from 'async_hooks';
-import Database from 'better-sqlite3';
 import { drizzle as drizzleNodePg, type NodePgDatabase } from 'drizzle-orm/node-postgres';
-import { drizzle as drizzlePglite, type PgliteDatabase } from 'drizzle-orm/pglite';
 import fs from 'fs';
 import path from 'path';
 import pg from 'pg';
+import type { PGlite } from '@electric-sql/pglite';
+import type { PgliteDatabase } from 'drizzle-orm/pglite';
 import { maybeAppendReturningId, translateSqliteToPostgres } from './pgTranslator.ts';
 import { schema } from './schema.ts';
 
-// Ensure PostgreSQL COUNT(*)/SUM()/NUMERIC return standard JS numbers matching SQLite behavior
+// Ensure PostgreSQL COUNT(*)/SUM()/NUMERIC return standard JS numbers matching app expectations
 pg.types.setTypeParser(20, (val: string) => parseInt(val, 10));
 pg.types.setTypeParser(1700, (val: string) => parseFloat(val));
 
-export type DatabaseDriverKind = 'NEON_POSTGRES' | 'PGLITE_POSTGRES' | 'SQLITE_LOCAL_DEV';
+export type DatabaseDriverKind = 'NEON_POSTGRES' | 'PGLITE_POSTGRES';
 
 export interface RunResult {
   changes: number;
@@ -36,20 +35,24 @@ export interface KrrDatabaseAdapter {
 }
 
 function isServerlessReadOnly(): boolean {
-  return process.env.VERCEL === '1' || Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME);
+  return (
+    process.env.VERCEL === '1' ||
+    process.env.NETLIFY === 'true' ||
+    Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME)
+  );
 }
 
 export function isProductionDatabaseRequired(): boolean {
   const explicitDriver = String(process.env.DB_DRIVER || '').trim().toLowerCase();
-  if (explicitDriver === 'sqlite' || explicitDriver === 'pglite') return false;
+  if (explicitDriver === 'pglite') return false;
   if (explicitDriver === 'neon' || explicitDriver === 'postgres' || explicitDriver === 'postgresql') return true;
-  if (process.env.VERCEL === '1') return true;
-  // AI Studio Cloud Run containers (K_SERVICE=ais-*) launch `npm start` without external Neon credentials
+  if (process.env.VERCEL === '1' || process.env.NETLIFY === 'true') return true;
+  // AI Studio Cloud Run containers (K_SERVICE=ais-*) launch without external Neon credentials
   // unless DATABASE_URL is configured or FORCE_PROD_DB_GUARD=1 is explicitly set.
   if (process.env.K_SERVICE?.startsWith('ais-') && process.env.FORCE_PROD_DB_GUARD !== '1') {
     return false;
   }
-  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_SQLITE_IN_PROD !== 'true') return true;
+  if (process.env.NODE_ENV === 'production') return true;
   return false;
 }
 
@@ -117,7 +120,7 @@ class NeonPostgresAdapter implements KrrDatabaseAdapter {
       connectionString,
       max: maxPool,
       idleTimeoutMillis: 20_000,
-      connectionTimeoutMillis: 12_000,
+      connectionTimeoutMillis: 15_000,
       ssl: isLocalHost
         ? false
         : {
@@ -214,9 +217,9 @@ class PglitePostgresAdapter implements KrrDatabaseAdapter {
   readonly orm: PgliteDatabase<typeof schema>;
   private txMutex: Promise<void> = Promise.resolve();
 
-  constructor(dataDir?: string) {
-    this.client = dataDir && dataDir !== 'memory' ? new PGlite(dataDir) : new PGlite();
-    this.orm = drizzlePglite(this.client, { schema });
+  constructor(client: PGlite, orm: PgliteDatabase<typeof schema>) {
+    this.client = client;
+    this.orm = orm;
   }
 
   private normalizePgRow(row: Record<string, unknown> | undefined): Record<string, unknown> | undefined {
@@ -300,134 +303,107 @@ class PglitePostgresAdapter implements KrrDatabaseAdapter {
   }
 }
 
-const sqliteTxContext = new AsyncLocalStorage<{ depth: number }>();
-
-class SqliteLocalDevAdapter implements KrrDatabaseAdapter {
-  readonly driver: DatabaseDriverKind = 'SQLITE_LOCAL_DEV';
-  readonly isPostgres = false;
-  readonly sqlite: Database.Database;
-  private txMutex: Promise<void> = Promise.resolve();
-
-  constructor(dbPath: string) {
-    this.sqlite = new Database(dbPath);
-    this.sqlite.pragma('journal_mode = WAL');
-    this.sqlite.pragma('foreign_keys = ON');
-  }
-
-  prepare(sql: string): PreparedStatement {
-    const stmt = this.sqlite.prepare(sql);
-    return {
-      get: async <T = Record<string, unknown>>(...params: unknown[]): Promise<T | undefined> => {
-        return stmt.get(...normalizeParams(params)) as T | undefined;
-      },
-      all: async <T = Record<string, unknown>>(...params: unknown[]): Promise<T[]> => {
-        return stmt.all(...normalizeParams(params)) as T[];
-      },
-      run: async (...params: unknown[]): Promise<RunResult> => {
-        const r = stmt.run(...normalizeParams(params));
-        return {
-          changes: Number(r.changes ?? 0),
-          lastInsertRowid: Number(r.lastInsertRowid ?? 0),
-        };
-      },
-    };
-  }
-
-  async exec(sql: string): Promise<void> {
-    this.sqlite.exec(sql);
-  }
-
-  async transaction<T>(fn: () => Promise<T>): Promise<T> {
-    const existing = sqliteTxContext.getStore();
-    if (existing) {
-      const sp = `sp_${existing.depth + 1}`;
-      this.sqlite.exec(`SAVEPOINT ${sp}`);
-      try {
-        const res = await sqliteTxContext.run({ depth: existing.depth + 1 }, fn);
-        this.sqlite.exec(`RELEASE SAVEPOINT ${sp}`);
-        return res;
-      } catch (err) {
-        this.sqlite.exec(`ROLLBACK TO SAVEPOINT ${sp}`);
-        throw err;
-      }
-    }
-
-    let releaseLock!: () => void;
-    const prev = this.txMutex;
-    this.txMutex = new Promise<void>((resolve) => {
-      releaseLock = resolve;
-    });
-    await prev;
-
-    try {
-      this.sqlite.exec('BEGIN IMMEDIATE');
-      const res = await sqliteTxContext.run({ depth: 0 }, fn);
-      this.sqlite.exec('COMMIT');
-      return res;
-    } catch (err) {
-      try {
-        if (this.sqlite.inTransaction) {
-          this.sqlite.exec('ROLLBACK');
-        }
-      } catch {
-        // ignore
-      }
-      throw err;
-    } finally {
-      releaseLock();
-    }
-  }
-
-  async close(): Promise<void> {
-    try {
-      this.sqlite.pragma('wal_checkpoint(TRUNCATE)');
-      this.sqlite.close();
-    } catch {
-      // ignore if already closed
-    }
-  }
-}
-
 let activeAdapter: KrrDatabaseAdapter | null = null;
 let initError: string | null = null;
+let adapterInitPromise: Promise<KrrDatabaseAdapter> | null = null;
 
-function buildDatabaseAdapter(): KrrDatabaseAdapter {
+function resolvePgliteDataDir(): string | undefined {
+  const databaseUrl = String(process.env.DATABASE_URL || '').trim();
+  if (databaseUrl.startsWith('pglite://')) {
+    const sub = databaseUrl.replace(/^pglite:\/\//, '').trim();
+    if (!sub || sub === 'memory') return undefined;
+    fs.mkdirSync(sub, { recursive: true });
+    return sub;
+  }
+  // Use in-memory PGlite for automated tests unless an explicit path is passed
+  if (process.env.NODE_ENV === 'test' || process.env.PGLITE_MEMORY === '1') {
+    return undefined;
+  }
+  const pgliteDir = path.join(DATA_DIR, 'pglite');
+  fs.mkdirSync(pgliteDir, { recursive: true });
+  return pgliteDir;
+}
+
+function assertDatabaseUrlConfiguredIfRequired(): string {
+  const databaseUrl = String(process.env.DATABASE_URL || '').trim();
+  if (databaseUrl && /^postgres(ql)?:\/\//i.test(databaseUrl)) {
+    return databaseUrl;
+  }
+  if (isProductionDatabaseRequired()) {
+    const msg =
+      'Production database configuration missing: DATABASE_URL (Neon PostgreSQL) is required in production (Vercel/Netlify).';
+    initError = msg;
+    throw new Error(msg);
+  }
+  return databaseUrl;
+}
+
+export async function initializeDatabaseAdapter(): Promise<KrrDatabaseAdapter> {
+  if (activeAdapter) return activeAdapter;
+  if (adapterInitPromise) return adapterInitPromise;
+
+  adapterInitPromise = (async () => {
+    const databaseUrl = assertDatabaseUrlConfiguredIfRequired();
+    const dbDriverEnv = String(process.env.DB_DRIVER || '').trim().toLowerCase();
+
+    if (databaseUrl && /^postgres(ql)?:\/\//i.test(databaseUrl) && dbDriverEnv !== 'pglite') {
+      activeAdapter = new NeonPostgresAdapter(databaseUrl);
+      initError = null;
+      return activeAdapter;
+    }
+
+    // Dynamically import PGlite so Neon PostgreSQL serverless deployments never load WASM files
+    const [{ PGlite: PGliteCtor }, { drizzle: drizzlePglite }] = await Promise.all([
+      import('@electric-sql/pglite'),
+      import('drizzle-orm/pglite'),
+    ]);
+
+    const dataDir = resolvePgliteDataDir();
+    const client = dataDir ? new PGliteCtor(dataDir) : new PGliteCtor();
+    const orm = drizzlePglite(client, { schema });
+    activeAdapter = new PglitePostgresAdapter(client, orm);
+    initError = null;
+    if (!databaseUrl && process.env.K_SERVICE?.startsWith('ais-')) {
+      console.info(
+        `[KRR GLOBAL] Preview container detected without DATABASE_URL; using embedded PostgreSQL (PGlite) at ${dataDir || 'memory'}.`
+      );
+    }
+    return activeAdapter;
+  })().finally(() => {
+    adapterInitPromise = null;
+  });
+
+  return adapterInitPromise;
+}
+
+export function getDatabaseAdapter(): KrrDatabaseAdapter {
+  if (activeAdapter) return activeAdapter;
+
   const databaseUrl = String(process.env.DATABASE_URL || '').trim();
   const dbDriverEnv = String(process.env.DB_DRIVER || '').trim().toLowerCase();
 
-  if (dbDriverEnv === 'pglite' || databaseUrl.startsWith('pglite://')) {
-    const sub = databaseUrl.replace(/^pglite:\/\//, '') || 'memory';
-    return new PglitePostgresAdapter(sub);
-  }
-
-  if (databaseUrl && /^postgres(ql)?:\/\//i.test(databaseUrl)) {
-    return new NeonPostgresAdapter(databaseUrl);
+  if (databaseUrl && /^postgres(ql)?:\/\//i.test(databaseUrl) && dbDriverEnv !== 'pglite') {
+    activeAdapter = new NeonPostgresAdapter(databaseUrl);
+    initError = null;
+    return activeAdapter;
   }
 
   if (isProductionDatabaseRequired()) {
     const msg =
-      'Production database configuration missing: DATABASE_URL (Neon PostgreSQL) is required in production. Silent SQLite fallback is disabled.';
+      'Production database configuration missing: DATABASE_URL (Neon PostgreSQL) is required in production (Vercel/Netlify).';
     initError = msg;
     throw new Error(msg);
   }
 
-  const sqlitePath = path.join(DATA_DIR, 'krr_global.db');
-  if (process.env.NODE_ENV === 'production' && process.env.K_SERVICE?.startsWith('ais-')) {
-    console.info(`[KRR GLOBAL] Cloud Run preview container detected without DATABASE_URL; using local SQLite store at ${sqlitePath}.`);
-  }
-  return new SqliteLocalDevAdapter(sqlitePath);
-}
-
-export function getDatabaseAdapter(): KrrDatabaseAdapter {
-  if (!activeAdapter) {
-    activeAdapter = buildDatabaseAdapter();
-  }
-  return activeAdapter;
+  throw new Error(
+    'Embedded PostgreSQL (PGlite) adapter has not been initialized yet. Call await initializeDatabase() first.'
+  );
 }
 
 export function resetDatabaseAdapterForTesting(): void {
   activeAdapter = null;
   initError = null;
+  adapterInitPromise = null;
 }
 
 export function getDrizzle(): NodePgDatabase<typeof schema> | PgliteDatabase<typeof schema> | null {
@@ -442,11 +418,6 @@ export function getNeonPool(): pg.Pool | null {
   return adapter instanceof NeonPostgresAdapter ? adapter.pool : null;
 }
 
-export function getSqliteInstance(): Database.Database | null {
-  const adapter = getDatabaseAdapter();
-  return adapter instanceof SqliteLocalDevAdapter ? adapter.sqlite : null;
-}
-
 export function getMaskedDatabaseTarget(): {
   host: string;
   database: string;
@@ -459,7 +430,13 @@ export function getMaskedDatabaseTarget(): {
     return { host: '', database: '', sslMode: '', isNeonDomain: false, configured: false };
   }
   if (raw.startsWith('pglite://')) {
-    return { host: 'pglite-embedded', database: raw.replace(/^pglite:\/\//, '') || 'memory', sslMode: 'in-process', isNeonDomain: false, configured: true };
+    return {
+      host: 'pglite-embedded',
+      database: raw.replace(/^pglite:\/\//, '') || 'memory',
+      sslMode: 'in-process',
+      isNeonDomain: false,
+      configured: true,
+    };
   }
   try {
     const parsed = new URL(raw);
@@ -477,7 +454,7 @@ export function getMaskedDatabaseTarget(): {
 
 export function getDatabaseDiagnosticsSummary() {
   const target = getMaskedDatabaseTarget();
-  let driver: DatabaseDriverKind = 'SQLITE_LOCAL_DEV';
+  let driver: DatabaseDriverKind = 'PGLITE_POSTGRES';
   let pool: { totalCount: number; idleCount: number; waitingCount: number } | null = null;
   let error = initError;
 
@@ -497,9 +474,14 @@ export function getDatabaseDiagnosticsSummary() {
 
   return {
     driver,
-    isPostgres: driver === 'NEON_POSTGRES' || driver === 'PGLITE_POSTGRES',
+    isPostgres: true,
     isNeon: driver === 'NEON_POSTGRES',
-    environment: process.env.VERCEL === '1' ? 'vercel-serverless' : process.env.NODE_ENV || 'development',
+    environment:
+      process.env.VERCEL === '1'
+        ? 'vercel-serverless'
+        : process.env.NETLIFY === 'true'
+          ? 'netlify-serverless'
+          : process.env.NODE_ENV || 'development',
     productionNeonEnforced: isProductionDatabaseRequired(),
     target,
     pool,
@@ -516,21 +498,12 @@ export async function testDatabaseConnection(): Promise<{
 }> {
   const started = Date.now();
   try {
-    const adapter = getDatabaseAdapter();
-    if (adapter.isPostgres) {
-      const row = await adapter.prepare('SELECT version() AS ver').get<{ ver: string }>();
-      return {
-        ok: true,
-        driver: adapter.driver,
-        version: row?.ver || 'PostgreSQL',
-        latencyMs: Date.now() - started,
-      };
-    }
-    const row = await adapter.prepare('SELECT sqlite_version() AS ver').get<{ ver: string }>();
+    const adapter = await initializeDatabaseAdapter();
+    const row = await adapter.prepare('SELECT version() AS ver').get<{ ver: string }>();
     return {
       ok: true,
       driver: adapter.driver,
-      version: `SQLite ${row?.ver || '3.x'} (Local Dev)`,
+      version: row?.ver || 'PostgreSQL',
       latencyMs: Date.now() - started,
     };
   } catch (err) {
@@ -548,6 +521,7 @@ export function resolvePostgresMigrationFiles(): string[] {
   const dirs = [
     path.resolve(process.cwd(), 'drizzle'),
     path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../drizzle'),
+    path.resolve(path.dirname(new URL(import.meta.url).pathname), '../drizzle'),
   ];
   for (const dir of dirs) {
     if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {

@@ -4772,7 +4772,7 @@ async function runAcceptanceSuite() {
     await db.close();
 
     try {
-      // 47a. Production fail-closed guard (no silent SQLite fallback without DATABASE_URL)
+      // 47a. Production fail-closed guard on Vercel & Netlify (no silent local fallback without DATABASE_URL)
       process.env.NODE_ENV = 'production';
       process.env.DB_DRIVER = '';
       process.env.DATABASE_URL = '';
@@ -4781,20 +4781,38 @@ async function runAcceptanceSuite() {
       assert.throws(
         () => getDatabaseAdapter(),
         /DATABASE_URL.*required in production/,
-        'Production mode without DATABASE_URL must fail closed instead of falling back to SQLite'
+        'Production mode without DATABASE_URL must fail closed'
       );
 
-      // AI Studio Cloud Run preview (K_SERVICE=ais-*) starts cleanly without DATABASE_URL
+      // Netlify runtime without DATABASE_URL must also fail closed
       delete process.env.FORCE_PROD_DB_GUARD;
-      process.env.K_SERVICE = 'ais-pre-deploy-check';
+      process.env.NETLIFY = 'true';
       resetDatabaseAdapterForTesting();
+      assert.throws(
+        () => getDatabaseAdapter(),
+        /DATABASE_URL.*required in production/,
+        'Netlify without DATABASE_URL must fail closed'
+      );
+      delete process.env.NETLIFY;
+
+      // AI Studio Cloud Run preview (K_SERVICE=ais-*) starts cleanly with embedded PostgreSQL (PGlite)
+      process.env.K_SERVICE = 'ais-pre-deploy-check';
+      process.env.PGLITE_MEMORY = '1';
+      resetDatabaseAdapterForTesting();
+      await initializeDatabase();
       const cloudRunPreviewAdapter = getDatabaseAdapter();
       assert.strictEqual(
         cloudRunPreviewAdapter.driver,
-        'SQLITE_LOCAL_DEV',
-        'AI Studio Cloud Run preview container must start cleanly without DATABASE_URL'
+        'PGLITE_POSTGRES',
+        'AI Studio Cloud Run preview container must start cleanly with PGlite PostgreSQL'
       );
+      // Verify PostgreSQL serial sequence auto-increment works cleanly
+      const nextSchoolRes = await db
+        .prepare(`INSERT INTO schools (slug, name, country, currency) VALUES (?, ?, 'CM', 'XAF')`)
+        .run('post-migration-college', 'Post Migration Bilingual College');
+      assert(Number(nextSchoolRes.lastInsertRowid) > 0, 'PostgreSQL sequence must auto-increment cleanly');
       await cloudRunPreviewAdapter.close();
+      delete process.env.PGLITE_MEMORY;
       resetDatabaseAdapterForTesting();
       if (savedEnv.K_SERVICE === undefined) {
         delete process.env.K_SERVICE;
@@ -4802,45 +4820,19 @@ async function runAcceptanceSuite() {
         process.env.K_SERVICE = savedEnv.K_SERVICE;
       }
 
-      // 47b. End-to-end SQLite -> PostgreSQL (PGlite) Migration
-      const liveSqlitePath = path.join(tempRoot, 'data', 'krr_global.db');
-      if (wasPostgres || !fs.existsSync(liveSqlitePath)) {
-        process.env.NODE_ENV = 'test';
-        process.env.DB_DRIVER = 'sqlite';
-        process.env.DATABASE_URL = '';
-        resetDatabaseAdapterForTesting();
-        await initializeDatabase();
-        await db
-          .prepare(`INSERT INTO schools (slug, name, country, currency) VALUES (?, ?, 'CM', 'XAF')`)
-          .run('migrated-sqlite-college', 'Migrated SQLite College');
-        await db.close();
-      }
-
-      process.env.NODE_ENV = 'test';
-      process.env.DB_DRIVER = 'pglite';
-      process.env.DATABASE_URL = 'pglite://memory';
-      resetDatabaseAdapterForTesting();
-
-      const pgReport = await migrateSqliteToPostgres({ sourceDbPath: liveSqlitePath, dryRun: false });
-      assert.strictEqual(
-        pgReport.failedTablesCount,
-        0,
-        `SQLite-to-PostgreSQL migration had failures: ${JSON.stringify(pgReport.tables.filter((t: { matched: boolean }) => !t.matched))}`
+      // 47b. Confirm legacy SQLite migration helper cleanly refuses SQLite
+      await assert.rejects(
+        () => migrateSqliteToPostgres({ dryRun: true }),
+        /SQLite has been completely removed/i,
+        'SQLite migration helper must report complete SQLite removal'
       );
-      assert(pgReport.totalSourceRows > 0, 'Migration source must contain rows');
-      assert.strictEqual(pgReport.matchedTablesCount, pgReport.totalTablesChecked);
-
-      // Verify PostgreSQL serial sequence sync allows inserting a brand new school with next ID
-      const nextSchoolRes = await db
-        .prepare(`INSERT INTO schools (slug, name, country, currency) VALUES (?, ?, 'CM', 'XAF')`)
-        .run('post-migration-college', 'Post Migration Bilingual College');
-      assert(Number(nextSchoolRes.lastInsertRowid) > 0, 'PostgreSQL sequence after migration must auto-increment cleanly');
-      await db.close();
     } finally {
       process.env.NODE_ENV = savedEnv.NODE_ENV;
       process.env.VERCEL = savedEnv.VERCEL;
       process.env.DB_DRIVER = savedEnv.DB_DRIVER;
       process.env.DATABASE_URL = savedEnv.DATABASE_URL;
+      delete process.env.NETLIFY;
+      delete process.env.PGLITE_MEMORY;
       if (savedEnv.K_SERVICE === undefined) {
         delete process.env.K_SERVICE;
       } else {
@@ -4855,7 +4847,7 @@ async function runAcceptanceSuite() {
     }
 
     console.log(
-      `ALL KRR GLOBAL CRITICAL ACCEPTANCE TESTS PASSED (SECTIONS 1–59: ${wasPostgres ? 'POSTGRESQL' : 'SQLITE'} + MULTI-PORTAL AUTH/ALLOWLIST + REPORT CARD DOCX/DESIGNER + SUBSCRIPTION 402 + DEV APPS/WEBHOOKS + SECRETS AUDIT + MIGRATION).`
+      `ALL KRR GLOBAL CRITICAL ACCEPTANCE TESTS PASSED (SECTIONS 1–59: POSTGRESQL-ONLY NEON/PGLITE + MULTI-PORTAL AUTH/ALLOWLIST + REPORT CARD DOCX/DESIGNER + SUBSCRIPTION 402 + DEV APPS/WEBHOOKS + SECRETS AUDIT).`
     );
   } finally {
     try {

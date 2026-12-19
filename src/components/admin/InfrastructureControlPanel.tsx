@@ -774,77 +774,12 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
             )}
           </div>
 
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h2 className="font-display text-lg font-bold">Idempotent SQLite → Neon PostgreSQL Data Migrator</h2>
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                  Source SQLite (<code>data/krr_global.db</code>):{' '}
-                  <strong>{overview.database.localSqliteSourceAvailable ? 'Detected' : 'Not present in current environment'}</strong> · Active Target:{' '}
-                  <strong>{overview.database.isPostgres ? overview.database.driver : 'Requires DATABASE_URL or DB_DRIVER=pglite'}</strong>
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  disabled={busy || !overview.database.isPostgres}
-                  onClick={() => handleRunSqliteMigration(true)}
-                  className="px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
-                >
-                  Dry-Run Audit
-                </button>
-                <button
-                  type="button"
-                  disabled={busy || !overview.database.isPostgres}
-                  onClick={() => setConfirmExecuteMigration(true)}
-                  className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-50"
-                >
-                  Execute SQLite → Neon Migration
-                </button>
-              </div>
-            </div>
-
-            {confirmExecuteMigration && (
-              <div className="p-4 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 text-xs space-y-3">
-                <p className="font-bold text-amber-900 dark:text-amber-200 flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4" />
-                  Confirm Transaction-Safe Migration to PostgreSQL
-                </p>
-                <p className="text-amber-800 dark:text-amber-300">
-                  This will automatically capture a verified pre-migration snapshot backup, upsert all rows from{' '}
-                  <code>data/krr_global.db</code> into PostgreSQL in foreign-key order, verify table row counts, and synchronize serial sequences. Existing SQLite data remains untouched.
-                </p>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => handleRunSqliteMigration(false)}
-                    className="px-4 py-1.5 rounded-lg bg-amber-700 text-white font-semibold"
-                  >
-                    {busy ? 'Migrating...' : 'Proceed with Verified Migration'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmExecuteMigration(false)}
-                    className="px-4 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {migrationReport && (
-              <div className="p-4 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs space-y-2">
-                <p className="font-bold">
-                  Migration Report #{String(migrationReport.migrationId)} ({migrationReport.dryRun ? 'DRY RUN' : 'EXECUTED'})
-                </p>
-                <p>
-                  Source Rows: {String(migrationReport.totalSourceRows)} · Target Rows: {String(migrationReport.totalTargetRows)} · Matched Tables:{' '}
-                  {String(migrationReport.matchedTablesCount)} · Failed Tables: {String(migrationReport.failedTablesCount)}
-                </p>
-              </div>
-            )}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-3">
+            <h2 className="font-display text-lg font-bold">PostgreSQL-Only Database Engine (Neon &amp; PGlite)</h2>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              SQLite has been completely removed from KRR GLOBAL. Production deployments (Vercel and Netlify) connect exclusively to your Neon PostgreSQL database via <code>DATABASE_URL</code>, while local development and previews use embedded PostgreSQL (PGlite). Active Driver:{' '}
+              <strong>{overview.database.driver}</strong>.
+            </p>
           </div>
 
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">

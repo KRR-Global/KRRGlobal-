@@ -5,16 +5,37 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# Ordinary Netlify static hosting does NOT execute conventional PHP/SQLite backends natively.
-# Recommended: Set VITE_API_BASE_URL=https://api.yourdomain.com in Netlify Environment Variables
-# and add your Netlify site URL to CORS_ALLOWED_ORIGINS on your backend server.
-#
-# Optional same-origin proxy (only uncomment and replace with your real backend URL if NOT using VITE_API_BASE_URL):
-# [[redirects]]
-#   from = "/api/*"
-#   to = "https://api.yourdomain.com/api/:splat"
-#   status = 200
-#   force = true
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  included_files = ["drizzle/**"]
+  external_node_modules = ["pg", "@electric-sql/pglite", "pdfkit", "docx", "qrcode", "cloudinary", "multer", "nodemailer"]
+
+# Full-stack Netlify Functions routing using Neon PostgreSQL (set DATABASE_URL in Netlify Environment Variables).
+# If you prefer pointing Netlify at an external Vercel/VPS backend instead, set VITE_API_BASE_URL=https://api.yourdomain.com.
+[[redirects]]
+  from = "/sitemap.xml"
+  to = "/.netlify/functions/api/sitemap.xml"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/robots.txt"
+  to = "/.netlify/functions/api/robots.txt"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/ads.txt"
+  to = "/.netlify/functions/api/ads.txt"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/api/:splat"
+  status = 200
+  force = true
 
 [[redirects]]
   from = "/*"
@@ -67,4 +88,3 @@
   for = "/ads.txt"
   [headers.values]
     Cache-Control = "public, max-age=3600"
-

@@ -4,6 +4,12 @@ import { createExpressApp, ensureAppInitialized } from '../app.ts';
 
 const app = createExpressApp({ attachErrorHandlerImmediately: true });
 
+function redactConnectionSecrets(msg: string): string {
+  return String(msg || 'Database initialization error')
+    .replace(/postgres(?:ql)?:\/\/[^\s'"]+/gi, '[REDACTED_DATABASE_URL]')
+    .slice(0, 400);
+}
+
 function isAllowedRewrittenPath(candidate: string): boolean {
   if (!candidate.startsWith('/') || candidate.startsWith('//')) return false;
   if (candidate.includes('..') || candidate.includes('\r') || candidate.includes('\n')) return false;
@@ -56,7 +62,24 @@ function resolveExpressUrl(rawUrl: string, headers: IncomingMessage['headers']):
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  await ensureAppInitialized();
+  try {
+    await ensureAppInitialized();
+  } catch (err) {
+    const safeMsg = redactConnectionSecrets((err as Error)?.message || String(err));
+    console.error('[KRR GLOBAL Vercel API Init Error]:', safeMsg);
+    if (!res.headersSent) {
+      res.statusCode = 503;
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.end(
+        JSON.stringify({
+          error: safeMsg,
+          code: 'DATABASE_UNAVAILABLE',
+        })
+      );
+    }
+    return;
+  }
+
   req.url = resolveExpressUrl(req.url || '/api/health', req.headers);
 
   return new Promise<void>((resolve) => {
