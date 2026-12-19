@@ -24,6 +24,7 @@ export default function App() {
   const [needsSetup, setNeedsSetup] = useState(false);
   const [hasBootstrapPasscodeEnv, setHasBootstrapPasscodeEnv] = useState(false);
   const [platformInitialized, setPlatformInitialized] = useState(true);
+  const [bootstrapError, setBootstrapError] = useState('');
   const [superAdminVerifyNotice, setSuperAdminVerifyNotice] = useState('');
   const [currentPath, setCurrentPath] = useState(() => window.location.pathname);
 
@@ -91,9 +92,10 @@ export default function App() {
         if (typeof res.platformInitialized === 'boolean') {
           setPlatformInitialized(res.platformInitialized);
         }
+        setBootstrapError('');
       })
-      .catch(() => {
-        // ignore initial status fetch error
+      .catch((err) => {
+        setBootstrapError((err as Error)?.message || 'Unable to verify backend setup status.');
       });
 
     if (parsedRoute.verifySuperAdminToken) {
@@ -194,6 +196,7 @@ export default function App() {
         initialPortalSlug={initialPortalSlug}
         initialAuthAction={initialAuthAction}
         platformInitialized={platformInitialized}
+        bootstrapError={bootstrapError}
         initialAuthNotice={superAdminVerifyNotice}
         onAuthenticated={handleAuthenticated}
       />

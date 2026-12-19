@@ -97,6 +97,7 @@ interface PublicPortalProps {
   initialPortalSlug?: string;
   initialAuthAction?: AuthTab;
   platformInitialized?: boolean;
+  bootstrapError?: string;
   initialAuthNotice?: string;
   onAuthenticated: (user: User, school: School | null) => void;
 }
@@ -163,6 +164,7 @@ export function PublicPortal({
   initialPortalSlug,
   initialAuthAction,
   platformInitialized: platformInitializedProp = true,
+  bootstrapError = '',
   initialAuthNotice,
   onAuthenticated,
 }: PublicPortalProps) {
@@ -475,6 +477,10 @@ export function PublicPortal({
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  useEffect(() => {
+    setPortalEntryInit(platformInitializedProp);
+  }, [platformInitializedProp]);
 
   useEffect(() => {
     if (needsSetup && !initialResetToken && !initialActivateToken && !initialPortalSlug) setAuthTab('setup');
@@ -2830,7 +2836,13 @@ export function PublicPortal({
               </button>
             </div>
 
-            {!portalEntryInit && (
+            {bootstrapError && (
+              <div className="mt-4 p-3 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-xs text-rose-800 dark:text-rose-200">
+                <strong>Backend database unavailable:</strong> {bootstrapError} (Ensure the latest code is deployed and <code>DATABASE_URL</code> is set to your Neon PostgreSQL connection string in Vercel/Netlify environment variables.)
+              </div>
+            )}
+
+            {!bootstrapError && !portalEntryInit && (
               <div className="mt-4 p-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-800 dark:text-amber-300">
                 Institutional portal initialization is pending. Only authorized Platform Super Administrators may sign in to complete setup.
               </div>
