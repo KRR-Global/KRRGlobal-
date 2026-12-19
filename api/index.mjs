@@ -3105,7 +3105,23 @@ async function initializeDatabaseAdapter() {
       import("drizzle-orm/pglite")
     ]);
     const dataDir = resolvePgliteDataDir();
-    const client = dataDir ? new PGliteCtor(dataDir) : new PGliteCtor();
+    let client;
+    try {
+      client = dataDir ? new PGliteCtor(dataDir) : new PGliteCtor();
+      await client.waitReady;
+    } catch (err) {
+      if (dataDir) {
+        const tmpDir = "/tmp/krr_global_data/pglite";
+        console.warn(
+          `[KRR GLOBAL] Failed to open PGlite at ${dataDir} (${err.message}); falling back to ${tmpDir}.`
+        );
+        fs.mkdirSync(tmpDir, { recursive: true });
+        client = new PGliteCtor(tmpDir);
+        await client.waitReady;
+      } else {
+        throw err;
+      }
+    }
     const orm = drizzlePglite(client, { schema });
     activeAdapter = new PglitePostgresAdapter(client, orm);
     initError = null;
@@ -33982,8 +33998,13 @@ function createExpressApp(options) {
   const app2 = express();
   app2.set("trust proxy", 1);
   app2.use(express.json({ limit: "5mb" }));
-  app2.use((_req, _res, next) => {
-    ensureAppInitialized().then(() => next()).catch(next);
+  app2.use((req, _res, next) => {
+    const p = req.path || "/";
+    if (p === "/api" || p.startsWith("/api/") || p === "/sitemap.xml" || p === "/robots.txt" || p === "/ads.txt") {
+      ensureAppInitialized().then(() => next()).catch(next);
+      return;
+    }
+    next();
   });
   app2.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");

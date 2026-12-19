@@ -110,9 +110,20 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
   app.set('trust proxy', 1);
   app.use(express.json({ limit: '5mb' }));
 
-  // Ensure DB & Drizzle baseline are initialized on cold serverless invocations too
-  app.use((_req, _res, next) => {
-    ensureAppInitialized().then(() => next()).catch(next);
+  // Ensure DB & Drizzle baseline are initialized on API/SEO routes without blocking static assets
+  app.use((req, _res, next) => {
+    const p = req.path || '/';
+    if (
+      p === '/api' ||
+      p.startsWith('/api/') ||
+      p === '/sitemap.xml' ||
+      p === '/robots.txt' ||
+      p === '/ads.txt'
+    ) {
+      ensureAppInitialized().then(() => next()).catch(next);
+      return;
+    }
+    next();
   });
 
   // Security headers (compatible with AI Studio iframe preview & Vercel custom domain)

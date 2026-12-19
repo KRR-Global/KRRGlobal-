@@ -359,7 +359,23 @@ export async function initializeDatabaseAdapter(): Promise<KrrDatabaseAdapter> {
     ]);
 
     const dataDir = resolvePgliteDataDir();
-    const client = dataDir ? new PGliteCtor(dataDir) : new PGliteCtor();
+    let client: PGlite;
+    try {
+      client = dataDir ? new PGliteCtor(dataDir) : new PGliteCtor();
+      await client.waitReady;
+    } catch (err) {
+      if (dataDir) {
+        const tmpDir = '/tmp/krr_global_data/pglite';
+        console.warn(
+          `[KRR GLOBAL] Failed to open PGlite at ${dataDir} (${(err as Error).message}); falling back to ${tmpDir}.`
+        );
+        fs.mkdirSync(tmpDir, { recursive: true });
+        client = new PGliteCtor(tmpDir);
+        await client.waitReady;
+      } else {
+        throw err;
+      }
+    }
     const orm = drizzlePglite(client, { schema });
     activeAdapter = new PglitePostgresAdapter(client, orm);
     initError = null;
