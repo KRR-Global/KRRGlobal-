@@ -552,11 +552,131 @@ export function resolvePostgresMigrationFiles(): string[] {
   return [];
 }
 
+function sanitizeColumnDefForAlter(rawDef: string): string {
+  let def = rawDef.trim().replace(/,$/, '');
+  // Strip inline foreign keys and primary/unique constraints (handled in separate index/constraint passes)
+  def = def
+    .replace(/\s+REFERENCES\s+("[^"]+"\.)?"[^"]+"\s*\([^)]*\)(\s+ON\s+(DELETE|UPDATE)\s+(CASCADE|SET NULL|SET DEFAULT|RESTRICT|NO ACTION))*/gi, '')
+    .replace(/\s+PRIMARY\s+KEY\b/gi, '')
+    .replace(/\s+UNIQUE\b/gi, '')
+    .trim();
+  // Relax NOT NULL when adding a missing column with no DEFAULT to a pre-existing table that may hold rows
+  if (/\bNOT\s+NULL\b/i.test(def) && !/\bDEFAULT\b/i.test(def) && !/\bserial\b/i.test(def)) {
+    def = def.replace(/\s+NOT\s+NULL\b/gi, '').trim();
+  }
+  return def;
+}
+
+function splitTopLevelColumnDefs(body: string): string[] {
+  const parts: string[] = [];
+  let current = '';
+  let inSingle = false;
+  let inDouble = false;
+  let parenDepth = 0;
+
+  for (let i = 0; i < body.length; i++) {
+    const ch = body[i];
+    const next = body[i + 1];
+
+    // Skip SQL single-line comments outside quotes
+    if (!inSingle && !inDouble && ch === '-' && next === '-') {
+      while (i < body.length && body[i] !== '\n') i++;
+      continue;
+    }
+
+    if (inSingle) {
+      current += ch;
+      if (ch === "'" && next === "'") {
+        current += next;
+        i++;
+      } else if (ch === "'") {
+        inSingle = false;
+      }
+      continue;
+    }
+
+    if (inDouble) {
+      current += ch;
+      if (ch === '"' && next === '"') {
+        current += next;
+        i++;
+      } else if (ch === '"') {
+        inDouble = false;
+      }
+      continue;
+    }
+
+    if (ch === "'") {
+      inSingle = true;
+      current += ch;
+    } else if (ch === '"') {
+      inDouble = true;
+      current += ch;
+    } else if (ch === '(') {
+      parenDepth++;
+      current += ch;
+    } else if (ch === ')') {
+      parenDepth = Math.max(0, parenDepth - 1);
+      current += ch;
+    } else if (ch === ',' && parenDepth === 0) {
+      const trimmed = current.trim();
+      if (trimmed) parts.push(trimmed);
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  const tail = current.trim();
+  if (tail) parts.push(tail);
+  return parts;
+}
+
+function stripInlineReferences(sql: string): string {
+  return sql.replace(
+    /\s+REFERENCES\s+("[^"]+"\.)?"[^"]+"\s*\([^)]*\)(\s+ON\s+(DELETE|UPDATE)\s+(CASCADE|SET NULL|SET DEFAULT|RESTRICT|NO ACTION))*/gi,
+    ''
+  );
+}
+
+function parseCreateTableColumns(stmt: string): { table: string; columns: Array<{ name: string; def: string }> } | null {
+  const match = stmt.match(/^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"public"\.)?"([^"]+)"\s*\(([\s\S]*)\)\s*;?\s*$/i);
+  if (!match) return null;
+  const table = match[1];
+  const body = match[2];
+  const columns: Array<{ name: string; def: string }> = [];
+  for (const part of splitTopLevelColumnDefs(body)) {
+    const trimmed = part.trim();
+    if (!trimmed.startsWith('"')) continue;
+    if (/^"(CONSTRAINT|PRIMARY|UNIQUE|FOREIGN|CHECK)"/i.test(trimmed)) continue;
+    const colMatch = trimmed.match(/^"([^"]+)"\s+([\s\S]+)$/);
+    if (!colMatch) continue;
+    const name = colMatch[1];
+    const safeDef = sanitizeColumnDefForAlter(colMatch[2]);
+    if (safeDef) {
+      columns.push({ name, def: safeDef });
+    }
+  }
+  return { table, columns };
+}
+
+function ensureTrailingSemicolon(stmt: string): string {
+  const trimmed = stmt.trim();
+  return trimmed.endsWith(';') ? trimmed : `${trimmed};`;
+}
+
 export async function applyDrizzlePostgresBaseline(adapter: KrrDatabaseAdapter): Promise<void> {
   const sqlFiles = resolvePostgresMigrationFiles();
   if (sqlFiles.length === 0) {
     throw new Error('Drizzle PostgreSQL migration files in drizzle/*.sql not found.');
   }
+
+  const createTableStmts: string[] = [];
+  const addColumnStmts: string[] = [];
+  const indexStmts: string[] = [];
+  const constraintStmts: string[] = [];
+  const otherStmts: string[] = [];
+  const expectedColumnsByTable = new Map<string, Map<string, string>>();
+
   for (const sqlFile of sqlFiles) {
     const raw = fs.readFileSync(sqlFile, 'utf8');
     const statements = raw
@@ -565,15 +685,120 @@ export async function applyDrizzlePostgresBaseline(adapter: KrrDatabaseAdapter):
       .filter(Boolean);
 
     for (const stmt of statements) {
-      let idempotent = stmt
+      const idempotent = stmt
         .replace(/^CREATE TABLE "/i, 'CREATE TABLE IF NOT EXISTS "')
         .replace(/^CREATE UNIQUE INDEX "/i, 'CREATE UNIQUE INDEX IF NOT EXISTS "')
         .replace(/^CREATE INDEX "/i, 'CREATE INDEX IF NOT EXISTS "');
 
-      if (/^ALTER TABLE\s+/i.test(idempotent) && !/\bADD COLUMN IF NOT EXISTS\b/i.test(idempotent)) {
-        idempotent = `DO $$ BEGIN\n${idempotent}\nEXCEPTION WHEN duplicate_object THEN NULL;\nEND $$;`;
+      if (/^CREATE\s+TABLE\s+/i.test(idempotent)) {
+        createTableStmts.push(ensureTrailingSemicolon(idempotent));
+        const parsed = parseCreateTableColumns(idempotent);
+        if (parsed) {
+          const map = expectedColumnsByTable.get(parsed.table) || new Map<string, string>();
+          for (const col of parsed.columns) {
+            if (!map.has(col.name)) map.set(col.name, col.def);
+          }
+          expectedColumnsByTable.set(parsed.table, map);
+        }
+      } else if (/^ALTER\s+TABLE\s+/i.test(idempotent) && /\bADD\s+COLUMN\b/i.test(idempotent)) {
+        addColumnStmts.push(ensureTrailingSemicolon(idempotent));
+      } else if (/^CREATE\s+(?:UNIQUE\s+)?INDEX\s+/i.test(idempotent)) {
+        indexStmts.push(ensureTrailingSemicolon(idempotent));
+      } else if (/^ALTER\s+TABLE\s+/i.test(idempotent)) {
+        constraintStmts.push(ensureTrailingSemicolon(idempotent));
+      } else {
+        otherStmts.push(ensureTrailingSemicolon(idempotent));
       }
-      await adapter.exec(idempotent);
     }
+  }
+
+  // Pass 1: Create any missing tables idempotently (retrying without inline REFERENCES if a pre-existing parent table differs)
+  for (const stmt of createTableStmts) {
+    try {
+      await adapter.exec(stmt);
+    } catch (err) {
+      const code = (err as { code?: string })?.code;
+      if (code === '42703' || code === '42804' || code === '42830' || code === '42P01') {
+        const stripped = stripInlineReferences(stmt);
+        console.warn(
+          `[KRR GLOBAL] Retrying CREATE TABLE without inline REFERENCES due to legacy schema mismatch (${code}): ${(err as Error).message}`
+        );
+        await adapter.exec(stripped);
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  // Pass 2: Reconcile any missing columns on pre-existing legacy tables (e.g. older Neon tables missing school_id)
+  const existingColsRows = await adapter
+    .prepare(
+      `SELECT table_name, column_name
+       FROM information_schema.columns
+       WHERE table_schema = 'public'`
+    )
+    .all<{ table_name: string; column_name: string }>();
+
+  const existingByTable = new Map<string, Set<string>>();
+  for (const r of existingColsRows) {
+    let set = existingByTable.get(r.table_name);
+    if (!set) {
+      set = new Set<string>();
+      existingByTable.set(r.table_name, set);
+    }
+    set.add(r.column_name);
+  }
+
+  for (const [table, colsMap] of expectedColumnsByTable.entries()) {
+    const existingCols = existingByTable.get(table);
+    if (!existingCols) continue;
+    for (const [colName, colDef] of colsMap.entries()) {
+      if (existingCols.has(colName)) continue;
+      if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(table) || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(colName)) continue;
+      const alterSql = `ALTER TABLE "${table}" ADD COLUMN IF NOT EXISTS "${colName}" ${colDef};`;
+      try {
+        await adapter.exec(alterSql);
+        existingCols.add(colName);
+      } catch (err) {
+        console.warn(
+          `[KRR GLOBAL] Non-fatal schema reconcile warning on "${table}"."${colName}": ${(err as Error).message}`
+        );
+      }
+    }
+  }
+
+  // Pass 3: Run explicit ALTER TABLE ... ADD COLUMN statements from migrations
+  for (const stmt of addColumnStmts) {
+    try {
+      await adapter.exec(stmt);
+    } catch (err) {
+      console.warn(`[KRR GLOBAL] Non-fatal column migration warning: ${(err as Error).message}`);
+    }
+  }
+
+  // Pass 4: Create indexes idempotently
+  for (const stmt of indexStmts) {
+    try {
+      await adapter.exec(
+        `DO $$ BEGIN\n${stmt}\nEXCEPTION WHEN duplicate_table THEN NULL; WHEN duplicate_object THEN NULL; WHEN undefined_column THEN NULL; WHEN undefined_table THEN NULL;\nEND $$;`
+      );
+    } catch (err) {
+      console.warn(`[KRR GLOBAL] Non-fatal index migration warning: ${(err as Error).message}`);
+    }
+  }
+
+  // Pass 5: Apply foreign key & unique constraints safely
+  for (const stmt of constraintStmts) {
+    try {
+      await adapter.exec(
+        `DO $$ BEGIN\n${stmt}\nEXCEPTION WHEN duplicate_object THEN NULL; WHEN undefined_column THEN NULL; WHEN undefined_table THEN NULL; WHEN foreign_key_violation THEN NULL; WHEN datatype_mismatch THEN NULL;\nEND $$;`
+      );
+    } catch (err) {
+      console.warn(`[KRR GLOBAL] Non-fatal constraint migration warning: ${(err as Error).message}`);
+    }
+  }
+
+  for (const stmt of otherStmts) {
+    await adapter.exec(stmt);
   }
 }
