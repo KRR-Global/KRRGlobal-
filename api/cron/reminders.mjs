@@ -3368,6 +3368,19 @@ async function applyDrizzlePostgresBaseline(adapter) {
         }
       } else if (/^ALTER\s+TABLE\s+/i.test(idempotent) && /\bADD\s+COLUMN\b/i.test(idempotent)) {
         addColumnStmts.push(ensureTrailingSemicolon(idempotent));
+        const addColMatch = idempotent.match(
+          /^ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:"public"\.)?"([^"]+)"\s+ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"([^"]+)"\s+([\s\S]+?)\s*;?\s*$/i
+        );
+        if (addColMatch) {
+          const tbl = addColMatch[1];
+          const colName = addColMatch[2];
+          const safeDef = sanitizeColumnDefForAlter(addColMatch[3]);
+          if (safeDef) {
+            const map = expectedColumnsByTable.get(tbl) || /* @__PURE__ */ new Map();
+            if (!map.has(colName)) map.set(colName, safeDef);
+            expectedColumnsByTable.set(tbl, map);
+          }
+        }
       } else if (/^CREATE\s+(?:UNIQUE\s+)?INDEX\s+/i.test(idempotent)) {
         indexStmts.push(ensureTrailingSemicolon(idempotent));
       } else if (/^ALTER\s+TABLE\s+/i.test(idempotent)) {
@@ -3394,32 +3407,188 @@ async function applyDrizzlePostgresBaseline(adapter) {
     }
   }
   const existingColsRows = await adapter.prepare(
-    `SELECT table_name, column_name
+    `SELECT table_name, column_name, is_nullable, column_default, is_identity, data_type, udt_name
        FROM information_schema.columns
        WHERE table_schema = 'public'`
   ).all();
-  const existingByTable = /* @__PURE__ */ new Map();
-  for (const r of existingColsRows) {
-    let set = existingByTable.get(r.table_name);
+  const pkRows = await adapter.prepare(
+    `SELECT kcu.table_name, kcu.column_name
+       FROM information_schema.table_constraints tc
+       JOIN information_schema.key_column_usage kcu
+         ON tc.constraint_name = kcu.constraint_name
+        AND tc.table_schema = kcu.table_schema
+       WHERE tc.table_schema = 'public'
+         AND tc.constraint_type = 'PRIMARY KEY'`
+  ).all();
+  const pkByTable = /* @__PURE__ */ new Map();
+  for (const r of pkRows) {
+    let set = pkByTable.get(r.table_name);
     if (!set) {
       set = /* @__PURE__ */ new Set();
-      existingByTable.set(r.table_name, set);
+      pkByTable.set(r.table_name, set);
     }
     set.add(r.column_name);
   }
+  const existingByTable = /* @__PURE__ */ new Map();
+  for (const r of existingColsRows) {
+    let map = existingByTable.get(r.table_name);
+    if (!map) {
+      map = /* @__PURE__ */ new Map();
+      existingByTable.set(r.table_name, map);
+    }
+    map.set(r.column_name, {
+      is_nullable: r.is_nullable,
+      column_default: r.column_default,
+      is_identity: r.is_identity,
+      data_type: r.data_type,
+      udt_name: r.udt_name
+    });
+  }
+  const isSafeIdent = (s) => /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(s);
+  const extractDefaultClause = (colDef) => {
+    const m = colDef.match(/\bDEFAULT\s+/i);
+    if (!m || m.index === void 0) return null;
+    const rest = colDef.slice(m.index + m[0].length);
+    let inSingle = false;
+    let inDouble = false;
+    let depth = 0;
+    let i = 0;
+    while (i < rest.length) {
+      const ch = rest[i];
+      const next = rest[i + 1];
+      if (inSingle) {
+        if (ch === "'" && next === "'") {
+          i += 2;
+          continue;
+        }
+        if (ch === "'") inSingle = false;
+        i++;
+        continue;
+      }
+      if (inDouble) {
+        if (ch === '"' && next === '"') {
+          i += 2;
+          continue;
+        }
+        if (ch === '"') inDouble = false;
+        i++;
+        continue;
+      }
+      if (ch === "'") {
+        inSingle = true;
+      } else if (ch === '"') {
+        inDouble = true;
+      } else if (ch === "(") {
+        depth++;
+      } else if (ch === ")") {
+        depth = Math.max(0, depth - 1);
+      } else if (depth === 0 && /\s/.test(ch)) {
+        const ahead = rest.slice(i).trimStart();
+        if (/^(NOT\s+NULL|NULL|PRIMARY\s+KEY|UNIQUE|CHECK\b|REFERENCES\b|COLLATE\b|GENERATED\b)/i.test(ahead)) {
+          break;
+        }
+      }
+      i++;
+    }
+    const expr = rest.slice(0, i).trim();
+    return expr || null;
+  };
+  const legacyPkFallbackDefault = (dataType, udtName) => {
+    const dt = (dataType || "").toLowerCase();
+    const udt = (udtName || "").toLowerCase();
+    if (dt === "text" || dt === "character varying" || dt === "character") {
+      return `('__legacy_' || md5(random()::text || clock_timestamp()::text))`;
+    }
+    if (dt === "uuid" || udt === "uuid") {
+      return `gen_random_uuid()`;
+    }
+    if (dt === "bigint" || udt === "int8") {
+      return `(floor(random() * 1000000000)::bigint + 1000000000)`;
+    }
+    if (dt === "integer" || udt === "int4") {
+      return `(floor(random() * 900000000)::int + 1000000000)`;
+    }
+    if (dt === "smallint" || udt === "int2") {
+      return `(floor(random() * 10000)::smallint + 20000)`;
+    }
+    if (dt === "boolean" || udt === "bool") {
+      return `false`;
+    }
+    if (dt.startsWith("timestamp") || dt === "date") {
+      return `CURRENT_TIMESTAMP`;
+    }
+    if (dt === "jsonb") {
+      return `'{}'::jsonb`;
+    }
+    if (dt === "json") {
+      return `'{}'::json`;
+    }
+    return null;
+  };
   for (const [table, colsMap] of expectedColumnsByTable.entries()) {
     const existingCols = existingByTable.get(table);
-    if (!existingCols) continue;
+    if (!existingCols || !isSafeIdent(table)) continue;
     for (const [colName, colDef] of colsMap.entries()) {
-      if (existingCols.has(colName)) continue;
-      if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(table) || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(colName)) continue;
+      if (existingCols.has(colName) || !isSafeIdent(colName)) continue;
       const alterSql = `ALTER TABLE "${table}" ADD COLUMN IF NOT EXISTS "${colName}" ${colDef};`;
       try {
         await adapter.exec(alterSql);
-        existingCols.add(colName);
+        existingCols.set(colName, {
+          is_nullable: /\bNOT\s+NULL\b/i.test(colDef) ? "NO" : "YES",
+          column_default: extractDefaultClause(colDef),
+          is_identity: "NO",
+          data_type: "",
+          udt_name: ""
+        });
       } catch (err) {
         console.warn(
           `[KRR GLOBAL] Non-fatal schema reconcile warning on "${table}"."${colName}": ${err.message}`
+        );
+      }
+    }
+    const tablePkCols = pkByTable.get(table);
+    for (const [existingColName, meta] of existingCols.entries()) {
+      if (colsMap.has(existingColName) || !isSafeIdent(existingColName)) continue;
+      if (meta.is_nullable !== "NO" || meta.column_default !== null || meta.is_identity === "YES") continue;
+      const isLegacyPk = Boolean(tablePkCols?.has(existingColName));
+      try {
+        if (!isLegacyPk) {
+          await adapter.exec(`ALTER TABLE "${table}" ALTER COLUMN "${existingColName}" DROP NOT NULL;`);
+          meta.is_nullable = "YES";
+          console.warn(
+            `[KRR GLOBAL] Relaxed obsolete legacy NOT NULL constraint on "${table}"."${existingColName}"`
+          );
+        } else {
+          const fallbackExpr = legacyPkFallbackDefault(meta.data_type, meta.udt_name);
+          if (fallbackExpr) {
+            await adapter.exec(
+              `ALTER TABLE "${table}" ALTER COLUMN "${existingColName}" SET DEFAULT ${fallbackExpr};`
+            );
+            meta.column_default = fallbackExpr;
+            console.warn(
+              `[KRR GLOBAL] Added non-colliding fallback DEFAULT on legacy PK column "${table}"."${existingColName}"`
+            );
+          }
+        }
+      } catch (err) {
+        console.warn(
+          `[KRR GLOBAL] Non-fatal legacy column relax warning on "${table}"."${existingColName}": ${err.message}`
+        );
+      }
+    }
+    for (const [colName, colDef] of colsMap.entries()) {
+      const meta = existingCols.get(colName);
+      if (!meta || !isSafeIdent(colName)) continue;
+      if (meta.is_nullable !== "NO" || meta.column_default !== null || meta.is_identity === "YES") continue;
+      if (/\bserial\b/i.test(colDef)) continue;
+      const defaultExpr = extractDefaultClause(colDef);
+      if (!defaultExpr) continue;
+      try {
+        await adapter.exec(`ALTER TABLE "${table}" ALTER COLUMN "${colName}" SET DEFAULT ${defaultExpr};`);
+        meta.column_default = defaultExpr;
+      } catch (err) {
+        console.warn(
+          `[KRR GLOBAL] Non-fatal default backfill warning on "${table}"."${colName}": ${err.message}`
         );
       }
     }
@@ -5981,8 +6150,14 @@ async function initializeDatabase() {
       3
     );
   }
-  await db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
-  await db.prepare(`INSERT OR IGNORE INTO infrastructure_settings (id) VALUES (1)`).run();
+  const existingSaasSettings = await db.prepare(`SELECT id FROM saas_platform_settings WHERE id = 1 LIMIT 1`).get();
+  if (!existingSaasSettings) {
+    await db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
+  }
+  const existingInfraSettings = await db.prepare(`SELECT id FROM infrastructure_settings WHERE id = 1 LIMIT 1`).get();
+  if (!existingInfraSettings) {
+    await db.prepare(`INSERT OR IGNORE INTO infrastructure_settings (id) VALUES (1)`).run();
+  }
   const settingsRow = await db.prepare(
     `SELECT features_json, faqs_json, hero_headline_en, hero_subheadline_en, overview_body_en,
               about_content_en, privacy_policy_en, terms_content_en, payment_policy_en
@@ -14911,8 +15086,10 @@ function getRegistrationPolicyFromRow(row) {
   };
 }
 async function getPlatformSettings() {
+  const existing = await db.prepare(`SELECT * FROM saas_platform_settings WHERE id = 1 LIMIT 1`).get();
+  if (existing) return existing;
   await db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
-  return await db.prepare(`SELECT * FROM saas_platform_settings WHERE id = 1`).get();
+  return await db.prepare(`SELECT * FROM saas_platform_settings WHERE id = 1 LIMIT 1`).get();
 }
 function parseJsonSafe(raw, fallback) {
   if (!raw) return fallback;

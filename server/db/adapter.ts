@@ -702,6 +702,19 @@ export async function applyDrizzlePostgresBaseline(adapter: KrrDatabaseAdapter):
         }
       } else if (/^ALTER\s+TABLE\s+/i.test(idempotent) && /\bADD\s+COLUMN\b/i.test(idempotent)) {
         addColumnStmts.push(ensureTrailingSemicolon(idempotent));
+        const addColMatch = idempotent.match(
+          /^ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:"public"\.)?"([^"]+)"\s+ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"([^"]+)"\s+([\s\S]+?)\s*;?\s*$/i
+        );
+        if (addColMatch) {
+          const tbl = addColMatch[1];
+          const colName = addColMatch[2];
+          const safeDef = sanitizeColumnDefForAlter(addColMatch[3]);
+          if (safeDef) {
+            const map = expectedColumnsByTable.get(tbl) || new Map<string, string>();
+            if (!map.has(colName)) map.set(colName, safeDef);
+            expectedColumnsByTable.set(tbl, map);
+          }
+        }
       } else if (/^CREATE\s+(?:UNIQUE\s+)?INDEX\s+/i.test(idempotent)) {
         indexStmts.push(ensureTrailingSemicolon(idempotent));
       } else if (/^ALTER\s+TABLE\s+/i.test(idempotent)) {
@@ -730,38 +743,228 @@ export async function applyDrizzlePostgresBaseline(adapter: KrrDatabaseAdapter):
     }
   }
 
-  // Pass 2: Reconcile any missing columns on pre-existing legacy tables (e.g. older Neon tables missing school_id)
+  // Pass 2: Reconcile missing columns, obsolete legacy NOT NULL columns, and missing DEFAULTs on pre-existing tables
   const existingColsRows = await adapter
     .prepare(
-      `SELECT table_name, column_name
+      `SELECT table_name, column_name, is_nullable, column_default, is_identity, data_type, udt_name
        FROM information_schema.columns
        WHERE table_schema = 'public'`
     )
+    .all<{
+      table_name: string;
+      column_name: string;
+      is_nullable: string;
+      column_default: string | null;
+      is_identity: string;
+      data_type: string;
+      udt_name: string;
+    }>();
+
+  const pkRows = await adapter
+    .prepare(
+      `SELECT kcu.table_name, kcu.column_name
+       FROM information_schema.table_constraints tc
+       JOIN information_schema.key_column_usage kcu
+         ON tc.constraint_name = kcu.constraint_name
+        AND tc.table_schema = kcu.table_schema
+       WHERE tc.table_schema = 'public'
+         AND tc.constraint_type = 'PRIMARY KEY'`
+    )
     .all<{ table_name: string; column_name: string }>();
 
-  const existingByTable = new Map<string, Set<string>>();
-  for (const r of existingColsRows) {
-    let set = existingByTable.get(r.table_name);
+  const pkByTable = new Map<string, Set<string>>();
+  for (const r of pkRows) {
+    let set = pkByTable.get(r.table_name);
     if (!set) {
       set = new Set<string>();
-      existingByTable.set(r.table_name, set);
+      pkByTable.set(r.table_name, set);
     }
     set.add(r.column_name);
   }
 
+  const existingByTable = new Map<
+    string,
+    Map<
+      string,
+      {
+        is_nullable: string;
+        column_default: string | null;
+        is_identity: string;
+        data_type: string;
+        udt_name: string;
+      }
+    >
+  >();
+  for (const r of existingColsRows) {
+    let map = existingByTable.get(r.table_name);
+    if (!map) {
+      map = new Map();
+      existingByTable.set(r.table_name, map);
+    }
+    map.set(r.column_name, {
+      is_nullable: r.is_nullable,
+      column_default: r.column_default,
+      is_identity: r.is_identity,
+      data_type: r.data_type,
+      udt_name: r.udt_name,
+    });
+  }
+
+  const isSafeIdent = (s: string) => /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(s);
+
+  const extractDefaultClause = (colDef: string): string | null => {
+    const m = colDef.match(/\bDEFAULT\s+/i);
+    if (!m || m.index === undefined) return null;
+    const rest = colDef.slice(m.index + m[0].length);
+    let inSingle = false;
+    let inDouble = false;
+    let depth = 0;
+    let i = 0;
+    while (i < rest.length) {
+      const ch = rest[i];
+      const next = rest[i + 1];
+      if (inSingle) {
+        if (ch === "'" && next === "'") {
+          i += 2;
+          continue;
+        }
+        if (ch === "'") inSingle = false;
+        i++;
+        continue;
+      }
+      if (inDouble) {
+        if (ch === '"' && next === '"') {
+          i += 2;
+          continue;
+        }
+        if (ch === '"') inDouble = false;
+        i++;
+        continue;
+      }
+      if (ch === "'") {
+        inSingle = true;
+      } else if (ch === '"') {
+        inDouble = true;
+      } else if (ch === '(') {
+        depth++;
+      } else if (ch === ')') {
+        depth = Math.max(0, depth - 1);
+      } else if (depth === 0 && /\s/.test(ch)) {
+        const ahead = rest.slice(i).trimStart();
+        if (/^(NOT\s+NULL|NULL|PRIMARY\s+KEY|UNIQUE|CHECK\b|REFERENCES\b|COLLATE\b|GENERATED\b)/i.test(ahead)) {
+          break;
+        }
+      }
+      i++;
+    }
+    const expr = rest.slice(0, i).trim();
+    return expr || null;
+  };
+
+  const legacyPkFallbackDefault = (dataType: string, udtName: string): string | null => {
+    const dt = (dataType || '').toLowerCase();
+    const udt = (udtName || '').toLowerCase();
+    if (dt === 'text' || dt === 'character varying' || dt === 'character') {
+      return `('__legacy_' || md5(random()::text || clock_timestamp()::text))`;
+    }
+    if (dt === 'uuid' || udt === 'uuid') {
+      return `gen_random_uuid()`;
+    }
+    if (dt === 'bigint' || udt === 'int8') {
+      return `(floor(random() * 1000000000)::bigint + 1000000000)`;
+    }
+    if (dt === 'integer' || udt === 'int4') {
+      return `(floor(random() * 900000000)::int + 1000000000)`;
+    }
+    if (dt === 'smallint' || udt === 'int2') {
+      return `(floor(random() * 10000)::smallint + 20000)`;
+    }
+    if (dt === 'boolean' || udt === 'bool') {
+      return `false`;
+    }
+    if (dt.startsWith('timestamp') || dt === 'date') {
+      return `CURRENT_TIMESTAMP`;
+    }
+    if (dt === 'jsonb') {
+      return `'{}'::jsonb`;
+    }
+    if (dt === 'json') {
+      return `'{}'::json`;
+    }
+    return null;
+  };
+
   for (const [table, colsMap] of expectedColumnsByTable.entries()) {
     const existingCols = existingByTable.get(table);
-    if (!existingCols) continue;
+    if (!existingCols || !isSafeIdent(table)) continue;
+
+    // Pass 2a: Add missing expected columns
     for (const [colName, colDef] of colsMap.entries()) {
-      if (existingCols.has(colName)) continue;
-      if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(table) || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(colName)) continue;
+      if (existingCols.has(colName) || !isSafeIdent(colName)) continue;
       const alterSql = `ALTER TABLE "${table}" ADD COLUMN IF NOT EXISTS "${colName}" ${colDef};`;
       try {
         await adapter.exec(alterSql);
-        existingCols.add(colName);
+        existingCols.set(colName, {
+          is_nullable: /\bNOT\s+NULL\b/i.test(colDef) ? 'NO' : 'YES',
+          column_default: extractDefaultClause(colDef),
+          is_identity: 'NO',
+          data_type: '',
+          udt_name: '',
+        });
       } catch (err) {
         console.warn(
           `[KRR GLOBAL] Non-fatal schema reconcile warning on "${table}"."${colName}": ${(err as Error).message}`
+        );
+      }
+    }
+
+    // Pass 2b: Relax obsolete extra legacy NOT NULL columns (e.g. legacy saas_platform_settings."key" NOT NULL)
+    const tablePkCols = pkByTable.get(table);
+    for (const [existingColName, meta] of existingCols.entries()) {
+      if (colsMap.has(existingColName) || !isSafeIdent(existingColName)) continue;
+      if (meta.is_nullable !== 'NO' || meta.column_default !== null || meta.is_identity === 'YES') continue;
+
+      const isLegacyPk = Boolean(tablePkCols?.has(existingColName));
+      try {
+        if (!isLegacyPk) {
+          await adapter.exec(`ALTER TABLE "${table}" ALTER COLUMN "${existingColName}" DROP NOT NULL;`);
+          meta.is_nullable = 'YES';
+          console.warn(
+            `[KRR GLOBAL] Relaxed obsolete legacy NOT NULL constraint on "${table}"."${existingColName}"`
+          );
+        } else {
+          const fallbackExpr = legacyPkFallbackDefault(meta.data_type, meta.udt_name);
+          if (fallbackExpr) {
+            await adapter.exec(
+              `ALTER TABLE "${table}" ALTER COLUMN "${existingColName}" SET DEFAULT ${fallbackExpr};`
+            );
+            meta.column_default = fallbackExpr;
+            console.warn(
+              `[KRR GLOBAL] Added non-colliding fallback DEFAULT on legacy PK column "${table}"."${existingColName}"`
+            );
+          }
+        }
+      } catch (err) {
+        console.warn(
+          `[KRR GLOBAL] Non-fatal legacy column relax warning on "${table}"."${existingColName}": ${(err as Error).message}`
+        );
+      }
+    }
+
+    // Pass 2c: Ensure existing expected NOT NULL columns with a schema DEFAULT actually have a DEFAULT set
+    for (const [colName, colDef] of colsMap.entries()) {
+      const meta = existingCols.get(colName);
+      if (!meta || !isSafeIdent(colName)) continue;
+      if (meta.is_nullable !== 'NO' || meta.column_default !== null || meta.is_identity === 'YES') continue;
+      if (/\bserial\b/i.test(colDef)) continue;
+      const defaultExpr = extractDefaultClause(colDef);
+      if (!defaultExpr) continue;
+      try {
+        await adapter.exec(`ALTER TABLE "${table}" ALTER COLUMN "${colName}" SET DEFAULT ${defaultExpr};`);
+        meta.column_default = defaultExpr;
+      } catch (err) {
+        console.warn(
+          `[KRR GLOBAL] Non-fatal default backfill warning on "${table}"."${colName}": ${(err as Error).message}`
         );
       }
     }

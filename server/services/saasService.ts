@@ -235,9 +235,13 @@ export function getRegistrationPolicyFromRow(row: Partial<SaasPlatformSettings>)
 }
 
 export async function getPlatformSettings(): Promise<SaasPlatformSettings> {
+  const existing = (await db
+    .prepare(`SELECT * FROM saas_platform_settings WHERE id = 1 LIMIT 1`)
+    .get()) as SaasPlatformSettings | undefined;
+  if (existing) return existing;
   await db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
   return (await db
-    .prepare(`SELECT * FROM saas_platform_settings WHERE id = 1`)
+    .prepare(`SELECT * FROM saas_platform_settings WHERE id = 1 LIMIT 1`)
     .get()) as SaasPlatformSettings;
 }
 

@@ -179,8 +179,14 @@ export async function initializeDatabase(): Promise<void> {
   }
 
   // Ensure singleton SaaS platform settings & infrastructure settings rows exist
-  await db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
-  await db.prepare(`INSERT OR IGNORE INTO infrastructure_settings (id) VALUES (1)`).run();
+  const existingSaasSettings = await db.prepare(`SELECT id FROM saas_platform_settings WHERE id = 1 LIMIT 1`).get();
+  if (!existingSaasSettings) {
+    await db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
+  }
+  const existingInfraSettings = await db.prepare(`SELECT id FROM infrastructure_settings WHERE id = 1 LIMIT 1`).get();
+  if (!existingInfraSettings) {
+    await db.prepare(`INSERT OR IGNORE INTO infrastructure_settings (id) VALUES (1)`).run();
+  }
   const settingsRow = (await db
     .prepare(
       `SELECT features_json, faqs_json, hero_headline_en, hero_subheadline_en, overview_body_en,
