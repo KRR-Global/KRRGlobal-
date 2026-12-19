@@ -2899,7 +2899,7 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                 Super Admin Access Control &amp; Allowlist Governance
               </h2>
               <p className="text-slate-600 dark:text-slate-400 mt-1">
-                Manage the database-backed Super Admin email allowlist. Every allowlist modification requires your current Super Admin password. The final active, verified Super Admin cannot be deactivated or removed.
+                Manage the live Neon PostgreSQL Super Admin email allowlist. All Super Admin registration, logins, and password resets verify directly against the database. Every allowlist modification requires your current Super Admin password, and the final active, verified Super Admin cannot be deactivated or removed.
               </p>
             </div>
             <div className="min-w-[240px]">

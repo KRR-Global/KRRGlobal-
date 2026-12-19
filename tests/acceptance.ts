@@ -4157,15 +4157,18 @@ async function runAcceptanceSuite() {
       is_active: number;
       email_verified: number;
     }>;
-    const expected6 = [
-      'kreboya603@gmail.com',
-      'archinova360@gmail.com',
-      'madecccons@gmail.com',
+    const expectedAllowlist = [
       'madeccco@gmail.com',
+      'archinova360@gmail.com',
+      'reboyakasah59@gmail.com',
+      'infomadeccconstruction@gmail.com',
+      'madeccconstruction@gmail.com',
+      'kreboya603@gmail.com',
       'archinova075@gmail.com',
+      'madecccons@gmail.com',
       'aiinternationalnewschannels@gmail.com',
     ];
-    for (const em of expected6) {
+    for (const em of expectedAllowlist) {
       assert(allowEntries.some((a) => a.email.toLowerCase() === em), `Missing official allowlist email: ${em}`);
     }
 

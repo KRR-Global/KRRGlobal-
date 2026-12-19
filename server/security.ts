@@ -31,14 +31,19 @@ export type BuiltInUserRole =
 
 export type UserRole = BuiltInUserRole | (string & {});
 
-export const DEFAULT_SUPER_ADMIN_ALLOWLIST = [
-  'kreboya603@gmail.com',
-  'archinova360@gmail.com',
-  'madecccons@gmail.com',
-  'madeccco@gmail.com',
-  'archinova075@gmail.com',
-  'aiinternationalnewschannels@gmail.com',
+export const DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES: ReadonlyArray<{ email: string; fullName: string }> = [
+  { email: 'madeccco@gmail.com', fullName: 'MADECC Co' },
+  { email: 'archinova360@gmail.com', fullName: 'ArchiNova' },
+  { email: 'reboyakasah59@gmail.com', fullName: 'Kasah Reboya' },
+  { email: 'infomadeccconstruction@gmail.com', fullName: 'Info MADECC-Construction' },
+  { email: 'madeccconstruction@gmail.com', fullName: 'Madecc-construction' },
+  { email: 'kreboya603@gmail.com', fullName: 'Kasah Reboya' },
+  { email: 'archinova075@gmail.com', fullName: 'ArchiNova 360' },
+  { email: 'madecccons@gmail.com', fullName: 'MADECC Construction' },
+  { email: 'aiinternationalnewschannels@gmail.com', fullName: 'AI International News Channels' },
 ];
+
+export const DEFAULT_SUPER_ADMIN_ALLOWLIST = DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES.map((e) => e.email);
 
 let dbAllowlistEmailsCache: string[] | null = null;
 
@@ -135,6 +140,7 @@ export interface AuthUser {
   portalIsActive?: boolean;
   authorizedPortals?: string[];
   portalNeedsConfig: boolean;
+  superAdminAllowlistVerified?: boolean;
 }
 
 export interface AuthPolicySettings {
@@ -354,7 +360,9 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       return;
     }
 
-    if (row.role === 'platform_super_admin' && !(await isAllowedSuperAdminEmailAsync(row.email))) {
+    const isSuperAdminAllowed =
+      row.role === 'platform_super_admin' ? await isAllowedSuperAdminEmailAsync(row.email) : false;
+    if (row.role === 'platform_super_admin' && !isSuperAdminAllowed) {
       res.status(403).json({ error: 'This account is not authorized for Platform Super Admin access.' });
       return;
     }
@@ -391,6 +399,7 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
       portalIsActive: rbac.portalIsActive,
       authorizedPortals: rbac.authorizedPortals,
       portalNeedsConfig: rbac.portalNeedsConfig,
+      superAdminAllowlistVerified: isSuperAdminAllowed,
     };
 
     if (row.role === 'platform_super_admin') {
@@ -411,8 +420,12 @@ export function hasUserRole(user: AuthUser, ...roles: UserRole[]): boolean {
   return user.assignedRoles.some((r) => roles.includes(r.code));
 }
 
+function isSuperAdminVerifiedForRequest(user: AuthUser): boolean {
+  return user.superAdminAllowlistVerified ?? isAllowedSuperAdminEmail(user.email);
+}
+
 export function hasPermission(user: AuthUser, permissionKey: string): boolean {
-  if (user.role === 'platform_super_admin' && isAllowedSuperAdminEmail(user.email)) return true;
+  if (user.role === 'platform_super_admin' && isSuperAdminVerifiedForRequest(user)) return true;
   return user.permissions.includes('*') || user.permissions.includes(permissionKey);
 }
 
@@ -422,7 +435,7 @@ export function requireRoles(...allowed: UserRole[]) {
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (req.user.role === 'platform_super_admin' && !isAllowedSuperAdminEmail(req.user.email)) {
+    if (req.user.role === 'platform_super_admin' && !isSuperAdminVerifiedForRequest(req.user)) {
       res.status(403).json({ error: 'This account is not authorized for Platform Super Admin access.' });
       return;
     }
@@ -440,7 +453,7 @@ export function requirePermission(permissionKey: string, ...allowedRoles: UserRo
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (req.user.role === 'platform_super_admin' && !isAllowedSuperAdminEmail(req.user.email)) {
+    if (req.user.role === 'platform_super_admin' && !isSuperAdminVerifiedForRequest(req.user)) {
       res.status(403).json({ error: 'This account is not authorized for Platform Super Admin access.' });
       return;
     }
@@ -458,7 +471,7 @@ export function requireAnyPermission(permissionKeys: string[], ...allowedRoles: 
       res.status(401).json({ error: 'Authentication required.' });
       return;
     }
-    if (req.user.role === 'platform_super_admin' && !isAllowedSuperAdminEmail(req.user.email)) {
+    if (req.user.role === 'platform_super_admin' && !isSuperAdminVerifiedForRequest(req.user)) {
       res.status(403).json({ error: 'This account is not authorized for Platform Super Admin access.' });
       return;
     }

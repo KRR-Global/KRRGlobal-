@@ -115,6 +115,24 @@ async function getSafePortalDirectory() {
 }
 
 async function countClaimedAllowedSuperAdmins(): Promise<number> {
+  const allowlistCount = (await db
+    .prepare(`SELECT COUNT(*) AS cnt FROM super_admin_allowlist`)
+    .get()) as { cnt: number } | undefined;
+  if (Number(allowlistCount?.cnt ?? 0) > 0) {
+    const row = (await db
+      .prepare(
+        `SELECT COUNT(*) AS cnt
+         FROM users u
+         INNER JOIN super_admin_allowlist a
+           ON LOWER(a.email) = LOWER(u.email)
+         WHERE u.role = 'platform_super_admin'
+           AND u.is_active = 1
+           AND a.is_active = 1
+           AND a.email_verified = 1`
+      )
+      .get()) as { cnt: number } | undefined;
+    return Number(row?.cnt || 0);
+  }
   const allowed = getAllowedSuperAdminEmails();
   if (allowed.length === 0) return 0;
   const placeholders = allowed.map(() => '?').join(', ');

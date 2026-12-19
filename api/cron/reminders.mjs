@@ -5115,6 +5115,7 @@ var init_currencyAndI18nService = __esm({
 var security_exports = {};
 __export(security_exports, {
   DEFAULT_SUPER_ADMIN_ALLOWLIST: () => DEFAULT_SUPER_ADMIN_ALLOWLIST,
+  DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES: () => DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES,
   authenticate: () => authenticate,
   createSession: () => createSession,
   decryptInfraSecret: () => decryptInfraSecret,
@@ -5345,7 +5346,8 @@ async function authenticate(req, res, next) {
       res.status(401).json({ error: "Session expired. Please sign in again." });
       return;
     }
-    if (row.role === "platform_super_admin" && !await isAllowedSuperAdminEmailAsync(row.email)) {
+    const isSuperAdminAllowed = row.role === "platform_super_admin" ? await isAllowedSuperAdminEmailAsync(row.email) : false;
+    if (row.role === "platform_super_admin" && !isSuperAdminAllowed) {
       res.status(403).json({ error: "This account is not authorized for Platform Super Admin access." });
       return;
     }
@@ -5379,7 +5381,8 @@ async function authenticate(req, res, next) {
       portalRouteSlug: rbac.portalRouteSlug,
       portalIsActive: rbac.portalIsActive,
       authorizedPortals: rbac.authorizedPortals,
-      portalNeedsConfig: rbac.portalNeedsConfig
+      portalNeedsConfig: rbac.portalNeedsConfig,
+      superAdminAllowlistVerified: isSuperAdminAllowed
     };
     if (row.role === "platform_super_admin") {
       const requestedSchoolId = req.headers["x-school-id"] ?? req.query.schoolId;
@@ -5396,8 +5399,11 @@ function hasUserRole(user, ...roles) {
   if (roles.includes(user.role)) return true;
   return user.assignedRoles.some((r) => roles.includes(r.code));
 }
+function isSuperAdminVerifiedForRequest(user) {
+  return user.superAdminAllowlistVerified ?? isAllowedSuperAdminEmail(user.email);
+}
 function hasPermission(user, permissionKey) {
-  if (user.role === "platform_super_admin" && isAllowedSuperAdminEmail(user.email)) return true;
+  if (user.role === "platform_super_admin" && isSuperAdminVerifiedForRequest(user)) return true;
   return user.permissions.includes("*") || user.permissions.includes(permissionKey);
 }
 function requireRoles(...allowed) {
@@ -5406,7 +5412,7 @@ function requireRoles(...allowed) {
       res.status(401).json({ error: "Authentication required." });
       return;
     }
-    if (req.user.role === "platform_super_admin" && !isAllowedSuperAdminEmail(req.user.email)) {
+    if (req.user.role === "platform_super_admin" && !isSuperAdminVerifiedForRequest(req.user)) {
       res.status(403).json({ error: "This account is not authorized for Platform Super Admin access." });
       return;
     }
@@ -5423,7 +5429,7 @@ function requirePermission(permissionKey, ...allowedRoles) {
       res.status(401).json({ error: "Authentication required." });
       return;
     }
-    if (req.user.role === "platform_super_admin" && !isAllowedSuperAdminEmail(req.user.email)) {
+    if (req.user.role === "platform_super_admin" && !isSuperAdminVerifiedForRequest(req.user)) {
       res.status(403).json({ error: "This account is not authorized for Platform Super Admin access." });
       return;
     }
@@ -5440,7 +5446,7 @@ function requireAnyPermission(permissionKeys, ...allowedRoles) {
       res.status(401).json({ error: "Authentication required." });
       return;
     }
-    if (req.user.role === "platform_super_admin" && !isAllowedSuperAdminEmail(req.user.email)) {
+    if (req.user.role === "platform_super_admin" && !isSuperAdminVerifiedForRequest(req.user)) {
       res.status(403).json({ error: "This account is not authorized for Platform Super Admin access." });
       return;
     }
@@ -5668,19 +5674,23 @@ function rateLimit(maxRequests, windowMs) {
 function escapeHtml(value) {
   return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
-var DEFAULT_SUPER_ADMIN_ALLOWLIST, dbAllowlistEmailsCache, rateBuckets;
+var DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES, DEFAULT_SUPER_ADMIN_ALLOWLIST, dbAllowlistEmailsCache, rateBuckets;
 var init_security = __esm({
   "server/security.ts"() {
     init_db();
     init_rbacService();
-    DEFAULT_SUPER_ADMIN_ALLOWLIST = [
-      "kreboya603@gmail.com",
-      "archinova360@gmail.com",
-      "madecccons@gmail.com",
-      "madeccco@gmail.com",
-      "archinova075@gmail.com",
-      "aiinternationalnewschannels@gmail.com"
+    DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES = [
+      { email: "madeccco@gmail.com", fullName: "MADECC Co" },
+      { email: "archinova360@gmail.com", fullName: "ArchiNova" },
+      { email: "reboyakasah59@gmail.com", fullName: "Kasah Reboya" },
+      { email: "infomadeccconstruction@gmail.com", fullName: "Info MADECC-Construction" },
+      { email: "madeccconstruction@gmail.com", fullName: "Madecc-construction" },
+      { email: "kreboya603@gmail.com", fullName: "Kasah Reboya" },
+      { email: "archinova075@gmail.com", fullName: "ArchiNova 360" },
+      { email: "madecccons@gmail.com", fullName: "MADECC Construction" },
+      { email: "aiinternationalnewschannels@gmail.com", fullName: "AI International News Channels" }
     ];
+    DEFAULT_SUPER_ADMIN_ALLOWLIST = DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES.map((e) => e.email);
     dbAllowlistEmailsCache = null;
     rateBuckets = /* @__PURE__ */ new Map();
   }
@@ -9139,24 +9149,26 @@ Aucune \xE9criture comptable n\u2019est modifi\xE9e automatiquement : chaque pre
     "012_multi_portal_auth_rbac",
     "Database-persisted Super Admin allowlist, platform/institution initialization gates, username & email login, dedicated portal route slugs, welfare portal, and parent-student link verification requests"
   );
+  const { DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES: DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES2, refreshSuperAdminAllowlistCache: refreshSuperAdminAllowlistCache2 } = await Promise.resolve().then(() => (init_security(), security_exports));
   const allowlistCountRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM super_admin_allowlist`).get();
-  if (Number(allowlistCountRow?.cnt ?? 0) === 0) {
-    const defaultSuperAdminEmails = [
-      "kreboya603@gmail.com",
-      "archinova360@gmail.com",
-      "madecccons@gmail.com",
-      "madeccco@gmail.com",
-      "archinova075@gmail.com",
-      "aiinternationalnewschannels@gmail.com"
-    ];
-    for (const email of defaultSuperAdminEmails) {
+  const seededV2 = await db.prepare(`SELECT version FROM schema_migrations WHERE version = ?`).get("013_super_admin_allowlist_seed_v2");
+  if (Number(allowlistCountRow?.cnt ?? 0) === 0 || !seededV2) {
+    for (const entry of DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES2) {
       await db.prepare(
         `INSERT OR IGNORE INTO super_admin_allowlist (email, full_name, is_active, email_verified)
-           VALUES (?, 'Authorized Platform Super Administrator', 1, 1)`
-      ).run(email);
+           VALUES (?, ?, 1, 1)`
+      ).run(entry.email, entry.fullName);
+      await db.prepare(
+        `UPDATE super_admin_allowlist
+           SET full_name = ?, updated_at = datetime('now')
+           WHERE LOWER(email) = ? AND (full_name IS NULL OR full_name = '' OR full_name = 'Authorized Platform Super Administrator')`
+      ).run(entry.fullName, entry.email.toLowerCase());
     }
+    await db.prepare(recMigSql).run(
+      "013_super_admin_allowlist_seed_v2",
+      "Seed updated official Super Admin allowlist emails (including reboyakasah59@gmail.com, infomadeccconstruction@gmail.com, madeccconstruction@gmail.com) with display names"
+    );
   }
-  const { refreshSuperAdminAllowlistCache: refreshSuperAdminAllowlistCache2 } = await Promise.resolve().then(() => (init_security(), security_exports));
   await refreshSuperAdminAllowlistCache2();
   await seedPlatformCurrencies();
   await seedRbacCatalog();
@@ -19589,6 +19601,20 @@ async function getSafePortalDirectory() {
   }));
 }
 async function countClaimedAllowedSuperAdmins() {
+  const allowlistCount = await db.prepare(`SELECT COUNT(*) AS cnt FROM super_admin_allowlist`).get();
+  if (Number(allowlistCount?.cnt ?? 0) > 0) {
+    const row2 = await db.prepare(
+      `SELECT COUNT(*) AS cnt
+         FROM users u
+         INNER JOIN super_admin_allowlist a
+           ON LOWER(a.email) = LOWER(u.email)
+         WHERE u.role = 'platform_super_admin'
+           AND u.is_active = 1
+           AND a.is_active = 1
+           AND a.email_verified = 1`
+    ).get();
+    return Number(row2?.cnt || 0);
+  }
   const allowed = getAllowedSuperAdminEmails();
   if (allowed.length === 0) return 0;
   const placeholders = allowed.map(() => "?").join(", ");

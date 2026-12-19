@@ -3552,27 +3552,33 @@ export async function initializeDatabase(): Promise<void> {
     'Database-persisted Super Admin allowlist, platform/institution initialization gates, username & email login, dedicated portal route slugs, welfare portal, and parent-student link verification requests'
   );
 
-  // Seed official Super Admin email allowlist idempotently when table is empty
+  // Seed official Super Admin email allowlist idempotently (tracked once via schema_migrations so later admin removals persist)
+  const { DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES, refreshSuperAdminAllowlistCache } = await import('./security.ts');
   const allowlistCountRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM super_admin_allowlist`).get<{ cnt: number }>();
-  if (Number(allowlistCountRow?.cnt ?? 0) === 0) {
-    const defaultSuperAdminEmails = [
-      'kreboya603@gmail.com',
-      'archinova360@gmail.com',
-      'madecccons@gmail.com',
-      'madeccco@gmail.com',
-      'archinova075@gmail.com',
-      'aiinternationalnewschannels@gmail.com',
-    ];
-    for (const email of defaultSuperAdminEmails) {
+  const seededV2 = await db
+    .prepare(`SELECT version FROM schema_migrations WHERE version = ?`)
+    .get('013_super_admin_allowlist_seed_v2');
+  if (Number(allowlistCountRow?.cnt ?? 0) === 0 || !seededV2) {
+    for (const entry of DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES) {
       await db
         .prepare(
           `INSERT OR IGNORE INTO super_admin_allowlist (email, full_name, is_active, email_verified)
-           VALUES (?, 'Authorized Platform Super Administrator', 1, 1)`
+           VALUES (?, ?, 1, 1)`
         )
-        .run(email);
+        .run(entry.email, entry.fullName);
+      await db
+        .prepare(
+          `UPDATE super_admin_allowlist
+           SET full_name = ?, updated_at = datetime('now')
+           WHERE LOWER(email) = ? AND (full_name IS NULL OR full_name = '' OR full_name = 'Authorized Platform Super Administrator')`
+        )
+        .run(entry.fullName, entry.email.toLowerCase());
     }
+    await db.prepare(recMigSql).run(
+      '013_super_admin_allowlist_seed_v2',
+      'Seed updated official Super Admin allowlist emails (including reboyakasah59@gmail.com, infomadeccconstruction@gmail.com, madeccconstruction@gmail.com) with display names'
+    );
   }
-  const { refreshSuperAdminAllowlistCache } = await import('./security.ts');
   await refreshSuperAdminAllowlistCache();
 
   // Seed platform currencies, enterprise RBAC catalog & default organizational structure for active schools
