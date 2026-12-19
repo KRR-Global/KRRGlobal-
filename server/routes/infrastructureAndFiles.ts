@@ -584,7 +584,7 @@ infrastructureAndFilesRouter.put(
           ? String(body.smtp_host_override).trim()
           : String(prevRow?.smtp_host_override || ''),
         body.smtp_port_override !== undefined
-          ? Number(body.smtp_port_override || 587)
+          ? Math.max(1, Math.min(65535, Number(body.smtp_port_override) || 587))
           : Number(prevRow?.smtp_port_override ?? 587),
         body.smtp_secure_override !== undefined
           ? body.smtp_secure_override

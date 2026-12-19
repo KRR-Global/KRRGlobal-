@@ -3,6 +3,8 @@ import {
   ArrowRight,
   CheckCircle2,
   ChevronDown,
+  Eye,
+  EyeOff,
   FileCheck2,
   Globe,
   HelpCircle,
@@ -26,9 +28,12 @@ import { formatMoney, Lang, t } from '../i18n';
 import { buildPublicPath, parsePublicLocation, type PlatformPublicView } from '../routing';
 import type {
   AcademicClass,
+  AuthPortalSettings,
   EducationPathway,
   EducationStream,
   PublicPage,
+  PublicPortalDirectoryItem,
+  RegistrationPolicySettings,
   SaasPublicSettings,
   SaasSubscriptionPlan,
   School,
@@ -38,8 +43,43 @@ import type {
   WebsiteAdSettings,
 } from '../types';
 import { DeveloperApiPortal } from './DeveloperApiPortal';
+import { PUBLIC_GUIDE_ARTICLES, PublicGuidesView } from './PublicGuidesView';
+import { PWAInstallButton } from './PWAInstallBanner';
 import { ResilientImage } from './ResilientImage';
 import { SaasOnboardingWizard } from './SaasOnboardingWizard';
+import { isPlaceholderSupportPhone } from '../utils/contactHelpers';
+
+function AdSenseUnit({ slotKey, pubId }: { slotKey: string; pubId: string }) {
+  useEffect(() => {
+    try {
+      const w = window as unknown as { adsbygoogle?: Array<Record<string, unknown>> };
+      w.adsbygoogle = w.adsbygoogle || [];
+      w.adsbygoogle.push({});
+    } catch {
+      // Ignore if blocked by browser ad-blocker or not yet initialized
+    }
+  }, [slotKey, pubId]);
+
+  return (
+    <aside
+      aria-label="Advertisement"
+      data-adsense-slot={slotKey}
+      data-ad-client={pubId}
+      className="max-w-5xl mx-auto px-4 sm:px-6 my-6"
+    >
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 p-4 text-center">
+        <p className="text-[10px] uppercase tracking-widest text-slate-400 mb-2">Advertisement</p>
+        <ins
+          className="adsbygoogle block min-h-[90px]"
+          style={{ display: 'block' }}
+          data-ad-client={pubId}
+          data-ad-format="auto"
+          data-full-width-responsive="true"
+        />
+      </div>
+    </aside>
+  );
+}
 
 interface PublicPortalProps {
   lang: Lang;
@@ -54,6 +94,10 @@ interface PublicPortalProps {
   initialView?: string;
   initialResetToken?: string;
   initialActivateToken?: string;
+  initialPortalSlug?: string;
+  initialAuthAction?: AuthTab;
+  platformInitialized?: boolean;
+  initialAuthNotice?: string;
   onAuthenticated: (user: User, school: School | null) => void;
 }
 
@@ -116,6 +160,10 @@ export function PublicPortal({
   initialView,
   initialResetToken,
   initialActivateToken,
+  initialPortalSlug,
+  initialAuthAction,
+  platformInitialized: platformInitializedProp = true,
+  initialAuthNotice,
   onAuthenticated,
 }: PublicPortalProps) {
   const [saasSettings, setSaasSettings] = useState<SaasPublicSettings>(DEFAULT_SAAS_SETTINGS);
@@ -139,6 +187,7 @@ export function PublicPortal({
       'payment-policy',
       'verify',
       'developers',
+      'guides',
     ].includes(initialView || '')
       ? initialView
       : initialVerifyCode
@@ -147,6 +196,7 @@ export function PublicPortal({
   ) as PublicView;
 
   const [publicView, setPublicView] = useState<PublicView>(resolvedInitialView);
+  const [selectedGuideId, setSelectedGuideId] = useState<string | undefined>(undefined);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [schoolDirSearch, setSchoolDirSearch] = useState('');
   const [contactForm, setContactForm] = useState({
@@ -191,19 +241,48 @@ export function PublicPortal({
     error?: string;
   } | null>(null);
 
-  const [authModalOpen, setAuthModalOpen] = useState(Boolean(initialResetToken || initialActivateToken));
+  const [authModalOpen, setAuthModalOpen] = useState(
+    Boolean(initialResetToken || initialActivateToken || initialPortalSlug || initialAuthAction || initialAuthNotice)
+  );
   const [authTab, setAuthTab] = useState<AuthTab>(
     initialActivateToken
       ? 'activate_account'
       : initialResetToken
         ? 'reset_password'
-        : needsSetup
-          ? 'setup'
-          : 'signin'
+        : initialAuthAction
+          ? initialAuthAction
+          : needsSetup
+            ? 'setup'
+            : 'signin'
   );
+  const [activePortalSlug, setActivePortalSlug] = useState<string>(initialPortalSlug || '');
   const [authError, setAuthError] = useState('');
-  const [authNotice, setAuthNotice] = useState('');
+  const [authNotice, setAuthNotice] = useState(initialAuthNotice || '');
   const [authBusy, setAuthBusy] = useState(false);
+  const [showLoginPassword, setShowLoginPassword] = useState(false);
+
+  const [portalDirectory, setPortalDirectory] = useState<PublicPortalDirectoryItem[]>([]);
+  const [portalEntryInit, setPortalEntryInit] = useState<boolean>(platformInitializedProp);
+  const [authPortalSettings, setAuthPortalSettings] = useState<AuthPortalSettings>({
+    portal_title: 'KRR GLOBAL Academic Portal',
+    welcome_headline_en: 'Welcome to the Official Academic Portal',
+    welcome_headline_fr: 'Bienvenue sur le Portail Académique Officiel',
+    welcome_subtitle_en:
+      'Please sign in with your verified institutional credentials to access your authorized academic dashboard.',
+    welcome_subtitle_fr:
+      'Veuillez vous connecter avec vos identifiants institutionnels vérifiés pour accéder à votre espace autorisé.',
+    support_notice:
+      'Institutional staff, teacher, and student accounts are centrally provisioned by authorized school administrators.',
+    show_duty_post_cards: true,
+    allow_username_login: true,
+  });
+  const [regPolicy, setRegPolicy] = useState<RegistrationPolicySettings>({
+    parent_registration_enabled: true,
+    parent_require_email_verification: false,
+    parent_require_approval: false,
+    parent_link_requires_approval: true,
+    allow_direct_student_portal_reg: false,
+  });
 
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -231,6 +310,9 @@ export function PublicPortal({
     address: '',
     emergencyContact: '',
     password: '',
+    studentRegNo: '',
+    studentName: '',
+    relationship: 'PARENT',
   });
 
   async function loadSaasPortal() {
@@ -263,6 +345,23 @@ export function PublicPortal({
       }
     } catch {
       // non-fatal
+    }
+  }
+
+  async function loadPortalEntry() {
+    try {
+      const data = await apiJson<{
+        platformInitialized: boolean;
+        authPortalSettings: AuthPortalSettings;
+        registrationPolicy: RegistrationPolicySettings;
+        portals: PublicPortalDirectoryItem[];
+      }>('/api/public/portal-entry');
+      setPortalEntryInit(Boolean(data.platformInitialized));
+      if (data.authPortalSettings) setAuthPortalSettings(data.authPortalSettings);
+      if (data.registrationPolicy) setRegPolicy(data.registrationPolicy);
+      if (Array.isArray(data.portals)) setPortalDirectory(data.portals);
+    } catch {
+      // non-fatal fallback to defaults
     }
   }
 
@@ -347,6 +446,7 @@ export function PublicPortal({
   useEffect(() => {
     loadSaasPortal();
     loadPublicSchools();
+    loadPortalEntry();
     if (initialVerifyCode) {
       handleVerifyReceipt(initialVerifyCode);
     }
@@ -377,8 +477,15 @@ export function PublicPortal({
   }, []);
 
   useEffect(() => {
-    if (needsSetup && !initialResetToken && !initialActivateToken) setAuthTab('setup');
-  }, [needsSetup, initialResetToken, initialActivateToken]);
+    if (needsSetup && !initialResetToken && !initialActivateToken && !initialPortalSlug) setAuthTab('setup');
+  }, [needsSetup, initialResetToken, initialActivateToken, initialPortalSlug]);
+
+  useEffect(() => {
+    if (initialAuthNotice) {
+      setAuthNotice(initialAuthNotice);
+      setAuthModalOpen(true);
+    }
+  }, [initialAuthNotice]);
 
   // Dynamic SEO metadata, canonical, OG tags, robots & JSON-LD driven by Super Admin settings or active school
   useEffect(() => {
@@ -448,6 +555,7 @@ export function PublicPortal({
         'payment-policy': `Subscription & Payment Policy — ${saasSettings.platform_name}`,
         verify: `Verify Official Receipt or Report Card — ${saasSettings.platform_name}`,
         developers: `Developer API Marketplace & Docs — ${saasSettings.platform_name}`,
+        guides: `Guides & Resources — ${saasSettings.platform_name}`,
       };
       const title = viewLabelMap[publicView] || saasSettings.seo_title;
       const desc = saasSettings.seo_meta_description || DEFAULT_SAAS_SETTINGS.seo_meta_description;
@@ -487,7 +595,9 @@ export function PublicPortal({
           name: saasSettings.company_legal_name || saasSettings.platform_name,
           logo: `${origin}/assets/aistudio/KRR_Global_Education_Emblem_fc14f529.png`,
           email: saasSettings.support_email,
-          telephone: saasSettings.support_phone,
+          ...(saasSettings.support_phone && !isPlaceholderSupportPhone(saasSettings.support_phone)
+            ? { telephone: saasSettings.support_phone }
+            : {}),
         },
       };
       if (plans.length > 0) {
@@ -512,6 +622,28 @@ export function PublicPortal({
             },
           })),
         });
+      }
+      if (publicView === 'guides') {
+        for (const art of PUBLIC_GUIDE_ARTICLES) {
+          graph.push({
+            '@type': 'Article',
+            headline: lang === 'fr' ? art.titleFr : art.titleEn,
+            description: lang === 'fr' ? art.summaryFr : art.summaryEn,
+            dateModified: art.updatedAt,
+            author: {
+              '@type': 'Organization',
+              name: lang === 'fr' ? art.authorFr : art.authorEn,
+            },
+            publisher: {
+              '@type': 'Organization',
+              name: saasSettings.platform_name,
+              logo: {
+                '@type': 'ImageObject',
+                url: `${origin}/assets/aistudio/KRR_Global_Education_Emblem_fc14f529.png`,
+              },
+            },
+          });
+        }
       }
 
       const ld: Record<string, unknown> = {
@@ -551,7 +683,12 @@ export function PublicPortal({
     try {
       const data = await apiJson<{ token: string; user: User; school: School | null }>('/api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email: loginEmail, password: loginPassword }),
+        body: JSON.stringify({
+          identifier: loginEmail,
+          email: loginEmail,
+          password: loginPassword,
+          targetPortalSlug: activePortalSlug || undefined,
+        }),
       });
       setAuthToken(data.token);
       onAuthenticated(data.user, data.school);
@@ -646,14 +783,31 @@ export function PublicPortal({
   async function handleParentRegSubmit(e: React.FormEvent) {
     e.preventDefault();
     setAuthError('');
+    setAuthNotice('');
     setAuthBusy(true);
     try {
-      const data = await apiJson<{ token: string; user: User; school: School }>('/api/auth/register-parent', {
+      const data = await apiJson<{
+        token?: string;
+        user: User;
+        school: School;
+        requiresEmailVerification?: boolean;
+        requiresApproval?: boolean;
+        linkRequestCreated?: boolean;
+        message?: string;
+      }>('/api/auth/register-parent', {
         method: 'POST',
         body: JSON.stringify({ ...parentForm, schoolId: Number(parentForm.schoolId), language: lang }),
       });
-      setAuthToken(data.token);
-      onAuthenticated(data.user, data.school);
+      if (data.token) {
+        setAuthToken(data.token);
+        onAuthenticated(data.user, data.school);
+      } else {
+        setAuthNotice(
+          data.message ||
+            'Parent account created. Please complete verification/approval before signing in.'
+        );
+        setAuthTab('signin');
+      }
     } catch (err) {
       setAuthError((err as Error).message);
     } finally {
@@ -739,7 +893,7 @@ export function PublicPortal({
       !initialVerifyCode &&
       !initialResetToken &&
       !isMicrositeRestrictedPage &&
-      ['home', 'about', 'features', 'academics', 'pricing', 'faq'].includes(publicView)
+      ['home', 'about', 'features', 'academics', 'guides', 'pricing', 'faq'].includes(publicView)
   );
 
   // Strict AdSense loader: injects AdSense script ONLY on substantial public informational pages
@@ -762,26 +916,7 @@ export function PublicPortal({
 
   function renderAdSlot(slotKey: string) {
     if (!showCommercialAds) return null;
-    const pubId = activeAdPublisherId.trim();
-    return (
-      <aside
-        aria-label="Advertisement"
-        data-adsense-slot={slotKey}
-        data-ad-client={pubId}
-        className="max-w-5xl mx-auto px-4 sm:px-6 my-6"
-      >
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 p-4 text-center">
-          <p className="text-[10px] uppercase tracking-widest text-slate-400 mb-2">Advertisement</p>
-          <ins
-            className="adsbygoogle block min-h-[90px]"
-            style={{ display: 'block' }}
-            data-ad-client={pubId}
-            data-ad-format="auto"
-            data-full-width-responsive="true"
-          />
-        </div>
-      </aside>
-    );
+    return <AdSenseUnit slotKey={slotKey} pubId={activeAdPublisherId.trim()} />;
   }
 
   function renderBreadcrumb(label: string) {
@@ -975,6 +1110,19 @@ export function PublicPortal({
         />
       );
     }
+    if (publicView === 'guides') {
+      return (
+        <PublicGuidesView
+          lang={lang}
+          breadcrumb={renderBreadcrumb(lang === 'fr' ? 'Guides & Ressources' : 'Guides & Resources')}
+          adSlot={renderAdSlot('saas-guides')}
+          initialArticleId={selectedGuideId}
+          onRegisterSchool={() => openOnboarding(null, 'onboard')}
+          onOpenVerify={() => navigateSection('verify')}
+          onOpenAcademics={() => navigateSection('academics')}
+        />
+      );
+    }
 
     const simpleDocMap: Partial<Record<PublicView, { title: string; subtitle: string; body: string }>> = {
       about: {
@@ -1020,26 +1168,54 @@ export function PublicPortal({
               {doc.body}
             </div>
             {publicView === 'about' && (
-              <div className="pt-6 mt-6 border-t border-slate-200 dark:border-slate-800 grid sm:grid-cols-3 gap-4 text-xs">
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                  <p className="font-bold text-slate-900 dark:text-white">Tenant Isolation</p>
-                  <p className="text-slate-600 dark:text-slate-400 mt-1">
-                    Separate class rosters, document vaults, and payment ledgers for every participating school.
-                  </p>
+              <>
+                <div className="pt-6 mt-6 border-t border-slate-200 dark:border-slate-800 grid sm:grid-cols-3 gap-4 text-xs">
+                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <p className="font-bold text-slate-900 dark:text-white">Tenant Isolation</p>
+                    <p className="text-slate-600 dark:text-slate-400 mt-1">
+                      Separate class rosters, document vaults, and payment ledgers for every participating school.
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <p className="font-bold text-slate-900 dark:text-white">Verified Mobile Money</p>
+                    <p className="text-slate-600 dark:text-slate-400 mt-1">
+                      Bursars match operator reference codes before issuing QR-checked A4 receipts.
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <p className="font-bold text-slate-900 dark:text-white">Bilingual Classrooms</p>
+                    <p className="text-slate-600 dark:text-slate-400 mt-1">
+                      Supports Anglophone GCE, Francophone BEPC/BAC, and hands-on technical trade grading.
+                    </p>
+                  </div>
                 </div>
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                  <p className="font-bold text-slate-900 dark:text-white">Verified Mobile Money</p>
-                  <p className="text-slate-600 dark:text-slate-400 mt-1">
-                    Bursars match operator reference codes before issuing QR-checked A4 receipts.
+                <div className="pt-6 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                  <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                    {lang === 'fr' ? 'Charte éditoriale & engagement de transparence' : 'Editorial Standards & Content Integrity'}
+                  </h2>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {lang === 'fr'
+                      ? 'Tous nos guides pratiques publiés dans la rubrique Guides & Ressources sont rédigés pour répondre aux problèmes réels rencontrés par les établissements scolaires bilingues et techniques. Nous ne publions ni témoignages inventés, ni statistiques artificielles, ni promesses trompeuses. Les publicités éventuellement affichées sur nos pages publiques d’information n’apparaissent jamais dans les portails privés des élèves, parents, enseignants ou administrations.'
+                      : 'Every practical guide published inside our Guides & Resources hub is written specifically for the everyday workflows of bilingual and technical schools. We do not publish fabricated testimonials, invented adoption numbers, or synthetic reviews. Any advertising enabled on public informational pages never appears inside authenticated student, parent, teacher, or school administration portals.'}
                   </p>
+                  <div className="flex flex-wrap gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => navigateSection('guides')}
+                      className="px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 text-xs font-semibold"
+                    >
+                      {lang === 'fr' ? 'Consulter nos guides pratiques' : 'Browse Practical Guides'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateSection('contact')}
+                      className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold"
+                    >
+                      {lang === 'fr' ? 'Contacter notre équipe' : 'Contact Our Team'}
+                    </button>
+                  </div>
                 </div>
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                  <p className="font-bold text-slate-900 dark:text-white">Bilingual Classrooms</p>
-                  <p className="text-slate-600 dark:text-slate-400 mt-1">
-                    Supports Anglophone GCE, Francophone BEPC/BAC, and hands-on technical trade grading.
-                  </p>
-                </div>
-              </div>
+              </>
             )}
           </div>
           {renderAdSlot(`saas-${publicView}`)}
@@ -1153,6 +1329,96 @@ export function PublicPortal({
             ))}
           </div>
           {renderAdSlot('saas-academics')}
+          {/* SEO Comparison Table & Campus Duty Post Directory */}
+          <section className="space-y-4">
+            <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+              {lang === 'fr'
+                ? 'Comparatif des systèmes académiques pris en charge'
+                : 'Comparison of Supported Bilingual & Technical Systems'}
+            </h2>
+            <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">{lang === 'fr' ? 'Système' : 'Sub-System'}</th>
+                    <th className="px-4 py-3 font-semibold">{lang === 'fr' ? 'Échelle de notation' : 'Grading Scale'}</th>
+                    <th className="px-4 py-3 font-semibold">{lang === 'fr' ? 'Examens clés' : 'Key Exams'}</th>
+                    <th className="px-4 py-3 font-semibold">{lang === 'fr' ? 'Spécificité bulletin' : 'Report Card Feature'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+                  <tr>
+                    <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">Anglophone General</td>
+                    <td className="px-4 py-3">/20 · CBC (CTBA–CNA)</td>
+                    <td className="px-4 py-3">FSLC · GCE O/L · GCE A/L</td>
+                    <td className="px-4 py-3">{lang === 'fr' ? 'Contrôle continu, examens, rang de classe' : 'Continuous assessment, term exams & class rank'}</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">Francophone Général</td>
+                    <td className="px-4 py-3">/20 · Coefficients officiels</td>
+                    <td className="px-4 py-3">CEP · BEPC · Probatoire · BAC</td>
+                    <td className="px-4 py-3">{lang === 'fr' ? 'Moyenne pondérée et appréciation du conseil' : 'Weighted average & class council remarks'}</td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">Technical &amp; Vocational</td>
+                    <td className="px-4 py-3">/20 · Theory + Workshop</td>
+                    <td className="px-4 py-3">CAP · Technical Probatoire &amp; BAC / GCE Tech</td>
+                    <td className="px-4 py-3">{lang === 'fr' ? 'Notes pratiques d’atelier et filières spécialisées' : 'Workshop practical weights & trade tracks'}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8 space-y-4">
+            <h2 className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+              {lang === 'fr'
+                ? 'Espaces de travail par poste de responsabilité'
+                : 'Role-Based Workspaces for Every Campus Duty Post'}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-3xl">
+              {lang === 'fr'
+                ? 'À la connexion, chaque membre du personnel est dirigé automatiquement vers le portail correspondant à son poste réel. Le Super Administrateur contrôle intégralement les permissions, y compris l’autorisation d’exporter les bulletins officiels en PDF et Word.'
+                : 'When staff members sign in, each account opens directly to the workspace tied to its assigned duty post. Super Administrators remain in full control of role permissions, including which officers are authorized to export official PDF and Word report cards.'}
+            </p>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+              {[
+                {
+                  t: lang === 'fr' ? 'Direction & Pédagogie' : 'Leadership & Academics',
+                  d: 'Principal, Vice Principal, Academic Coordinator, Exam Officer, Class Master, Guidance Counselor',
+                },
+                {
+                  t: lang === 'fr' ? 'Secrétariat & Archives' : 'Records & Report Cards',
+                  d: 'School Secretary, Archivist, Admissions Officer, HR Officer, Communications Officer',
+                },
+                {
+                  t: lang === 'fr' ? 'Finances & Caisse' : 'Finance & Fee Control',
+                  d: 'Bursar, Accountant, Cashier (Mobile Money verification & receipt issuance)',
+                },
+                {
+                  t: lang === 'fr' ? 'Vie Scolaire & Internat' : 'Student Welfare & Boarding',
+                  d: 'Discipline Master, Boarding Master, Sports Coordinator, School Nurse / Infirmary',
+                },
+                {
+                  t: lang === 'fr' ? 'Ressources & Campus' : 'Campus Services & ICT',
+                  d: 'Librarian, Transport Coordinator, ICT Officer, Laboratory & Workshop Staff',
+                },
+                {
+                  t: lang === 'fr' ? 'Enseignants & Familles' : 'Classrooms & Families',
+                  d: 'Subject Teachers, Students, Parents / Guardians (fee tracking & published reports)',
+                },
+              ].map((grp) => (
+                <div
+                  key={grp.t}
+                  className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60"
+                >
+                  <p className="font-semibold text-slate-900 dark:text-white">{grp.t}</p>
+                  <p className="text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">{grp.d}</p>
+                </div>
+              ))}
+            </div>
+          </section>
+
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="font-display text-lg font-bold">Ready to launch your school academic structure?</h2>
@@ -1547,10 +1813,12 @@ export function PublicPortal({
                 <Mail className="w-4 h-4 text-[#0F2942] dark:text-amber-400 shrink-0" />
                 <span className="font-mono">{saasSettings.support_email}</span>
               </div>
-              <div className="flex items-center gap-2.5 text-slate-600 dark:text-slate-300">
-                <Phone className="w-4 h-4 text-[#0F2942] dark:text-amber-400 shrink-0" />
-                <span className="font-mono">{saasSettings.support_phone}</span>
-              </div>
+              {saasSettings.support_phone && !isPlaceholderSupportPhone(saasSettings.support_phone) && (
+                <div className="flex items-center gap-2.5 text-slate-600 dark:text-slate-300">
+                  <Phone className="w-4 h-4 text-[#0F2942] dark:text-amber-400 shrink-0" />
+                  <span className="font-mono">{saasSettings.support_phone}</span>
+                </div>
+              )}
               <div className="flex items-center gap-2.5 text-slate-600 dark:text-slate-300">
                 <MapPin className="w-4 h-4 text-[#0F2942] dark:text-amber-400 shrink-0" />
                 <span>{saasSettings.company_address}</span>
@@ -1571,6 +1839,12 @@ export function PublicPortal({
               </p>
             </div>
 
+            {saasSettings.contact_smtp_configured === false && (
+              <div className="p-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs font-medium text-amber-800 dark:text-amber-300">
+                Direct contact form delivery requires SMTP to be configured by the platform administrator. In the meantime, please reach out directly via{' '}
+                <span className="font-mono font-semibold">{saasSettings.support_email}</span>.
+              </div>
+            )}
             {contactError && (
               <div className="p-3 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 text-xs font-medium text-rose-700 dark:text-rose-300">
                 {contactError}
@@ -1578,7 +1852,8 @@ export function PublicPortal({
             )}
             {contactSuccessRef && (
               <div className="p-3 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                Inquiry received! Tracking reference: <span className="font-mono font-bold">{contactSuccessRef}</span>
+                Your message has been sent via SMTP email to our support desk. Tracking reference:{' '}
+                <span className="font-mono font-bold">{contactSuccessRef}</span>
               </div>
             )}
 
@@ -1688,6 +1963,15 @@ export function PublicPortal({
             </button>
             <button
               type="button"
+              onClick={() => navigateSection('guides')}
+              className={`hover:text-slate-900 dark:hover:text-white whitespace-nowrap ${
+                publicView === 'guides' ? 'text-[#0F2942] dark:text-amber-400 font-semibold' : ''
+              }`}
+            >
+              Guides
+            </button>
+            <button
+              type="button"
               onClick={() => navigateSection('schools')}
               className={`hover:text-slate-900 dark:hover:text-white whitespace-nowrap ${
                 publicView === 'schools' ? 'text-[#0F2942] dark:text-amber-400 font-semibold' : ''
@@ -1716,6 +2000,7 @@ export function PublicPortal({
           </nav>
 
           <div className="flex items-center gap-2.5 shrink-0">
+            <PWAInstallButton lang={lang} />
             <button
               type="button"
               onClick={() => openOnboarding(null, 'onboard')}
@@ -1750,6 +2035,9 @@ export function PublicPortal({
             </button>
             <button type="button" onClick={() => navigateSection('academics')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
               Academics
+            </button>
+            <button type="button" onClick={() => navigateSection('guides')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+              Guides &amp; Resources
             </button>
             <button type="button" onClick={() => navigateSection('schools')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
               Schools
@@ -1970,21 +2258,7 @@ export function PublicPortal({
                 </nav>
 
                 {showPublicAds && placements.header && (
-                  <aside
-                    aria-label="Advertisement"
-                    data-adsense-slot="public-header"
-                    data-ad-client={advertising.adsense_publisher_id}
-                    className="p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 text-center"
-                  >
-                    <p className="text-[10px] uppercase tracking-widest text-slate-400 mb-1">Advertisement</p>
-                    <ins
-                      className="adsbygoogle block min-h-[90px]"
-                      style={{ display: 'block' }}
-                      data-ad-client={advertising.adsense_publisher_id}
-                      data-ad-format="auto"
-                      data-full-width-responsive="true"
-                    />
-                  </aside>
+                  <AdSenseUnit slotKey="public-header" pubId={advertising.adsense_publisher_id} />
                 )}
 
                 <div className="grid md:grid-cols-3 gap-6 text-sm">
@@ -2302,6 +2576,68 @@ export function PublicPortal({
             </section>
           )}
 
+          {/* 7b. FEATURED PRACTICAL GUIDES (HIGH-VALUE EDITORIAL CONTENT) */}
+          <section className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-6">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="max-w-2xl space-y-1.5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                  {lang === 'fr' ? 'Ressources Gratuites' : 'Free School Management Resources'}
+                </p>
+                <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+                  {lang === 'fr'
+                    ? 'Guides pratiques pour direction, économat et parents'
+                    : 'Practical Guides for Principals, Bursars & Families'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedGuideId(undefined);
+                  navigateSection('guides');
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F2942] dark:text-amber-400 hover:underline whitespace-nowrap"
+              >
+                <span>
+                  {lang === 'fr'
+                    ? `Voir les ${PUBLIC_GUIDE_ARTICLES.length} guides`
+                    : `Browse all ${PUBLIC_GUIDE_ARTICLES.length} guides`}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {PUBLIC_GUIDE_ARTICLES.slice(0, 4).map((art) => (
+                <article
+                  key={art.id}
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-4"
+                >
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                      {lang === 'fr' ? art.categoryFr : art.categoryEn}
+                    </p>
+                    <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white leading-snug">
+                      {lang === 'fr' ? art.titleFr : art.titleEn}
+                    </h3>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed line-clamp-3">
+                      {lang === 'fr' ? art.summaryFr : art.summaryEn}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedGuideId(art.id);
+                      navigateSection('guides');
+                    }}
+                    className="self-start inline-flex items-center gap-1 text-xs font-semibold text-[#0F2942] dark:text-amber-400 hover:underline"
+                  >
+                    <span>{lang === 'fr' ? 'Lire le guide' : 'Read guide'}</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                </article>
+              ))}
+            </div>
+          </section>
+
           {/* OPTIONAL PARTICIPATING SCHOOLS DIRECTORY (only shown when enabled in Super Admin visibility settings) */}
           {vis.schools_directory === true && schools.length > 0 && (
             <section id="schools" className="max-w-7xl mx-auto px-4 sm:px-6 py-14">
@@ -2376,6 +2712,7 @@ export function PublicPortal({
               <button type="button" onClick={() => navigateSection('about')} className="hover:underline">About Us</button>
               <button type="button" onClick={() => navigateSection('features')} className="hover:underline">Features</button>
               <button type="button" onClick={() => navigateSection('academics')} className="hover:underline">Academic Pathways</button>
+              <button type="button" onClick={() => navigateSection('guides')} className="hover:underline">Guides &amp; Resources</button>
               <button type="button" onClick={() => navigateSection('schools')} className="hover:underline">Partner Schools</button>
               <button type="button" onClick={() => navigateSection('pricing')} className="hover:underline">Pricing Plans</button>
               <button type="button" onClick={() => navigateSection('developers')} className="hover:underline font-semibold">Developer API</button>
@@ -2457,7 +2794,7 @@ export function PublicPortal({
       {/* Auth Modal (Sign In, Parent Account, Setup, Forgot/Reset Password — NO unapproved school registration) */}
       {authModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 my-8">
+          <div className="w-full max-w-2xl rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 my-8">
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
               <div className="flex items-center gap-2.5">
                 <img
@@ -2465,18 +2802,39 @@ export function PublicPortal({
                   alt="KRR GLOBAL Emblem"
                   className="w-8 h-8 rounded-lg object-contain shrink-0"
                 />
-                <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
-                  {saasSettings.platform_name} Portal Access
-                </h2>
+                <div>
+                  <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
+                    {activePortalSlug
+                      ? portalDirectory.find((p) => p.route_slug.toLowerCase() === activePortalSlug.toLowerCase())?.[
+                          lang === 'fr' ? 'title_fr' : 'title_en'
+                        ] || `${saasSettings.platform_name} Portal Access`
+                      : lang === 'fr'
+                        ? authPortalSettings.welcome_headline_fr
+                        : authPortalSettings.welcome_headline_en}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {activePortalSlug
+                      ? `Direct Portal URL: ${activePortalSlug}`
+                      : lang === 'fr'
+                        ? authPortalSettings.welcome_subtitle_fr
+                        : authPortalSettings.welcome_subtitle_en}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(false)}
-                className="text-sm text-slate-500 hover:text-slate-900 dark:hover:text-white px-2 py-1"
+                className="text-sm text-slate-500 hover:text-slate-900 dark:hover:text-white px-2 py-1 shrink-0"
               >
                 Close
               </button>
             </div>
+
+            {!portalEntryInit && (
+              <div className="mt-4 p-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-800 dark:text-amber-300">
+                Institutional portal initialization is pending. Only authorized Platform Super Administrators may sign in to complete setup.
+              </div>
+            )}
 
             <div className="mt-4 flex flex-wrap gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg text-xs font-semibold">
               {needsSetup && (
@@ -2509,19 +2867,35 @@ export function PublicPortal({
               >
                 Sign In
               </button>
+              {regPolicy.parent_registration_enabled && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthTab('register_parent');
+                    setAuthError('');
+                  }}
+                  className={`px-3 py-1.5 rounded-md whitespace-nowrap ${
+                    authTab === 'register_parent'
+                      ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  Parent Account
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
-                  setAuthTab('register_parent');
+                  setAuthTab('activate_account');
                   setAuthError('');
                 }}
                 className={`px-3 py-1.5 rounded-md whitespace-nowrap ${
-                  authTab === 'register_parent'
+                  authTab === 'activate_account'
                     ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
-                Parent Account
+                Activate Account
               </button>
               <button
                 type="button"
@@ -2602,55 +2976,129 @@ export function PublicPortal({
             )}
 
             {authTab === 'signin' && (
-              <form onSubmit={handleLoginSubmit} className="mt-5 space-y-3 text-sm">
-                <input
-                  required
-                  type="email"
-                  placeholder="Email Address"
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                />
-                <input
-                  required
-                  type="password"
-                  placeholder="Password"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                />
-                <button
-                  disabled={authBusy}
-                  type="submit"
-                  className="w-full py-2.5 rounded-lg bg-[#0F2942] text-white font-semibold hover:bg-[#163A5C] disabled:opacity-50"
-                >
-                  {authBusy ? 'Signing In...' : 'Sign In to Portal'}
-                </button>
-                <div className="flex justify-between items-center text-xs pt-1">
+              <div className="mt-5 space-y-5">
+                <form onSubmit={handleLoginSubmit} className="space-y-3 text-sm">
+                  <input
+                    required
+                    type="text"
+                    autoComplete="username"
+                    placeholder={
+                      authPortalSettings.allow_username_login
+                        ? 'Institutional Email or Username'
+                        : 'Institutional Email Address'
+                    }
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                  <div className="relative">
+                    <input
+                      required
+                      type={showLoginPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      placeholder="Password"
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
+                      className="w-full px-3 py-2.5 pr-10 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Toggle password visibility"
+                      onClick={() => setShowLoginPassword((prev) => !prev)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                    >
+                      {showLoginPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                   <button
-                    type="button"
-                    onClick={() => {
-                      setAuthError('');
-                      setAuthNotice('');
-                      setAuthTab('forgot_password');
-                    }}
-                    className="text-[#0F2942] dark:text-amber-400 hover:underline font-medium"
+                    disabled={authBusy}
+                    type="submit"
+                    className="w-full py-2.5 rounded-lg bg-[#0F2942] dark:bg-amber-600 text-white font-semibold hover:opacity-95 disabled:opacity-50"
                   >
-                    Forgot password?
+                    {authBusy ? 'Signing In...' : 'Sign In to Portal'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthError('');
-                      setAuthNotice('');
-                      setAuthTab('reset_password');
-                    }}
-                    className="text-slate-500 hover:underline"
-                  >
-                    Have a reset token?
-                  </button>
-                </div>
-              </form>
+                  <div className="flex flex-wrap justify-between items-center gap-2 text-xs pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthError('');
+                        setAuthNotice('');
+                        setAuthTab('forgot_password');
+                      }}
+                      className="text-[#0F2942] dark:text-amber-400 hover:underline font-medium"
+                    >
+                      Forgot password?
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAuthError('');
+                        setAuthNotice('');
+                        setAuthTab('reset_password');
+                      }}
+                      className="text-slate-500 hover:underline"
+                    >
+                      Have a reset token?
+                    </button>
+                  </div>
+                </form>
+
+                {authPortalSettings.show_duty_post_cards && portalDirectory.length > 0 && (
+                  <div className="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                        Provisioned Duty-Post Accounts
+                      </p>
+                      {activePortalSlug && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActivePortalSlug('');
+                            window.history.pushState(null, '', '/login');
+                          }}
+                          className="text-[11px] text-[#0F2942] dark:text-amber-400 hover:underline"
+                        >
+                          All Portals
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                      {authPortalSettings.support_notice} Select your assigned portal route below to sign in directly.
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
+                      {portalDirectory
+                        .filter((p) => p.is_active)
+                        .map((portal) => {
+                          const isSelected =
+                            activePortalSlug.toLowerCase() === portal.route_slug.toLowerCase();
+                          return (
+                            <button
+                              key={portal.portal_key}
+                              type="button"
+                              onClick={() => {
+                                setActivePortalSlug(portal.route_slug);
+                                setAuthError('');
+                                window.history.pushState(null, '', portal.route_slug);
+                              }}
+                              className={`text-left p-2.5 rounded-lg border text-[11px] transition-colors ${
+                                isSelected
+                                  ? 'border-[#0F2942] bg-[#0F2942]/5 dark:border-amber-500 dark:bg-amber-950/30 text-slate-900 dark:text-white'
+                                  : 'border-slate-200 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600 text-slate-700 dark:text-slate-300'
+                              }`}
+                            >
+                              <div className="font-semibold truncate">
+                                {lang === 'fr' ? portal.title_fr : portal.title_en}
+                              </div>
+                              <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                                {portal.route_slug}
+                              </div>
+                            </button>
+                          );
+                        })}
+                    </div>
+                  </div>
+                )}
+              </div>
             )}
 
             {authTab === 'forgot_password' && (
@@ -2831,10 +3279,39 @@ export function PublicPortal({
                       onChange={(e) => setParentForm({ ...parentForm, password: e.target.value })}
                       className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                     />
+                    <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-2">
+                      <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                        Optional: Request Student Record Link (requires school verification)
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input
+                          placeholder="Student Reg. No."
+                          value={parentForm.studentRegNo}
+                          onChange={(e) => setParentForm({ ...parentForm, studentRegNo: e.target.value })}
+                          className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                        <input
+                          placeholder="Student Full Name"
+                          value={parentForm.studentName}
+                          onChange={(e) => setParentForm({ ...parentForm, studentName: e.target.value })}
+                          className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        />
+                        <select
+                          value={parentForm.relationship}
+                          onChange={(e) => setParentForm({ ...parentForm, relationship: e.target.value })}
+                          className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        >
+                          <option value="PARENT">Parent</option>
+                          <option value="GUARDIAN">Guardian</option>
+                          <option value="FATHER">Father</option>
+                          <option value="MOTHER">Mother</option>
+                        </select>
+                      </div>
+                    </div>
                     <button
                       disabled={authBusy}
                       type="submit"
-                      className="w-full py-2.5 rounded-lg bg-[#0F2942] text-white font-semibold hover:bg-[#163A5C] disabled:opacity-50"
+                      className="w-full py-2.5 rounded-lg bg-[#0F2942] dark:bg-amber-600 text-white font-semibold hover:opacity-95 disabled:opacity-50"
                     >
                       {authBusy ? 'Creating Parent Account...' : 'Create Parent Account'}
                     </button>

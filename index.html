@@ -3,29 +3,35 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>KRR GLOBAL – Bilingual School Admissions, Tuition Verification &amp; Academic Administration</title>
+    <title>KRR GLOBAL – Bilingual School Management &amp; Report Cards</title>
     <meta
       name="description"
-      content="Online student registration, Anglophone &amp; Francophone report card processing, school fee installments, manual MTN MoMo &amp; Orange Money verification, and QR-checked official PDF receipts."
+      content="Bilingual school admissions, GCE &amp; BEPC/BAC report cards, installment fee plans, verified Mobile Money tracking, and QR-checked official PDF receipts."
     />
+    <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#0F2942" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="KRR GLOBAL" />
+    <link rel="canonical" href="https://krrglobal.online/" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="icon" type="image/png" href="/assets/aistudio/KRR_Global_Education_Emblem_fc14f529.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/site.webmanifest" />
-    <meta property="og:title" content="KRR GLOBAL – School Admissions, Tuition Verification &amp; Academic Portal" />
+    <meta property="og:title" content="KRR GLOBAL – Bilingual School Management &amp; Report Cards" />
     <meta
       property="og:description"
-      content="Built for primary, secondary, and technical schools: online admissions, verified Mobile Money fee tracking, and official A4 receipts parents can trust."
+      content="Built for primary, secondary, and technical schools: online admissions, bilingual report cards, verified Mobile Money fee tracking, and official A4 receipts."
     />
     <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://krrglobal.online/" />
     <meta property="og:site_name" content="KRR GLOBAL" />
     <meta property="og:image" content="https://krrglobal.online/assets/aistudio/KRR_Global_Education_Branding_Suite_3039b553.png" />
     <meta property="og:image:alt" content="KRR GLOBAL – Learn, Grow, Achieve" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="KRR GLOBAL – Bilingual School Management &amp; Fee Verification" />
+    <meta name="twitter:title" content="KRR GLOBAL – Bilingual School Management &amp; Report Cards" />
     <meta
       name="twitter:description"
       content="Online admissions, GCE &amp; BEPC/BAC report cards, installment schedules, and verified MTN MoMo / Orange Money school fee receipts."
@@ -40,12 +46,58 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "WebApplication",
-        "name": "KRR GLOBAL",
-        "logo": "https://krrglobal.online/assets/aistudio/KRR_Global_Education_Emblem_fc14f529.png",
-        "applicationCategory": "EducationalApplication",
-        "operatingSystem": "All",
-        "description": "Multi-school registration, Anglophone and Francophone academic record keeping, bursar-verified Mobile Money tuition tracking, installment schedules, and QR-verifiable PDF receipts."
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "KRR GLOBAL",
+            "url": "https://krrglobal.online/",
+            "logo": "https://krrglobal.online/assets/aistudio/KRR_Global_Education_Emblem_fc14f529.png",
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "email": "support@krrglobal.com",
+              "contactType": "customer support",
+              "availableLanguage": ["English", "French"]
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "name": "KRR GLOBAL",
+            "url": "https://krrglobal.online/",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "All",
+            "inLanguage": ["en", "fr"],
+            "description": "Multi-tenant school admissions, Anglophone and Francophone report cards, bursar-verified Mobile Money tuition tracking, installment schedules, and QR-verifiable PDF receipts."
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "How are school fee payments verified on KRR GLOBAL?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Parents pay directly to the school's official MTN Mobile Money or Orange Money account, enter the transaction reference ID, and upload their confirmation screenshot. An authorized bursar verifies the transfer before any student balance updates or an official QR-verifiable PDF receipt is issued."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Does KRR GLOBAL support both Anglophone and Francophone report cards?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. Schools can configure English, French, or bilingual grading scales, CBC competencies, technical trades, teacher comment banks, approval workflows, and official A4 PDF and Word report card exports."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What happens to school records if a subscription expires?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "No school data is deleted. After the configured grace period ends, the workspace switches to read-only protection so existing ledgers, receipts, and report cards remain viewable until renewal proof is approved."
+                }
+              }
+            ]
+          }
+        ]
       }
     </script>
   </head>

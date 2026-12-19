@@ -30,6 +30,7 @@ interface ReportCardDocumentProps {
   canEditDraft?: boolean;
   canOverrideGrades?: boolean;
   canApprovePublish?: boolean;
+  canExportOfficial?: boolean;
   title?: string;
 }
 
@@ -52,6 +53,7 @@ export function ReportCardDocument({
   canEditDraft = false,
   canOverrideGrades = false,
   canApprovePublish = false,
+  canExportOfficial = true,
   title,
 }: ReportCardDocumentProps) {
   const [packet, setPacket] = useState<ReportCardPacket>(initialPacket);
@@ -139,6 +141,23 @@ export function ReportCardDocument({
     } finally {
       setDownloadingPdf(false);
       setDownloadingDocx(false);
+    }
+  }
+
+  async function handlePreviewDraftPdf() {
+    setActionError('');
+    setActionSuccess('');
+    setDownloadingPdf(true);
+    try {
+      const url = `/api/students/${packet.student.id}/report-card?term=${encodeURIComponent(packet.term)}&format=pdf&lang=${displayLang}`;
+      const { blobUrl, filename } = await fetchAuthenticatedBlob(url);
+      const fallbackName = `DRAFT-report-card-${packet.student.studentRegNo}-${packet.term.replace(/\s+/g, '-')}-v${packet.versionNumber}.pdf`;
+      openBlobDocument(blobUrl, filename || fallbackName);
+      setActionSuccess('Draft preview PDF downloaded (unofficial — approve or publish for official signed copy).');
+    } catch (err) {
+      setActionError((err as Error).message);
+    } finally {
+      setDownloadingPdf(false);
     }
   }
 
@@ -351,11 +370,13 @@ export function ReportCardDocument({
 
             <button
               type="button"
-              disabled={downloadingDocx || !isApprovedOrPublished}
+              disabled={downloadingDocx || !isApprovedOrPublished || !canExportOfficial}
               title={
-                isApprovedOrPublished
-                  ? 'Download editable A4 Microsoft Word (.docx)'
-                  : 'Approval or Publication required before downloading official Word (.docx)'
+                !canExportOfficial
+                  ? 'Your role does not currently have report_cards:export permission. Ask your Super Admin or School Admin to enable it.'
+                  : isApprovedOrPublished
+                    ? 'Download editable A4 Microsoft Word (.docx)'
+                    : 'Approval or Publication required before downloading official Word (.docx)'
               }
               onClick={() => handleDownload('docx')}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-100 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-45"
@@ -366,11 +387,13 @@ export function ReportCardDocument({
 
             <button
               type="button"
-              disabled={downloadingPdf || !isApprovedOrPublished}
+              disabled={downloadingPdf || !isApprovedOrPublished || !canExportOfficial}
               title={
-                isApprovedOrPublished
-                  ? 'Download official signed A4 PDF'
-                  : 'Approval or Publication required before downloading official PDF'
+                !canExportOfficial
+                  ? 'Your role does not currently have report_cards:export permission. Ask your Super Admin or School Admin to enable it.'
+                  : isApprovedOrPublished
+                    ? 'Download official signed A4 PDF'
+                    : 'Approval or Publication required before downloading official PDF'
               }
               onClick={() => handleDownload('pdf')}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F2942] text-white text-xs font-semibold hover:bg-[#163A5C] disabled:opacity-45"
@@ -462,11 +485,38 @@ export function ReportCardDocument({
 
       {/* Approval Gate Notice */}
       {!isApprovedOrPublished && (
-        <div className="no-print p-3 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>
-            This report card is currently <strong>{packet.workflowStatus}</strong>. Official PDF and Editable Word (.docx) downloads unlock automatically once approved or published.
-          </span>
+        <div className="no-print p-3 rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>
+              This report card is currently <strong>{packet.workflowStatus}</strong>. Official PDF and Editable Word (.docx) downloads unlock automatically once approved or published
+              {!canExportOfficial ? ' (and require the report_cards:export permission for your role).' : '.'}
+            </span>
+          </div>
+          {(canEditDraft || canApprovePublish) && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={downloadingPdf}
+                onClick={handlePreviewDraftPdf}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-amber-500 bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-100 font-semibold hover:bg-amber-100/60 dark:hover:bg-amber-900/40 disabled:opacity-50"
+              >
+                <Download className="w-3 h-3" />
+                {downloadingPdf ? 'Generating...' : 'Download Draft PDF'}
+              </button>
+              {canApprovePublish && ['DRAFT', 'SUBMITTED', 'VERIFIED'].includes(packet.workflowStatus) && (
+                <button
+                  type="button"
+                  disabled={runningWorkflow}
+                  onClick={() => handleWorkflowAction('APPROVE')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-700 text-white font-semibold hover:bg-emerald-600 disabled:opacity-50"
+                >
+                  <ShieldCheck className="w-3 h-3" />
+                  {runningWorkflow ? 'Approving...' : 'Approve & Unlock Exports'}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 

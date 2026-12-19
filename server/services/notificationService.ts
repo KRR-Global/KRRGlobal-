@@ -141,6 +141,7 @@ export async function sendEmailNotification(params: {
   subject: string;
   html: string;
   category: string;
+  replyTo?: string;
 }): Promise<{ sent: boolean; status: string; detail: string; emailLogId: number | null }> {
   const cfg = await getResolvedSmtpConfig();
   if (!cfg.configured) {
@@ -160,11 +161,17 @@ export async function sendEmailNotification(params: {
   }
 
   try {
+    const safeSenderName = cfg.senderName.replace(/[\r\n"]/g, '').trim() || 'KRR GLOBAL';
+    const safeSubject = params.subject.replace(/[\r\n]+/g, ' ').trim();
+    const safeReplyTo = params.replyTo
+      ? params.replyTo.replace(/[\r\n]+/g, '').trim()
+      : undefined;
     const transporter = createTransporter(cfg);
     const info = await transporter.sendMail({
-      from: cfg.from.includes('<') ? cfg.from : `"${cfg.senderName}" <${cfg.from}>`,
-      to: params.to,
-      subject: params.subject,
+      from: cfg.from.includes('<') ? cfg.from.replace(/[\r\n]+/g, '') : `"${safeSenderName}" <${cfg.from.replace(/[\r\n]+/g, '')}>`,
+      to: params.to.replace(/[\r\n]+/g, '').trim(),
+      ...(safeReplyTo && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(safeReplyTo) ? { replyTo: safeReplyTo } : {}),
+      subject: safeSubject,
       html: params.html,
     });
     const ins = await db

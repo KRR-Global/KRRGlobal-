@@ -1394,7 +1394,8 @@ curriculumAndTradesRouter.get('/students/:id/report-card', authenticate, require
     !hasPermission(req.user!, 'academics:view') &&
     !hasPermission(req.user!, 'marks:review') &&
     !hasPermission(req.user!, 'report_cards:approve') &&
-    !hasPermission(req.user!, 'report_cards:publish')
+    !hasPermission(req.user!, 'report_cards:publish') &&
+    !hasPermission(req.user!, 'report_cards:export')
   ) {
     res.status(403).json({ error: 'Access denied.' });
     return;
@@ -1415,9 +1416,15 @@ curriculumAndTradesRouter.get('/students/:id/report-card', authenticate, require
     });
 
     const isParentOrStudent = req.user!.role === 'parent' || req.user!.role === 'student';
+    const isTopExecutive = ['platform_super_admin', 'school_owner', 'principal'].includes(req.user!.role);
+    const hasExportPerm = isTopExecutive || hasPermission(req.user!, 'report_cards:export');
     if (isDownload) {
       if (isParentOrStudent && packet.workflowStatus !== 'PUBLISHED') {
         res.status(403).json({ error: 'Only PUBLISHED report cards can be downloaded by students or parents.' });
+        return;
+      }
+      if (!isParentOrStudent && !hasExportPerm) {
+        res.status(403).json({ error: 'Your role does not have permission to export official report cards (report_cards:export). Ask the Super Admin or School Admin to enable it.' });
         return;
       }
       if (!isParentOrStudent && format === 'docx' && !['APPROVED', 'PUBLISHED'].includes(packet.workflowStatus)) {

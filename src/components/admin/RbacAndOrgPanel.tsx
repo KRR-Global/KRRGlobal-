@@ -63,6 +63,7 @@ export function RbacAndOrgPanel({
     hierarchyLevel: '50',
   });
 
+  const [editingPostId, setEditingPostId] = useState<number | null>(null);
   const [newPostForm, setNewPostForm] = useState({
     titleEn: '',
     titleFr: '',
@@ -74,15 +75,18 @@ export function RbacAndOrgPanel({
     reportsToPostId: '',
     approvalAuthorityLevel: '2',
     description: '',
+    isActive: true,
   });
 
   const [portalForm, setPortalForm] = useState({
     portalKey: '',
     titleEn: '',
     titleFr: '',
+    routeSlug: '',
     description: '',
     allowedModules: '',
     allowedWidgets: '',
+    isActive: true,
   });
 
   const canManageRbac =
@@ -225,32 +229,65 @@ export function RbacAndOrgPanel({
     }
   }
 
+  function startEditDutyPost(dp: DutyPost) {
+    setEditingPostId(dp.id);
+    setNewPostForm({
+      titleEn: dp.title_en || '',
+      titleFr: dp.title_fr || '',
+      code: dp.code || '',
+      category: dp.category || 'ADMINISTRATIVE',
+      departmentId: dp.department_id ? String(dp.department_id) : '',
+      defaultRoleId: dp.default_role_id ? String(dp.default_role_id) : '',
+      portalKey: dp.portal_key || 'staff_workspace',
+      reportsToPostId: dp.reports_to_post_id ? String(dp.reports_to_post_id) : '',
+      approvalAuthorityLevel: String(dp.approval_authority_level ?? 2),
+      description: dp.responsibilities || '',
+      isActive: dp.is_active !== 0,
+    });
+  }
+
+  function resetDutyPostForm() {
+    setEditingPostId(null);
+    setNewPostForm({
+      titleEn: '',
+      titleFr: '',
+      code: '',
+      category: 'ADMINISTRATIVE',
+      departmentId: '',
+      defaultRoleId: '',
+      portalKey: 'staff_workspace',
+      reportsToPostId: '',
+      approvalAuthorityLevel: '2',
+      description: '',
+      isActive: true,
+    });
+  }
+
   async function handleCreateDutyPost(e: React.FormEvent) {
     e.preventDefault();
+    const payload = {
+      ...newPostForm,
+      departmentId: newPostForm.departmentId ? Number(newPostForm.departmentId) : null,
+      defaultRoleId: newPostForm.defaultRoleId ? Number(newPostForm.defaultRoleId) : null,
+      reportsToPostId: newPostForm.reportsToPostId ? Number(newPostForm.reportsToPostId) : null,
+      approvalAuthorityLevel: Number(newPostForm.approvalAuthorityLevel || 2),
+      isActive: newPostForm.isActive,
+    };
     try {
-      await apiJson('/api/org/duty-posts', {
-        method: 'POST',
-        body: JSON.stringify({
-          ...newPostForm,
-          departmentId: newPostForm.departmentId ? Number(newPostForm.departmentId) : null,
-          defaultRoleId: newPostForm.defaultRoleId ? Number(newPostForm.defaultRoleId) : null,
-          reportsToPostId: newPostForm.reportsToPostId ? Number(newPostForm.reportsToPostId) : null,
-          approvalAuthorityLevel: Number(newPostForm.approvalAuthorityLevel || 2),
-        }),
-      });
-      setNewPostForm({
-        titleEn: '',
-        titleFr: '',
-        code: '',
-        category: 'ADMINISTRATIVE',
-        departmentId: '',
-        defaultRoleId: '',
-        portalKey: 'staff_workspace',
-        reportsToPostId: '',
-        approvalAuthorityLevel: '2',
-        description: '',
-      });
-      onSuccess('Duty post created and added to organisational chart.');
+      if (editingPostId) {
+        await apiJson(`/api/org/duty-posts/${editingPostId}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+        onSuccess('Duty post updated.');
+      } else {
+        await apiJson('/api/org/duty-posts', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        onSuccess('Duty post created and added to organisational chart.');
+      }
+      resetDutyPostForm();
       await loadData();
     } catch (err) {
       onError((err as Error).message);
@@ -267,6 +304,31 @@ export function RbacAndOrgPanel({
     }
   }
 
+  function startEditPortal(p: PortalConfiguration) {
+    let mods: string[] = [];
+    let widgets: string[] = [];
+    try {
+      mods = JSON.parse(p.allowed_modules_json || '[]');
+    } catch {
+      mods = [];
+    }
+    try {
+      widgets = JSON.parse(p.allowed_widgets_json || '[]');
+    } catch {
+      widgets = [];
+    }
+    setPortalForm({
+      portalKey: p.portal_key,
+      titleEn: p.title_en,
+      titleFr: p.title_fr || '',
+      routeSlug: p.route_slug || `/${p.portal_key.replace(/_/g, '-')}`,
+      description: p.description || '',
+      allowedModules: mods.join(', '),
+      allowedWidgets: widgets.join(', '),
+      isActive: p.is_active !== 0,
+    });
+  }
+
   async function handleSavePortalConfig(e: React.FormEvent) {
     e.preventDefault();
     try {
@@ -276,7 +338,9 @@ export function RbacAndOrgPanel({
           portalKey: portalForm.portalKey,
           titleEn: portalForm.titleEn,
           titleFr: portalForm.titleFr || portalForm.titleEn,
+          routeSlug: portalForm.routeSlug.trim() || undefined,
           description: portalForm.description,
+          isActive: portalForm.isActive,
           allowedModules: portalForm.allowedModules
             .split(',')
             .map((s) => s.trim())
@@ -288,7 +352,16 @@ export function RbacAndOrgPanel({
         }),
       });
       onSuccess(`Portal configuration saved for "${portalForm.portalKey}".`);
-      setPortalForm({ portalKey: '', titleEn: '', titleFr: '', description: '', allowedModules: '', allowedWidgets: '' });
+      setPortalForm({
+        portalKey: '',
+        titleEn: '',
+        titleFr: '',
+        routeSlug: '',
+        description: '',
+        allowedModules: '',
+        allowedWidgets: '',
+        isActive: true,
+      });
       await loadData();
     } catch (err) {
       onError((err as Error).message);
@@ -605,7 +678,7 @@ export function RbacAndOrgPanel({
             >
               <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
                 <Building2 className="h-4 w-4 text-blue-600" />
-                Add Organisational Duty Post
+                {editingPostId ? 'Edit Duty Post & Portal Assignment' : 'Add Organisational Duty Post'}
               </h3>
               <input
                 required
@@ -702,12 +775,41 @@ export function RbacAndOrgPanel({
                   <option value="5">Authority Lvl 5</option>
                 </select>
               </div>
-              <button
-                type="submit"
-                className="w-full rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
-              >
-                Create Duty Post
-              </button>
+              <textarea
+                rows={2}
+                placeholder="Responsibilities & duties summary"
+                value={newPostForm.description}
+                onChange={(e) => setNewPostForm({ ...newPostForm, description: e.target.value })}
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+              />
+              {editingPostId && (
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={newPostForm.isActive}
+                    onChange={(e) => setNewPostForm({ ...newPostForm, isActive: e.target.checked })}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600"
+                  />
+                  Duty post active (auto-assigned on login)
+                </label>
+              )}
+              <div className="flex gap-2">
+                <button
+                  type="submit"
+                  className="flex-1 rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                >
+                  {editingPostId ? 'Save Duty Post' : 'Create Duty Post'}
+                </button>
+                {editingPostId && (
+                  <button
+                    type="button"
+                    onClick={resetDutyPostForm}
+                    className="rounded-md border border-slate-300 px-3 py-2 text-xs font-medium dark:border-slate-700"
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
             </form>
           )}
 
@@ -733,7 +835,14 @@ export function RbacAndOrgPanel({
                     {dutyPosts.map((dp) => (
                       <tr key={dp.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                         <td className="px-4 py-3">
-                          <div className="font-medium text-slate-900 dark:text-white">{dp.title_en}</div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-slate-900 dark:text-white">{dp.title_en}</span>
+                            {dp.is_active === 0 && (
+                              <span className="rounded border border-rose-300 bg-rose-50 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+                                INACTIVE
+                              </span>
+                            )}
+                          </div>
                           <div className="text-xs text-slate-500">
                             <span className="font-mono">{dp.code}</span> · {dp.department_name || dp.category}
                           </div>
@@ -749,13 +858,22 @@ export function RbacAndOrgPanel({
                         <td className="px-4 py-3 text-right tabular-nums">{dp.active_holders ?? 0}</td>
                         {canManageOrg && (
                           <td className="px-4 py-3 text-right">
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteDutyPost(dp.id)}
-                              className="rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400"
-                            >
-                              Remove
-                            </button>
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => startEditDutyPost(dp)}
+                                className="rounded border border-slate-300 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                              >
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteDutyPost(dp.id)}
+                                className="rounded border border-red-200 px-2 py-1 text-xs text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400"
+                              >
+                                Remove
+                              </button>
+                            </div>
                           </td>
                         )}
                       </tr>
@@ -827,6 +945,12 @@ export function RbacAndOrgPanel({
                   className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950"
                 />
                 <input
+                  placeholder="Direct Route Slug (e.g. /welfare)"
+                  value={portalForm.routeSlug}
+                  onChange={(e) => setPortalForm({ ...portalForm, routeSlug: e.target.value })}
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm dark:border-slate-700 dark:bg-slate-950"
+                />
+                <input
                   placeholder="Modules (comma-separated: overview, messaging, security)"
                   value={portalForm.allowedModules}
                   onChange={(e) => setPortalForm({ ...portalForm, allowedModules: e.target.value })}
@@ -839,12 +963,43 @@ export function RbacAndOrgPanel({
                   onChange={(e) => setPortalForm({ ...portalForm, description: e.target.value })}
                   className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950"
                 />
-                <button
-                  type="submit"
-                  className="w-full rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
-                >
-                  Save Portal Template
-                </button>
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={portalForm.isActive}
+                    onChange={(e) => setPortalForm({ ...portalForm, isActive: e.target.checked })}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600"
+                  />
+                  Portal active (uncheck to temporarily disable access)
+                </label>
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    className="flex-1 rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                  >
+                    Save Portal Template
+                  </button>
+                  {portalForm.portalKey && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPortalForm({
+                          portalKey: '',
+                          titleEn: '',
+                          titleFr: '',
+                          routeSlug: '',
+                          description: '',
+                          allowedModules: '',
+                          allowedWidgets: '',
+                          isActive: true,
+                        })
+                      }
+                      className="rounded-md border border-slate-300 px-3 py-2 text-xs font-medium dark:border-slate-700"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
               </form>
             )}
 
@@ -857,19 +1012,38 @@ export function RbacAndOrgPanel({
                   } catch {
                     mods = [];
                   }
+                  const active = p.is_active !== 0;
                   return (
                     <div
                       key={`${p.id}-${p.portal_key}`}
-                      className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+                      className={`rounded-xl border p-4 ${
+                        active
+                          ? 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
+                          : 'border-rose-300 bg-rose-50/40 dark:border-rose-900 dark:bg-rose-950/20'
+                      }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="font-semibold text-slate-900 dark:text-white">{p.title_en}</div>
-                          <div className="font-mono text-xs text-blue-600 dark:text-blue-400">{p.portal_key}</div>
+                          <div className="font-mono text-xs text-blue-600 dark:text-blue-400">
+                            {p.portal_key}
+                            {p.route_slug ? ` · ${p.route_slug}` : ''}
+                          </div>
                         </div>
-                        <span className="rounded border border-slate-200 px-1.5 py-0.5 text-[11px] text-slate-600 dark:border-slate-700 dark:text-slate-300">
-                          {p.school_id ? 'SCHOOL' : 'GLOBAL'}
-                        </span>
+                        <div className="flex flex-col items-end gap-1">
+                          <span className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600 dark:border-slate-700 dark:text-slate-300">
+                            {p.school_id ? 'SCHOOL' : 'GLOBAL'}
+                          </span>
+                          <span
+                            className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                              active
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                : 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
+                            }`}
+                          >
+                            {active ? 'ACTIVE' : 'DISABLED'}
+                          </span>
+                        </div>
                       </div>
                       <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{p.description}</p>
                       <div className="mt-2.5 flex flex-wrap gap-1">
@@ -882,6 +1056,17 @@ export function RbacAndOrgPanel({
                           </span>
                         ))}
                       </div>
+                      {canManageRbac && (
+                        <div className="mt-3 flex justify-end border-t border-slate-200 pt-2 dark:border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => startEditPortal(p)}
+                            className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                          >
+                            Edit / Toggle
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })}

@@ -10,7 +10,7 @@ import {
   getAuthPolicySettings,
   hashPassword,
   hashToken,
-  isAllowedSuperAdminEmail,
+  isAllowedSuperAdminEmailAsync,
   rateLimit,
   requireAnyPermission,
   requirePermission,
@@ -22,10 +22,13 @@ import {
 import { FEE_CATEGORIES } from '../services/feeSnapshotService.ts';
 import { getCurrencyCatalogEntry } from '../services/currencyAndI18nService.ts';
 import { sendEmailNotification } from '../services/notificationService.ts';
-import { resolveUserRbacContext, writeEnterpriseAuditLog } from '../services/rbacService.ts';
+import { DEFAULT_PORTAL_ROUTE_SLUGS, resolveUserRbacContext, writeEnterpriseAuditLog } from '../services/rbacService.ts';
 import {
   assertTenantQuota,
+  getAuthPortalSettingsFromRow,
   getEffectiveSchoolSubscription,
+  getPlatformSettings,
+  getRegistrationPolicyFromRow,
   SaasLimitError,
   seedStandardSchoolStructure,
   slugify,
@@ -39,14 +42,17 @@ async function buildAuthUserResponse(userRow: {
   school_id: number | null;
   full_name: string;
   email: string;
+  username?: string | null;
   phone: string;
   role: string;
   language: 'en' | 'fr';
   mfa_enabled?: number;
+  email_verified?: number;
   duty_post_id?: number | null;
   department_id?: number | null;
   portal_key?: string | null;
   must_change_password?: number;
+  last_login_at?: string | null;
 }) {
   const rbac = await resolveUserRbacContext({
     id: userRow.id,
@@ -60,20 +66,52 @@ async function buildAuthUserResponse(userRow: {
     school_id: userRow.school_id,
     full_name: userRow.full_name,
     email: userRow.email,
+    username: userRow.username ?? '',
     phone: userRow.phone,
     role: userRow.role,
     language: userRow.language,
     mfa_enabled: Number(userRow.mfa_enabled ?? 0),
+    email_verified: Number(userRow.email_verified ?? 0),
     duty_post_id: userRow.duty_post_id ?? null,
     department_id: userRow.department_id ?? null,
     portal_key: userRow.portal_key ?? '',
     must_change_password: Number(userRow.must_change_password ?? 0),
+    last_login_at: userRow.last_login_at ?? null,
     permissions: rbac.permissions,
     assignedRoles: rbac.assignedRoles,
     dutyPost: rbac.dutyPost,
     assignedPortal: rbac.assignedPortal,
+    portalRouteSlug: rbac.portalRouteSlug,
+    portalIsActive: rbac.portalIsActive,
+    authorizedPortals: rbac.authorizedPortals,
     portalNeedsConfig: rbac.portalNeedsConfig,
   };
+}
+
+async function getSafePortalDirectory() {
+  const rows = (await db
+    .prepare(
+      `SELECT portal_key, title_en, title_fr, description, route_slug, is_active
+       FROM portal_configurations
+       WHERE school_id IS NULL
+       ORDER BY id ASC`
+    )
+    .all()) as Array<{
+    portal_key: string;
+    title_en: string;
+    title_fr: string;
+    description: string;
+    route_slug: string;
+    is_active: number;
+  }>;
+  return rows.map((p) => ({
+    portal_key: p.portal_key,
+    title_en: p.title_en,
+    title_fr: p.title_fr || p.title_en,
+    description: p.description || '',
+    route_slug: p.route_slug?.trim() || DEFAULT_PORTAL_ROUTE_SLUGS[p.portal_key] || `/${p.portal_key.replace(/_/g, '-')}`,
+    is_active: Number(p.is_active) === 1,
+  }));
 }
 
 async function countClaimedAllowedSuperAdmins(): Promise<number> {
@@ -123,10 +161,30 @@ authAndSchoolsRouter.get('/auth/bootstrap-status', async (_req, res) => {
   const schoolCount = Number(
     ((await db.prepare(`SELECT COUNT(*) AS cnt FROM schools WHERE is_active = 1`).get()) as { cnt: number })?.cnt || 0
   );
+  const platformCfg = await getPlatformSettings();
+  const portalDirectory = await getSafePortalDirectory();
   res.json({
     needsSetup: allowedClaimedCount === 0,
     hasBootstrapPasscodeEnv: Boolean(process.env.ADMIN_BOOTSTRAP_PASSCODE?.trim()),
     publicSchoolCount: schoolCount,
+    platformInitialized: Number(platformCfg.platform_initialized ?? 0) === 1,
+    authPortalSettings: getAuthPortalSettingsFromRow(platformCfg),
+    registrationPolicy: getRegistrationPolicyFromRow(platformCfg),
+    portalDirectory: portalDirectory.filter((p) => p.is_active),
+  });
+});
+
+authAndSchoolsRouter.get('/public/portal-entry', async (_req, res) => {
+  const platformCfg = await getPlatformSettings();
+  const portals = await getSafePortalDirectory();
+  res.json({
+    platformName: platformCfg.platform_name || 'KRR GLOBAL',
+    supportEmail: platformCfg.support_email || '',
+    supportPhone: platformCfg.support_phone || '',
+    platformInitialized: Number(platformCfg.platform_initialized ?? 0) === 1,
+    authPortalSettings: getAuthPortalSettingsFromRow(platformCfg),
+    registrationPolicy: getRegistrationPolicyFromRow(platformCfg),
+    portals,
   });
 });
 
@@ -142,7 +200,7 @@ authAndSchoolsRouter.post('/auth/setup', rateLimit(10, 60_000), async (req, res)
   }
 
   const cleanEmail = String(email).trim().toLowerCase();
-  if (!isAllowedSuperAdminEmail(cleanEmail)) {
+  if (!(await isAllowedSuperAdminEmailAsync(cleanEmail))) {
     await logAudit({
       schoolId: null,
       actorUserId: null,
@@ -187,12 +245,15 @@ authAndSchoolsRouter.post('/auth/setup', rateLimit(10, 60_000), async (req, res)
 
     const userRes = await db
       .prepare(
-        `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language)
-         VALUES (NULL, ?, ?, ?, ?, 'platform_super_admin', ?)`
+        `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language, email_verified, last_login_at)
+         VALUES (NULL, ?, ?, ?, ?, 'platform_super_admin', ?, 1, datetime('now'))`
       )
       .run(String(fullName).trim(), cleanEmail, String(phone ?? '').trim(), hashPassword(String(password)), lang);
 
     const userId = Number(userRes.lastInsertRowid);
+    await db
+      .prepare(`UPDATE super_admin_allowlist SET last_login_at = datetime('now'), updated_at = datetime('now') WHERE LOWER(email) = ?`)
+      .run(cleanEmail);
     await logAudit({
       schoolId: null,
       actorUserId: userId,
@@ -208,7 +269,8 @@ authAndSchoolsRouter.post('/auth/setup', rateLimit(10, 60_000), async (req, res)
   const { token, expiresAt } = await createSession(result, req.ip || '', req.get('user-agent') || '');
   const rawUser = (await db
     .prepare(
-      `SELECT id, school_id, full_name, email, phone, role, language, mfa_enabled, duty_post_id, department_id, portal_key, must_change_password
+      `SELECT id, school_id, full_name, email, username, phone, role, language, mfa_enabled, email_verified,
+              duty_post_id, department_id, portal_key, must_change_password, last_login_at
        FROM users WHERE id = ?`
     )
     .get(result)) as Parameters<typeof buildAuthUserResponse>[0];
@@ -364,8 +426,38 @@ authAndSchoolsRouter.post(
 );
 
 authAndSchoolsRouter.post('/auth/register-parent', rateLimit(15, 60_000), async (req, res) => {
-  const { schoolId, fullName, email, phone, whatsappNumber, address, emergencyContact, password, language } = req.body ?? {};
+  const {
+    schoolId,
+    fullName,
+    email,
+    phone,
+    whatsappNumber,
+    address,
+    emergencyContact,
+    password,
+    language,
+    studentRegNo,
+    studentName,
+    relationship,
+  } = req.body ?? {};
   const policy = await getAuthPolicySettings();
+  const platformCfg = await getPlatformSettings();
+  const regPolicy = getRegistrationPolicyFromRow(platformCfg);
+
+  if (!regPolicy.parent_registration_enabled) {
+    res.status(403).json({
+      error: 'Public parent/guardian self-registration is currently disabled. Please contact your school registry.',
+    });
+    return;
+  }
+
+  if (Number(platformCfg.platform_initialized ?? 0) !== 1) {
+    res.status(403).json({
+      code: 'PORTAL_NOT_INITIALIZED',
+      error: 'The institutional portal has not yet been initialized by the Platform Super Administrator.',
+    });
+    return;
+  }
 
   if (!schoolId || !fullName || !email || !phone || !password || String(password).length < policy.auth_min_password_length) {
     res.status(400).json({
@@ -374,9 +466,18 @@ authAndSchoolsRouter.post('/auth/register-parent', rateLimit(15, 60_000), async 
     return;
   }
 
-  const school = await db.prepare(`SELECT * FROM schools WHERE id = ? AND is_active = 1`).get(Number(schoolId));
+  const school = (await db
+    .prepare(`SELECT * FROM schools WHERE id = ? AND is_active = 1`)
+    .get(Number(schoolId))) as Record<string, unknown> | undefined;
   if (!school) {
     res.status(404).json({ error: 'Selected school was not found or is inactive.' });
+    return;
+  }
+  if (Number(school.institution_initialized ?? 1) !== 1) {
+    res.status(403).json({
+      code: 'PORTAL_NOT_INITIALIZED',
+      error: 'Selected institution is pending initialization by the Platform Super Administrator.',
+    });
     return;
   }
 
@@ -387,13 +488,18 @@ authAndSchoolsRouter.post('/auth/register-parent', rateLimit(15, 60_000), async 
     return;
   }
 
+  const requireEmailVerif =
+    policy.auth_require_email_verification === 1 || regPolicy.parent_require_email_verification;
+  const requireApproval = regPolicy.parent_require_approval;
   const lang = language === 'fr' ? 'fr' : 'en';
   let rawVerificationToken = '';
-  const userId = await db.transaction(async () => {
+  let linkRequestCreated = false;
+
+  const { userId, parentId } = await db.transaction(async () => {
     const uRes = await db
       .prepare(
-        `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language)
-         VALUES (?, ?, ?, ?, ?, 'parent', ?)`
+        `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language, is_active, email_verified)
+         VALUES (?, ?, ?, ?, ?, 'parent', ?, ?, ?)`
       )
       .run(
         Number(schoolId),
@@ -401,14 +507,17 @@ authAndSchoolsRouter.post('/auth/register-parent', rateLimit(15, 60_000), async 
         cleanEmail,
         String(phone).trim(),
         hashPassword(String(password)),
-        lang
+        lang,
+        requireApproval ? 0 : 1,
+        requireEmailVerif ? 0 : 1
       );
     const uid = Number(uRes.lastInsertRowid);
 
-    await db
+    const pRes = await db
       .prepare(
-        `INSERT INTO parents (school_id, user_id, full_name, email, phone, whatsapp_number, address, emergency_contact)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO parents (
+           school_id, user_id, full_name, email, phone, whatsapp_number, address, emergency_contact, verification_status
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         Number(schoolId),
@@ -418,8 +527,10 @@ authAndSchoolsRouter.post('/auth/register-parent', rateLimit(15, 60_000), async 
         String(phone).trim(),
         String(whatsappNumber || phone).trim(),
         String(address || '').trim(),
-        String(emergencyContact || '').trim()
+        String(emergencyContact || '').trim(),
+        requireApproval ? 'PENDING' : 'UNLINKED'
       );
+    const pid = Number(pRes.lastInsertRowid);
 
     await db
       .prepare(
@@ -428,7 +539,27 @@ authAndSchoolsRouter.post('/auth/register-parent', rateLimit(15, 60_000), async 
       )
       .run(Number(schoolId), uid);
 
-    if (policy.auth_require_email_verification === 1) {
+    // Optional parent-submitted student link request — NEVER auto-links student records without staff verification
+    const cleanRegNo = String(studentRegNo || '').trim();
+    const cleanStudentName = String(studentName || '').trim();
+    if (cleanRegNo || cleanStudentName) {
+      await db
+        .prepare(
+          `INSERT INTO parent_student_link_requests (
+             school_id, parent_id, student_reg_no, student_name_hint, relationship, status
+           ) VALUES (?, ?, ?, ?, ?, 'PENDING')`
+        )
+        .run(
+          Number(schoolId),
+          pid,
+          cleanRegNo.slice(0, 60),
+          cleanStudentName.slice(0, 160),
+          String(relationship || 'PARENT').trim().toUpperCase().slice(0, 40)
+        );
+      linkRequestCreated = true;
+    }
+
+    if (requireEmailVerif) {
       rawVerificationToken = crypto.randomBytes(24).toString('hex');
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
       await db
@@ -445,15 +576,16 @@ authAndSchoolsRouter.post('/auth/register-parent', rateLimit(15, 60_000), async 
       entityType: 'parent',
       entityId: uid,
       action: 'PARENT_REGISTERED',
+      details: { requireEmailVerif, requireApproval, linkRequestCreated },
       ipAddress: req.ip,
     });
 
-    return uid;
+    return { userId: uid, parentId: pid };
   });
 
-  if (policy.auth_require_email_verification === 1 && rawVerificationToken) {
+  if (requireEmailVerif && rawVerificationToken) {
     const baseUrl = process.env.APP_URL?.replace(/\/$/, '') || `${req.protocol}://${req.get('host')}`;
-    const verifyUrl = `${baseUrl}/?verify_token=${encodeURIComponent(rawVerificationToken)}`;
+    const verifyUrl = `${baseUrl}/activate?verify_token=${encodeURIComponent(rawVerificationToken)}`;
     await sendEmailNotification({
       schoolId: Number(schoolId),
       to: cleanEmail,
@@ -463,31 +595,34 @@ authAndSchoolsRouter.post('/auth/register-parent', rateLimit(15, 60_000), async 
              <p>Please verify your email address to activate your Parent Portal login:</p>
              <p><a href="${escapeHtml(verifyUrl)}">${escapeHtml(verifyUrl)}</a></p>`,
     });
-    const rawUser = (await db
-      .prepare(
-        `SELECT id, school_id, full_name, email, phone, role, language, mfa_enabled, duty_post_id, department_id, portal_key, must_change_password
-         FROM users WHERE id = ?`
-      )
-      .get(userId)) as Parameters<typeof buildAuthUserResponse>[0];
-    const user = await buildAuthUserResponse(rawUser);
+  }
+
+  const rawUser = (await db
+    .prepare(
+      `SELECT id, school_id, full_name, email, username, phone, role, language, mfa_enabled, email_verified,
+              duty_post_id, department_id, portal_key, must_change_password, last_login_at
+       FROM users WHERE id = ?`
+    )
+    .get(userId)) as Parameters<typeof buildAuthUserResponse>[0];
+  const user = await buildAuthUserResponse(rawUser);
+
+  if (requireEmailVerif || requireApproval) {
     res.status(201).json({
-      requiresEmailVerification: true,
+      requiresEmailVerification: requireEmailVerif,
+      requiresApproval: requireApproval,
+      linkRequestCreated,
+      parentId,
       user,
       school,
-      message: 'Parent account created. Please verify your email address before signing in.',
+      message: requireApproval
+        ? 'Parent account created and queued for school verification approval before sign-in.'
+        : 'Parent account created. Please verify your email address before signing in.',
     });
     return;
   }
 
   const { token, expiresAt } = await createSession(userId, req.ip || '', req.get('user-agent') || '');
-  const rawUser = (await db
-    .prepare(
-      `SELECT id, school_id, full_name, email, phone, role, language, mfa_enabled, duty_post_id, department_id, portal_key, must_change_password
-       FROM users WHERE id = ?`
-    )
-    .get(userId)) as Parameters<typeof buildAuthUserResponse>[0];
-  const user = await buildAuthUserResponse(rawUser);
-  res.status(201).json({ token, expiresAt, user, school });
+  res.status(201).json({ token, expiresAt, user, school, linkRequestCreated });
 });
 
 authAndSchoolsRouter.post('/auth/verify-account', rateLimit(15, 60_000), async (req, res) => {
@@ -527,6 +662,9 @@ authAndSchoolsRouter.post('/auth/verify-account', rateLimit(15, 60_000), async (
   await db
     .prepare(`UPDATE account_verification_tokens SET verified_at = datetime('now') WHERE id = ?`)
     .run(row.id);
+  await db
+    .prepare(`UPDATE users SET email_verified = 1 WHERE id = ?`)
+    .run(row.user_id);
 
   await logAudit({
     schoolId: row.school_id,
@@ -586,13 +724,14 @@ authAndSchoolsRouter.post('/auth/resend-verification', rateLimit(10, 60_000), as
 });
 
 authAndSchoolsRouter.post('/auth/login', rateLimit(30, 60_000), async (req, res) => {
-  const { email, password } = req.body ?? {};
-  if (!email || !password) {
-    res.status(400).json({ error: 'Email and password are required.' });
+  const { email, identifier, password, targetPortalSlug, portalKey } = req.body ?? {};
+  const rawLogin = String(identifier ?? email ?? '').trim();
+  if (!rawLogin || !password) {
+    res.status(400).json({ error: 'Email or username and password are required.' });
     return;
   }
 
-  const cleanEmail = String(email).trim().toLowerCase();
+  const cleanIdentifier = rawLogin.toLowerCase();
   const policy = await getAuthPolicySettings();
   const windowStartIso = new Date(Date.now() - policy.auth_lockout_minutes * 60 * 1000).toISOString();
   const recentAttempts = (await db
@@ -601,7 +740,7 @@ authAndSchoolsRouter.post('/auth/login', rateLimit(30, 60_000), async (req, res)
        WHERE LOWER(email) = ? AND created_at >= ?
        ORDER BY id DESC LIMIT ?`
     )
-    .all(cleanEmail, windowStartIso, policy.auth_max_failed_attempts + 2)) as Array<{ outcome: string }>;
+    .all(cleanIdentifier, windowStartIso, policy.auth_max_failed_attempts + 2)) as Array<{ outcome: string }>;
 
   let consecutiveFailures = 0;
   for (const attempt of recentAttempts) {
@@ -610,22 +749,29 @@ authAndSchoolsRouter.post('/auth/login', rateLimit(30, 60_000), async (req, res)
   }
 
   const userRow = (await db
-    .prepare(`SELECT * FROM users WHERE LOWER(email) = ?`)
-    .get(cleanEmail)) as
+    .prepare(
+      `SELECT * FROM users
+       WHERE LOWER(email) = ? OR (username IS NOT NULL AND username != '' AND LOWER(username) = ?)
+       LIMIT 1`
+    )
+    .get(cleanIdentifier, cleanIdentifier)) as
     | {
         id: number;
         school_id: number | null;
         full_name: string;
         email: string;
+        username?: string | null;
         phone: string;
         password_hash: string;
         role: string;
         language: 'en' | 'fr';
         mfa_enabled: number;
+        email_verified?: number;
         duty_post_id: number | null;
         department_id: number | null;
         portal_key: string | null;
         must_change_password: number;
+        last_login_at?: string | null;
         is_active: number;
       }
     | undefined;
@@ -634,7 +780,7 @@ authAndSchoolsRouter.post('/auth/login', rateLimit(30, 60_000), async (req, res)
     await recordLoginHistory({
       userId: userRow?.id ?? null,
       schoolId: userRow?.school_id ?? null,
-      email: cleanEmail,
+      email: cleanIdentifier,
       status: 'LOCKED',
       failureReason: `LOCKOUT_${policy.auth_lockout_minutes}M`,
       ipAddress: req.ip,
@@ -650,13 +796,13 @@ authAndSchoolsRouter.post('/auth/login', rateLimit(30, 60_000), async (req, res)
     await recordLoginHistory({
       userId: userRow?.id ?? null,
       schoolId: userRow?.school_id ?? null,
-      email: cleanEmail,
+      email: cleanIdentifier,
       status: 'FAILED',
       failureReason: userRow ? 'INVALID_PASSWORD' : 'UNKNOWN_EMAIL',
       ipAddress: req.ip,
       userAgent: req.get('user-agent'),
     });
-    res.status(401).json({ error: 'Invalid email or password.' });
+    res.status(401).json({ error: 'Invalid credentials.' });
     return;
   }
 
@@ -664,7 +810,7 @@ authAndSchoolsRouter.post('/auth/login', rateLimit(30, 60_000), async (req, res)
     await recordLoginHistory({
       userId: userRow.id,
       schoolId: userRow.school_id,
-      email: cleanEmail,
+      email: userRow.email.toLowerCase(),
       status: 'BLOCKED',
       failureReason: 'ACCOUNT_DEACTIVATED',
       ipAddress: req.ip,
@@ -674,11 +820,12 @@ authAndSchoolsRouter.post('/auth/login', rateLimit(30, 60_000), async (req, res)
     return;
   }
 
-  if (userRow.role === 'platform_super_admin' && !isAllowedSuperAdminEmail(userRow.email)) {
+  const isSuperAdminRole = userRow.role === 'platform_super_admin';
+  if (isSuperAdminRole && !(await isAllowedSuperAdminEmailAsync(userRow.email))) {
     await recordLoginHistory({
       userId: userRow.id,
       schoolId: userRow.school_id,
-      email: cleanEmail,
+      email: userRow.email.toLowerCase(),
       status: 'BLOCKED',
       failureReason: 'SUPER_ADMIN_ALLOWLIST_BLOCK',
       ipAddress: req.ip,
@@ -697,6 +844,42 @@ authAndSchoolsRouter.post('/auth/login', rateLimit(30, 60_000), async (req, res)
     return;
   }
 
+  // Enforce mandatory platform & institution initialization gate for non-Super-Admin accounts
+  if (!isSuperAdminRole) {
+    const platformCfg = (await db
+      .prepare(`SELECT platform_initialized FROM saas_platform_settings WHERE id = 1`)
+      .get()) as { platform_initialized?: number } | undefined;
+    if (Number(platformCfg?.platform_initialized ?? 0) !== 1) {
+      await recordLoginHistory({
+        userId: userRow.id,
+        schoolId: userRow.school_id,
+        email: userRow.email.toLowerCase(),
+        status: 'BLOCKED',
+        failureReason: 'PORTAL_NOT_INITIALIZED',
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+      res.status(403).json({
+        code: 'PORTAL_NOT_INITIALIZED',
+        error: 'The institutional portal has not yet been initialized by the Platform Super Administrator.',
+      });
+      return;
+    }
+
+    if (userRow.school_id) {
+      const schRow = (await db
+        .prepare(`SELECT institution_initialized FROM schools WHERE id = ?`)
+        .get(userRow.school_id)) as { institution_initialized?: number } | undefined;
+      if (schRow && Number(schRow.institution_initialized ?? 1) !== 1) {
+        res.status(403).json({
+          code: 'PORTAL_NOT_INITIALIZED',
+          error: 'Your institution portal is awaiting initialization by the Platform Super Administrator.',
+        });
+        return;
+      }
+    }
+  }
+
   if (policy.auth_require_email_verification === 1) {
     const pendingToken = await db
       .prepare(`SELECT id FROM account_verification_tokens WHERE user_id = ? AND verified_at IS NULL LIMIT 1`)
@@ -704,11 +887,11 @@ authAndSchoolsRouter.post('/auth/login', rateLimit(30, 60_000), async (req, res)
     const verifiedToken = await db
       .prepare(`SELECT id FROM account_verification_tokens WHERE user_id = ? AND verified_at IS NOT NULL LIMIT 1`)
       .get(userRow.id);
-    if (pendingToken && !verifiedToken) {
+    if (pendingToken && !verifiedToken && Number(userRow.email_verified ?? 0) !== 1) {
       await recordLoginHistory({
         userId: userRow.id,
         schoolId: userRow.school_id,
-        email: cleanEmail,
+        email: userRow.email.toLowerCase(),
         status: 'BLOCKED',
         failureReason: 'EMAIL_NOT_VERIFIED',
         ipAddress: req.ip,
@@ -719,10 +902,99 @@ authAndSchoolsRouter.post('/auth/login', rateLimit(30, 60_000), async (req, res)
     }
   }
 
+  const resolvedUser = await buildAuthUserResponse(userRow);
+
+  // Enforce portal active/disabled state for non-Super-Admin users
+  if (!isSuperAdminRole && resolvedUser.portalIsActive === false) {
+    await recordLoginHistory({
+      userId: userRow.id,
+      schoolId: userRow.school_id,
+      email: userRow.email.toLowerCase(),
+      status: 'BLOCKED',
+      failureReason: 'PORTAL_DISABLED',
+      ipAddress: req.ip,
+      userAgent: req.get('user-agent'),
+    });
+    res.status(403).json({
+      code: 'PORTAL_DISABLED',
+      error: 'Your assigned institutional portal is currently disabled by administration.',
+    });
+    return;
+  }
+
+  // Enforce target portal authorization when signing in through a dedicated portal URL (e.g. /principal)
+  const reqPortalKey = String(portalKey || '').trim();
+  const reqPortalSlug = String(targetPortalSlug || '').trim().toLowerCase();
+  if (!isSuperAdminRole && (reqPortalKey || reqPortalSlug)) {
+    let matchedKey = reqPortalKey;
+    if (!matchedKey && reqPortalSlug) {
+      const normalizedSlug = reqPortalSlug.startsWith('/') ? reqPortalSlug : `/${reqPortalSlug}`;
+      const foundSchoolPortal = userRow.school_id
+        ? ((await db
+            .prepare(
+              `SELECT portal_key, is_active FROM portal_configurations
+               WHERE LOWER(route_slug) = ? AND school_id = ? LIMIT 1`
+            )
+            .get(normalizedSlug, userRow.school_id)) as { portal_key: string; is_active: number } | undefined)
+        : undefined;
+      const foundGlobalPortal = (await db
+        .prepare(
+          `SELECT portal_key, is_active FROM portal_configurations
+           WHERE LOWER(route_slug) = ? AND school_id IS NULL LIMIT 1`
+        )
+        .get(normalizedSlug)) as { portal_key: string; is_active: number } | undefined;
+      const effectivePortal = foundSchoolPortal || foundGlobalPortal;
+      if (effectivePortal) {
+        const globalKill = foundGlobalPortal && Number(foundGlobalPortal.is_active) === 0;
+        const schoolKill = foundSchoolPortal && Number(foundSchoolPortal.is_active) === 0;
+        if (globalKill || schoolKill) {
+          res.status(403).json({
+            code: 'PORTAL_DISABLED',
+            error: 'This institutional portal has been disabled by administration.',
+          });
+          return;
+        }
+        matchedKey = effectivePortal.portal_key;
+      } else {
+        const entry = Object.entries(DEFAULT_PORTAL_ROUTE_SLUGS).find(([, s]) => s.toLowerCase() === normalizedSlug);
+        if (entry) matchedKey = entry[0];
+      }
+    }
+    if (
+      matchedKey === 'super_admin' ||
+      (matchedKey &&
+        Array.isArray(resolvedUser.authorizedPortals) &&
+        !resolvedUser.authorizedPortals.includes(matchedKey))
+    ) {
+      await recordLoginHistory({
+        userId: userRow.id,
+        schoolId: userRow.school_id,
+        email: userRow.email.toLowerCase(),
+        status: 'BLOCKED',
+        failureReason: `PORTAL_ROLE_MISMATCH:${matchedKey}`,
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+      res.status(403).json({
+        code: 'PORTAL_ROLE_MISMATCH',
+        error: 'Your account is not authorized to access this portal. Please sign in through your assigned portal.',
+        authorizedPortalRoute: resolvedUser.portalRouteSlug,
+      });
+      return;
+    }
+  }
+
+  await db.prepare(`UPDATE users SET last_login_at = datetime('now') WHERE id = ?`).run(userRow.id);
+  if (isSuperAdminRole) {
+    await db
+      .prepare(`UPDATE super_admin_allowlist SET last_login_at = datetime('now'), updated_at = datetime('now') WHERE LOWER(email) = ?`)
+      .run(userRow.email.toLowerCase());
+  }
+
   await recordLoginHistory({
     userId: userRow.id,
     schoolId: userRow.school_id,
-    email: cleanEmail,
+    email: userRow.email.toLowerCase(),
     status: 'SUCCESS',
     ipAddress: req.ip,
     userAgent: req.get('user-agent'),
@@ -732,7 +1004,6 @@ authAndSchoolsRouter.post('/auth/login', rateLimit(30, 60_000), async (req, res)
   const school = userRow.school_id
     ? await db.prepare(`SELECT * FROM schools WHERE id = ?`).get(userRow.school_id)
     : null;
-  const resolvedUser = await buildAuthUserResponse(userRow);
   const modules = userRow.school_id
     ? await db.prepare(`SELECT * FROM school_module_settings WHERE school_id = ?`).get(userRow.school_id)
     : null;
@@ -740,11 +1011,176 @@ authAndSchoolsRouter.post('/auth/login', rateLimit(30, 60_000), async (req, res)
   res.json({
     token,
     expiresAt,
-    user: resolvedUser,
+    user: { ...resolvedUser, last_login_at: new Date().toISOString() },
     school,
     modules,
   });
 });
+
+// Parent-Student Link Requests (keeps self-registered parents strictly isolated until school approval)
+authAndSchoolsRouter.get('/parent/link-requests', authenticate, requireRoles('parent'), requireSchoolContext, async (req, res) => {
+  const parent = await db
+    .prepare(`SELECT id, verification_status FROM parents WHERE school_id = ? AND user_id = ?`)
+    .get<{ id: number; verification_status: string }>(req.effectiveSchoolId!, req.user!.id);
+  if (!parent) {
+    res.json({ verificationStatus: 'UNLINKED', requests: [] });
+    return;
+  }
+  const requests = await db
+    .prepare(
+      `SELECT r.*, st.full_name AS matched_student_name, st.student_reg_no AS matched_student_reg_no
+       FROM parent_student_link_requests r
+       LEFT JOIN students st ON st.id = r.student_id
+       WHERE r.school_id = ? AND r.parent_id = ?
+       ORDER BY r.created_at DESC`
+    )
+    .all(req.effectiveSchoolId!, parent.id);
+  res.json({ verificationStatus: parent.verification_status, requests });
+});
+
+authAndSchoolsRouter.post('/parent/link-requests', authenticate, requireRoles('parent'), requireSchoolContext, async (req, res) => {
+  const parent = await db
+    .prepare(`SELECT id FROM parents WHERE school_id = ? AND user_id = ?`)
+    .get<{ id: number }>(req.effectiveSchoolId!, req.user!.id);
+  if (!parent) {
+    res.status(404).json({ error: 'Parent profile not found.' });
+    return;
+  }
+  const { studentRegNo, studentName, relationship } = req.body ?? {};
+  const cleanReg = String(studentRegNo || '').trim();
+  const cleanName = String(studentName || '').trim();
+  if (!cleanReg && !cleanName) {
+    res.status(400).json({ error: 'Provide the student registration number or full name.' });
+    return;
+  }
+  const ins = await db
+    .prepare(
+      `INSERT INTO parent_student_link_requests (
+         school_id, parent_id, student_reg_no, student_name_hint, relationship, status
+       ) VALUES (?, ?, ?, ?, ?, 'PENDING')`
+    )
+    .run(
+      req.effectiveSchoolId!,
+      parent.id,
+      cleanReg.slice(0, 60),
+      cleanName.slice(0, 160),
+      String(relationship || 'PARENT').trim().toUpperCase().slice(0, 40)
+    );
+  res.status(201).json({ id: Number(ins.lastInsertRowid), status: 'PENDING' });
+});
+
+authAndSchoolsRouter.get(
+  '/school/parent-link-requests',
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(['users:view', 'users:provision', 'students:manage', 'admissions:manage']),
+  async (req, res) => {
+    const requests = await db
+      .prepare(
+        `SELECT r.*, p.full_name AS parent_name, p.email AS parent_email, p.phone AS parent_phone,
+                p.verification_status AS parent_verification_status,
+                st.full_name AS matched_student_name, st.student_reg_no AS matched_student_reg_no,
+                c.name AS matched_class_name
+         FROM parent_student_link_requests r
+         JOIN parents p ON p.id = r.parent_id
+         LEFT JOIN students st ON st.id = r.student_id
+         LEFT JOIN classes c ON c.id = st.class_id
+         WHERE r.school_id = ?
+         ORDER BY CASE WHEN r.status = 'PENDING' THEN 0 ELSE 1 END, r.created_at DESC`
+      )
+      .all(req.effectiveSchoolId!);
+    res.json({ requests });
+  }
+);
+
+authAndSchoolsRouter.patch(
+  '/school/parent-link-requests/:id',
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(['users:provision', 'students:manage', 'admissions:manage']),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const reqId = Number(req.params.id);
+    const { decision, studentId, reviewNote } = req.body ?? {};
+    const status = String(decision || '').toUpperCase();
+    if (!['APPROVED', 'REJECTED'].includes(status)) {
+      res.status(400).json({ error: 'decision must be APPROVED or REJECTED.' });
+      return;
+    }
+
+    const row = (await db
+      .prepare(`SELECT * FROM parent_student_link_requests WHERE id = ? AND school_id = ?`)
+      .get(reqId, sid)) as
+      | { id: number; parent_id: number; student_id: number | null; student_reg_no: string; status: string }
+      | undefined;
+    if (!row) {
+      res.status(404).json({ error: 'Link request not found.' });
+      return;
+    }
+    if (row.status !== 'PENDING') {
+      res.status(400).json({ error: 'This request has already been reviewed.' });
+      return;
+    }
+
+    let resolvedStudentId: number | null = studentId ? Number(studentId) : row.student_id;
+    if (status === 'APPROVED') {
+      if (!resolvedStudentId && row.student_reg_no) {
+        const stByReg = await db
+          .prepare(`SELECT id FROM students WHERE school_id = ? AND UPPER(student_reg_no) = ? LIMIT 1`)
+          .get<{ id: number }>(sid, row.student_reg_no.trim().toUpperCase());
+        resolvedStudentId = stByReg?.id ?? null;
+      }
+      if (!resolvedStudentId) {
+        res.status(400).json({ error: 'Select a matching student record to approve this link request.' });
+        return;
+      }
+      const validStudent = await db
+        .prepare(`SELECT id FROM students WHERE id = ? AND school_id = ?`)
+        .get<{ id: number }>(resolvedStudentId, sid);
+      if (!validStudent) {
+        res.status(404).json({ error: 'Target student not found in this school.' });
+        return;
+      }
+    }
+
+    await db.transaction(async () => {
+      await db
+        .prepare(
+          `UPDATE parent_student_link_requests
+           SET status = ?, student_id = ?, review_note = ?, reviewed_by = ?, reviewed_at = datetime('now')
+           WHERE id = ? AND school_id = ?`
+        )
+        .run(status, resolvedStudentId, String(reviewNote || '').trim(), req.user!.id, reqId, sid);
+
+      if (status === 'APPROVED' && resolvedStudentId) {
+        await db
+          .prepare(`UPDATE students SET parent_id = ? WHERE id = ? AND school_id = ?`)
+          .run(row.parent_id, resolvedStudentId, sid);
+        await db
+          .prepare(
+            `UPDATE parents SET verification_status = 'VERIFIED', verified_by = ?, verified_at = datetime('now')
+             WHERE id = ? AND school_id = ?`
+          )
+          .run(req.user!.id, row.parent_id, sid);
+      }
+    });
+
+    await writeEnterpriseAuditLog({
+      schoolId: sid,
+      actorUserId: req.user!.id,
+      actorEmail: req.user!.email,
+      actorRole: req.user!.role,
+      moduleKey: 'users',
+      action: `PARENT_STUDENT_LINK_${status}`,
+      entityType: 'parent_student_link_request',
+      entityId: reqId,
+      after: { parentId: row.parent_id, studentId: resolvedStudentId, reviewNote: reviewNote || '' },
+      ipAddress: req.ip,
+    });
+
+    res.json({ ok: true, status, studentId: resolvedStudentId });
+  }
+);
 
 authAndSchoolsRouter.post('/auth/logout', authenticate, async (req, res) => {
   const token = req.headers.authorization?.slice(7).trim();

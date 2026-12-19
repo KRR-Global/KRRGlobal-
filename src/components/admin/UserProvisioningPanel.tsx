@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import {
+  CheckCircle2,
   KeyRound,
   Lock,
+  LogOut,
   Plus,
   Search,
   Unlock,
   UserCheck,
   UserX,
+  XCircle,
 } from 'lucide-react';
 import { apiJson } from '../../api';
 import type { Lang } from '../../i18n';
@@ -15,17 +18,29 @@ import type {
   DutyPost,
   ProvisionedUserRecord,
   RbacRole,
+  School,
   User,
 } from '../../types';
 
 interface UserProvisioningPanelProps {
   user: User;
   lang: Lang;
+  schools?: School[];
+  activeSchoolName?: string;
+  onSelectSchool?: (schoolId: number | null) => void;
   onSuccess: (msg: string) => void;
   onError: (msg: string) => void;
 }
 
-export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserProvisioningPanelProps) {
+export function UserProvisioningPanel({
+  user,
+  lang,
+  schools,
+  activeSchoolName,
+  onSelectSchool,
+  onSuccess,
+  onError,
+}: UserProvisioningPanelProps) {
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState<ProvisionedUserRecord[]>([]);
   const [roles, setRoles] = useState<RbacRole[]>([]);
@@ -40,9 +55,31 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
   const [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const [linkRequests, setLinkRequests] = useState<
+    Array<{
+      id: number;
+      parent_name: string;
+      parent_email: string;
+      parent_phone: string;
+      parent_verification_status?: string;
+      student_id: number | null;
+      student_reg_no: string;
+      student_name_hint?: string;
+      relationship: string;
+      status: string;
+      matched_student_name?: string | null;
+      matched_student_reg_no?: string | null;
+      matched_class_name?: string | null;
+      review_note?: string;
+      created_at: string;
+    }>
+  >([]);
+  const [linkNotes, setLinkNotes] = useState<Record<number, string>>({});
+
   const [provisionForm, setProvisionForm] = useState({
     fullName: '',
     email: '',
+    username: '',
     phone: '',
     role: 'teacher',
     dutyPostId: '',
@@ -58,6 +95,7 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
   const [editingUser, setEditingUser] = useState<ProvisionedUserRecord | null>(null);
   const [editForm, setEditForm] = useState({
     fullName: '',
+    username: '',
     phone: '',
     role: '',
     dutyPostId: '',
@@ -77,17 +115,19 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
     }
     setLoading(true);
     try {
-      const [uRes, catRes, dpRes, deptRes] = await Promise.all([
+      const [uRes, catRes, dpRes, deptRes, lrRes] = await Promise.all([
         apiJson<{ users: ProvisionedUserRecord[] }>('/api/users'),
         apiJson<{ roles: RbacRole[]; knownPortalKeys: string[] }>('/api/rbac/catalog'),
         apiJson<{ dutyPosts: DutyPost[] }>('/api/org/duty-posts').catch(() => ({ dutyPosts: [] })),
         apiJson<{ departments: Department[] }>('/api/school/departments').catch(() => ({ departments: [] })),
+        apiJson<{ requests: typeof linkRequests }>('/api/school/parent-link-requests').catch(() => ({ requests: [] })),
       ]);
       setUsers(uRes.users || []);
       setRoles((catRes.roles || []).filter((r) => r.code !== 'platform_super_admin'));
       setPortalKeys(catRes.knownPortalKeys || []);
       setDutyPosts(dpRes.dutyPosts || []);
       setDepartments(deptRes.departments || []);
+      setLinkRequests(lrRes.requests || []);
     } catch (err) {
       onError((err as Error).message);
     } finally {
@@ -124,6 +164,7 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
       setProvisionForm({
         fullName: '',
         email: '',
+        username: '',
         phone: '',
         role: 'teacher',
         dutyPostId: '',
@@ -178,10 +219,42 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
     }
   }
 
+  async function handleRevokeSessions(u: ProvisionedUserRecord) {
+    try {
+      const res = await apiJson<{ ok: boolean; sessionsRevoked: number }>(`/api/users/${u.id}/revoke-sessions`, {
+        method: 'POST',
+      });
+      onSuccess(`Revoked ${res.sessionsRevoked} active session(s) for ${u.email}.`);
+      await loadAll();
+    } catch (err) {
+      onError((err as Error).message);
+    }
+  }
+
+  async function handleReviewLinkRequest(id: number, decision: 'APPROVED' | 'REJECTED') {
+    setBusy(true);
+    try {
+      await apiJson(`/api/school/parent-link-requests/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          decision,
+          reviewNote: linkNotes[id] || '',
+        }),
+      });
+      onSuccess(`Parent-student link request ${decision === 'APPROVED' ? 'approved and linked' : 'rejected'}.`);
+      await loadAll();
+    } catch (err) {
+      onError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function startEdit(u: ProvisionedUserRecord) {
     setEditingUser(u);
     setEditForm({
       fullName: u.full_name,
+      username: u.username || '',
       phone: u.phone || '',
       role: u.role,
       dutyPostId: u.duty_post_id ? String(u.duty_post_id) : '',
@@ -220,16 +293,38 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
     if (statusFilter === 'SUSPENDED' && Number(u.is_active) !== 0) return false;
     if (search.trim()) {
       const q = search.trim().toLowerCase();
-      const hay = `${u.full_name} ${u.email} ${u.role} ${u.duty_post_title || ''} ${u.staff_code || ''}`.toLowerCase();
+      const hay = `${u.full_name} ${u.email} ${u.username || ''} ${u.role} ${u.duty_post_title || ''} ${u.staff_code || ''}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   });
 
   if (!user.school_id) {
+    const hasSchools = Boolean(schools && schools.length > 0);
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-        Select a school tenant from the top bar to provision and manage school user accounts.
+      <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 space-y-3">
+        <p>
+          {hasSchools
+            ? 'Select a school tenant below (or from the left sidebar) to provision and manage school user accounts.'
+            : 'No school tenants are registered yet. Register or activate a school in SaaS Control first, then return here to provision its user accounts.'}
+        </p>
+        {hasSchools && onSelectSchool && (
+          <select
+            value=""
+            onChange={(e) => {
+              const id = e.target.value ? Number(e.target.value) : null;
+              if (id) onSelectSchool(id);
+            }}
+            className="w-full max-w-sm rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+          >
+            <option value="">Choose a school...</option>
+            {schools!.map((sc) => (
+              <option key={sc.id} value={sc.id}>
+                {sc.name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
     );
   }
@@ -243,18 +338,35 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
           </h2>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             Create staff & portal logins, assign duty posts, enforce first-login password updates, and revoke compromised sessions.
+            {activeSchoolName ? ` Active school: ${activeSchoolName}.` : ''}
           </p>
         </div>
-        {canProvision && (
-          <button
-            type="button"
-            onClick={() => setFormOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-700"
-          >
-            <Plus className="h-4 w-4" />
-            Provision User Account
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {schools && schools.length > 0 && onSelectSchool && (
+            <select
+              value={user.school_id ?? ''}
+              onChange={(e) => onSelectSchool(e.target.value ? Number(e.target.value) : null)}
+              aria-label="Select school tenant"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+            >
+              {schools.map((sc) => (
+                <option key={sc.id} value={sc.id}>
+                  School: {sc.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {canProvision && (
+            <button
+              type="button"
+              onClick={() => setFormOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              <Plus className="h-4 w-4" />
+              Provision User Account
+            </button>
+          )}
+        </div>
       </div>
 
       {formOpen && canProvision && (
@@ -278,6 +390,12 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
               value={provisionForm.email}
               onChange={(e) => setProvisionForm({ ...provisionForm, email: e.target.value })}
               className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+            />
+            <input
+              placeholder="Username (optional, e.g. j.nfor)"
+              value={provisionForm.username}
+              onChange={(e) => setProvisionForm({ ...provisionForm, username: e.target.value })}
+              className="rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm dark:border-slate-700 dark:bg-slate-950"
             />
             <input
               placeholder="Phone (+237...)"
@@ -396,6 +514,12 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
               onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })}
               className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950"
             />
+            <input
+              placeholder="Username (optional)"
+              value={editForm.username}
+              onChange={(e) => setEditForm({ ...editForm, username: e.target.value })}
+              className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm dark:border-slate-700 dark:bg-slate-950"
+            />
             <select
               value={editForm.role}
               onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
@@ -492,7 +616,7 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
               <th className="px-4 py-3">User & Contact</th>
               <th className="px-4 py-3">Role & Duty Post</th>
               <th className="px-4 py-3">Portal</th>
-              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">Status & Last Login</th>
               {canProvision && <th className="px-4 py-3 text-right">Actions</th>}
             </tr>
           </thead>
@@ -517,7 +641,9 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
                     <td className="px-4 py-3">
                       <div className="font-medium text-slate-900 dark:text-white">{u.full_name}</div>
                       <div className="text-xs text-slate-500">
-                        {u.email} {u.phone ? `· ${u.phone}` : ''}
+                        {u.email}
+                        {u.username ? <span className="ml-1 font-mono text-slate-700 dark:text-slate-300">(@{u.username})</span> : null}
+                        {u.phone ? ` · ${u.phone}` : ''}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-xs">
@@ -545,6 +671,9 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
                           </span>
                         ) : null}
                       </div>
+                      <div className="mt-1 font-mono text-[11px] text-slate-500">
+                        {u.last_login_at ? `Last login: ${String(u.last_login_at).slice(0, 16)}` : 'Never signed in'}
+                      </div>
                     </td>
                     {canProvision && (
                       <td className="px-4 py-3 text-right">
@@ -562,6 +691,13 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
                             className="inline-flex items-center gap-1 rounded border border-blue-300 px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300"
                           >
                             <KeyRound className="h-3 w-3" /> Reset PW
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRevokeSessions(u)}
+                            className="inline-flex items-center gap-1 rounded border border-amber-300 px-2 py-1 text-xs font-medium text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300"
+                          >
+                            <LogOut className="h-3 w-3" /> Revoke Sessions
                           </button>
                           <button
                             type="button"
@@ -585,6 +721,103 @@ export function UserProvisioningPanel({ user, lang, onSuccess, onError }: UserPr
           </tbody>
         </table>
       </div>
+
+      {/* Parent-Student Link Request Approval Queue */}
+      {canProvision && (
+        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Parent-Student Verification &amp; Link Requests ({linkRequests.filter((r) => r.status === 'PENDING').length} Pending)
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Parents cannot access student records until school staff verify and approve each link request.
+              </p>
+            </div>
+          </div>
+
+          {linkRequests.length === 0 ? (
+            <p className="text-xs text-slate-500">No parent-student link requests submitted for this school yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-200 text-slate-500 dark:border-slate-800">
+                  <tr>
+                    <th className="py-2 pr-3">Parent / Guardian</th>
+                    <th className="py-2 pr-3">Requested Student</th>
+                    <th className="py-2 pr-3">Relationship</th>
+                    <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 text-right">Review</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {linkRequests.map((r) => (
+                    <tr key={r.id}>
+                      <td className="py-2.5 pr-3">
+                        <div className="font-medium text-slate-900 dark:text-white">{r.parent_name}</div>
+                        <div className="text-slate-500">{r.parent_email} · {r.parent_phone}</div>
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <div className="font-medium text-slate-800 dark:text-slate-200">
+                          {r.matched_student_name || r.student_name_hint || 'Manual match'}
+                        </div>
+                        <div className="font-mono text-slate-500">
+                          {r.matched_student_reg_no || r.student_reg_no || 'No reg #'}
+                          {r.matched_class_name ? ` · ${r.matched_class_name}` : ''}
+                        </div>
+                      </td>
+                      <td className="py-2.5 pr-3 font-medium">{r.relationship}</td>
+                      <td className="py-2.5 pr-3">
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                            r.status === 'APPROVED'
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                              : r.status === 'REJECTED'
+                                ? 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
+                                : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                          }`}
+                        >
+                          {r.status}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-right">
+                        {r.status === 'PENDING' ? (
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <input
+                              placeholder="Review note..."
+                              value={linkNotes[r.id] || ''}
+                              onChange={(e) => setLinkNotes({ ...linkNotes, [r.id]: e.target.value })}
+                              className="w-32 rounded border border-slate-300 bg-white px-2 py-1 text-[11px] dark:border-slate-700 dark:bg-slate-950"
+                            />
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleReviewLinkRequest(r.id, 'APPROVED')}
+                              className="inline-flex items-center gap-1 rounded border border-emerald-600 px-2 py-1 font-medium text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300"
+                            >
+                              <CheckCircle2 className="h-3 w-3" /> Approve
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => handleReviewLinkRequest(r.id, 'REJECTED')}
+                              className="inline-flex items-center gap-1 rounded border border-rose-500 px-2 py-1 font-medium text-rose-700 hover:bg-rose-50 dark:text-rose-300"
+                            >
+                              <XCircle className="h-3 w-3" /> Reject
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-slate-500">{r.review_note || 'Reviewed'}</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

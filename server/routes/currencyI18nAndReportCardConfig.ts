@@ -129,6 +129,7 @@ async function assertCanAccessStudent(
     hasPermission(req.user!, 'report_cards:configure') ||
     hasPermission(req.user!, 'report_cards:approve') ||
     hasPermission(req.user!, 'report_cards:publish') ||
+    hasPermission(req.user!, 'report_cards:export') ||
     hasPermission(req.user!, 'students:view')
   ) {
     return { allowed: true, student };
@@ -1930,6 +1931,16 @@ currencyI18nAndReportCardConfigRouter.get(
       res.status(403).json({ error: 'This report card version has not been published.' });
       return;
     }
+    const hasExportPerm =
+      ['platform_super_admin', 'school_owner', 'principal'].includes(req.user!.role) ||
+      hasPermission(req.user!, 'report_cards:export');
+    if (isDownload && !isParentOrStudent && !hasExportPerm) {
+      res.status(403).json({
+        error:
+          'You do not have permission to export official report cards. Ask your Super Admin or School Administrator to grant report_cards:export.',
+      });
+      return;
+    }
     if (isDownload && !['APPROVED', 'PUBLISHED'].includes(String(verRow.workflow_status || ''))) {
       res.status(403).json({ error: 'Official PDF download requires APPROVED or PUBLISHED workflow status.' });
       return;
@@ -2011,6 +2022,16 @@ currencyI18nAndReportCardConfigRouter.get(
     }
     if (isParentOrStudent && verRow.workflow_status !== 'PUBLISHED') {
       res.status(403).json({ error: 'This report card version has not been published.' });
+      return;
+    }
+    const hasExportPerm =
+      ['platform_super_admin', 'school_owner', 'principal'].includes(req.user!.role) ||
+      hasPermission(req.user!, 'report_cards:export');
+    if (!isParentOrStudent && !hasExportPerm) {
+      res.status(403).json({
+        error:
+          'You do not have permission to export official report cards. Ask your Super Admin or School Administrator to grant report_cards:export.',
+      });
       return;
     }
     if (!['APPROVED', 'PUBLISHED'].includes(String(verRow.workflow_status || ''))) {

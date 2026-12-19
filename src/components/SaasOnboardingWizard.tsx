@@ -11,6 +11,7 @@ import {
 import { apiFormData, apiJson } from '../api';
 import { formatMoney, Lang } from '../i18n';
 import type { SaasPaymentSubmission, SaasPublicSettings, SaasSchoolApplication, SaasSubscriptionPlan } from '../types';
+import { isPlaceholderMomoNumber, isPlaceholderSupportPhone } from '../utils/contactHelpers';
 
 interface SaasOnboardingWizardProps {
   lang: Lang;
@@ -289,7 +290,8 @@ export function SaasOnboardingWizard({
             </p>
             <p className="text-slate-600 dark:text-slate-300">
               Platform administration is not accepting new school applications at this moment. Please contact{' '}
-              <span className="font-mono font-semibold">{settings.support_email}</span> ({settings.support_phone}).
+              <span className="font-mono font-semibold">{settings.support_email}</span>
+              {!isPlaceholderSupportPhone(settings.support_phone) ? ` (${settings.support_phone})` : ''}.
             </p>
           </div>
         ) : mode === 'onboard' ? (
@@ -553,17 +555,24 @@ export function SaasOnboardingWizard({
                     <div className="p-4 rounded-xl border border-yellow-300 dark:border-yellow-700 bg-yellow-50/60 dark:bg-yellow-950/20 space-y-1.5">
                       <p className="font-bold text-slate-900 dark:text-white">MTN Mobile Money</p>
                       <p className="text-slate-600 dark:text-slate-300">{settings.mtn_momo_account_name}</p>
-                      <div className="flex items-center justify-between gap-2 bg-white dark:bg-slate-950 px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700">
-                        <span className="font-mono font-bold text-sm">{settings.mtn_momo_number}</span>
-                        <button
-                          type="button"
-                          onClick={() => copyValue('mtn', settings.mtn_momo_number)}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F2942] dark:text-amber-400"
-                        >
-                          <Copy className="w-3 h-3" />
-                          {copiedKey === 'mtn' ? 'Copied' : 'Copy'}
-                        </button>
-                      </div>
+                      {isPlaceholderMomoNumber(settings.mtn_momo_number) ? (
+                        <p className="text-amber-800 dark:text-amber-300 bg-white/80 dark:bg-slate-950 px-2.5 py-2 rounded border border-amber-300 dark:border-amber-800">
+                          MTN MoMo account number is not configured yet. Please contact{' '}
+                          <span className="font-mono font-semibold">{settings.support_email}</span> for payment instructions.
+                        </p>
+                      ) : (
+                        <div className="flex items-center justify-between gap-2 bg-white dark:bg-slate-950 px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700">
+                          <span className="font-mono font-bold text-sm">{settings.mtn_momo_number}</span>
+                          <button
+                            type="button"
+                            onClick={() => copyValue('mtn', settings.mtn_momo_number)}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F2942] dark:text-amber-400"
+                          >
+                            <Copy className="w-3 h-3" />
+                            {copiedKey === 'mtn' ? 'Copied' : 'Copy'}
+                          </button>
+                        </div>
+                      )}
                       <p className="text-slate-600 dark:text-slate-400 leading-relaxed">{settings.mtn_momo_instructions}</p>
                     </div>
                   )}
@@ -571,17 +580,24 @@ export function SaasOnboardingWizard({
                     <div className="p-4 rounded-xl border border-orange-300 dark:border-orange-700 bg-orange-50/60 dark:bg-orange-950/20 space-y-1.5">
                       <p className="font-bold text-slate-900 dark:text-white">Orange Money</p>
                       <p className="text-slate-600 dark:text-slate-300">{settings.orange_money_account_name}</p>
-                      <div className="flex items-center justify-between gap-2 bg-white dark:bg-slate-950 px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700">
-                        <span className="font-mono font-bold text-sm">{settings.orange_money_number}</span>
-                        <button
-                          type="button"
-                          onClick={() => copyValue('om', settings.orange_money_number)}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F2942] dark:text-amber-400"
-                        >
-                          <Copy className="w-3 h-3" />
-                          {copiedKey === 'om' ? 'Copied' : 'Copy'}
-                        </button>
-                      </div>
+                      {isPlaceholderMomoNumber(settings.orange_money_number) ? (
+                        <p className="text-amber-800 dark:text-amber-300 bg-white/80 dark:bg-slate-950 px-2.5 py-2 rounded border border-amber-300 dark:border-amber-800">
+                          Orange Money account number is not configured yet. Please contact{' '}
+                          <span className="font-mono font-semibold">{settings.support_email}</span> for payment instructions.
+                        </p>
+                      ) : (
+                        <div className="flex items-center justify-between gap-2 bg-white dark:bg-slate-950 px-2.5 py-1.5 rounded border border-slate-200 dark:border-slate-700">
+                          <span className="font-mono font-bold text-sm">{settings.orange_money_number}</span>
+                          <button
+                            type="button"
+                            onClick={() => copyValue('om', settings.orange_money_number)}
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F2942] dark:text-amber-400"
+                          >
+                            <Copy className="w-3 h-3" />
+                            {copiedKey === 'om' ? 'Copied' : 'Copy'}
+                          </button>
+                        </div>
+                      )}
                       <p className="text-slate-600 dark:text-slate-400 leading-relaxed">{settings.orange_money_instructions}</p>
                     </div>
                   )}

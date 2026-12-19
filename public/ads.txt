@@ -1,0 +1,5 @@
+# KRR GLOBAL ads.txt
+# No fake publisher ID is included. After receiving your Google AdSense publisher ID (ca-pub-XXXXXXXXXXXXXXXX),
+# configure it in Super Admin -> SaaS Platform Control -> Website & SEO (dynamic /ads.txt on Node/Vercel)
+# or replace this comment on static Netlify hosting with:
+# google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0

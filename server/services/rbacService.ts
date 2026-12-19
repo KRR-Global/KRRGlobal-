@@ -47,6 +47,10 @@ export const KNOWN_PORTAL_KEYS = [
   'hr_portal',
   'inventory_portal',
   'library_portal',
+  'health_portal',
+  'transport_portal',
+  'boarding_portal',
+  'ict_portal',
   'teacher_portal',
   'parent_portal',
   'student_portal',
@@ -69,6 +73,10 @@ export const DEFAULT_PORTAL_ROUTE_SLUGS: Record<string, string> = {
   hr_portal: '/hr',
   inventory_portal: '/inventory',
   library_portal: '/library',
+  health_portal: '/health',
+  transport_portal: '/transport',
+  boarding_portal: '/boarding',
+  ict_portal: '/ict',
   teacher_portal: '/teacher',
   parent_portal: '/parent',
   student_portal: '/student',
@@ -107,9 +115,9 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     portal_key: 'vice_principal_portal',
     title_en: 'Vice Principal Academic & Operations Portal',
     title_fr: 'Portail du Censeur / Vice-Principal',
-    description: 'Timetables, curriculum coverage, teacher supervision, marks verification, student attendance, and leave coordination.',
+    description: 'Timetables, curriculum coverage, teacher supervision, marks verification, report card exports, student attendance, and leave coordination.',
     route_slug: '/vice-principal',
-    allowed_modules: ['academics', 'teachers_marks', 'timetable', 'curriculum_trades', 'operations', 'discipline', 'welfare', 'leave_requests', 'executive_tasks', 'reports', 'messaging'],
+    allowed_modules: ['academics', 'students_registry', 'teachers_marks', 'report_cards', 'timetable', 'curriculum_trades', 'operations', 'discipline', 'welfare', 'leave_requests', 'executive_tasks', 'reports', 'messaging'],
     allowed_widgets: ['marks_progress', 'attendance_today', 'timetable_overview', 'leave_queue', 'executive_tasks'],
   },
   {
@@ -125,9 +133,9 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     portal_key: 'secretary_portal',
     title_en: 'School Secretary & Registry Portal',
     title_fr: 'Portail Secrétariat & Registre Scolaire',
-    description: 'Admissions registration, student files, parent communication, correspondence registry, certificates/attestations, and official notices.',
+    description: 'Admissions registration, student files, approved report card exports (PDF/Word), parent communication, correspondence registry, certificates/attestations, and official notices.',
     route_slug: '/secretary',
-    allowed_modules: ['admissions_ocr', 'students_registry', 'correspondence', 'certificates', 'parent_meetings', 'announcements', 'events', 'messaging'],
+    allowed_modules: ['admissions_ocr', 'students_registry', 'report_cards', 'correspondence', 'certificates', 'parent_meetings', 'announcements', 'events', 'messaging'],
     allowed_widgets: ['pending_admissions', 'correspondence_inbox', 'certificates_issued', 'meeting_requests'],
   },
   {
@@ -212,6 +220,42 @@ export const DEFAULT_PORTAL_CONFIGS: PortalConfigDef[] = [
     allowed_widgets: ['active_loans', 'overdue_books', 'catalog_stats'],
   },
   {
+    portal_key: 'health_portal',
+    title_en: 'School Infirmary & Health Portal',
+    title_fr: 'Portail Infirmerie & Santé Scolaire',
+    description: 'Student clinic visits, health alerts, medical welfare follow-up, and emergency parent contact logs.',
+    route_slug: '/health',
+    allowed_modules: ['welfare', 'students_registry', 'messaging'],
+    allowed_widgets: ['welfare_cases', 'clinic_visits', 'parent_contacts'],
+  },
+  {
+    portal_key: 'transport_portal',
+    title_en: 'Transport & Fleet Logistics Portal',
+    title_fr: 'Portail Transport Scolaire & Flotte',
+    description: 'School bus routes, vehicle assignments, driver rosters, pickup safety logs, and campus transport alerts.',
+    route_slug: '/transport',
+    allowed_modules: ['campus_ops', 'students_registry', 'security_pickups', 'messaging'],
+    allowed_widgets: ['active_routes', 'pickup_logs', 'fleet_alerts'],
+  },
+  {
+    portal_key: 'boarding_portal',
+    title_en: 'Boarding House & Dormitory Portal',
+    title_fr: 'Portail Internat & Dortoirs',
+    description: 'Dormitory allocations, roll calls, exeat/weekend passes, conduct logs, and student welfare oversight.',
+    route_slug: '/boarding',
+    allowed_modules: ['campus_ops', 'discipline', 'welfare', 'students_registry', 'messaging'],
+    allowed_widgets: ['dorm_occupancy', 'welfare_cases', 'conduct_alerts'],
+  },
+  {
+    portal_key: 'ict_portal',
+    title_en: 'ICT, Labs & Digital Systems Portal',
+    title_fr: 'Portail TIC, Laboratoires & Systèmes Numériques',
+    description: 'Computer & science lab inventory, report card template configuration, anti-fraud scanner, and technical support.',
+    route_slug: '/ict',
+    allowed_modules: ['inventory', 'report_cards', 'report_scanner', 'resources', 'messaging'],
+    allowed_widgets: ['lab_assets', 'scanner_alerts', 'support_tasks'],
+  },
+  {
     portal_key: 'teacher_portal',
     title_en: 'Teacher Classroom & Assessment Portal',
     title_fr: 'Portail Enseignant',
@@ -278,6 +322,7 @@ export const RBAC_PERMISSIONS_CATALOG: PermissionDef[] = [
   { permission_key: 'report_cards:configure', module_key: 'academics', action_key: 'configure', label_en: 'Configure report card templates, grading scales & comment bank', label_fr: 'Configurer bulletins, barèmes et banque d’appréciations', description: 'Customize multi-page report card design, grading scales, competency descriptors, and comment bank', is_sensitive: 1 },
   { permission_key: 'report_cards:approve', module_key: 'academics', action_key: 'approve', label_en: 'Verify & approve student report cards', label_fr: 'Vérifier et approuver les bulletins', description: 'Verify and approve submitted report card packets before publication', is_sensitive: 1 },
   { permission_key: 'report_cards:publish', module_key: 'academics', action_key: 'publish', label_en: 'Publish & amend official report cards', label_fr: 'Publier et amender les bulletins officiels', description: 'Freeze and publish versioned official A4 PDF report cards or initiate amended versions', is_sensitive: 1 },
+  { permission_key: 'report_cards:export', module_key: 'academics', action_key: 'export', label_en: 'Export official student report cards (PDF & Word)', label_fr: 'Exporter les bulletins officiels (PDF et Word)', description: 'Download approved or published student report cards in A4 PDF and editable Word (.docx) formats', is_sensitive: 0 },
 
   // Students & Admissions
   { permission_key: 'students:view', module_key: 'students', action_key: 'view', label_en: 'View student profiles & academic history', label_fr: 'Voir les dossiers élèves', description: 'Search and view enrolled student records', is_sensitive: 0 },
@@ -360,7 +405,7 @@ export const SYSTEM_ROLE_TEMPLATES: SystemRoleTemplate[] = [
     permissions: [
       'dashboard:view', 'reports:view', 'audit:view', 'users:view', 'users:provision', 'org:view', 'org:manage',
       'staff:view', 'staff:manage', 'academics:view', 'academics:manage', 'marks:review',
-      'report_cards:configure', 'report_cards:approve', 'report_cards:publish',
+      'report_cards:configure', 'report_cards:approve', 'report_cards:publish', 'report_cards:export',
       'students:view', 'students:manage', 'admissions:view', 'admissions:manage',
       'finance:view', 'inventory:view', 'inventory:manage', 'procurement:approve',
       'discipline:view', 'discipline:manage', 'welfare:view', 'security:view', 'security:manage',
@@ -372,12 +417,12 @@ export const SYSTEM_ROLE_TEMPLATES: SystemRoleTemplate[] = [
     code: 'vice_principal',
     name_en: 'Vice Principal / Dean of Studies',
     name_fr: 'Censeur / Vice-Principal',
-    description: 'Academic coordination, timetables, teacher supervision, marks moderation, discipline escalation, and leaves.',
+    description: 'Academic coordination, timetables, teacher supervision, marks moderation, report card exports, discipline escalation, and leaves.',
     portal_key: 'vice_principal_portal',
     hierarchy_level: 80,
     permissions: [
       'dashboard:view', 'reports:view', 'org:view', 'staff:view', 'academics:view', 'academics:manage',
-      'marks:review', 'report_cards:configure', 'report_cards:approve', 'report_cards:publish',
+      'marks:review', 'report_cards:configure', 'report_cards:approve', 'report_cards:publish', 'report_cards:export',
       'students:view', 'students:manage', 'admissions:view',
       'discipline:view', 'discipline:manage', 'welfare:view', 'welfare:manage',
       'approvals:manage', 'tasks:manage', 'library:manage', 'messaging:use',
@@ -418,7 +463,7 @@ export const SYSTEM_ROLE_TEMPLATES: SystemRoleTemplate[] = [
     hierarchy_level: 65,
     permissions: [
       'dashboard:view', 'students:view', 'students:manage', 'admissions:view', 'admissions:manage',
-      'secretary:view', 'secretary:manage', 'messaging:use', 'reports:view',
+      'secretary:view', 'secretary:manage', 'report_cards:export', 'messaging:use', 'reports:view',
     ],
   },
   {
@@ -465,7 +510,7 @@ export const SYSTEM_ROLE_TEMPLATES: SystemRoleTemplate[] = [
     portal_key: 'exam_officer_portal',
     hierarchy_level: 65,
     permissions: [
-      'dashboard:view', 'academics:view', 'marks:review', 'report_cards:approve', 'report_cards:publish', 'students:view',
+      'dashboard:view', 'academics:view', 'marks:review', 'report_cards:approve', 'report_cards:publish', 'report_cards:export', 'students:view',
       'secretary:view', 'reports:view', 'messaging:use',
     ],
   },
@@ -477,7 +522,7 @@ export const SYSTEM_ROLE_TEMPLATES: SystemRoleTemplate[] = [
     portal_key: 'academic_coordinator_portal',
     hierarchy_level: 65,
     permissions: [
-      'dashboard:view', 'academics:view', 'academics:manage', 'marks:review', 'report_cards:configure', 'report_cards:approve',
+      'dashboard:view', 'academics:view', 'academics:manage', 'marks:review', 'report_cards:configure', 'report_cards:approve', 'report_cards:export',
       'students:view', 'reports:view', 'messaging:use',
     ],
   },
@@ -568,6 +613,116 @@ export const SYSTEM_ROLE_TEMPLATES: SystemRoleTemplate[] = [
     permissions: ['messaging:use'],
   },
   {
+    code: 'guidance_counselor',
+    name_en: 'Guidance & Career Counselor',
+    name_fr: 'Conseiller d’Orientation Scolaire',
+    description: 'Student academic orientation, career advising, counseling follow-ups, and parent meetings.',
+    portal_key: 'welfare_portal',
+    hierarchy_level: 58,
+    permissions: [
+      'dashboard:view', 'students:view', 'academics:view', 'welfare:view', 'welfare:manage', 'reports:view', 'messaging:use',
+    ],
+  },
+  {
+    code: 'school_nurse',
+    name_en: 'School Nurse / Infirmary Officer',
+    name_fr: 'Infirmier / Responsable Infirmerie',
+    description: 'Student clinic consultations, health welfare logs, medical follow-ups, and emergency guardian outreach.',
+    portal_key: 'health_portal',
+    hierarchy_level: 55,
+    permissions: [
+      'students:view', 'welfare:view', 'welfare:manage', 'messaging:use',
+    ],
+  },
+  {
+    code: 'transport_coordinator',
+    name_en: 'Transport & Fleet Coordinator',
+    name_fr: 'Coordinateur Transport Scolaire',
+    description: 'Manage school bus routes, student transport rosters, pickup coordination, and fleet checks.',
+    portal_key: 'transport_portal',
+    hierarchy_level: 50,
+    permissions: [
+      'students:view', 'campus_ops:manage', 'security:view', 'messaging:use',
+    ],
+  },
+  {
+    code: 'boarding_master',
+    name_en: 'Boarding Master / Houseparent',
+    name_fr: 'Responsable Internat / Maître de Dortoir',
+    description: 'Dormitory allocation, roll calls, boarding conduct oversight, and student welfare coordination.',
+    portal_key: 'boarding_portal',
+    hierarchy_level: 55,
+    permissions: [
+      'students:view', 'campus_ops:manage', 'discipline:view', 'discipline:manage', 'welfare:view', 'messaging:use',
+    ],
+  },
+  {
+    code: 'ict_officer',
+    name_en: 'ICT & Lab Technician',
+    name_fr: 'Informaticien / Technicien de Laboratoire',
+    description: 'Maintain computer & science lab inventory, report card template layouts, and verification scanner tools.',
+    portal_key: 'ict_portal',
+    hierarchy_level: 58,
+    permissions: [
+      'dashboard:view', 'academics:view', 'inventory:view', 'inventory:manage', 'report_cards:configure', 'messaging:use',
+    ],
+  },
+  {
+    code: 'cashier',
+    name_en: 'Fee Collector / Cashier',
+    name_fr: 'Caissier / Collecteur des Frais',
+    description: 'Verify Mobile Money fee proofs and issue official receipts without modifying fee rules or reversing entries.',
+    portal_key: 'bursar_portal',
+    hierarchy_level: 55,
+    permissions: [
+      'dashboard:view', 'students:view', 'finance:view', 'finance:verify', 'messaging:use',
+    ],
+  },
+  {
+    code: 'class_master',
+    name_en: 'Class Master / Form Master',
+    name_fr: 'Professeur Principal / Titulaire de Classe',
+    description: 'Coordinate classroom marks, student conduct, attendance follow-up, and parent communication for assigned classes.',
+    portal_key: 'hod_portal',
+    hierarchy_level: 52,
+    permissions: [
+      'academics:view', 'marks:enter', 'marks:review', 'students:view', 'discipline:view', 'discipline:manage', 'reports:view', 'messaging:use',
+    ],
+  },
+  {
+    code: 'sports_coordinator',
+    name_en: 'Sports & Extracurricular Coordinator',
+    name_fr: 'Animateur Sportif & Activités Parascolaires',
+    description: 'Coordinate school athletics, clubs, events, student participation, and team communications.',
+    portal_key: 'staff_workspace',
+    hierarchy_level: 45,
+    permissions: [
+      'students:view', 'discipline:view', 'messaging:use',
+    ],
+  },
+  {
+    code: 'communications_officer',
+    name_en: 'Communications & Parent Liaison Officer',
+    name_fr: 'Chargé de Communication & Relations Parents',
+    description: 'Manage official notices, correspondence registry, parent appointments, and public outreach messages.',
+    portal_key: 'secretary_portal',
+    hierarchy_level: 55,
+    permissions: [
+      'dashboard:view', 'students:view', 'secretary:view', 'secretary:manage', 'reports:view', 'messaging:use',
+    ],
+  },
+  {
+    code: 'archivist',
+    name_en: 'Records & Archives Officer',
+    name_fr: 'Archiviste & Gestionnaire des Dossiers',
+    description: 'Maintain historical student dossiers, certificates, and authorized report card PDF/Word archive exports.',
+    portal_key: 'secretary_portal',
+    hierarchy_level: 55,
+    permissions: [
+      'students:view', 'secretary:view', 'secretary:manage', 'report_cards:export', 'reports:view', 'messaging:use',
+    ],
+  },
+  {
     code: 'student',
     name_en: 'Enrolled Student',
     name_fr: 'Élève Inscrit',
@@ -628,6 +783,16 @@ const ROLE_TO_DEFAULT_PORTAL: Record<string, string> = {
   librarian: 'library_portal',
   security_supervisor: 'security_portal',
   security_personnel: 'security_portal',
+  guidance_counselor: 'welfare_portal',
+  school_nurse: 'health_portal',
+  transport_coordinator: 'transport_portal',
+  boarding_master: 'boarding_portal',
+  ict_officer: 'ict_portal',
+  cashier: 'bursar_portal',
+  class_master: 'hod_portal',
+  sports_coordinator: 'staff_workspace',
+  communications_officer: 'secretary_portal',
+  archivist: 'secretary_portal',
   teacher: 'teacher_portal',
   parent: 'parent_portal',
   student: 'student_portal',
@@ -641,6 +806,11 @@ export function resetRbacSeedCache(): void {
 
 export async function seedRbacCatalog(): Promise<void> {
   if (rbacSeedDone) return;
+
+  const existingExportPerm = await db
+    .prepare(`SELECT permission_key FROM rbac_permissions WHERE permission_key = 'report_cards:export'`)
+    .get<{ permission_key: string }>();
+  const isNewExportPerm = !existingExportPerm;
 
   for (const perm of RBAC_PERMISSIONS_CATALOG) {
     await db
@@ -698,6 +868,7 @@ export async function seedRbacCatalog(): Promise<void> {
       .prepare(`SELECT id FROM rbac_roles WHERE school_id IS NULL AND code = ?`)
       .get<{ id: number }>(tpl.code);
 
+    const roleIsNew = !roleRow;
     if (!roleRow) {
       const ins = await db
         .prepare(
@@ -710,12 +881,22 @@ export async function seedRbacCatalog(): Promise<void> {
     }
 
     for (const permKey of tpl.permissions) {
-      await db
-        .prepare(
-          `INSERT OR IGNORE INTO rbac_role_permissions (role_id, permission_key, granted)
-           VALUES (?, ?, 1)`
-        )
-        .run(roleRow.id, permKey);
+      // Avoid re-granting revoked permissions on existing roles, except for brand-new catalog permissions
+      if (!roleIsNew && permKey !== 'report_cards:export') {
+        await db
+          .prepare(
+            `INSERT OR IGNORE INTO rbac_role_permissions (role_id, permission_key, granted)
+             VALUES (?, ?, 1)`
+          )
+          .run(roleRow.id, permKey);
+      } else if (roleIsNew || (isNewExportPerm && permKey === 'report_cards:export')) {
+        await db
+          .prepare(
+            `INSERT OR IGNORE INTO rbac_role_permissions (role_id, permission_key, granted)
+             VALUES (?, ?, 1)`
+          )
+          .run(roleRow.id, permKey);
+      }
     }
   }
 
@@ -745,73 +926,86 @@ export async function seedSchoolOrganizationDefaults(schoolId: number): Promise<
     }
   }
 
-  const existingPosts = await db
-    .prepare(`SELECT COUNT(*) AS cnt FROM duty_posts WHERE school_id = ?`)
-    .get<{ cnt: number }>(schoolId);
+  const deptRows = (await db
+    .prepare(`SELECT id, code FROM departments WHERE school_id = ?`)
+    .all(schoolId)) as Array<{ id: number; code: string }>;
+  const deptMap = new Map(deptRows.map((d) => [d.code, d.id]));
 
-  if (Number(existingPosts?.cnt ?? 0) === 0) {
-    const deptRows = (await db
-      .prepare(`SELECT id, code FROM departments WHERE school_id = ?`)
-      .all(schoolId)) as Array<{ id: number; code: string }>;
-    const deptMap = new Map(deptRows.map((d) => [d.code, d.id]));
+  const sysRoles = (await db
+    .prepare(`SELECT id, code FROM rbac_roles WHERE school_id IS NULL`)
+    .all()) as Array<{ id: number; code: string }>;
+  const roleMap = new Map(sysRoles.map((r) => [r.code, r.id]));
 
-    const sysRoles = (await db
-      .prepare(`SELECT id, code FROM rbac_roles WHERE school_id IS NULL`)
-      .all()) as Array<{ id: number; code: string }>;
-    const roleMap = new Map(sysRoles.map((r) => [r.code, r.id]));
+  const existingPostRows = (await db
+    .prepare(`SELECT id, code FROM duty_posts WHERE school_id = ?`)
+    .all(schoolId)) as Array<{ id: number; code: string }>;
+  const existingPostCodes = new Map(existingPostRows.map((p) => [p.code, p.id]));
 
-    const posts: Array<{
-      code: string;
-      titleEn: string;
-      titleFr: string;
-      category: string;
-      deptCode: string;
-      roleCode: string;
-      portalKey: string;
-      authority: number;
-      reportsToCode?: string;
-    }> = [
-      { code: 'PRINCIPAL', titleEn: 'Principal / Head of School', titleFr: 'Proviseur / Principal', category: 'EXECUTIVE', deptCode: 'EXEC', roleCode: 'principal', portalKey: 'principal_portal', authority: 5 },
-      { code: 'VICE_PRINCIPAL', titleEn: 'Vice Principal / Dean of Studies', titleFr: 'Censeur / Vice-Principal', category: 'EXECUTIVE', deptCode: 'ACAD', roleCode: 'vice_principal', portalKey: 'vice_principal_portal', authority: 4, reportsToCode: 'PRINCIPAL' },
-      { code: 'BURSAR', titleEn: 'School Bursar', titleFr: 'Économe', category: 'FINANCE', deptCode: 'FIN', roleCode: 'bursar', portalKey: 'bursar_portal', authority: 4, reportsToCode: 'PRINCIPAL' },
-      { code: 'ACCOUNTANT', titleEn: 'School Accountant', titleFr: 'Comptable', category: 'FINANCE', deptCode: 'FIN', roleCode: 'accountant', portalKey: 'bursar_portal', authority: 3, reportsToCode: 'BURSAR' },
-      { code: 'SECRETARY', titleEn: 'School Secretary / Registrar', titleFr: 'Secrétaire Général', category: 'ADMINISTRATIVE', deptCode: 'SEC', roleCode: 'school_secretary', portalKey: 'secretary_portal', authority: 3, reportsToCode: 'PRINCIPAL' },
-      { code: 'ADMISSIONS', titleEn: 'Admissions Officer', titleFr: 'Chargé des Admissions', category: 'ADMINISTRATIVE', deptCode: 'SEC', roleCode: 'admissions_officer', portalKey: 'secretary_portal', authority: 2, reportsToCode: 'SECRETARY' },
-      { code: 'DISCIPLINE_MASTER', titleEn: 'Discipline Master', titleFr: 'Surveillant Général', category: 'DISCIPLINE', deptCode: 'DISC', roleCode: 'discipline_master', portalKey: 'discipline_portal', authority: 3, reportsToCode: 'VICE_PRINCIPAL' },
-      { code: 'WELFARE_OFFICER', titleEn: 'Student Welfare & Counseling Officer', titleFr: 'Conseiller Social & Bien-Être', category: 'DISCIPLINE', deptCode: 'DISC', roleCode: 'welfare_officer', portalKey: 'welfare_portal', authority: 2, reportsToCode: 'DISCIPLINE_MASTER' },
-      { code: 'EXAM_OFFICER', titleEn: 'Examinations Officer', titleFr: 'Chargé des Examens', category: 'ACADEMIC', deptCode: 'ACAD', roleCode: 'exam_officer', portalKey: 'exam_officer_portal', authority: 3, reportsToCode: 'VICE_PRINCIPAL' },
-      { code: 'HOD_ACADEMIC', titleEn: 'Head of Department', titleFr: 'Chef de Département', category: 'ACADEMIC', deptCode: 'ACAD', roleCode: 'hod', portalKey: 'hod_portal', authority: 2, reportsToCode: 'VICE_PRINCIPAL' },
-      { code: 'TEACHER', titleEn: 'Subject / Classroom Teacher', titleFr: 'Enseignant', category: 'TEACHING', deptCode: 'ACAD', roleCode: 'teacher', portalKey: 'teacher_portal', authority: 1, reportsToCode: 'HOD_ACADEMIC' },
-      { code: 'SECURITY_SUPERVISOR', titleEn: 'Security Supervisor', titleFr: 'Chef de Sécurité', category: 'SECURITY', deptCode: 'SECUR', roleCode: 'security_supervisor', portalKey: 'security_portal', authority: 2, reportsToCode: 'PRINCIPAL' },
-      { code: 'GATE_OFFICER', titleEn: 'Campus Gate Security Officer', titleFr: 'Agent de Sécurité', category: 'SECURITY', deptCode: 'SECUR', roleCode: 'security_personnel', portalKey: 'security_portal', authority: 1, reportsToCode: 'SECURITY_SUPERVISOR' },
-      { code: 'STOREKEEPER', titleEn: 'Storekeeper & Inventory Officer', titleFr: 'Gestionnaire des Stocks', category: 'SUPPORT', deptCode: 'INV', roleCode: 'inventory_officer', portalKey: 'inventory_portal', authority: 2, reportsToCode: 'BURSAR' },
-      { code: 'LIBRARIAN', titleEn: 'School Librarian', titleFr: 'Bibliothécaire', category: 'SUPPORT', deptCode: 'INV', roleCode: 'librarian', portalKey: 'library_portal', authority: 1, reportsToCode: 'VICE_PRINCIPAL' },
-    ];
+  const posts: Array<{
+    code: string;
+    titleEn: string;
+    titleFr: string;
+    category: string;
+    deptCode: string;
+    roleCode: string;
+    portalKey: string;
+    authority: number;
+    reportsToCode?: string;
+  }> = [
+    { code: 'PRINCIPAL', titleEn: 'Principal / Head of School', titleFr: 'Proviseur / Principal', category: 'EXECUTIVE', deptCode: 'EXEC', roleCode: 'principal', portalKey: 'principal_portal', authority: 5 },
+    { code: 'SCHOOL_ADMINISTRATOR', titleEn: 'School Administrator', titleFr: 'Administrateur Scolaire', category: 'EXECUTIVE', deptCode: 'EXEC', roleCode: 'school_administrator', portalKey: 'executive_admin', authority: 4, reportsToCode: 'PRINCIPAL' },
+    { code: 'VICE_PRINCIPAL', titleEn: 'Vice Principal / Dean of Studies', titleFr: 'Censeur / Vice-Principal', category: 'EXECUTIVE', deptCode: 'ACAD', roleCode: 'vice_principal', portalKey: 'vice_principal_portal', authority: 4, reportsToCode: 'PRINCIPAL' },
+    { code: 'ACADEMIC_COORDINATOR', titleEn: 'Academic Coordinator', titleFr: 'Coordinateur Pédagogique', category: 'ACADEMIC', deptCode: 'ACAD', roleCode: 'academic_coordinator', portalKey: 'academic_coordinator_portal', authority: 3, reportsToCode: 'VICE_PRINCIPAL' },
+    { code: 'BURSAR', titleEn: 'School Bursar', titleFr: 'Économe', category: 'FINANCE', deptCode: 'FIN', roleCode: 'bursar', portalKey: 'bursar_portal', authority: 4, reportsToCode: 'PRINCIPAL' },
+    { code: 'ACCOUNTANT', titleEn: 'School Accountant', titleFr: 'Comptable', category: 'FINANCE', deptCode: 'FIN', roleCode: 'accountant', portalKey: 'bursar_portal', authority: 3, reportsToCode: 'BURSAR' },
+    { code: 'CASHIER', titleEn: 'Fee Collector / Cashier', titleFr: 'Caissier / Collecteur', category: 'FINANCE', deptCode: 'FIN', roleCode: 'cashier', portalKey: 'bursar_portal', authority: 2, reportsToCode: 'BURSAR' },
+    { code: 'HR_OFFICER', titleEn: 'Human Resources Officer', titleFr: 'Responsable RH & Paie', category: 'ADMINISTRATIVE', deptCode: 'EXEC', roleCode: 'hr_officer', portalKey: 'hr_portal', authority: 3, reportsToCode: 'PRINCIPAL' },
+    { code: 'SECRETARY', titleEn: 'School Secretary / Registrar', titleFr: 'Secrétaire Général', category: 'ADMINISTRATIVE', deptCode: 'SEC', roleCode: 'school_secretary', portalKey: 'secretary_portal', authority: 3, reportsToCode: 'PRINCIPAL' },
+    { code: 'ADMISSIONS', titleEn: 'Admissions Officer', titleFr: 'Chargé des Admissions', category: 'ADMINISTRATIVE', deptCode: 'SEC', roleCode: 'admissions_officer', portalKey: 'secretary_portal', authority: 2, reportsToCode: 'SECRETARY' },
+    { code: 'COMMUNICATIONS_OFFICER', titleEn: 'Communications & Parent Liaison Officer', titleFr: 'Chargé de Communication & Relations Parents', category: 'ADMINISTRATIVE', deptCode: 'SEC', roleCode: 'communications_officer', portalKey: 'secretary_portal', authority: 2, reportsToCode: 'SECRETARY' },
+    { code: 'ARCHIVIST', titleEn: 'Records & Archives Officer', titleFr: 'Archiviste & Gestionnaire des Dossiers', category: 'ADMINISTRATIVE', deptCode: 'SEC', roleCode: 'archivist', portalKey: 'secretary_portal', authority: 2, reportsToCode: 'SECRETARY' },
+    { code: 'DISCIPLINE_MASTER', titleEn: 'Discipline Master', titleFr: 'Surveillant Général', category: 'DISCIPLINE', deptCode: 'DISC', roleCode: 'discipline_master', portalKey: 'discipline_portal', authority: 3, reportsToCode: 'VICE_PRINCIPAL' },
+    { code: 'WELFARE_OFFICER', titleEn: 'Student Welfare & Counseling Officer', titleFr: 'Conseiller Social & Bien-Être', category: 'DISCIPLINE', deptCode: 'DISC', roleCode: 'welfare_officer', portalKey: 'welfare_portal', authority: 2, reportsToCode: 'DISCIPLINE_MASTER' },
+    { code: 'GUIDANCE_COUNSELOR', titleEn: 'Guidance & Career Counselor', titleFr: 'Conseiller d’Orientation', category: 'DISCIPLINE', deptCode: 'DISC', roleCode: 'guidance_counselor', portalKey: 'welfare_portal', authority: 2, reportsToCode: 'VICE_PRINCIPAL' },
+    { code: 'SCHOOL_NURSE', titleEn: 'School Nurse / Infirmary Officer', titleFr: 'Infirmier Scolaire', category: 'SUPPORT', deptCode: 'DISC', roleCode: 'school_nurse', portalKey: 'health_portal', authority: 2, reportsToCode: 'PRINCIPAL' },
+    { code: 'BOARDING_MASTER', titleEn: 'Boarding Master / Houseparent', titleFr: 'Responsable Internat', category: 'DISCIPLINE', deptCode: 'DISC', roleCode: 'boarding_master', portalKey: 'boarding_portal', authority: 2, reportsToCode: 'DISCIPLINE_MASTER' },
+    { code: 'EXAM_OFFICER', titleEn: 'Examinations Officer', titleFr: 'Chargé des Examens', category: 'ACADEMIC', deptCode: 'ACAD', roleCode: 'exam_officer', portalKey: 'exam_officer_portal', authority: 3, reportsToCode: 'VICE_PRINCIPAL' },
+    { code: 'HOD_ACADEMIC', titleEn: 'Head of Department', titleFr: 'Chef de Département', category: 'ACADEMIC', deptCode: 'ACAD', roleCode: 'hod', portalKey: 'hod_portal', authority: 2, reportsToCode: 'VICE_PRINCIPAL' },
+    { code: 'CLASS_MASTER', titleEn: 'Class Master / Form Master', titleFr: 'Professeur Principal', category: 'TEACHING', deptCode: 'ACAD', roleCode: 'class_master', portalKey: 'hod_portal', authority: 2, reportsToCode: 'HOD_ACADEMIC' },
+    { code: 'TEACHER', titleEn: 'Subject / Classroom Teacher', titleFr: 'Enseignant', category: 'TEACHING', deptCode: 'ACAD', roleCode: 'teacher', portalKey: 'teacher_portal', authority: 1, reportsToCode: 'HOD_ACADEMIC' },
+    { code: 'SPORTS_COORDINATOR', titleEn: 'Sports & Extracurricular Coordinator', titleFr: 'Animateur Sportif & Clubs', category: 'SUPPORT', deptCode: 'DISC', roleCode: 'sports_coordinator', portalKey: 'staff_workspace', authority: 1, reportsToCode: 'DISCIPLINE_MASTER' },
+    { code: 'SECURITY_SUPERVISOR', titleEn: 'Security Supervisor', titleFr: 'Chef de Sécurité', category: 'SECURITY', deptCode: 'SECUR', roleCode: 'security_supervisor', portalKey: 'security_portal', authority: 2, reportsToCode: 'PRINCIPAL' },
+    { code: 'GATE_OFFICER', titleEn: 'Campus Gate Security Officer', titleFr: 'Agent de Sécurité', category: 'SECURITY', deptCode: 'SECUR', roleCode: 'security_personnel', portalKey: 'security_portal', authority: 1, reportsToCode: 'SECURITY_SUPERVISOR' },
+    { code: 'STOREKEEPER', titleEn: 'Storekeeper & Inventory Officer', titleFr: 'Gestionnaire des Stocks', category: 'SUPPORT', deptCode: 'INV', roleCode: 'inventory_officer', portalKey: 'inventory_portal', authority: 2, reportsToCode: 'BURSAR' },
+    { code: 'LIBRARIAN', titleEn: 'School Librarian', titleFr: 'Bibliothécaire', category: 'SUPPORT', deptCode: 'INV', roleCode: 'librarian', portalKey: 'library_portal', authority: 1, reportsToCode: 'VICE_PRINCIPAL' },
+    { code: 'ICT_OFFICER', titleEn: 'ICT & Lab Technician', titleFr: 'Informaticien / Labo', category: 'SUPPORT', deptCode: 'INV', roleCode: 'ict_officer', portalKey: 'ict_portal', authority: 2, reportsToCode: 'VICE_PRINCIPAL' },
+    { code: 'TRANSPORT_COORDINATOR', titleEn: 'Transport & Fleet Coordinator', titleFr: 'Coordinateur Transport', category: 'SUPPORT', deptCode: 'INV', roleCode: 'transport_coordinator', portalKey: 'transport_portal', authority: 2, reportsToCode: 'BURSAR' },
+  ];
 
-    const insertedPostIds = new Map<string, number>();
-    for (const p of posts) {
-      const res = await db
-        .prepare(
-          `INSERT OR IGNORE INTO duty_posts (
-            school_id, code, title_en, title_fr, category, department_id, default_role_id,
-            portal_key, reports_to_post_id, approval_authority_level, is_active
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
-        )
-        .run(
-          schoolId,
-          p.code,
-          p.titleEn,
-          p.titleFr,
-          p.category,
-          deptMap.get(p.deptCode) ?? null,
-          roleMap.get(p.roleCode) ?? null,
-          p.portalKey,
-          p.reportsToCode ? insertedPostIds.get(p.reportsToCode) ?? null : null,
-          p.authority
-        );
-      if (res.lastInsertRowid) {
-        insertedPostIds.set(p.code, Number(res.lastInsertRowid));
-      }
+  const insertedPostIds = new Map<string, number>(existingPostCodes);
+  for (const p of posts) {
+    if (existingPostCodes.has(p.code)) continue;
+    const res = await db
+      .prepare(
+        `INSERT OR IGNORE INTO duty_posts (
+          school_id, code, title_en, title_fr, category, department_id, default_role_id,
+          portal_key, reports_to_post_id, approval_authority_level, is_active
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+      )
+      .run(
+        schoolId,
+        p.code,
+        p.titleEn,
+        p.titleFr,
+        p.category,
+        deptMap.get(p.deptCode) ?? null,
+        roleMap.get(p.roleCode) ?? null,
+        p.portalKey,
+        p.reportsToCode ? insertedPostIds.get(p.reportsToCode) ?? null : null,
+        p.authority
+      );
+    if (res.lastInsertRowid) {
+      insertedPostIds.set(p.code, Number(res.lastInsertRowid));
     }
   }
 
@@ -938,9 +1132,65 @@ export async function resolveUserRbacContext(userRow: {
     seenRoleIds.add(baseRole.id);
   }
 
+  // Auto-assign matching school duty post for operational staff roles lacking one
+  let effectiveDutyPostId = userRow.duty_post_id;
+  if (
+    !effectiveDutyPostId &&
+    userRow.school_id &&
+    !['platform_super_admin', 'parent', 'student'].includes(userRow.role)
+  ) {
+    try {
+      await seedSchoolOrganizationDefaults(userRow.school_id);
+      const targetPortal = ROLE_TO_DEFAULT_PORTAL[userRow.role] || '';
+      const roleId = baseRole?.id ?? null;
+      let matchedPost: { id: number; department_id: number | null } | undefined;
+      if (roleId !== null) {
+        matchedPost = (await db
+          .prepare(
+            `SELECT id, department_id FROM duty_posts
+             WHERE school_id = ? AND is_active = 1 AND default_role_id = ?
+             ORDER BY approval_authority_level DESC, id ASC
+             LIMIT 1`
+          )
+          .get(userRow.school_id, roleId)) as { id: number; department_id: number | null } | undefined;
+      }
+      if (!matchedPost && targetPortal) {
+        matchedPost = (await db
+          .prepare(
+            `SELECT id, department_id FROM duty_posts
+             WHERE school_id = ? AND is_active = 1 AND portal_key = ?
+             ORDER BY approval_authority_level DESC, id ASC
+             LIMIT 1`
+          )
+          .get(userRow.school_id, targetPortal)) as { id: number; department_id: number | null } | undefined;
+      }
+
+      if (matchedPost) {
+        effectiveDutyPostId = matchedPost.id;
+        await db
+          .prepare(
+            `UPDATE users
+             SET duty_post_id = ?, department_id = COALESCE(department_id, ?)
+             WHERE id = ? AND duty_post_id IS NULL`
+          )
+          .run(matchedPost.id, matchedPost.department_id ?? null, userRow.id);
+        if (baseRole?.id) {
+          await db
+            .prepare(
+              `INSERT OR IGNORE INTO user_role_assignments (user_id, role_id, school_id, is_primary)
+               VALUES (?, ?, ?, 1)`
+            )
+            .run(userRow.id, baseRole.id, userRow.school_id);
+        }
+      }
+    } catch {
+      // non-fatal auto-assignment fallback
+    }
+  }
+
   // Load duty post if assigned
   let dutyPost: ResolvedRbacContext['dutyPost'] = null;
-  if (userRow.duty_post_id) {
+  if (effectiveDutyPostId) {
     const dp = (await db
       .prepare(
         `SELECT dp.*, d.name_en AS department_name
@@ -948,7 +1198,7 @@ export async function resolveUserRbacContext(userRow: {
          LEFT JOIN departments d ON d.id = dp.department_id
          WHERE dp.id = ? AND dp.is_active = 1`
       )
-      .get(userRow.duty_post_id)) as
+      .get(effectiveDutyPostId)) as
       | {
           id: number;
           code: string;
@@ -1077,17 +1327,32 @@ export async function resolveUserRbacContext(userRow: {
     }
   }
 
-  const portalMeta = (await db
+  const globalPortalMeta = (await db
     .prepare(
       `SELECT route_slug, is_active FROM portal_configurations
-       WHERE portal_key = ? AND (school_id = ? OR school_id IS NULL)
-       ORDER BY CASE WHEN school_id IS NOT NULL THEN 0 ELSE 1 END
+       WHERE portal_key = ? AND school_id IS NULL
        LIMIT 1`
     )
-    .get(assignedPortal, userRow.school_id)) as { route_slug?: string; is_active?: number } | undefined;
+    .get(assignedPortal)) as { route_slug?: string; is_active?: number } | undefined;
 
-  const portalIsActive = portalMeta ? Number(portalMeta.is_active) === 1 : true;
-  const portalRouteSlug = portalMeta?.route_slug?.trim() || DEFAULT_PORTAL_ROUTE_SLUGS[assignedPortal] || '/staff';
+  const schoolPortalMeta = userRow.school_id
+    ? ((await db
+        .prepare(
+          `SELECT route_slug, is_active FROM portal_configurations
+           WHERE portal_key = ? AND school_id = ?
+           LIMIT 1`
+        )
+        .get(assignedPortal, userRow.school_id)) as { route_slug?: string; is_active?: number } | undefined)
+    : undefined;
+
+  const globalActive = globalPortalMeta ? Number(globalPortalMeta.is_active) === 1 : true;
+  const schoolActive = schoolPortalMeta ? Number(schoolPortalMeta.is_active) === 1 : true;
+  const portalIsActive = userRow.role === 'platform_super_admin' ? true : globalActive && schoolActive;
+  const portalRouteSlug =
+    schoolPortalMeta?.route_slug?.trim() ||
+    globalPortalMeta?.route_slug?.trim() ||
+    DEFAULT_PORTAL_ROUTE_SLUGS[assignedPortal] ||
+    '/staff';
 
   const authPortalsSet = new Set<string>([assignedPortal]);
   if (userRow.portal_key?.trim()) authPortalsSet.add(userRow.portal_key.trim());

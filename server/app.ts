@@ -25,8 +25,9 @@ import { reportCardScannerRouter } from './routes/reportCardScanner.ts';
 import { saasControlRouter } from './routes/saasControl.ts';
 import { teacherPortalRouter } from './routes/teacherPortal.ts';
 import { wordpressBridgeRouter } from './routes/wordpressBridge.ts';
-import { hashToken, isAllowedSuperAdminEmail } from './security.ts';
+import { hashToken, isAllowedSuperAdminEmailAsync } from './security.ts';
 import { backfillCompleteClassesForAllSchools } from './services/feeSnapshotService.ts';
+import { resolveUserRbacContext } from './services/rbacService.ts';
 import { getEffectiveSchoolSubscription, getPlatformSettings } from './services/saasService.ts';
 
 dotenv.config();
@@ -98,7 +99,7 @@ async function isActiveSuperAdminBearer(authHeader: string | undefined): Promise
 
     if (!row || !row.is_active || row.role !== 'platform_super_admin') return false;
     if (new Date(row.expires_at).getTime() < Date.now()) return false;
-    return isAllowedSuperAdminEmail(row.email);
+    return await isAllowedSuperAdminEmailAsync(row.email);
   } catch {
     return false;
   }
@@ -238,7 +239,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
         }
       }
 
-      const platformViews = ['about', 'features', 'academics', 'schools', 'pricing', 'faq', 'contact', 'privacy', 'terms', 'payment-policy', 'verify'];
+      const platformViews = ['about', 'features', 'academics', 'guides', 'schools', 'pricing', 'faq', 'contact', 'privacy', 'terms', 'payment-policy', 'verify', 'developers'];
       const urls = [
         `<url><loc>${baseUrl}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
         ...platformViews.map(
@@ -358,6 +359,140 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
     }
   });
 
+  // Centralized Multi-Portal Security Gate: first-login password change, platform/institution initialization, and portal active status
+  const PORTAL_GATE_BYPASS_PREFIXES = [
+    '/health',
+    '/system/health',
+    '/public',
+    '/verify',
+    '/developer',
+    '/v1',
+    '/cron',
+    '/schools/slug',
+    '/saas/verify-super-admin-email',
+    '/auth/login',
+    '/auth/logout',
+    '/auth/me',
+    '/auth/bootstrap-status',
+    '/auth/setup',
+    '/auth/register-parent',
+    '/auth/forgot-password',
+    '/auth/reset-password',
+    '/auth/activate-account',
+    '/auth/verify-account',
+    '/auth/resend-verification',
+    '/auth/change-password',
+  ];
+
+  app.use('/api', async (req, res, next) => {
+    try {
+      if (req.method === 'OPTIONS') {
+        next();
+        return;
+      }
+      const p = req.path || '/';
+      if (PORTAL_GATE_BYPASS_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`))) {
+        next();
+        return;
+      }
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        next();
+        return;
+      }
+      const token = authHeader.slice(7).trim();
+      if (!token || token.startsWith('krr_live_') || token.startsWith('krr_test_')) {
+        next();
+        return;
+      }
+
+      const sessionUser = (await db
+        .prepare(
+          `SELECT u.id, u.school_id, u.email, u.role, u.is_active, u.must_change_password,
+                  u.duty_post_id, u.portal_key, s.expires_at
+           FROM sessions s
+           JOIN users u ON u.id = s.user_id
+           WHERE s.token_hash = ?`
+        )
+        .get(hashToken(token))) as
+        | {
+            id: number;
+            school_id: number | null;
+            email: string;
+            role: string;
+            is_active: number;
+            must_change_password: number;
+            duty_post_id: number | null;
+            portal_key: string | null;
+            expires_at: string;
+          }
+        | undefined;
+
+      if (!sessionUser || !sessionUser.is_active || new Date(sessionUser.expires_at).getTime() < Date.now()) {
+        next();
+        return;
+      }
+
+      if (Number(sessionUser.must_change_password ?? 0) === 1) {
+        res.status(403).json({
+          code: 'PASSWORD_CHANGE_REQUIRED',
+          error: 'You must change your temporary password before accessing any protected portal resource.',
+        });
+        return;
+      }
+
+      const isSuperAdmin =
+        sessionUser.role === 'platform_super_admin' && (await isAllowedSuperAdminEmailAsync(sessionUser.email));
+      if (isSuperAdmin) {
+        next();
+        return;
+      }
+
+      const platformCfg = (await db
+        .prepare(`SELECT platform_initialized FROM saas_platform_settings WHERE id = 1`)
+        .get()) as { platform_initialized?: number } | undefined;
+      if (Number(platformCfg?.platform_initialized ?? 0) !== 1) {
+        res.status(403).json({
+          code: 'PORTAL_NOT_INITIALIZED',
+          error: 'The institutional portal has not yet been initialized by the Platform Super Administrator.',
+        });
+        return;
+      }
+
+      if (sessionUser.school_id) {
+        const sch = (await db
+          .prepare(`SELECT institution_initialized FROM schools WHERE id = ?`)
+          .get(sessionUser.school_id)) as { institution_initialized?: number } | undefined;
+        if (sch && Number(sch.institution_initialized ?? 1) !== 1) {
+          res.status(403).json({
+            code: 'PORTAL_NOT_INITIALIZED',
+            error: 'Your institution portal is pending initialization by the Platform Super Administrator.',
+          });
+          return;
+        }
+      }
+
+      const rbac = await resolveUserRbacContext({
+        id: sessionUser.id,
+        school_id: sessionUser.school_id,
+        role: sessionUser.role,
+        duty_post_id: sessionUser.duty_post_id,
+        portal_key: sessionUser.portal_key ?? '',
+      });
+      if (rbac.portalIsActive === false) {
+        res.status(403).json({
+          code: 'PORTAL_DISABLED',
+          error: 'Your assigned institutional portal has been temporarily disabled by administration.',
+        });
+        return;
+      }
+
+      next();
+    } catch (err) {
+      next(err);
+    }
+  });
+
   // Centralized Tenant Subscription Expiration Enforcement Middleware
   app.use('/api', async (req, res, next) => {
     try {
@@ -404,7 +539,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
         return;
       }
 
-      if (sessionUser.role === 'platform_super_admin' && isAllowedSuperAdminEmail(sessionUser.email)) {
+      if (sessionUser.role === 'platform_super_admin' && (await isAllowedSuperAdminEmailAsync(sessionUser.email))) {
         res.setHeader('X-Subscription-Status', 'SUPER_ADMIN_BYPASS');
         next();
         return;

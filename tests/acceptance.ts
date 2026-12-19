@@ -4,7 +4,6 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import zlib from 'zlib';
-import zlib from 'zlib';
 
 async function runAcceptanceSuite() {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'krr-global-test-'));
@@ -40,8 +39,8 @@ async function runAcceptanceSuite() {
   }
 
   try {
-    // 0. Enforce strict Super Admin allowlist (only kreboy603@gmail.com, archinova360@gmail.com, madeccco@gmail.com)
-    for (const badEmail of ['superadmin@krrglobal.test', 'kreboya603@gmail.com']) {
+    // 0. Enforce exact 6-email Super Admin allowlist
+    for (const badEmail of ['superadmin@krrglobal.test', 'kreboy603@gmail.com']) {
       const deniedSetup = await req('/auth/setup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -99,12 +98,36 @@ async function runAcceptanceSuite() {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
       body: JSON.stringify({
         fullName: 'Second Authorized Admin',
-        email: 'kreboy603@gmail.com',
+        email: 'kreboya603@gmail.com',
         phone: '+237670000004',
         password: 'SuperPassword123!',
       }),
     });
-    assert.strictEqual(goodGrant.status, 201, 'Allowlisted email must succeed on POST /api/saas/super-admins');
+    assert.strictEqual(goodGrant.status, 201, 'Allowlisted email kreboya603@gmail.com must succeed on POST /api/saas/super-admins');
+
+    // Verify uninitialized platform blocks non-Super-Admin access with 403 PORTAL_NOT_INITIALIZED
+    const blockedBeforeInit = await req('/auth/register-parent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        schoolId: 1,
+        fullName: 'Early Parent',
+        email: 'early.parent@test.com',
+        phone: '+237670000099',
+        password: 'Password123!',
+      }),
+    });
+    assert.strictEqual(blockedBeforeInit.status, 403, 'Uninitialized platform must block non-Super-Admin registration');
+    assert.strictEqual(blockedBeforeInit.json.code, 'PORTAL_NOT_INITIALIZED');
+
+    // Initialize platform as Super Admin so institutional portals open for Sections 1–59
+    const initRes = await req('/saas/initialize-platform', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({}),
+    });
+    assert.strictEqual(initRes.status, 200, `Platform initialization failed: ${initRes.text}`);
+    assert.strictEqual(initRes.json.platformInitialized, true);
 
     const blockedPubReg = await req('/auth/register-school', {
       method: 'POST',
@@ -2103,6 +2126,20 @@ async function runAcceptanceSuite() {
     assert.strictEqual(claireLogin2.status, 200);
     const claireToken2 = String(claireLogin2.json.token);
 
+    // After an admin-issued password reset, backend must enforce PASSWORD_CHANGE_REQUIRED until updated
+    const claireBlockedBeforeChange = await req(`/teacher/marks?classId=${form4Class.id}&subjectId=${physicsId}&term=Term%202`, {
+      headers: { Authorization: `Bearer ${claireToken2}` },
+    });
+    assert.strictEqual(claireBlockedBeforeChange.status, 403);
+    assert.strictEqual(claireBlockedBeforeChange.json.code, 'PASSWORD_CHANGE_REQUIRED');
+
+    const claireChangeRes = await req('/auth/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${claireToken2}` },
+      body: JSON.stringify({ currentPassword: 'TeacherNewPass456!', newPassword: 'TeacherFinalPass789!' }),
+    });
+    assert.strictEqual(claireChangeRes.status, 200, `Claire password change failed: ${claireChangeRes.text}`);
+
     // Teacher RBAC: blocked from reading or entering marks for unassigned class
     const unauthMarksFetch = await req(`/teacher/marks?classId=${year1Tech.id}&subjectId=${masonryId}&term=Term%202`, {
       headers: { Authorization: `Bearer ${claireToken2}` },
@@ -2460,7 +2497,7 @@ async function runAcceptanceSuite() {
     assert(typeof wpSnapOk.json.sha256 === 'string' && wpSnapOk.json.sha256.length === 64, 'WP snapshot export must include SHA-256 digest');
     assert.strictEqual(wpSnapOk.json.nonDestructive, true);
 
-    // 44. Public Contact Inquiry Submission, Validation & Super Admin Inbox Workflow
+    // 44. Public Contact Form SMTP-Only Enforcement & Encrypted Super Admin SMTP Config
     const badInquiry = await req('/public/contact', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2468,7 +2505,8 @@ async function runAcceptanceSuite() {
     });
     assert.strictEqual(badInquiry.status, 400, 'Invalid contact inquiry must return 400');
 
-    const goodInquiry = await req('/public/contact', {
+    // Without SMTP configured, contact form MUST fail closed with 503 (never silently fake delivery)
+    const noSmtpInquiry = await req('/public/contact', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -2481,12 +2519,56 @@ async function runAcceptanceSuite() {
         message: 'We would like to onboard three campuses onto KRR GLOBAL with MTN MoMo.',
       }),
     });
-    assert.strictEqual(goodInquiry.status, 201, 'Valid contact inquiry must return 201');
-    assert(
-      typeof goodInquiry.json.referenceCode === 'string' && String(goodInquiry.json.referenceCode).startsWith('INQ-'),
-      'Contact inquiry must return INQ-* tracking reference'
+    assert.strictEqual(noSmtpInquiry.status, 503, `Contact form must fail closed (503) when SMTP is unconfigured (got ${noSmtpInquiry.status})`);
+    assert.strictEqual(noSmtpInquiry.json.code, 'SMTP_NOT_CONFIGURED');
+
+    // Verify public settings expose ONLY safe boolean contact_smtp_configured (no credentials)
+    const pubSaasPortalRes = await req('/public/saas-portal');
+    assert.strictEqual(pubSaasPortalRes.status, 200);
+    assert.strictEqual(
+      (pubSaasPortalRes.json.settings as { contact_smtp_configured?: boolean }).contact_smtp_configured,
+      false,
+      'Public settings must accurately report contact_smtp_configured: false when SMTP is unset'
     );
-    const inqId = Number(goodInquiry.json.id);
+
+    // Super Admin saves encrypted SMTP override settings -> masked readback never leaks password
+    const saveSmtpRes = await req('/infrastructure/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({
+        smtp_host_override: 'smtp.example.test',
+        smtp_port_override: 587,
+        smtp_secure_override: false,
+        smtp_user_override: 'mailer@example.test',
+        smtp_pass_override: 'SuperSecretSmtpPass!2026',
+        smtp_from_override: 'noreply@example.test',
+        smtp_sender_name: 'KRR GLOBAL Test Mailer',
+      }),
+    });
+    assert.strictEqual(saveSmtpRes.status, 200, 'Super Admin must be able to save SMTP settings');
+    const smtpRead = saveSmtpRes.json.settings as {
+      smtp_host_override: string;
+      smtp_pass_masked: string;
+      smtp_pass_configured: boolean;
+      smtp_pass_encrypted?: string;
+    };
+    assert.strictEqual(smtpRead.smtp_host_override, 'smtp.example.test');
+    assert.strictEqual(smtpRead.smtp_pass_configured, true);
+    assert.strictEqual(smtpRead.smtp_pass_masked, '••••••••');
+    assert.strictEqual(smtpRead.smtp_pass_encrypted, undefined, 'Encrypted SMTP password must never be leaked in API responses');
+
+    // Clear test SMTP override so later sections see clean unconfigured state
+    const clearSmtpRes = await req('/infrastructure/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({
+        smtp_host_override: '',
+        smtp_user_override: '',
+        smtp_from_override: '',
+        clearSmtpPassword: true,
+      }),
+    });
+    assert.strictEqual(clearSmtpRes.status, 200);
 
     const nonSuperInqRead = await req('/saas/inquiries', {
       headers: { Authorization: `Bearer ${tokenA}` },
@@ -2497,20 +2579,6 @@ async function runAcceptanceSuite() {
       headers: { Authorization: `Bearer ${superToken}` },
     });
     assert.strictEqual(superInqList.status, 200);
-    assert(
-      (superInqList.json.inquiries as Array<{ id: number; status: string }>).some(
-        (item) => item.id === inqId && item.status === 'NEW'
-      ),
-      'Super Admin inquiries inbox must list newly submitted inquiry'
-    );
-
-    const superInqUpdate = await req(`/saas/inquiries/${inqId}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
-      body: JSON.stringify({ status: 'RESOLVED', adminNotes: 'Called principal and shared onboarding guide.' }),
-    });
-    assert.strictEqual(superInqUpdate.status, 200);
-    assert.strictEqual((superInqUpdate.json.inquiry as { status: string }).status, 'RESOLVED');
 
     // =========================================================================
     // 45. Unified Multi-Format Cloud Document & Media Vault (/api/files/*)
@@ -4076,6 +4144,614 @@ async function runAcceptanceSuite() {
     assert(secretsArr.every((s) => typeof s.configured === 'boolean' && typeof s.probeStatus === 'string'));
 
     // =========================================================================
+    // 59. Multi-Portal Auth, DB Super Admin Allowlist, Password Gate,
+    //     Username Login, Session Revocation, Portal Disable & Parent Linking
+    // =========================================================================
+    const allowListRes = await req('/saas/super-admin-allowlist', {
+      headers: { Authorization: `Bearer ${superToken}` },
+    });
+    assert.strictEqual(allowListRes.status, 200, `Allowlist GET failed: ${allowListRes.text}`);
+    const allowEntries = allowListRes.json.allowlist as Array<{
+      id: number;
+      email: string;
+      is_active: number;
+      email_verified: number;
+    }>;
+    const expected6 = [
+      'kreboya603@gmail.com',
+      'archinova360@gmail.com',
+      'madecccons@gmail.com',
+      'madeccco@gmail.com',
+      'archinova075@gmail.com',
+      'aiinternationalnewschannels@gmail.com',
+    ];
+    for (const em of expected6) {
+      assert(allowEntries.some((a) => a.email.toLowerCase() === em), `Missing official allowlist email: ${em}`);
+    }
+
+    // Re-auth password required on allowlist mutation
+    const noReauthAdd = await req('/saas/super-admin-allowlist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({ email: 'temp.super@krrglobal.test', fullName: 'Temp Super' }),
+    });
+    assert.strictEqual(noReauthAdd.status, 401, 'Allowlist POST without re-auth password must return 401');
+
+    const addedAllow = await req('/saas/super-admin-allowlist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({
+        email: 'temp.super@krrglobal.test',
+        fullName: 'Temp Super',
+        currentPassword: 'SuperPassword123!',
+      }),
+    });
+    assert.strictEqual(addedAllow.status, 201, `Allowlist POST failed: ${addedAllow.text}`);
+    assert.strictEqual(addedAllow.json.emailVerified, false, 'New allowlist email must require verification first');
+    const tempAllowId = Number(addedAllow.json.id);
+
+    // Unverified added email cannot yet be granted Super Admin account
+    const unverifiedGrant = await req('/saas/super-admins', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({
+        fullName: 'Temp Unverified',
+        email: 'temp.super@krrglobal.test',
+        phone: '+237670001111',
+        password: 'SuperPassword123!',
+      }),
+    });
+    assert.strictEqual(unverifiedGrant.status, 403, 'Unverified allowlist email must be blocked from Super Admin creation');
+
+    // Cleanly remove temp allowlist entry with re-auth
+    const delTempAllow = await req(`/saas/super-admin-allowlist/${tempAllowId}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({ currentPassword: 'SuperPassword123!' }),
+    });
+    assert.strictEqual(delTempAllow.status, 200, `Allowlist DELETE failed: ${delTempAllow.text}`);
+
+    // Final active verified Super Admin protection (keep madeccco@gmail.com as the active caller until last)
+    const callerEntry = allowEntries.find((a) => a.email.toLowerCase() === 'madeccco@gmail.com')!;
+    const otherEntries = allowEntries.filter((a) => a.id !== callerEntry.id);
+    for (const entry of otherEntries) {
+      const deact = await req(`/saas/super-admin-allowlist/${entry.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+        body: JSON.stringify({ isActive: false, currentPassword: 'SuperPassword123!' }),
+      });
+      assert.strictEqual(deact.status, 200, `Deactivating allowlist id ${entry.id} failed: ${deact.text}`);
+    }
+    const finalBlock = await req(`/saas/super-admin-allowlist/${callerEntry.id}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({ currentPassword: 'SuperPassword123!' }),
+    });
+    assert.strictEqual(finalBlock.status, 400, 'Must block deleting the final active verified Super Admin email');
+    const finalDeactBlock = await req(`/saas/super-admin-allowlist/${callerEntry.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+      body: JSON.stringify({ isActive: false, currentPassword: 'SuperPassword123!' }),
+    });
+    assert.strictEqual(finalDeactBlock.status, 400, 'Must block deactivating the final active verified Super Admin email');
+    // Restore the 5 deactivated official entries
+    for (const entry of otherEntries) {
+      const react = await req(`/saas/super-admin-allowlist/${entry.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${superToken}` },
+        body: JSON.stringify({ isActive: true, currentPassword: 'SuperPassword123!' }),
+      });
+      assert.strictEqual(react.status, 200, `Restoring allowlist id ${entry.id} failed: ${react.text}`);
+    }
+
+    const activeSuperToken = superToken;
+
+    // Public portal directory must expose safe routes including /welfare and never leak PII/passwords
+    const entryRes = await req('/public/portal-entry');
+    assert.strictEqual(entryRes.status, 200);
+    const portalsList = entryRes.json.portals as Array<{ portal_key: string; route_slug: string }>;
+    assert(portalsList.some((p) => p.portal_key === 'welfare_portal' && p.route_slug === '/welfare'), 'welfare_portal /welfare missing from portal directory');
+    assert(!entryRes.text.includes('password_hash') && !entryRes.text.includes('kreboya603@gmail.com'), 'Public portal entry leaked sensitive data');
+
+    // Provision Welfare Officer with unique username + mustChangePassword=true
+    const schoolIdFor59 = schoolAId;
+    const provWelfare = await req('/users/provision', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${activeSuperToken}`,
+        'X-School-Id': String(schoolIdFor59),
+      },
+      body: JSON.stringify({
+        fullName: 'Welfare Officer Jane',
+        email: 'welfare.jane@horizon.test',
+        username: 'welfare.jane',
+        phone: '+237670112233',
+        role: 'welfare_officer',
+        portalKey: 'welfare_portal',
+        password: 'TempPassword123!',
+        mustChangePassword: true,
+      }),
+    });
+    assert.strictEqual(provWelfare.status, 201, `Welfare provisioning failed: ${provWelfare.text}`);
+    const welfareUserId = Number(provWelfare.json.id);
+
+    // Login using username
+    const welfareLogin = await req('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        identifier: 'welfare.jane',
+        password: 'TempPassword123!',
+        targetPortalSlug: '/welfare',
+      }),
+    });
+    assert.strictEqual(welfareLogin.status, 200, `Username login failed: ${welfareLogin.text}`);
+    const welfareToken = String(welfareLogin.json.token);
+
+    // Mandatory first-login password change gate blocks protected APIs with 403 PASSWORD_CHANGE_REQUIRED
+    const blockedBeforePwChange = await req('/students', {
+      headers: { Authorization: `Bearer ${welfareToken}` },
+    });
+    assert.strictEqual(blockedBeforePwChange.status, 403);
+    assert.strictEqual(blockedBeforePwChange.json.code, 'PASSWORD_CHANGE_REQUIRED');
+
+    // Change password unlocks account
+    const welfareChangePwRes = await req('/auth/change-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${welfareToken}` },
+      body: JSON.stringify({ currentPassword: 'TempPassword123!', newPassword: 'NewStrongPassword99!' }),
+    });
+    assert.strictEqual(welfareChangePwRes.status, 200, `Password change failed: ${welfareChangePwRes.text}`);
+
+    const meWelfare = await req('/auth/me', {
+      headers: { Authorization: `Bearer ${welfareToken}` },
+    });
+    assert.strictEqual(meWelfare.status, 200);
+    assert.strictEqual((meWelfare.json.user as Record<string, unknown>).portal_key, 'welfare_portal');
+
+    // Revoke Sessions immediately invalidates bearer token
+    const revokeRes = await req(`/users/${welfareUserId}/revoke-sessions`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${activeSuperToken}`, 'X-School-Id': String(schoolIdFor59) },
+    });
+    assert.strictEqual(revokeRes.status, 200, `Revoke sessions failed: ${revokeRes.text}`);
+    const afterRevoke = await req('/auth/me', { headers: { Authorization: `Bearer ${welfareToken}` } });
+    assert.strictEqual(afterRevoke.status, 401, 'Revoked session token must return 401');
+
+    // Disabling welfare_portal blocks access with 403 PORTAL_DISABLED
+    const disablePortal = await req('/rbac/portals', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${activeSuperToken}`,
+        'X-School-Id': String(schoolIdFor59),
+      },
+      body: JSON.stringify({
+        portalKey: 'welfare_portal',
+        titleEn: 'Welfare & Guidance Portal',
+        titleFr: 'Portail Bien-être et Orientation',
+        routeSlug: '/welfare',
+        isActive: false,
+        allowedModules: ['overview', 'messaging'],
+      }),
+    });
+    assert.strictEqual(disablePortal.status, 200, `Disable portal failed: ${disablePortal.text}`);
+    const loginDisabledPortal = await req('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'welfare.jane', password: 'NewStrongPassword99!' }),
+    });
+    assert.strictEqual(loginDisabledPortal.status, 403, 'Disabled portal must block login with 403');
+    assert.strictEqual(loginDisabledPortal.json.code, 'PORTAL_DISABLED');
+
+    // Re-enable welfare_portal
+    await req('/rbac/portals', {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${activeSuperToken}`,
+        'X-School-Id': String(schoolIdFor59),
+      },
+      body: JSON.stringify({
+        portalKey: 'welfare_portal',
+        titleEn: 'Welfare & Guidance Portal',
+        titleFr: 'Portail Bien-être et Orientation',
+        routeSlug: '/welfare',
+        isActive: true,
+        allowedModules: ['overview', 'messaging'],
+      }),
+    });
+
+    // Parent self-registration with pending student link request (strict isolation until approved)
+    const sampleStudent = (await db
+      .prepare(`SELECT id, student_reg_no FROM students WHERE school_id = ? LIMIT 1`)
+      .get(schoolIdFor59)) as { id: number; student_reg_no: string } | undefined;
+    if (sampleStudent) {
+      const parentRegRes = await req('/auth/register-parent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          schoolId: schoolIdFor59,
+          fullName: 'Pending Guardian Mary',
+          email: 'pending.mary@horizon.test',
+          phone: '+237677009988',
+          password: 'ParentPassword123!',
+          studentRegNo: sampleStudent.student_reg_no,
+          relationship: 'MOTHER',
+        }),
+      });
+      assert.strictEqual(parentRegRes.status, 201, `Parent self-reg failed: ${parentRegRes.text}`);
+      const pendingParentToken = String(parentRegRes.json.token);
+
+      const studentsBefore = await req('/students', {
+        headers: { Authorization: `Bearer ${pendingParentToken}` },
+      });
+      assert.strictEqual(studentsBefore.status, 200);
+      assert.strictEqual(
+        ((studentsBefore.json.students as unknown[]) || []).length,
+        0,
+        'Unverified parent must not see student records while link request is PENDING'
+      );
+
+      const queueRes = await req('/school/parent-link-requests', {
+        headers: { Authorization: `Bearer ${activeSuperToken}`, 'X-School-Id': String(schoolIdFor59) },
+      });
+      assert.strictEqual(queueRes.status, 200);
+      const pendingReq = (queueRes.json.requests as Array<{ id: number; parent_email: string; status: string }>).find(
+        (r) => r.parent_email === 'pending.mary@horizon.test' && r.status === 'PENDING'
+      );
+      assert(pendingReq, 'Pending parent-student link request must appear in staff queue');
+
+      const approveLink = await req(`/school/parent-link-requests/${pendingReq.id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${activeSuperToken}`,
+          'X-School-Id': String(schoolIdFor59),
+        },
+        body: JSON.stringify({ decision: 'APPROVED', studentId: sampleStudent.id, reviewNote: 'ID verified' }),
+      });
+      assert.strictEqual(approveLink.status, 200, `Approving link request failed: ${approveLink.text}`);
+
+      const studentsAfter = await req('/students', {
+        headers: { Authorization: `Bearer ${pendingParentToken}` },
+      });
+      assert.strictEqual(studentsAfter.status, 200);
+      assert(
+        ((studentsAfter.json.students as Array<{ id: number }>) || []).some((st) => st.id === sampleStudent.id),
+        'Parent must see linked student after staff approval'
+      );
+    }
+
+    // Non-enumerating forgot-password + single-use reset token revokes old sessions
+    const fpExisting = await req('/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'welfare.jane' }),
+    });
+    const fpMissing = await req('/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'nobody.at.all@krrglobal.test' }),
+    });
+    assert.strictEqual(fpExisting.status, 200);
+    assert.strictEqual(fpMissing.status, 200);
+    assert.strictEqual(fpExisting.json.message, fpMissing.json.message, 'Forgot-password must be non-enumerating');
+    assert(!fpExisting.text.includes('token'), 'Forgot-password must never return raw reset token');
+
+    const wLoginBeforeReset = await req('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'welfare.jane', password: 'NewStrongPassword99!' }),
+    });
+    const oldWelfareToken = String(wLoginBeforeReset.json.token);
+    const manualResetRaw = 'test_reset_token_sec59_unique_value';
+    await db
+      .prepare(`INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)`)
+      .run(welfareUserId, hashToken(manualResetRaw), new Date(Date.now() + 3600_000).toISOString());
+
+    const doReset = await req('/auth/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: manualResetRaw, newPassword: 'FinalResetPassword77!' }),
+    });
+    assert.strictEqual(doReset.status, 200, `Reset password failed: ${doReset.text}`);
+    const welfareOldTokenCheck = await req('/auth/me', { headers: { Authorization: `Bearer ${oldWelfareToken}` } });
+    assert.strictEqual(welfareOldTokenCheck.status, 401, 'Old session token must be invalidated after password reset');
+
+    // 59b. Strict School-vs-Super-Admin Authority Boundaries
+    // School owner (tokenA) cannot edit super_admin portal or claim /super-admin slug
+    const schoolEditSuperPortal = await req('/rbac/portals', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        portalKey: 'super_admin',
+        titleEn: 'Hijacked Super Portal',
+        routeSlug: '/super-admin',
+        isActive: true,
+        allowedModules: ['overview'],
+      }),
+    });
+    assert.strictEqual(schoolEditSuperPortal.status, 403, 'School admin must be blocked from editing super_admin portal');
+
+    const schoolClaimSuperSlug = await req('/rbac/portals', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        portalKey: 'welfare_portal',
+        titleEn: 'Welfare Spoof',
+        routeSlug: '/super-admin',
+        isActive: true,
+        allowedModules: ['overview'],
+      }),
+    });
+    assert.strictEqual(schoolClaimSuperSlug.status, 403, 'School admin must be blocked from claiming /super-admin route slug');
+
+    // School admin RBAC catalog must hide platform_super_admin role & super_admin portal, and scope user_count to School A
+    const schoolACatalog = await req('/rbac/catalog', { headers: { Authorization: `Bearer ${tokenA}` } });
+    assert.strictEqual(schoolACatalog.status, 200, `School A catalog failed: ${schoolACatalog.text}`);
+    const catRolesA = schoolACatalog.json.roles as Array<{ code: string; user_count: number }>;
+    const catPortalsA = schoolACatalog.json.portals as Array<{ portal_key: string }>;
+    assert(!catRolesA.some((r) => r.code === 'platform_super_admin'), 'School catalog must not expose platform_super_admin role');
+    assert(!catPortalsA.some((p) => p.portal_key === 'super_admin'), 'School catalog must not expose super_admin portal');
+    const ownerRoleCountA = catRolesA.find((r) => r.code === 'school_owner')?.user_count;
+    assert.strictEqual(Number(ownerRoleCountA), 1, `School A owner user_count must be scoped to School A (got ${ownerRoleCountA})`);
+
+    // Non-Super-Admin cannot lock/unlock schools or mutate global SaaS settings
+    const schoolLockAttempt = await req(`/saas/schools/${schoolAId}/initialization`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ institutionInitialized: false }),
+    });
+    assert.strictEqual(schoolLockAttempt.status, 403, 'School admin must not call /saas/schools/:id/initialization');
+
+    const schoolGlobalSettings = await req('/saas/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ allowPublicParentRegistration: false }),
+    });
+    assert.strictEqual(schoolGlobalSettings.status, 403, 'School admin must not mutate global /saas/settings');
+
+    // Non-Super-Admin cannot sign in via /super-admin dedicated portal URL
+    const nonSuperAdminPortalLogin = await req('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        identifier: 'alice@horizon.test',
+        password: 'Password123!',
+        targetPortalSlug: '/super-admin',
+      }),
+    });
+    assert.strictEqual(nonSuperAdminPortalLogin.status, 403, 'Non-Super-Admin login via /super-admin must return 403');
+    assert.strictEqual(nonSuperAdminPortalLogin.json.code, 'PORTAL_ROLE_MISMATCH');
+
+    // Super Admin global portal disable (kill-switch) overrides School A local is_active=1
+    const globalDisableWelfare = await req('/rbac/portals', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${activeSuperToken}` },
+      body: JSON.stringify({
+        portalKey: 'welfare_portal',
+        titleEn: 'Welfare & Guidance Portal',
+        titleFr: 'Portail Bien-être et Orientation',
+        routeSlug: '/welfare',
+        isActive: false,
+        allowedModules: ['overview', 'messaging'],
+      }),
+    });
+    assert.strictEqual(globalDisableWelfare.status, 200, `Global disable welfare_portal failed: ${globalDisableWelfare.text}`);
+    const welfareBlockedByGlobal = await req('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        identifier: 'welfare.jane',
+        password: 'FinalResetPassword77!',
+        targetPortalSlug: '/welfare',
+      }),
+    });
+    assert.strictEqual(welfareBlockedByGlobal.status, 403, 'Global portal kill-switch must block school user even when school override is active');
+    assert.strictEqual(welfareBlockedByGlobal.json.code, 'PORTAL_DISABLED');
+
+    // Restore global welfare_portal
+    const globalEnableWelfare = await req('/rbac/portals', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${activeSuperToken}` },
+      body: JSON.stringify({
+        portalKey: 'welfare_portal',
+        titleEn: 'Welfare & Guidance Portal',
+        titleFr: 'Portail Bien-être et Orientation',
+        routeSlug: '/welfare',
+        isActive: true,
+        allowedModules: ['overview', 'messaging'],
+      }),
+    });
+    assert.strictEqual(globalEnableWelfare.status, 200, `Global re-enable welfare_portal failed: ${globalEnableWelfare.text}`);
+
+    // Super Admin locking School A blocks School A login with 403 PORTAL_NOT_INITIALIZED without affecting School B
+    const lockSchoolA = await req(`/saas/schools/${schoolAId}/initialization`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${activeSuperToken}` },
+      body: JSON.stringify({ institutionInitialized: false }),
+    });
+    assert.strictEqual(lockSchoolA.status, 200, `Lock School A failed: ${lockSchoolA.text}`);
+    const aliceWhileLocked = await req('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'alice@horizon.test', password: 'Password123!' }),
+    });
+    assert.strictEqual(aliceWhileLocked.status, 403, 'Locked school owner login must return 403');
+    assert.strictEqual(aliceWhileLocked.json.code, 'PORTAL_NOT_INITIALIZED');
+
+    const schoolBStillOk = await req('/school/settings', { headers: { Authorization: `Bearer ${tokenB}` } });
+    assert.strictEqual(schoolBStillOk.status, 200, 'Locking School A must not affect School B');
+
+    const unlockSchoolA = await req(`/saas/schools/${schoolAId}/initialization`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${activeSuperToken}` },
+      body: JSON.stringify({ institutionInitialized: true }),
+    });
+    assert.strictEqual(unlockSchoolA.status, 200, `Unlock School A failed: ${unlockSchoolA.text}`);
+    const aliceAfterUnlock = await req('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'alice@horizon.test', password: 'Password123!' }),
+    });
+    assert.strictEqual(aliceAfterUnlock.status, 200, 'Unlocked school owner login must succeed');
+
+    // 59c. Duty Post Auto-Assignment & Configurable report_cards:export (Secretary, VP, Super Admin)
+    const secrLoginCheck = await req('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'secr_ops@horizon.test', password: 'DeptPassword!2026' }),
+    });
+    assert.strictEqual(secrLoginCheck.status, 200, `Secretary re-login failed: ${secrLoginCheck.text}`);
+    const secrUser = secrLoginCheck.json.user as {
+      assignedPortal: string;
+      dutyPost?: { code: string } | null;
+      permissions: string[];
+    };
+    assert.strictEqual(secrUser.assignedPortal, 'secretary_portal');
+    assert.strictEqual(
+      secrUser.dutyPost?.code,
+      'SECRETARY',
+      `Secretary must be auto-assigned SECRETARY duty post (got ${JSON.stringify(secrUser.dutyPost)})`
+    );
+    assert(
+      Array.isArray(secrUser.permissions) && secrUser.permissions.includes('report_cards:export'),
+      'Secretary must receive report_cards:export permission by default'
+    );
+
+    const vpAcc = await provisionAndLogin('VP Samuel', 'vp_ops@horizon.test', 'vice_principal', 'vice_principal_portal');
+    const vpLoginCheck = await req('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'vp_ops@horizon.test', password: 'DeptPassword!2026' }),
+    });
+    assert.strictEqual(vpLoginCheck.status, 200, `VP re-login failed: ${vpLoginCheck.text}`);
+    const vpUser = vpLoginCheck.json.user as {
+      assignedPortal: string;
+      dutyPost?: { code: string } | null;
+      permissions: string[];
+    };
+    assert.strictEqual(vpUser.assignedPortal, 'vice_principal_portal');
+    assert.strictEqual(
+      vpUser.dutyPost?.code,
+      'VICE_PRINCIPAL',
+      `Vice Principal must be auto-assigned VICE_PRINCIPAL duty post (got ${JSON.stringify(vpUser.dutyPost)})`
+    );
+    assert(
+      vpAcc.user.permissions.includes('report_cards:export'),
+      'Vice Principal must receive report_cards:export permission by default'
+    );
+
+    // Secretary & VP can export published report card v2 PDF & DOCX by default
+    const secrPdfOk = await fetch(`${base}/students/${studentId}/report-card/versions/2/pdf?term=Term%203&download=1`, {
+      headers: { Authorization: `Bearer ${secrLoginCheck.json.token}` },
+    });
+    assert.strictEqual(secrPdfOk.status, 200, `Secretary PDF export should succeed by default (got ${secrPdfOk.status})`);
+    const secrDocxOk = await fetch(`${base}/students/${studentId}/report-card/versions/2/docx?term=Term%203`, {
+      headers: { Authorization: `Bearer ${secrLoginCheck.json.token}` },
+    });
+    assert.strictEqual(secrDocxOk.status, 200, `Secretary DOCX export should succeed by default (got ${secrDocxOk.status})`);
+    const vpPdfOk = await fetch(`${base}/students/${studentId}/report-card/versions/2/pdf?term=Term%203&download=1`, {
+      headers: { Authorization: `Bearer ${vpLoginCheck.json.token}` },
+    });
+    assert.strictEqual(vpPdfOk.status, 200, `VP PDF export should succeed by default (got ${vpPdfOk.status})`);
+
+    // Super Admin revokes report_cards:export from school_secretary -> export returns 403
+    const superCatForExport = await req('/rbac/catalog', { headers: { Authorization: `Bearer ${activeSuperToken}` } });
+    assert.strictEqual(superCatForExport.status, 200);
+    const secrRoleRow = (superCatForExport.json.roles as Array<{ id: number; code: string; permissions: string[] }>).find(
+      (r) => r.code === 'school_secretary'
+    );
+    assert(secrRoleRow, 'school_secretary role must exist in catalog');
+    const originalSecrPerms = [...secrRoleRow.permissions];
+    const withoutExport = originalSecrPerms.filter((p) => p !== 'report_cards:export');
+    const revokeExportRes = await req(`/rbac/roles/${secrRoleRow.id}/permissions`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${activeSuperToken}` },
+      body: JSON.stringify({ permissions: withoutExport }),
+    });
+    assert.strictEqual(revokeExportRes.status, 200, `Super Admin revoke report_cards:export failed: ${revokeExportRes.text}`);
+
+    const secrPdfBlocked = await fetch(`${base}/students/${studentId}/report-card/versions/2/pdf?term=Term%203&download=1`, {
+      headers: { Authorization: `Bearer ${secrLoginCheck.json.token}` },
+    });
+    assert.strictEqual(secrPdfBlocked.status, 403, 'Secretary PDF export must be 403 after report_cards:export is revoked');
+    const secrDocxBlocked = await fetch(`${base}/students/${studentId}/report-card/versions/2/docx?term=Term%203`, {
+      headers: { Authorization: `Bearer ${secrLoginCheck.json.token}` },
+    });
+    assert.strictEqual(secrDocxBlocked.status, 403, 'Secretary DOCX export must be 403 after report_cards:export is revoked');
+
+    // Restore report_cards:export to school_secretary -> export succeeds again
+    const restoreRes = await req(`/rbac/roles/${secrRoleRow.id}/permissions`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${activeSuperToken}` },
+      body: JSON.stringify({ permissions: originalSecrPerms }),
+    });
+    assert.strictEqual(restoreRes.status, 200, `Restore report_cards:export failed: ${restoreRes.text}`);
+    const secrPdfRestored = await fetch(`${base}/students/${studentId}/report-card/versions/2/pdf?term=Term%203&download=1`, {
+      headers: { Authorization: `Bearer ${secrLoginCheck.json.token}` },
+    });
+    assert.strictEqual(secrPdfRestored.status, 200, 'Secretary PDF export must succeed again after permission is restored');
+
+    // Newly added specialized portals, roles & duty posts are seeded and auto-configured cleanly
+    const updatedCatalog = await req('/rbac/catalog', { headers: { Authorization: `Bearer ${activeSuperToken}` } });
+    assert.strictEqual(updatedCatalog.status, 200);
+    const catalogPortals = new Set(
+      (updatedCatalog.json.portals as Array<{ portal_key: string }>).map((p) => p.portal_key)
+    );
+    for (const pKey of ['health_portal', 'transport_portal', 'boarding_portal', 'ict_portal']) {
+      assert(catalogPortals.has(pKey), `Catalog must include newly added portal: ${pKey}`);
+    }
+    const newCatalogRoles = updatedCatalog.json.roles as Array<{ code: string; portal_key?: string; permissions: string[] }>;
+    const nurseRole = newCatalogRoles.find((r) => r.code === 'school_nurse');
+    assert(nurseRole, 'school_nurse role must exist in catalog');
+    assert.strictEqual(nurseRole.portal_key, 'health_portal', 'school_nurse must default to health_portal');
+    const archRole = newCatalogRoles.find((r) => r.code === 'archivist');
+    assert(archRole, 'archivist role must exist in catalog');
+    assert.strictEqual(archRole.portal_key, 'secretary_portal', 'archivist must default to secretary_portal');
+    assert(
+      archRole.permissions.includes('report_cards:export'),
+      'archivist must receive report_cards:export permission by default'
+    );
+    for (const rCode of [
+      'guidance_counselor',
+      'transport_coordinator',
+      'boarding_master',
+      'ict_officer',
+      'cashier',
+      'class_master',
+      'sports_coordinator',
+      'communications_officer',
+    ]) {
+      assert(newCatalogRoles.some((r) => r.code === rCode), `Role ${rCode} must be seeded in catalog`);
+    }
+
+    const schoolDutyPostsRes = await req('/org/duty-posts', { headers: { Authorization: `Bearer ${tokenA}` } });
+    assert.strictEqual(schoolDutyPostsRes.status, 200);
+    const dutyPostCodes = new Set(
+      (schoolDutyPostsRes.json.dutyPosts as Array<{ code: string }>).map((d) => d.code)
+    );
+    for (const dpCode of [
+      'SCHOOL_NURSE',
+      'ARCHIVIST',
+      'TRANSPORT_COORDINATOR',
+      'BOARDING_MASTER',
+      'ICT_OFFICER',
+      'CASHIER',
+      'CLASS_MASTER',
+      'GUIDANCE_COUNSELOR',
+      'SPORTS_COORDINATOR',
+      'COMMUNICATIONS_OFFICER',
+      'SCHOOL_ADMINISTRATOR',
+      'ACADEMIC_COORDINATOR',
+      'HR_OFFICER',
+    ]) {
+      assert(dutyPostCodes.has(dpCode), `Duty post ${dpCode} must be seeded for school`);
+    }
+
+    // =========================================================================
     // 47. Production Fail-Closed Neon Guard & SQLite -> PostgreSQL Migration
     // =========================================================================
     const wasPostgres = db.isPostgres;
@@ -4176,7 +4852,7 @@ async function runAcceptanceSuite() {
     }
 
     console.log(
-      `ALL KRR GLOBAL CRITICAL ACCEPTANCE TESTS PASSED (SECTIONS 1–58: ${wasPostgres ? 'POSTGRESQL' : 'SQLITE'} + REPORT CARD DOCX/DESIGNER + SUBSCRIPTION 402 + DEV APPS/WEBHOOKS + SECRETS AUDIT + MIGRATION).`
+      `ALL KRR GLOBAL CRITICAL ACCEPTANCE TESTS PASSED (SECTIONS 1–59: ${wasPostgres ? 'POSTGRESQL' : 'SQLITE'} + MULTI-PORTAL AUTH/ALLOWLIST + REPORT CARD DOCX/DESIGNER + SUBSCRIPTION 402 + DEV APPS/WEBHOOKS + SECRETS AUDIT + MIGRATION).`
     );
   } finally {
     try {

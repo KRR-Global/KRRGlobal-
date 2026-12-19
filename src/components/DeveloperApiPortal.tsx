@@ -25,6 +25,7 @@ import {
 import { resolveApiUrl } from '../api';
 import { getDefaultDeveloperApiCatalog } from '../defaults/publicCatalogDefaults';
 import { formatMoney, Lang } from '../i18n';
+import { isPlaceholderMomoNumber } from '../utils/contactHelpers';
 import type {
   DeveloperAccount,
   DeveloperApiCatalog,
@@ -1051,7 +1052,13 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
                           <Smartphone className="w-3.5 h-3.5" />
                           MTN Mobile Money
                         </div>
-                        <div className="font-mono font-bold text-sm">{catalog.paymentChannels.mtn_momo_number}</div>
+                        {isPlaceholderMomoNumber(catalog.paymentChannels.mtn_momo_number) ? (
+                          <div className="text-amber-800 dark:text-amber-300">
+                            Contact {catalog.paymentChannels.support_email} for the live MTN MoMo account number.
+                          </div>
+                        ) : (
+                          <div className="font-mono font-bold text-sm">{catalog.paymentChannels.mtn_momo_number}</div>
+                        )}
                         <div className="text-slate-600 dark:text-slate-300">
                           {catalog.paymentChannels.mtn_momo_account_name}
                         </div>
@@ -1066,7 +1073,13 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
                           <Smartphone className="w-3.5 h-3.5" />
                           Orange Money
                         </div>
-                        <div className="font-mono font-bold text-sm">{catalog.paymentChannels.orange_money_number}</div>
+                        {isPlaceholderMomoNumber(catalog.paymentChannels.orange_money_number) ? (
+                          <div className="text-amber-800 dark:text-amber-300">
+                            Contact {catalog.paymentChannels.support_email} for the live Orange Money account number.
+                          </div>
+                        ) : (
+                          <div className="font-mono font-bold text-sm">{catalog.paymentChannels.orange_money_number}</div>
+                        )}
                         <div className="text-slate-600 dark:text-slate-300">
                           {catalog.paymentChannels.orange_money_account_name}
                         </div>

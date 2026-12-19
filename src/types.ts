@@ -15,6 +15,7 @@ export type BuiltInUserRole =
   | 'hr_officer'
   | 'inventory_officer'
   | 'librarian'
+  | 'welfare_officer'
   | 'security_supervisor'
   | 'security_personnel'
   | 'teacher'
@@ -28,13 +29,16 @@ export interface User {
   school_id: number | null;
   full_name: string;
   email: string;
+  username?: string;
   phone: string;
   role: UserRole;
   language: 'en' | 'fr';
+  email_verified?: number;
   duty_post_id?: number | null;
   department_id?: number | null;
   portal_key?: string;
   must_change_password?: number;
+  last_login_at?: string | null;
   permissions?: string[];
   assignedRoles?: Array<{
     id: number;
@@ -58,6 +62,9 @@ export interface User {
     approval_authority_level: number;
   } | null;
   assignedPortal?: string;
+  portalRouteSlug?: string;
+  portalIsActive?: boolean;
+  authorizedPortals?: string[];
   portalNeedsConfig?: boolean;
 }
 
@@ -119,6 +126,7 @@ export interface School {
   subscription_plan: string;
   subscription_status: string;
   is_active?: number;
+  institution_initialized?: number;
   student_count?: number;
   staff_count?: number;
   admission_count?: number;
@@ -1170,6 +1178,7 @@ export interface SaasPublicSettings {
   sitemap_enabled: boolean;
   adsense_publisher_id: string;
   adsense_enabled: boolean;
+  contact_smtp_configured?: boolean;
   footer_copyright: string;
 }
 
@@ -1815,9 +1824,40 @@ export interface PortalConfiguration {
   title_en: string;
   title_fr: string;
   description: string;
+  route_slug?: string;
+  portal_branding_json?: string;
+  login_policy_json?: string;
   allowed_modules_json: string;
   allowed_widgets_json: string;
   is_active: number;
+}
+
+export interface AuthPortalSettings {
+  portal_title: string;
+  welcome_headline_en: string;
+  welcome_headline_fr: string;
+  welcome_subtitle_en: string;
+  welcome_subtitle_fr: string;
+  support_notice: string;
+  show_duty_post_cards: boolean;
+  allow_username_login: boolean;
+}
+
+export interface RegistrationPolicySettings {
+  parent_registration_enabled: boolean;
+  parent_require_email_verification: boolean;
+  parent_require_approval: boolean;
+  parent_link_requires_approval: boolean;
+  allow_direct_student_portal_reg: boolean;
+}
+
+export interface PublicPortalDirectoryItem {
+  portal_key: string;
+  title_en: string;
+  title_fr: string;
+  description: string;
+  route_slug: string;
+  is_active: boolean;
 }
 
 export interface PortalConfigAlert {
@@ -1850,6 +1890,7 @@ export interface DutyPost {
   reports_to_title?: string | null;
   approval_authority_level: number;
   description?: string;
+  responsibilities?: string;
   is_active: number;
   active_holders?: number;
 }
@@ -1859,6 +1900,8 @@ export interface ProvisionedUserRecord {
   school_id: number | null;
   full_name: string;
   email: string;
+  username?: string | null;
+  email_verified?: number;
   phone: string;
   role: UserRole;
   language: 'en' | 'fr';
@@ -1871,6 +1914,7 @@ export interface ProvisionedUserRecord {
   portal_key: string;
   must_change_password: number;
   last_login_at?: string | null;
+  invited_at?: string | null;
   suspended_at?: string | null;
   suspended_reason?: string;
   staff_code?: string | null;

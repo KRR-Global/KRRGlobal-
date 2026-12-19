@@ -3,6 +3,7 @@ export type PlatformPublicView =
   | 'about'
   | 'features'
   | 'academics'
+  | 'guides'
   | 'schools'
   | 'pricing'
   | 'faq'
@@ -17,6 +18,7 @@ export const STANDALONE_PUBLIC_VIEWS: ReadonlyArray<PlatformPublicView> = [
   'about',
   'features',
   'academics',
+  'guides',
   'schools',
   'pricing',
   'faq',
@@ -31,11 +33,55 @@ export const STANDALONE_PUBLIC_VIEWS: ReadonlyArray<PlatformPublicView> = [
 export interface ParsedPublicLocation {
   view: PlatformPublicView;
   modalAction?: 'onboard' | 'track';
+  authAction?: 'signin' | 'forgot_password' | 'reset_password' | 'activate_account' | 'register_parent';
+  portalSlug?: string;
+  portalKey?: string;
   schoolSlug?: string;
   pageSlug?: string;
   verifyCode?: string;
   resetToken?: string;
   activateToken?: string;
+  verifySuperAdminToken?: string;
+}
+
+export const PORTAL_KEY_TO_ROUTE: Record<string, string> = {
+  super_admin: '/super-admin',
+  executive_admin: '/executive-admin',
+  principal_portal: '/principal',
+  vice_principal_portal: '/vice-principal',
+  bursar_portal: '/bursar',
+  secretary_portal: '/secretary',
+  discipline_portal: '/discipline-master',
+  welfare_portal: '/welfare',
+  security_portal: '/security',
+  hod_portal: '/hod',
+  exam_officer_portal: '/exam-officer',
+  academic_coordinator_portal: '/academic-coordinator',
+  hr_portal: '/hr',
+  inventory_portal: '/inventory',
+  library_portal: '/library',
+  health_portal: '/health',
+  transport_portal: '/transport',
+  boarding_portal: '/boarding',
+  ict_portal: '/ict',
+  teacher_portal: '/teacher',
+  parent_portal: '/parent',
+  student_portal: '/student',
+  staff_workspace: '/staff',
+};
+
+export const ROUTE_TO_PORTAL_KEY: Record<string, string> = Object.fromEntries(
+  Object.entries(PORTAL_KEY_TO_ROUTE).map(([key, route]) => [route.slice(1).toLowerCase(), key])
+);
+
+export function resolvePortalFromPath(pathname: string): { portalSlug: string; portalKey: string } | null {
+  const clean = pathname.replace(/\/+$/, '').toLowerCase() || '/';
+  if (clean === '/' || clean === '/index.html') return null;
+  const seg = clean.slice(1).split('/')[0];
+  if (seg && ROUTE_TO_PORTAL_KEY[seg]) {
+    return { portalSlug: `/${seg}`, portalKey: ROUTE_TO_PORTAL_KEY[seg] };
+  }
+  return null;
 }
 
 export function isPlatformPublicView(value: string): value is PlatformPublicView {
@@ -53,6 +99,7 @@ export function parsePublicLocation(
   const queryView = params.get('view')?.trim() || '';
   const queryResetToken = params.get('reset_token')?.trim() || undefined;
   const queryActivateToken = params.get('activate_token')?.trim() || undefined;
+  const queryVerifySuperAdmin = params.get('verify_super_admin')?.trim() || undefined;
 
   if (querySchool) {
     return {
@@ -62,6 +109,7 @@ export function parsePublicLocation(
       verifyCode: queryVerify,
       resetToken: queryResetToken,
       activateToken: queryActivateToken,
+      verifySuperAdminToken: queryVerifySuperAdmin,
     };
   }
 
@@ -72,6 +120,7 @@ export function parsePublicLocation(
       verifyCode: queryVerify,
       resetToken: queryResetToken,
       activateToken: queryActivateToken,
+      verifySuperAdminToken: queryVerifySuperAdmin,
     };
   }
 
@@ -81,6 +130,7 @@ export function parsePublicLocation(
       verifyCode: queryVerify,
       resetToken: queryResetToken,
       activateToken: queryActivateToken,
+      verifySuperAdminToken: queryVerifySuperAdmin,
     };
   }
 
@@ -90,6 +140,7 @@ export function parsePublicLocation(
       verifyCode: queryVerify,
       resetToken: queryResetToken,
       activateToken: queryActivateToken,
+      verifySuperAdminToken: queryVerifySuperAdmin,
     };
   }
 
@@ -98,10 +149,57 @@ export function parsePublicLocation(
   const segments = cleanPath === '/' ? [] : cleanPath.slice(1).split('/').map((s) => decodeURIComponent(s));
 
   if (segments.length === 0 || segments[0] === 'index.html') {
-    return { view: 'home', resetToken: queryResetToken, activateToken: queryActivateToken };
+    return {
+      view: 'home',
+      resetToken: queryResetToken,
+      activateToken: queryActivateToken,
+      verifySuperAdminToken: queryVerifySuperAdmin,
+    };
   }
 
   const head = segments[0].toLowerCase();
+
+  // Direct authentication action routes
+  if (head === 'login' || head === 'signin') {
+    return {
+      view: 'home',
+      authAction: 'signin',
+      resetToken: queryResetToken,
+      activateToken: queryActivateToken,
+      verifySuperAdminToken: queryVerifySuperAdmin,
+    };
+  }
+  if (head === 'forgot-password') {
+    return { view: 'home', authAction: 'forgot_password', verifySuperAdminToken: queryVerifySuperAdmin };
+  }
+  if (head === 'reset-password') {
+    return { view: 'home', authAction: 'reset_password', resetToken: queryResetToken, verifySuperAdminToken: queryVerifySuperAdmin };
+  }
+  if (head === 'activate' || head === 'activate-account') {
+    return {
+      view: 'home',
+      authAction: 'activate_account',
+      activateToken: queryActivateToken,
+      verifySuperAdminToken: queryVerifySuperAdmin,
+    };
+  }
+  if (head === 'parent-register') {
+    return { view: 'home', authAction: 'register_parent', verifySuperAdminToken: queryVerifySuperAdmin };
+  }
+
+  // Direct dedicated portal URLs (/super-admin, /principal, /bursar, /welfare, etc.)
+  const matchedPortal = ROUTE_TO_PORTAL_KEY[head];
+  if (matchedPortal) {
+    return {
+      view: 'home',
+      authAction: 'signin',
+      portalSlug: `/${head}`,
+      portalKey: matchedPortal,
+      resetToken: queryResetToken,
+      activateToken: queryActivateToken,
+      verifySuperAdminToken: queryVerifySuperAdmin,
+    };
+  }
 
   if (head === 'school' && segments[1]) {
     return {
@@ -111,6 +209,7 @@ export function parsePublicLocation(
       verifyCode: queryVerify,
       resetToken: queryResetToken,
       activateToken: queryActivateToken,
+      verifySuperAdminToken: queryVerifySuperAdmin,
     };
   }
 
@@ -120,6 +219,7 @@ export function parsePublicLocation(
       verifyCode: segments[1] || queryVerify,
       resetToken: queryResetToken,
       activateToken: queryActivateToken,
+      verifySuperAdminToken: queryVerifySuperAdmin,
     };
   }
 
@@ -129,6 +229,7 @@ export function parsePublicLocation(
       modalAction: 'onboard',
       resetToken: queryResetToken,
       activateToken: queryActivateToken,
+      verifySuperAdminToken: queryVerifySuperAdmin,
     };
   }
 
@@ -138,6 +239,7 @@ export function parsePublicLocation(
       modalAction: 'track',
       resetToken: queryResetToken,
       activateToken: queryActivateToken,
+      verifySuperAdminToken: queryVerifySuperAdmin,
     };
   }
 
@@ -147,10 +249,16 @@ export function parsePublicLocation(
       verifyCode: queryVerify,
       resetToken: queryResetToken,
       activateToken: queryActivateToken,
+      verifySuperAdminToken: queryVerifySuperAdmin,
     };
   }
 
-  return { view: 'home', resetToken: queryResetToken, activateToken: queryActivateToken };
+  return {
+    view: 'home',
+    resetToken: queryResetToken,
+    activateToken: queryActivateToken,
+    verifySuperAdminToken: queryVerifySuperAdmin,
+  };
 }
 
 export function buildPublicPath(opts: {

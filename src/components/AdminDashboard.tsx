@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Award,
@@ -197,6 +197,21 @@ export function AdminDashboard({
   const [school, setSchool] = useState<School | null>(initialSchool);
   const [allSchools, setAllSchools] = useState<School[]>([]);
   const [selectedSchoolId, setSelectedSchoolId] = useState<number | null>(initialSchool?.id ?? null);
+
+  const effectiveSchoolUser = useMemo<User>(
+    () => (isSuperAdmin ? { ...user, school_id: selectedSchoolId } : user),
+    [isSuperAdmin, selectedSchoolId, user]
+  );
+
+  function selectTenantSchool(id: number | null) {
+    setActiveSchoolOverride(id);
+    setSelectedSchoolId(id);
+    if (id) {
+      const found = allSchools.find((s) => s.id === id) ?? null;
+      if (found) setSchool(found);
+    }
+    void loadData(id);
+  }
 
   const [bannerError, setBannerError] = useState('');
   const [subscriptionBlocked, setSubscriptionBlocked] = useState(false);
@@ -477,7 +492,7 @@ export function AdminDashboard({
   const [deliverables, setDeliverables] = useState<Array<{ id: string; name: string; path: string; notes: string }>>([]);
 
   async function loadData(overrideId?: number | null) {
-    const activeId = overrideId !== undefined ? overrideId : selectedSchoolId;
+    let activeId = overrideId !== undefined ? overrideId : selectedSchoolId;
     setActiveSchoolOverride(activeId);
 
     try {
@@ -485,8 +500,9 @@ export function AdminDashboard({
         const sList = await apiJson<{ schools: School[] }>('/api/schools');
         setAllSchools(sList.schools);
         if (!activeId && sList.schools.length > 0) {
-          setSelectedSchoolId(sList.schools[0].id);
-          setActiveSchoolOverride(sList.schools[0].id);
+          activeId = sList.schools[0].id;
+          setSelectedSchoolId(activeId);
+          setActiveSchoolOverride(activeId);
           setSchool(sList.schools[0]);
         } else if (activeId) {
           const found = sList.schools.find((s) => s.id === activeId) ?? null;
@@ -1393,8 +1409,7 @@ export function AdminDashboard({
                 value={selectedSchoolId ?? ''}
                 onChange={(e) => {
                   const id = e.target.value ? Number(e.target.value) : null;
-                  setSelectedSchoolId(id);
-                  loadData(id);
+                  selectTenantSchool(id);
                 }}
                 className="mt-2 w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
               >
@@ -3363,6 +3378,7 @@ export function AdminDashboard({
             {tab === 'report_cards_config' && (canSettings || canAcademics) && school && (
               <ReportCardConfigPanel
                 lang={lang}
+                onOpenExports={() => setTab('academics')}
                 onNotify={(type, msg) => {
                   if (type === 'success') {
                     setBannerError('');
@@ -3458,7 +3474,7 @@ export function AdminDashboard({
 
             {tab === 'rbac_org' && canRbac && (
               <RbacAndOrgPanel
-                user={user}
+                user={effectiveSchoolUser}
                 lang={lang}
                 onSuccess={(msg) => {
                   setBannerError('');
@@ -3473,8 +3489,11 @@ export function AdminDashboard({
 
             {tab === 'user_provisioning' && canProvision && (
               <UserProvisioningPanel
-                user={user}
+                user={effectiveSchoolUser}
                 lang={lang}
+                schools={isSuperAdmin ? allSchools : undefined}
+                activeSchoolName={school?.name}
+                onSelectSchool={isSuperAdmin ? selectTenantSchool : undefined}
                 onSuccess={(msg) => {
                   setBannerError('');
                   setBannerSuccess(msg);
@@ -3488,7 +3507,7 @@ export function AdminDashboard({
 
             {tab === 'expenses_cashbook' && canFinance && (
               <ExpensesCashbookView
-                user={user}
+                user={effectiveSchoolUser}
                 currency={currency}
                 lang={lang}
                 onSuccess={(msg) => {
@@ -3504,7 +3523,7 @@ export function AdminDashboard({
 
             {tab === 'hr_payroll' && canPayroll && (
               <HrPayrollView
-                user={user}
+                user={effectiveSchoolUser}
                 currency={currency}
                 lang={lang}
                 onSuccess={(msg) => {
@@ -3520,7 +3539,7 @@ export function AdminDashboard({
 
             {tab === 'inventory_procurement' && canInventory && (
               <InventoryProcurementView
-                user={user}
+                user={effectiveSchoolUser}
                 currency={currency}
                 lang={lang}
                 onSuccess={(msg) => {
@@ -3536,7 +3555,7 @@ export function AdminDashboard({
 
             {tab === 'security_gate' && canSecurityGate && (
               <SecurityGateView
-                user={user}
+                user={effectiveSchoolUser}
                 lang={lang}
                 onSuccess={(msg) => {
                   setBannerError('');
@@ -3551,7 +3570,7 @@ export function AdminDashboard({
 
             {tab === 'secretary_certificates' && canSecretary && (
               <SecretaryCertificatesView
-                user={user}
+                user={effectiveSchoolUser}
                 lang={lang}
                 onSuccess={(msg) => {
                   setBannerError('');
@@ -3566,7 +3585,7 @@ export function AdminDashboard({
 
             {tab === 'executive_approvals' && canExecutive && (
               <ExecutiveApprovalsView
-                user={user}
+                user={effectiveSchoolUser}
                 currency={currency}
                 lang={lang}
                 onSuccess={(msg) => {
@@ -3582,7 +3601,7 @@ export function AdminDashboard({
 
             {tab === 'welfare_lifecycle' && canWelfare && (
               <WelfareLifecycleView
-                user={user}
+                user={effectiveSchoolUser}
                 lang={lang}
                 onSuccess={(msg) => {
                   setBannerError('');
@@ -3597,7 +3616,7 @@ export function AdminDashboard({
 
             {tab === 'audit_logs' && canAuditLogs && (
               <AuditLogsView
-                user={user}
+                user={effectiveSchoolUser}
                 onError={(msg) => {
                   setBannerSuccess('');
                   setBannerError(msg);

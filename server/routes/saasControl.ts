@@ -9,14 +9,18 @@ import {
   getAllowedSuperAdminEmails,
   getAuthPolicySettings,
   hashPassword,
-  isAllowedSuperAdminEmail,
+  hashToken,
+  isAllowedSuperAdminEmailAsync,
   rateLimit,
+  refreshSuperAdminAllowlistCache,
   requireRoles,
   requireSchoolContext,
   validateUploadedFile,
+  verifyPassword,
   wrapRouterAsync,
 } from '../security.ts';
 import {
+  getResolvedSmtpConfig,
   processSubscriptionExpiryNotifications,
   sendEmailNotification,
 } from '../services/notificationService.ts';
@@ -25,8 +29,10 @@ import {
   computeEndDates,
   generateSaasAppNumber,
   generateSaasSubmissionRef,
+  getAuthPortalSettingsFromRow,
   getEffectiveSchoolSubscription,
   getPlatformSettings,
+  getRegistrationPolicyFromRow,
   parseJsonSafe,
   SaasLimitError,
   SaasPlanRow,
@@ -125,6 +131,9 @@ function sanitizePublicSettings(raw: SaasPlatformSettings) {
     adsense_publisher_id: raw.adsense_enabled ? raw.adsense_publisher_id : '',
     adsense_enabled: Boolean(raw.adsense_enabled),
     footer_copyright: raw.footer_copyright,
+    platform_initialized: Boolean(raw.platform_initialized),
+    auth_portal_settings: getAuthPortalSettingsFromRow(raw),
+    registration_settings: getRegistrationPolicyFromRow(raw),
   };
 }
 
@@ -141,13 +150,19 @@ function renderTemplate(tpl: string, vars: Record<string, string>): string {
 // ===========================================================================
 
 saasControlRouter.get('/public/saas-portal', async (_req, res) => {
-  const settings = await getPlatformSettings();
+  const [settings, smtpCfg] = await Promise.all([
+    getPlatformSettings(),
+    getResolvedSmtpConfig(),
+  ]);
   const plans = (await db
     .prepare(`SELECT * FROM saas_subscription_plans WHERE is_active = 1 ORDER BY sort_order ASC, id ASC`)
     .all()) as SaasPlanRow[];
 
   res.json({
-    settings: sanitizePublicSettings(settings),
+    settings: {
+      ...sanitizePublicSettings(settings),
+      contact_smtp_configured: Boolean(smtpCfg.configured),
+    },
     plans: plans.map((p) => ({
       ...p,
       allowed_modules: parseJsonSafe<Record<string, boolean>>(p.allowed_modules_json, {}),
@@ -865,6 +880,9 @@ saasControlRouter.get('/saas/settings', authenticate, requireRoles('platform_sup
       faqs: parseJsonSafe(raw.faqs_json, []),
       visible_sections: parseJsonSafe(raw.visible_sections_json, {}),
       expiry_reminder_days: parseJsonSafe<number[]>(raw.expiry_reminder_days_json, [14, 7, 3, 1, 0, -3]),
+      platform_initialized: Boolean(raw.platform_initialized),
+      auth_portal_settings: getAuthPortalSettingsFromRow(raw),
+      registration_settings: getRegistrationPolicyFromRow(raw),
     },
   });
 });
@@ -916,7 +934,9 @@ saasControlRouter.put('/saas/settings', authenticate, requireRoles('platform_sup
       og_title = ?, og_description = ?, og_image_url = ?, robots_directive = ?, sitemap_enabled = ?,
       adsense_publisher_id = ?, adsense_enabled = ?, footer_copyright = ?,
       expiry_reminder_days_json = ?, expiry_email_subject_en = ?, expiry_email_subject_fr = ?,
-      expiry_email_tpl_en = ?, expiry_email_tpl_fr = ?, updated_at = datetime('now')
+      expiry_email_tpl_en = ?, expiry_email_tpl_fr = ?,
+      auth_portal_settings_json = ?, registration_settings_json = ?, email_templates_json = ?,
+      updated_at = datetime('now')
      WHERE id = 1`
   ).run(
     str('platform_name'),
@@ -994,7 +1014,10 @@ saasControlRouter.put('/saas/settings', authenticate, requireRoles('platform_sup
     str('expiry_email_subject_en'),
     str('expiry_email_subject_fr'),
     str('expiry_email_tpl_en'),
-    str('expiry_email_tpl_fr')
+    str('expiry_email_tpl_fr'),
+    jsonStr('auth_portal_settings', 'auth_portal_settings_json'),
+    jsonStr('registration_settings', 'registration_settings_json'),
+    jsonStr('email_templates', 'email_templates_json')
   );
 
   await logAudit({
@@ -1697,20 +1720,407 @@ saasControlRouter.post(
   }
 );
 
+async function assertReauthPassword(userId: number, currentPassword: unknown): Promise<boolean> {
+  if (!currentPassword || typeof currentPassword !== 'string') return false;
+  const row = (await db.prepare(`SELECT password_hash FROM users WHERE id = ?`).get(userId)) as
+    | { password_hash: string }
+    | undefined;
+  if (!row) return false;
+  return verifyPassword(currentPassword, row.password_hash);
+}
+
+async function countActiveVerifiedAllowlist(excludeId?: number): Promise<number> {
+  const row = excludeId
+    ? ((await db
+        .prepare(
+          `SELECT COUNT(*) AS cnt FROM super_admin_allowlist
+           WHERE is_active = 1 AND email_verified = 1 AND id != ?`
+        )
+        .get(excludeId)) as { cnt: number })
+    : ((await db
+        .prepare(
+          `SELECT COUNT(*) AS cnt FROM super_admin_allowlist
+           WHERE is_active = 1 AND email_verified = 1`
+        )
+        .get()) as { cnt: number });
+  return Number(row?.cnt ?? 0);
+}
+
+// Platform & Institution Initialization Governance
+saasControlRouter.post(
+  '/saas/initialize-platform',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (req, res) => {
+    const { schoolId } = req.body ?? {};
+    await db
+      .prepare(
+        `UPDATE saas_platform_settings
+         SET platform_initialized = 1,
+             platform_initialized_at = datetime('now'),
+             platform_initialized_by = ?,
+             updated_at = datetime('now')
+         WHERE id = 1`
+      )
+      .run(req.user!.id);
+
+    if (schoolId) {
+      await db
+        .prepare(`UPDATE schools SET institution_initialized = 1 WHERE id = ?`)
+        .run(Number(schoolId));
+    }
+
+    await logAudit({
+      schoolId: schoolId ? Number(schoolId) : null,
+      actorUserId: req.user!.id,
+      entityType: 'saas_platform_settings',
+      entityId: 1,
+      action: 'PLATFORM_INITIALIZED',
+      details: { schoolId: schoolId ? Number(schoolId) : null },
+      ipAddress: req.ip,
+    });
+
+    res.json({ ok: true, platformInitialized: true, initializedAt: new Date().toISOString() });
+  }
+);
+
+saasControlRouter.patch(
+  '/saas/schools/:id/initialization',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (req, res) => {
+    const schoolId = Number(req.params.id);
+    const nextVal = req.body?.institutionInitialized ? 1 : 0;
+    const upd = await db
+      .prepare(`UPDATE schools SET institution_initialized = ? WHERE id = ?`)
+      .run(nextVal, schoolId);
+    if (upd.changes === 0) {
+      res.status(404).json({ error: 'School not found.' });
+      return;
+    }
+    await logAudit({
+      schoolId,
+      actorUserId: req.user!.id,
+      entityType: 'school',
+      entityId: schoolId,
+      action: nextVal === 1 ? 'INSTITUTION_INITIALIZED' : 'INSTITUTION_LOCKED',
+      ipAddress: req.ip,
+    });
+    res.json({ ok: true, institutionInitialized: Boolean(nextVal) });
+  }
+);
+
+// Public verification endpoint for newly added Super Admin allowlist emails
+saasControlRouter.post('/saas/verify-super-admin-email', rateLimit(15, 60_000), async (req, res) => {
+  const rawToken = String(req.body?.token || '').trim();
+  if (!rawToken) {
+    res.status(400).json({ error: 'Verification token is required.' });
+    return;
+  }
+  const row = (await db
+    .prepare(
+      `SELECT id, email, verification_expires_at, email_verified
+       FROM super_admin_allowlist
+       WHERE verification_token_hash = ?
+       LIMIT 1`
+    )
+    .get(hashToken(rawToken))) as
+    | { id: number; email: string; verification_expires_at: string | null; email_verified: number }
+    | undefined;
+
+  if (!row || (row.verification_expires_at && new Date(row.verification_expires_at).getTime() < Date.now())) {
+    res.status(400).json({ error: 'Verification token is invalid or has expired.' });
+    return;
+  }
+
+  await db
+    .prepare(
+      `UPDATE super_admin_allowlist
+       SET email_verified = 1, verification_token_hash = '', verification_expires_at = NULL, updated_at = datetime('now')
+       WHERE id = ?`
+    )
+    .run(row.id);
+  await refreshSuperAdminAllowlistCache();
+
+  await logAudit({
+    schoolId: null,
+    actorUserId: null,
+    entityType: 'super_admin_allowlist',
+    entityId: row.id,
+    action: 'SUPER_ADMIN_EMAIL_VERIFIED',
+    details: { email: row.email },
+    ipAddress: req.ip,
+  });
+
+  res.json({ ok: true, email: row.email });
+});
+
+saasControlRouter.get(
+  '/saas/super-admin-allowlist',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (_req, res) => {
+    await refreshSuperAdminAllowlistCache();
+    const allowlist = await db
+      .prepare(
+        `SELECT a.id, a.email, a.full_name, a.is_active, a.email_verified, a.last_login_at,
+                a.created_at, a.updated_at,
+                u.id AS user_id, u.full_name AS account_name, u.is_active AS account_active,
+                u.last_login_at AS account_last_login_at
+         FROM super_admin_allowlist a
+         LEFT JOIN users u ON LOWER(u.email) = LOWER(a.email) AND u.role = 'platform_super_admin'
+         ORDER BY a.id ASC`
+      )
+      .all();
+
+    const auditEvents = await db
+      .prepare(
+        `SELECT id, actor_user_id, action, entity_id, details_json, ip_address, created_at
+         FROM payment_audit_logs
+         WHERE entity_type = 'super_admin_allowlist'
+            OR action LIKE '%SUPER_ADMIN%'
+         ORDER BY id DESC
+         LIMIT 50`
+      )
+      .all();
+
+    res.json({ allowlist, auditEvents });
+  }
+);
+
+saasControlRouter.post(
+  '/saas/super-admin-allowlist',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (req, res) => {
+    const { email, fullName, currentPassword, skipVerification } = req.body ?? {};
+    if (!(await assertReauthPassword(req.user!.id, currentPassword))) {
+      res.status(401).json({ error: 'Re-authentication required: please enter your current Super Admin password.' });
+      return;
+    }
+
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      res.status(400).json({ error: 'A valid email address is required.' });
+      return;
+    }
+
+    const existing = await db
+      .prepare(`SELECT id FROM super_admin_allowlist WHERE LOWER(email) = ?`)
+      .get(cleanEmail);
+    if (existing) {
+      res.status(409).json({ error: 'This email address is already in the Super Admin allowlist.' });
+      return;
+    }
+
+    const verifiedNow = Boolean(skipVerification) ? 1 : 0;
+    const rawToken = verifiedNow === 1 ? '' : crypto.randomBytes(24).toString('hex');
+    const expiresAt = verifiedNow === 1 ? null : new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+    const ins = await db
+      .prepare(
+        `INSERT INTO super_admin_allowlist (
+           email, full_name, is_active, email_verified, verification_token_hash, verification_expires_at, created_by
+         ) VALUES (?, ?, 1, ?, ?, ?, ?)`
+      )
+      .run(
+        cleanEmail,
+        String(fullName || 'Authorized Platform Super Administrator').trim().slice(0, 160),
+        verifiedNow,
+        rawToken ? hashToken(rawToken) : '',
+        expiresAt,
+        req.user!.id
+      );
+
+    if (rawToken) {
+      const baseUrl = process.env.APP_URL?.replace(/\/$/, '') || `${req.protocol}://${req.get('host')}`;
+      const verifyUrl = `${baseUrl}/super-admin?verify_super_admin=${encodeURIComponent(rawToken)}`;
+      await sendEmailNotification({
+        schoolId: null,
+        to: cleanEmail,
+        subject: 'KRR GLOBAL — Verify Super Admin Email Authorization',
+        category: 'SECURITY_ALERT',
+        html: `<p>Your email address has been added to the KRR GLOBAL Platform Super Admin allowlist.</p>
+               <p>Please verify ownership using the single-use link below (expires in 24 hours):</p>
+               <p><a href="${escapeHtml(verifyUrl)}">${escapeHtml(verifyUrl)}</a></p>`,
+      });
+    }
+
+    await refreshSuperAdminAllowlistCache();
+    await logAudit({
+      schoolId: null,
+      actorUserId: req.user!.id,
+      entityType: 'super_admin_allowlist',
+      entityId: Number(ins.lastInsertRowid),
+      action: 'SUPER_ADMIN_ALLOWLIST_ADDED',
+      details: { email: cleanEmail, emailVerified: Boolean(verifiedNow) },
+      ipAddress: req.ip,
+    });
+
+    res.status(201).json({
+      id: Number(ins.lastInsertRowid),
+      email: cleanEmail,
+      emailVerified: Boolean(verifiedNow),
+      verificationSent: Boolean(rawToken),
+    });
+  }
+);
+
+saasControlRouter.patch(
+  '/saas/super-admin-allowlist/:id',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (req, res) => {
+    const id = Number(req.params.id);
+    const { fullName, email, isActive, emailVerified, currentPassword } = req.body ?? {};
+    if (!(await assertReauthPassword(req.user!.id, currentPassword))) {
+      res.status(401).json({ error: 'Re-authentication required: please enter your current Super Admin password.' });
+      return;
+    }
+
+    const row = (await db
+      .prepare(`SELECT * FROM super_admin_allowlist WHERE id = ?`)
+      .get(id)) as
+      | { id: number; email: string; full_name: string; is_active: number; email_verified: number }
+      | undefined;
+    if (!row) {
+      res.status(404).json({ error: 'Allowlist entry not found.' });
+      return;
+    }
+
+    const nextEmail = email !== undefined ? String(email).trim().toLowerCase() : row.email.toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
+      res.status(400).json({ error: 'Invalid email address.' });
+      return;
+    }
+    if (nextEmail !== row.email.toLowerCase()) {
+      const clash = await db
+        .prepare(`SELECT id FROM super_admin_allowlist WHERE LOWER(email) = ? AND id != ?`)
+        .get(nextEmail, id);
+      if (clash) {
+        res.status(409).json({ error: 'Another allowlist entry already uses that email.' });
+        return;
+      }
+    }
+
+    const nextActive = isActive !== undefined ? (isActive ? 1 : 0) : Number(row.is_active);
+    const nextVerified = emailVerified !== undefined ? (emailVerified ? 1 : 0) : Number(row.email_verified);
+
+    // Block deactivating or unverifying the final active, verified Super Admin entry
+    const willBeActiveVerified = nextActive === 1 && nextVerified === 1;
+    if (!willBeActiveVerified && Number(row.is_active) === 1 && Number(row.email_verified) === 1) {
+      const remaining = await countActiveVerifiedAllowlist(id);
+      if (remaining === 0) {
+        res.status(400).json({
+          error: 'Cannot deactivate or unverify the final active verified Super Admin email.',
+        });
+        return;
+      }
+    }
+
+    await db
+      .prepare(
+        `UPDATE super_admin_allowlist
+         SET email = ?, full_name = ?, is_active = ?, email_verified = ?, updated_at = datetime('now')
+         WHERE id = ?`
+      )
+      .run(nextEmail, String(fullName ?? row.full_name).trim(), nextActive, nextVerified, id);
+
+    // Revoke active sessions immediately when an allowlisted Super Admin email is deactivated
+    if (nextActive === 0) {
+      await db
+        .prepare(`DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE LOWER(email) = ? AND role = 'platform_super_admin')`)
+        .run(row.email.toLowerCase());
+    }
+
+    await refreshSuperAdminAllowlistCache();
+    await logAudit({
+      schoolId: null,
+      actorUserId: req.user!.id,
+      entityType: 'super_admin_allowlist',
+      entityId: id,
+      action: 'SUPER_ADMIN_ALLOWLIST_UPDATED',
+      details: { previousEmail: row.email, nextEmail, nextActive: Boolean(nextActive), nextVerified: Boolean(nextVerified) },
+      ipAddress: req.ip,
+    });
+
+    res.json({ ok: true, id, email: nextEmail, isActive: Boolean(nextActive), emailVerified: Boolean(nextVerified) });
+  }
+);
+
+saasControlRouter.delete(
+  '/saas/super-admin-allowlist/:id',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (req, res) => {
+    const id = Number(req.params.id);
+    const currentPassword = req.body?.currentPassword ?? req.headers['x-reauth-password'];
+    if (!(await assertReauthPassword(req.user!.id, currentPassword))) {
+      res.status(401).json({ error: 'Re-authentication required: please enter your current Super Admin password.' });
+      return;
+    }
+
+    const row = (await db
+      .prepare(`SELECT * FROM super_admin_allowlist WHERE id = ?`)
+      .get(id)) as { id: number; email: string; is_active: number; email_verified: number } | undefined;
+    if (!row) {
+      res.status(404).json({ error: 'Allowlist entry not found.' });
+      return;
+    }
+
+    if (Number(row.is_active) === 1 && Number(row.email_verified) === 1) {
+      const remaining = await countActiveVerifiedAllowlist(id);
+      if (remaining === 0) {
+        res.status(400).json({
+          error: 'Cannot remove the final active verified Super Admin email.',
+        });
+        return;
+      }
+    }
+
+    await db.prepare(`DELETE FROM super_admin_allowlist WHERE id = ?`).run(id);
+    await db
+      .prepare(`DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE LOWER(email) = ? AND role = 'platform_super_admin')`)
+      .run(row.email.toLowerCase());
+
+    await refreshSuperAdminAllowlistCache();
+    await logAudit({
+      schoolId: null,
+      actorUserId: req.user!.id,
+      entityType: 'super_admin_allowlist',
+      entityId: id,
+      action: 'SUPER_ADMIN_ALLOWLIST_REMOVED',
+      details: { email: row.email },
+      ipAddress: req.ip,
+    });
+
+    res.json({ ok: true });
+  }
+);
+
 saasControlRouter.get(
   '/saas/super-admins',
   authenticate,
   requireRoles('platform_super_admin'),
   async (_req, res) => {
+    await refreshSuperAdminAllowlistCache();
     const allowedEmails = getAllowedSuperAdminEmails();
     const superAdmins = (await db
       .prepare(
-        `SELECT id, full_name, email, phone, is_active, created_at
+        `SELECT id, full_name, email, phone, is_active, last_login_at, created_at
          FROM users
          WHERE role = 'platform_super_admin'
          ORDER BY id ASC`
       )
-      .all()) as Array<{ id: number; full_name: string; email: string; phone: string; is_active: number; created_at: string }>;
+      .all()) as Array<{
+      id: number;
+      full_name: string;
+      email: string;
+      phone: string;
+      is_active: number;
+      last_login_at: string | null;
+      created_at: string;
+    }>;
     res.json({ allowedEmails, superAdmins });
   }
 );
@@ -1729,7 +2139,7 @@ saasControlRouter.post(
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
-    if (!isAllowedSuperAdminEmail(cleanEmail)) {
+    if (!(await isAllowedSuperAdminEmailAsync(cleanEmail))) {
       await logAudit({
         schoolId: null,
         actorUserId: req.user!.id,
@@ -1740,7 +2150,7 @@ saasControlRouter.post(
         ipAddress: req.ip,
       });
       res.status(403).json({
-        error: 'Only authorized platform administrator emails may be granted Super Admin access.',
+        error: 'Only authorized and verified Super Admin allowlist emails may be granted Super Admin access.',
       });
       return;
     }
@@ -1753,8 +2163,8 @@ saasControlRouter.post(
 
     const ins = await db
       .prepare(
-        `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language)
-         VALUES (NULL, ?, ?, ?, ?, 'platform_super_admin', ?)`
+        `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language, email_verified)
+         VALUES (NULL, ?, ?, ?, ?, 'platform_super_admin', ?, 1)`
       )
       .run(
         String(fullName).trim(),
@@ -1805,9 +2215,53 @@ saasControlRouter.post('/public/contact', rateLimit(10, 60_000), async (req, res
     return;
   }
 
+  const smtpCfg = await getResolvedSmtpConfig();
+  if (!smtpCfg.configured) {
+    res.status(503).json({
+      error:
+        'Contact form delivery requires SMTP to be configured. Please ask the platform administrator to set up SMTP in the Super Admin dashboard or email support directly.',
+      code: 'SMTP_NOT_CONFIGURED',
+    });
+    return;
+  }
+
+  const settings = await getPlatformSettings();
+  const recipientEmail = String(settings.support_email || smtpCfg.from || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
+    res.status(503).json({
+      error:
+        'No valid support recipient email is configured for SMTP delivery. Please update Support Email in the Super Admin dashboard.',
+      code: 'SMTP_RECIPIENT_MISSING',
+    });
+    return;
+  }
+
   const rawType = String(inquiryType || 'GENERAL_SUPPORT').toUpperCase();
   const validType = (INQUIRY_TYPES as readonly string[]).includes(rawType) ? rawType : 'GENERAL_SUPPORT';
   const refCode = `INQ-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+
+  // Strict SMTP-only dispatch: fail closed if SMTP delivery fails so no message is silently faked as sent
+  const emailResult = await sendEmailNotification({
+    schoolId: null,
+    to: recipientEmail,
+    replyTo: cleanEmail,
+    subject: `[${refCode}] New Contact Inquiry: ${cleanSubject.slice(0, 120)}`,
+    category: 'CONTACT_INQUIRY',
+    html: `<p><strong>Reference:</strong> ${escapeHtml(refCode)}</p>
+           <p><strong>Category:</strong> ${escapeHtml(validType)}</p>
+           <p><strong>From:</strong> ${escapeHtml(cleanName)} (${escapeHtml(cleanEmail)}${phone ? `, ${escapeHtml(String(phone).trim())}` : ''})</p>
+           <p><strong>School / Organization:</strong> ${escapeHtml(String(schoolName || 'N/A').trim() || 'N/A')}</p>
+           <p><strong>Message:</strong><br/>${escapeHtml(cleanMessage).replace(/\n/g, '<br/>')}</p>`,
+  });
+
+  if (!emailResult.sent) {
+    res.status(502).json({
+      error:
+        'We could not deliver your message through the configured SMTP server right now. Please try again later or check SMTP settings in the Super Admin dashboard.',
+      code: 'SMTP_DELIVERY_FAILED',
+    });
+    return;
+  }
 
   const ins = await db
     .prepare(
@@ -1827,28 +2281,13 @@ saasControlRouter.post('/public/contact', rateLimit(10, 60_000), async (req, res
       req.ip || ''
     );
 
-  const settings = await getPlatformSettings();
-  if (settings.support_email) {
-    await sendEmailNotification({
-      schoolId: null,
-      to: settings.support_email,
-      subject: `[${refCode}] New Contact Inquiry: ${cleanSubject.slice(0, 120)}`,
-      category: 'CONTACT_INQUIRY',
-      html: `<p><strong>Reference:</strong> ${escapeHtml(refCode)}</p>
-             <p><strong>Category:</strong> ${escapeHtml(validType)}</p>
-             <p><strong>From:</strong> ${escapeHtml(cleanName)} (${escapeHtml(cleanEmail)}, ${escapeHtml(String(phone || ''))})</p>
-             <p><strong>School / Organization:</strong> ${escapeHtml(String(schoolName || 'N/A'))}</p>
-             <p><strong>Message:</strong><br/>${escapeHtml(cleanMessage).replace(/\n/g, '<br/>')}</p>`,
-    });
-  }
-
   await logAudit({
     schoolId: null,
     actorUserId: null,
     entityType: 'contact_inquiry',
     entityId: Number(ins.lastInsertRowid),
-    action: 'PUBLIC_CONTACT_INQUIRY_SUBMITTED',
-    details: { referenceCode: refCode, inquiryType: validType, email: cleanEmail },
+    action: 'PUBLIC_CONTACT_INQUIRY_SENT_SMTP',
+    details: { referenceCode: refCode, inquiryType: validType, email: cleanEmail, emailLogId: emailResult.emailLogId },
     ipAddress: req.ip,
   });
 
@@ -1856,7 +2295,9 @@ saasControlRouter.post('/public/contact', rateLimit(10, 60_000), async (req, res
     ok: true,
     id: Number(ins.lastInsertRowid),
     referenceCode: refCode,
-    message: 'Your inquiry has been logged and routed to our support desk.',
+    deliveryMethod: 'SMTP',
+    smtpStatus: emailResult.status,
+    message: 'Your message has been sent via SMTP email to our support desk.',
   });
 });
 

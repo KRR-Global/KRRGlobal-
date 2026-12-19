@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { ArrowDown, ArrowUp, CheckCircle2, ImagePlus, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, CheckCircle2, FileDown, ImagePlus, Plus, Save, Trash2 } from 'lucide-react';
 import { apiFormData, apiJson } from '../../api';
 import type { Lang } from '../../i18n';
 import type {
@@ -16,6 +16,7 @@ import { CoverDesignerEditor } from '../report-card/CoverDesignerEditor';
 interface ReportCardConfigPanelProps {
   lang: Lang;
   onNotify: (type: 'success' | 'error', msg: string) => void;
+  onOpenExports?: () => void;
 }
 
 type ConfigSubTab = 'scales' | 'competencies' | 'comments' | 'template' | 'assets';
@@ -47,7 +48,7 @@ function normalizeBand(raw: Record<string, unknown>): GradingScaleBand {
   };
 }
 
-export function ReportCardConfigPanel({ lang, onNotify }: ReportCardConfigPanelProps) {
+export function ReportCardConfigPanel({ lang, onNotify, onOpenExports }: ReportCardConfigPanelProps) {
   const [subTab, setSubTab] = useState<ConfigSubTab>('scales');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -415,6 +416,32 @@ export function ReportCardConfigPanel({ lang, onNotify }: ReportCardConfigPanelP
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Clear Export Workflow Callout (this screen configures templates; student cards export from Students & Staff / Teachers & Marks) */}
+      <div className="rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50/70 dark:bg-sky-950/30 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="text-sky-950 dark:text-sky-100">
+          <p className="font-semibold">
+            {lang === 'fr'
+              ? 'Exporter les bulletins des élèves (PDF / Word)'
+              : 'Looking to export student report cards (PDF or Word)?'}
+          </p>
+          <p className="text-sky-800 dark:text-sky-300 mt-0.5">
+            {lang === 'fr'
+              ? 'Cet onglet configure le modèle et le barème. Pour télécharger un bulletin officiel, ouvrez la fiche d’un élève dans Élèves & Personnel → Aperçu / Édition & Export, puis cliquez sur Approuver / Publier.'
+              : 'This screen only configures grading scales, template pages, and branding assets. To export, open a student under Students & Staff → Preview / Edit & Export Card (or Teachers & Marks Review → Class Report Cards), then Approve or Publish to unlock official PDF and Word (.docx) downloads.'}
+          </p>
+        </div>
+        {onOpenExports && (
+          <button
+            type="button"
+            onClick={onOpenExports}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F2942] text-white font-semibold hover:bg-[#163A5C] shrink-0"
+          >
+            <FileDown className="w-3.5 h-3.5" />
+            {lang === 'fr' ? 'Aller aux bulletins des élèves' : 'Go to Student Report Cards'}
+          </button>
+        )}
       </div>
 
       {/* TAB 1: GRADING SCALES & BOUNDARY VALIDATOR */}

@@ -1190,6 +1190,9 @@ export function TeacherPortal({
                         onSelectVersion={(v) => loadReportCardPreview(reportCardView.student.id, v)}
                         translationCheck={reportCardView.translationCheck}
                         canEditDraft
+                        canExportOfficial={Boolean(
+                          user.permissions?.includes('*') || user.permissions?.includes('report_cards:export')
+                        )}
                         onPacketUpdated={(nextPacket, nextCheck) => {
                           setReportCardView((prev) =>
                             prev

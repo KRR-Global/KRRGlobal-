@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react';
-import { KeyRound, LogOut, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, KeyRound, LogOut, ShieldCheck } from 'lucide-react';
 import { apiJson } from '../api';
 import type { Lang } from '../i18n';
 import type { School, User } from '../types';
@@ -22,13 +22,19 @@ export function FirstLoginPasswordGate({
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const lengthOk = newPassword.length >= 8;
+  const matchOk = newPassword.length > 0 && newPassword === confirmPassword;
+  const differentOk = newPassword.length > 0 && newPassword !== currentPassword;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
-    if (newPassword.length < 8) {
+    if (!lengthOk) {
       setError(
         lang === 'fr'
           ? 'Le nouveau mot de passe doit contenir au moins 8 caractères.'
@@ -36,7 +42,7 @@ export function FirstLoginPasswordGate({
       );
       return;
     }
-    if (newPassword !== confirmPassword) {
+    if (!matchOk) {
       setError(
         lang === 'fr'
           ? 'La confirmation du mot de passe ne correspond pas.'
@@ -44,7 +50,7 @@ export function FirstLoginPasswordGate({
       );
       return;
     }
-    if (currentPassword === newPassword) {
+    if (!differentOk) {
       setError(
         lang === 'fr'
           ? 'Veuillez choisir un mot de passe différent du mot de passe temporaire.'
@@ -113,29 +119,49 @@ export function FirstLoginPasswordGate({
         <form onSubmit={handleSubmit} className="space-y-3 text-xs">
           <div>
             <label className="block font-semibold mb-1">Temporary / Current Password *</label>
-            <input
-              type="password"
-              required
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-            />
+            <div className="relative">
+              <input
+                type={showCurrent ? 'text' : 'password'}
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="w-full px-3 py-2 pr-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+              <button
+                type="button"
+                aria-label="Toggle current password visibility"
+                onClick={() => setShowCurrent((p) => !p)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              >
+                {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
           <div>
             <label className="block font-semibold mb-1">New Permanent Password (min 8 characters) *</label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-            />
+            <div className="relative">
+              <input
+                type={showNew ? 'text' : 'password'}
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full px-3 py-2 pr-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+              <button
+                type="button"
+                aria-label="Toggle new password visibility"
+                onClick={() => setShowNew((p) => !p)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              >
+                {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
           </div>
           <div>
             <label className="block font-semibold mb-1">Confirm New Password *</label>
             <input
-              type="password"
+              type={showNew ? 'text' : 'password'}
               required
               minLength={8}
               value={confirmPassword}
@@ -143,6 +169,22 @@ export function FirstLoginPasswordGate({
               className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
             />
           </div>
+
+          <div className="pt-1 space-y-1 text-[11px] text-slate-600 dark:text-slate-400">
+            <div className={`flex items-center gap-1.5 ${lengthOk ? 'text-emerald-700 dark:text-emerald-400' : ''}`}>
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>At least 8 characters long</span>
+            </div>
+            <div className={`flex items-center gap-1.5 ${differentOk ? 'text-emerald-700 dark:text-emerald-400' : ''}`}>
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Different from temporary password</span>
+            </div>
+            <div className={`flex items-center gap-1.5 ${matchOk ? 'text-emerald-700 dark:text-emerald-400' : ''}`}>
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Confirmation matches new password</span>
+            </div>
+          </div>
+
           <button
             type="submit"
             disabled={busy}

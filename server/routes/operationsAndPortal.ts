@@ -131,15 +131,22 @@ operationsAndPortalRouter.post('/auth/change-password', authenticate, rateLimit(
 });
 
 operationsAndPortalRouter.post('/auth/forgot-password', rateLimit(10, 60_000), async (req, res) => {
-  const cleanEmail = String(req.body?.email || '').trim().toLowerCase();
-  if (!cleanEmail) {
-    res.status(400).json({ error: 'Valid account email address is required.' });
+  const cleanIdentifier = String(req.body?.email || req.body?.identifier || '').trim().toLowerCase();
+  if (!cleanIdentifier) {
+    res.status(400).json({ error: 'Valid account email address or username is required.' });
     return;
   }
 
   const userRow = await db
-    .prepare(`SELECT id, school_id, full_name, email, is_active FROM users WHERE email = ?`)
-    .get<{ id: number; school_id: number | null; full_name: string; email: string; is_active: number }>(cleanEmail);
+    .prepare(
+      `SELECT id, school_id, full_name, email, is_active FROM users
+       WHERE LOWER(email) = ? OR (username IS NOT NULL AND username != '' AND LOWER(username) = ?)
+       LIMIT 1`
+    )
+    .get<{ id: number; school_id: number | null; full_name: string; email: string; is_active: number }>(
+      cleanIdentifier,
+      cleanIdentifier
+    );
 
   // Never disclose account existence and NEVER return raw reset tokens in HTTP JSON
   if (userRow && userRow.is_active) {
@@ -153,7 +160,7 @@ operationsAndPortalRouter.post('/auth/forgot-password', rateLimit(10, 60_000), a
       .run(userRow.id, tokenHash, expiresAt);
 
     const baseUrl = process.env.APP_URL?.replace(/\/$/, '') || `${req.protocol}://${req.get('host')}`;
-    const resetLink = `${baseUrl}/?reset_token=${encodeURIComponent(rawToken)}`;
+    const resetLink = `${baseUrl}/reset-password?reset_token=${encodeURIComponent(rawToken)}`;
 
     await sendEmailNotification({
       schoolId: userRow.school_id,
@@ -178,7 +185,7 @@ operationsAndPortalRouter.post('/auth/forgot-password', rateLimit(10, 60_000), a
 
   res.json({
     ok: true,
-    message: 'If an active account matches that email, password reset instructions have been processed.',
+    message: 'If an active account matches that email or username, password reset instructions have been processed.',
   });
 });
 
@@ -194,14 +201,21 @@ operationsAndPortalRouter.post('/auth/reset-password', rateLimit(10, 60_000), as
   const tokenHash = hashToken(String(token).trim());
   const row = await db
     .prepare(
-      `SELECT prt.*, u.school_id, u.is_active
+      `SELECT prt.*, u.school_id, u.email, u.full_name, u.is_active
        FROM password_reset_tokens prt
        JOIN users u ON u.id = prt.user_id
        WHERE prt.token_hash = ?`
     )
-    .get<{ id: number; user_id: number; school_id: number | null; expires_at: string; used_at: string | null; is_active: number }>(
-      tokenHash
-    );
+    .get<{
+      id: number;
+      user_id: number;
+      school_id: number | null;
+      email: string;
+      full_name: string;
+      expires_at: string;
+      used_at: string | null;
+      is_active: number;
+    }>(tokenHash);
 
   if (!row || !row.is_active || row.used_at || new Date(row.expires_at).getTime() < Date.now()) {
     res.status(400).json({ error: 'Reset token is invalid or has expired.' });
@@ -211,7 +225,10 @@ operationsAndPortalRouter.post('/auth/reset-password', rateLimit(10, 60_000), as
   const newHash = hashPassword(String(newPassword));
   await db.transaction(async () => {
     await db
-      .prepare(`UPDATE users SET password_hash = ?, must_change_password = 0, last_password_changed_at = datetime('now') WHERE id = ?`)
+      .prepare(
+        `UPDATE users SET password_hash = ?, must_change_password = 0, email_verified = 1, last_password_changed_at = datetime('now')
+         WHERE id = ?`
+      )
       .run(newHash, row.user_id);
     await db.prepare(`UPDATE password_reset_tokens SET used_at = datetime('now') WHERE id = ?`).run(row.id);
     // Security: revoke all existing bearer sessions after password reset
@@ -224,6 +241,15 @@ operationsAndPortalRouter.post('/auth/reset-password', rateLimit(10, 60_000), as
       action: 'PASSWORD_RESET_COMPLETED',
       ipAddress: req.ip,
     });
+  });
+
+  await sendEmailNotification({
+    schoolId: row.school_id,
+    to: row.email,
+    subject: 'KRR GLOBAL — Password Updated',
+    category: 'SECURITY_ALERT',
+    html: `<p>Dear ${escapeHtml(row.full_name || row.email)},</p>
+           <p>Your KRR GLOBAL account password was successfully reset and all previous sessions were signed out.</p>`,
   });
 
   res.json({ ok: true });
@@ -241,7 +267,7 @@ operationsAndPortalRouter.post('/auth/activate-account', rateLimit(15, 60_000), 
   const tokenHash = hashToken(String(token).trim());
   const row = await db
     .prepare(
-      `SELECT avt.*, u.school_id, u.email, u.is_active
+      `SELECT avt.*, u.school_id, u.email, u.full_name, u.is_active
        FROM account_verification_tokens avt
        JOIN users u ON u.id = avt.user_id
        WHERE avt.token_hash = ?`
@@ -251,6 +277,7 @@ operationsAndPortalRouter.post('/auth/activate-account', rateLimit(15, 60_000), 
       user_id: number;
       school_id: number | null;
       email: string;
+      full_name: string;
       expires_at: string;
       verified_at: string | null;
       is_active: number;
@@ -265,7 +292,7 @@ operationsAndPortalRouter.post('/auth/activate-account', rateLimit(15, 60_000), 
   await db.transaction(async () => {
     await db
       .prepare(
-        `UPDATE users SET password_hash = ?, must_change_password = 0, last_password_changed_at = datetime('now')
+        `UPDATE users SET password_hash = ?, must_change_password = 0, email_verified = 1, last_password_changed_at = datetime('now')
          WHERE id = ?`
       )
       .run(newHash, row.user_id);
@@ -281,6 +308,15 @@ operationsAndPortalRouter.post('/auth/activate-account', rateLimit(15, 60_000), 
       action: 'ACCOUNT_ACTIVATED_WITH_PASSWORD',
       ipAddress: req.ip,
     });
+  });
+
+  await sendEmailNotification({
+    schoolId: row.school_id,
+    to: row.email,
+    subject: 'KRR GLOBAL — Account Activated',
+    category: 'ACCOUNT_ACTIVATION',
+    html: `<p>Dear ${escapeHtml(row.full_name || row.email)},</p>
+           <p>Your institutional account has been activated. You may now sign in with your credentials.</p>`,
   });
 
   res.json({ ok: true, email: row.email });

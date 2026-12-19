@@ -37,6 +37,18 @@
       "headers": [
         { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
       ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache" }
+      ]
     }
   ],
   "rewrites": [
@@ -53,7 +65,7 @@
       "destination": "/api/ads.txt"
     },
     {
-      "source": "/((?!api/|assets/|favicon\\.ico|favicon-.*\\.png|apple-touch-icon\\.png|icon-.*\\.png|site\\.webmanifest).*)",
+      "source": "/((?!api/|assets/|favicon\\.ico|favicon-.*\\.png|apple-touch-icon\\.png|icon-.*\\.png|pwa-.*\\.png|manifest\\.webmanifest|site\\.webmanifest|sw\\.js|workbox-.*\\.js|robots\\.txt|sitemap\\.xml|ads\\.txt).*)",
       "destination": "/index.html"
     }
   ]

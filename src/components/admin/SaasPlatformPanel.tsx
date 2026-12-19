@@ -10,7 +10,9 @@ import {
   FileText,
   Globe,
   Layers,
+  Lock,
   Mail,
+  Pencil,
   Plus,
   RefreshCw,
   Save,
@@ -19,18 +21,27 @@ import {
   ShieldCheck,
   Smartphone,
   Trash2,
+  Unlock,
   XCircle,
 } from 'lucide-react';
 import { apiJson, fetchAuthenticatedBlob } from '../../api';
 import { formatMoney, Lang } from '../../i18n';
 import type {
+  AuthPortalSettings,
   PlatformCurrency,
+  RegistrationPolicySettings,
   SaasPaymentSubmission,
   SaasSchoolApplication,
   SaasSubscriptionPlan,
   School,
   SubscriptionNotificationLog,
 } from '../../types';
+import {
+  isDefaultSupportEmail,
+  isPlaceholderMomoNumber,
+  isPlaceholderSupportPhone,
+  isValidAdSensePublisherId,
+} from '../../utils/contactHelpers';
 import { DeveloperApiAdminPanel } from './DeveloperApiAdminPanel';
 
 interface SaasPlatformPanelProps {
@@ -126,11 +137,9 @@ interface SaasSettingsForm {
   expiry_email_subject_fr: string;
   expiry_email_tpl_en: string;
   expiry_email_tpl_fr: string;
-  expiry_reminder_days_csv: string;
-  expiry_email_subject_en: string;
-  expiry_email_subject_fr: string;
-  expiry_email_tpl_en: string;
-  expiry_email_tpl_fr: string;
+  platform_initialized: boolean;
+  auth_portal_settings: AuthPortalSettings;
+  registration_settings: RegistrationPolicySettings;
   hero_headline_en: string;
   hero_headline_fr: string;
   hero_subheadline_en: string;
@@ -292,6 +301,30 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
     phone: '',
     password: '',
   });
+  const [allowlistEntries, setAllowlistEntries] = useState<
+    Array<{
+      id: number;
+      email: string;
+      full_name: string;
+      is_active: number;
+      email_verified: number;
+      last_login_at: string | null;
+      account_last_login_at?: string | null;
+      user_id?: number | null;
+      account_active?: number | null;
+    }>
+  >([]);
+  const [allowlistAudit, setAllowlistAudit] = useState<
+    Array<{ id: number; action: string; entity_id: string | number; details_json: string; created_at: string }>
+  >([]);
+  const [reauthPassword, setReauthPassword] = useState('');
+  const [newAllowlistForm, setNewAllowlistForm] = useState({
+    email: '',
+    fullName: '',
+  });
+  const [editingAllowlistId, setEditingAllowlistId] = useState<number | null>(null);
+  const [editingAllowlistForm, setEditingAllowlistForm] = useState({ email: '', fullName: '' });
+  const [initBusy, setInitBusy] = useState(false);
   const [platformCurrencies, setPlatformCurrencies] = useState<PlatformCurrency[]>([]);
   const [newCurrencyForm, setNewCurrencyForm] = useState({
     code: '',
@@ -308,10 +341,26 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
   const [subNotifications, setSubNotifications] = useState<SubscriptionNotificationLog[]>([]);
   const [runningReminders, setRunningReminders] = useState(false);
 
+  const [smtpForm, setSmtpForm] = useState({
+    smtp_host_override: '',
+    smtp_port_override: 587,
+    smtp_secure_override: 0,
+    smtp_user_override: '',
+    smtp_pass_masked: '',
+    smtp_pass_configured: false,
+    smtp_from_override: '',
+    smtp_sender_name: 'KRR GLOBAL',
+  });
+  const [smtpPassInput, setSmtpPassInput] = useState('');
+  const [smtpSaving, setSmtpSaving] = useState(false);
+  const [smtpTestEmail, setSmtpTestEmail] = useState('');
+  const [smtpTesting, setSmtpTesting] = useState(false);
+  const [smtpTestResult, setSmtpTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+
   async function loadAll(filterStatus = appStatusFilter) {
     setLoading(true);
     try {
-      const [ov, appRes, plansRes, schoolsRes, setRes, saRes, inqRes, curRes, subNotifRes] = await Promise.all([
+      const [ov, appRes, plansRes, schoolsRes, setRes, saRes, allowRes, inqRes, curRes, subNotifRes, infraRes] = await Promise.all([
         apiJson<NonNullable<typeof overview>>('/api/saas/overview'),
         apiJson<{ applications: SaasSchoolApplication[]; renewalPayments: SaasPaymentSubmission[] }>(
           `/api/saas/applications${filterStatus ? `?status=${encodeURIComponent(filterStatus)}` : ''}`
@@ -330,6 +379,10 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
             created_at: string;
           }>;
         }>('/api/saas/super-admins'),
+        apiJson<{
+          allowlist: typeof allowlistEntries;
+          auditEvents: typeof allowlistAudit;
+        }>('/api/saas/super-admin-allowlist').catch(() => ({ allowlist: [], auditEvents: [] })),
         apiJson<{ inquiries: typeof inquiries }>('/api/saas/inquiries'),
         apiJson<{ currencies: PlatformCurrency[] }>('/api/platform/currencies?includeInactive=1').catch(() => ({
           currencies: [],
@@ -337,7 +390,22 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
         apiJson<{ notifications: SubscriptionNotificationLog[] }>('/api/saas/subscription-notifications').catch(() => ({
           notifications: [],
         })),
+        apiJson<{ settings: Record<string, unknown> }>('/api/infrastructure/settings').catch(() => ({
+          settings: {} as Record<string, unknown>,
+        })),
       ]);
+
+      const infraRaw = infraRes.settings || {};
+      setSmtpForm({
+        smtp_host_override: String(infraRaw.smtp_host_override ?? ''),
+        smtp_port_override: Number(infraRaw.smtp_port_override ?? 587),
+        smtp_secure_override: Number(infraRaw.smtp_secure_override ?? 0),
+        smtp_user_override: String(infraRaw.smtp_user_override ?? ''),
+        smtp_pass_masked: String(infraRaw.smtp_pass_masked ?? ''),
+        smtp_pass_configured: Boolean(infraRaw.smtp_pass_configured),
+        smtp_from_override: String(infraRaw.smtp_from_override ?? ''),
+        smtp_sender_name: String(infraRaw.smtp_sender_name ?? 'KRR GLOBAL'),
+      });
 
       setOverview(ov);
       setApplications(appRes.applications);
@@ -349,6 +417,8 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
       setInquiries(inqRes.inquiries || []);
       setAllowedSuperAdminEmails(saRes.allowedEmails || []);
       setSuperAdmins(saRes.superAdmins || []);
+      setAllowlistEntries(allowRes.allowlist || []);
+      setAllowlistAudit(allowRes.auditEvents || []);
       setSuperAdminForm((prev) => {
         if (prev.email) return prev;
         const claimed = new Set((saRes.superAdmins || []).map((u) => u.email.toLowerCase()));
@@ -403,13 +473,24 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
         expiry_email_subject_fr: String(raw.expiry_email_subject_fr ?? ''),
         expiry_email_tpl_en: String(raw.expiry_email_tpl_en ?? ''),
         expiry_email_tpl_fr: String(raw.expiry_email_tpl_fr ?? ''),
-        expiry_reminder_days_csv: Array.isArray(raw.expiry_reminder_days)
-          ? (raw.expiry_reminder_days as number[]).join(', ')
-          : '14, 7, 3, 1, 0, -3',
-        expiry_email_subject_en: String(raw.expiry_email_subject_en ?? ''),
-        expiry_email_subject_fr: String(raw.expiry_email_subject_fr ?? ''),
-        expiry_email_tpl_en: String(raw.expiry_email_tpl_en ?? ''),
-        expiry_email_tpl_fr: String(raw.expiry_email_tpl_fr ?? ''),
+        platform_initialized: Boolean(raw.platform_initialized),
+        auth_portal_settings: {
+          portal_title: String((raw.auth_portal_settings as Record<string, unknown> | undefined)?.portal_title ?? 'KRR GLOBAL Institutional Portal'),
+          welcome_headline_en: String((raw.auth_portal_settings as Record<string, unknown> | undefined)?.welcome_headline_en ?? ''),
+          welcome_headline_fr: String((raw.auth_portal_settings as Record<string, unknown> | undefined)?.welcome_headline_fr ?? ''),
+          welcome_subtitle_en: String((raw.auth_portal_settings as Record<string, unknown> | undefined)?.welcome_subtitle_en ?? ''),
+          welcome_subtitle_fr: String((raw.auth_portal_settings as Record<string, unknown> | undefined)?.welcome_subtitle_fr ?? ''),
+          support_notice: String((raw.auth_portal_settings as Record<string, unknown> | undefined)?.support_notice ?? ''),
+          show_duty_post_cards: (raw.auth_portal_settings as Record<string, unknown> | undefined)?.show_duty_post_cards !== false,
+          allow_username_login: (raw.auth_portal_settings as Record<string, unknown> | undefined)?.allow_username_login !== false,
+        },
+        registration_settings: {
+          parent_registration_enabled: Boolean((raw.registration_settings as Record<string, unknown> | undefined)?.parent_registration_enabled ?? true),
+          parent_require_email_verification: Boolean((raw.registration_settings as Record<string, unknown> | undefined)?.parent_require_email_verification ?? false),
+          parent_require_approval: Boolean((raw.registration_settings as Record<string, unknown> | undefined)?.parent_require_approval ?? false),
+          parent_link_requires_approval: (raw.registration_settings as Record<string, unknown> | undefined)?.parent_link_requires_approval !== false,
+          allow_direct_student_portal_reg: Boolean((raw.registration_settings as Record<string, unknown> | undefined)?.allow_direct_student_portal_reg ?? false),
+        },
         hero_headline_en: String(raw.hero_headline_en ?? ''),
         hero_headline_fr: String(raw.hero_headline_fr ?? ''),
         hero_subheadline_en: String(raw.hero_subheadline_en ?? ''),
@@ -582,6 +663,29 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
     }
   }
 
+  async function toggleSchoolInitialization(school: School) {
+    const nextInitialized = school.institution_initialized === 0;
+    setSaving(true);
+    try {
+      await apiJson(`/api/saas/schools/${school.id}/initialization`, {
+        method: 'PATCH',
+        body: JSON.stringify({ institutionInitialized: nextInitialized }),
+      });
+      onNotify(
+        'success',
+        nextInitialized
+          ? `Portal unlocked for ${school.name}.`
+          : `Portal locked for ${school.name}. School users cannot sign in until unlocked.`
+      );
+      await loadAll();
+      await onRefreshSchools();
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function openHistory(school: School) {
     try {
       const res = await apiJson<{ effectiveStatus: string; history: Array<Record<string, unknown>> }>(
@@ -712,6 +816,11 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
   async function savePlatformSettings(e: React.FormEvent) {
     e.preventDefault();
     if (!settingsForm) return;
+    const trimmedPubId = settingsForm.adsense_publisher_id.trim();
+    if (trimmedPubId && !isValidAdSensePublisherId(trimmedPubId)) {
+      onNotify('error', 'Google AdSense Publisher ID must follow the format ca-pub-XXXXXXXXXXXXXXXX.');
+      return;
+    }
     setSaving(true);
     try {
       const accepted_currencies = currenciesInput
@@ -737,6 +846,76 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
       onNotify('error', (err as Error).message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function saveSmtpSettings(clearPassword = false) {
+    setSmtpSaving(true);
+    setSmtpTestResult(null);
+    try {
+      const res = await apiJson<{ settings: Record<string, unknown> }>('/api/infrastructure/settings', {
+        method: 'PUT',
+        body: JSON.stringify({
+          smtp_host_override: smtpForm.smtp_host_override.trim(),
+          smtp_port_override: Math.max(1, Math.min(65535, Number(smtpForm.smtp_port_override) || 587)),
+          smtp_secure_override: smtpForm.smtp_secure_override === 1,
+          smtp_user_override: smtpForm.smtp_user_override.trim(),
+          smtp_pass_override: clearPassword ? undefined : smtpPassInput.trim() || undefined,
+          clearSmtpPassword: clearPassword,
+          smtp_from_override: smtpForm.smtp_from_override.trim(),
+          smtp_sender_name: smtpForm.smtp_sender_name.trim() || 'KRR GLOBAL',
+        }),
+      });
+      const s = res.settings || {};
+      setSmtpForm({
+        smtp_host_override: String(s.smtp_host_override ?? ''),
+        smtp_port_override: Number(s.smtp_port_override ?? 587),
+        smtp_secure_override: Number(s.smtp_secure_override ?? 0),
+        smtp_user_override: String(s.smtp_user_override ?? ''),
+        smtp_pass_masked: String(s.smtp_pass_masked ?? ''),
+        smtp_pass_configured: Boolean(s.smtp_pass_configured),
+        smtp_from_override: String(s.smtp_from_override ?? ''),
+        smtp_sender_name: String(s.smtp_sender_name ?? 'KRR GLOBAL'),
+      });
+      setSmtpPassInput('');
+      onNotify(
+        'success',
+        clearPassword
+          ? 'Stored SMTP password cleared.'
+          : 'Encrypted SMTP settings saved. The public contact form uses these credentials exclusively.'
+      );
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setSmtpSaving(false);
+    }
+  }
+
+  async function handleTestSmtpConnection() {
+    setSmtpTesting(true);
+    setSmtpTestResult(null);
+    try {
+      const res = await apiJson<{
+        verify: { status: string; detail: string; source?: string };
+        send: { sent: boolean; status: string; detail: string } | null;
+      }>('/api/infrastructure/email/test', {
+        method: 'POST',
+        body: JSON.stringify({ to: smtpTestEmail.trim() || undefined }),
+      });
+      if (res.verify.status === 'OPERATIONAL') {
+        const msg = res.send
+          ? res.send.sent
+            ? `SMTP connected (${res.verify.detail}) and test email sent to ${smtpTestEmail.trim()}.`
+            : `SMTP connected, but test email failed: ${res.send.detail}`
+          : `SMTP connection verified (${res.verify.detail}).`;
+        setSmtpTestResult({ ok: !res.send || res.send.sent, message: msg });
+      } else {
+        setSmtpTestResult({ ok: false, message: `SMTP verification failed: ${res.verify.detail}` });
+      }
+    } catch (err) {
+      setSmtpTestResult({ ok: false, message: (err as Error).message });
+    } finally {
+      setSmtpTesting(false);
     }
   }
 
@@ -770,6 +949,89 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
       });
       onNotify('success', `Authorized Super Admin account activated for ${res.email}.`);
       setSuperAdminForm({ fullName: '', email: '', phone: '', password: '' });
+      await loadAll();
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleInitializePlatform() {
+    setInitBusy(true);
+    try {
+      await apiJson('/api/saas/initialize-platform', { method: 'POST', body: JSON.stringify({}) });
+      onNotify('success', 'Platform initialized. Authorized institutional portals are now open.');
+      await loadAll();
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setInitBusy(false);
+    }
+  }
+
+  async function handleAddAllowlistEmail(e: React.FormEvent) {
+    e.preventDefault();
+    if (!reauthPassword) {
+      onNotify('error', 'Enter your current Super Admin password to authorize allowlist changes.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await apiJson<{ email: string; verificationSent: boolean }>('/api/saas/super-admin-allowlist', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: newAllowlistForm.email,
+          fullName: newAllowlistForm.fullName,
+          currentPassword: reauthPassword,
+        }),
+      });
+      onNotify(
+        'success',
+        `Added ${res.email} to the Super Admin allowlist.${res.verificationSent ? ' Email verification link dispatched.' : ''}`
+      );
+      setNewAllowlistForm({ email: '', fullName: '' });
+      await loadAll();
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleUpdateAllowlist(id: number, payload: Record<string, unknown>, label: string) {
+    if (!reauthPassword) {
+      onNotify('error', 'Enter your current Super Admin password in the re-authentication box first.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await apiJson(`/api/saas/super-admin-allowlist/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ ...payload, currentPassword: reauthPassword }),
+      });
+      onNotify('success', label);
+      setEditingAllowlistId(null);
+      await loadAll();
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteAllowlist(id: number, email: string) {
+    if (!reauthPassword) {
+      onNotify('error', 'Enter your current Super Admin password in the re-authentication box first.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await apiJson(`/api/saas/super-admin-allowlist/${id}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ currentPassword: reauthPassword }),
+      });
+      onNotify('success', `Removed ${email} from the Super Admin allowlist and revoked active sessions.`);
       await loadAll();
     } catch (err) {
       onNotify('error', (err as Error).message);
@@ -1365,6 +1627,12 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                         >
                           {sc.subscription_status}
                         </span>
+                        {sc.institution_initialized === 0 && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200">
+                            <Lock className="w-3 h-3" />
+                            Portal Locked
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-slate-500 mt-0.5">
                         Plan: <strong>{sc.sub_plan_name || sc.subscription_plan}</strong> · Students:{' '}
@@ -1462,6 +1730,28 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                       className="px-3 py-1.5 rounded-lg border border-amber-500 text-amber-700 dark:text-amber-300 font-semibold"
                     >
                       Force Expire
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => toggleSchoolInitialization(sc)}
+                      className={
+                        sc.institution_initialized === 0
+                          ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-600 text-emerald-700 dark:text-emerald-400 font-semibold hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                          : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-400 text-slate-700 dark:border-slate-600 dark:text-slate-200 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }
+                    >
+                      {sc.institution_initialized === 0 ? (
+                        <>
+                          <Unlock className="w-3.5 h-3.5" />
+                          Unlock Portal
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="w-3.5 h-3.5" />
+                          Lock Portal
+                        </>
+                      )}
                     </button>
                   </div>
 
@@ -1934,6 +2224,39 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
       {/* SUB-TAB 4: GROUP A, C & D SETTINGS (PLATFORM, MOBILE MONEY & ONBOARDING RULES) */}
       {subTab === 'settings' && settingsForm && (
         <form onSubmit={savePlatformSettings} className="space-y-6 text-xs">
+          {/* Platform Initialization Gate Banner */}
+          <div
+            className={`rounded-xl border p-5 flex flex-wrap items-center justify-between gap-4 ${
+              settingsForm.platform_initialized
+                ? 'border-emerald-300 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/30'
+                : 'border-amber-300 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30'
+            }`}
+          >
+            <div>
+              <h2 className="font-display text-sm font-bold flex items-center gap-2 text-slate-900 dark:text-white">
+                <ShieldCheck className="w-4 h-4" />
+                Platform Initialization Status:{' '}
+                {settingsForm.platform_initialized ? 'Initialized (Portals Open)' : 'Pending Super Admin Initialization'}
+              </h2>
+              <p className="text-slate-700 dark:text-slate-300 mt-1">
+                {settingsForm.platform_initialized
+                  ? 'Authorized institutional portals and staff logins are active.'
+                  : 'Non-Super-Admin logins and portals remain blocked until you confirm setup and initialize the platform.'}
+              </p>
+            </div>
+            {!settingsForm.platform_initialized && (
+              <button
+                type="button"
+                disabled={initBusy}
+                onClick={handleInitializePlatform}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                {initBusy ? 'Initializing...' : 'Initialize Platform'}
+              </button>
+            )}
+          </div>
+
           {/* Group A: SaaS Platform Settings */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
             <h2 className="font-display text-base font-bold flex items-center gap-2">
@@ -1965,6 +2288,11 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                   onChange={(e) => setSettingsForm({ ...settingsForm, support_email: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
+                {isDefaultSupportEmail(settingsForm.support_email) && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-1">
+                    Update to your live institutional support email before submitting to AdSense.
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block font-semibold mb-1">Support Phone / WhatsApp</label>
@@ -1973,6 +2301,11 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                   onChange={(e) => setSettingsForm({ ...settingsForm, support_phone: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
+                {isPlaceholderSupportPhone(settingsForm.support_phone) && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-1">
+                    Placeholder hidden publicly until replaced with a real phone number.
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block font-semibold mb-1">Tagline (EN)</label>
@@ -2137,6 +2470,11 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                   onChange={(e) => setSettingsForm({ ...settingsForm, mtn_momo_number: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
                 />
+                {isPlaceholderMomoNumber(settingsForm.mtn_momo_number) && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                    Placeholder number — hidden on public checkout until replaced with your live MTN MoMo account.
+                  </p>
+                )}
                 <textarea
                   rows={2}
                   placeholder="MTN MoMo payment instructions"
@@ -2167,6 +2505,11 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                   onChange={(e) => setSettingsForm({ ...settingsForm, orange_money_number: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
                 />
+                {isPlaceholderMomoNumber(settingsForm.orange_money_number) && (
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                    Placeholder number — hidden on public checkout until replaced with your live Orange Money account.
+                  </p>
+                )}
                 <textarea
                   rows={2}
                   placeholder="Orange Money payment instructions"
@@ -2364,6 +2707,176 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
             </div>
           </div>
 
+          {/* Authentication Portal Copy & Registration Policy */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+            <h2 className="font-display text-base font-bold flex items-center gap-2">
+              <Lock className="w-4 h-4" />
+              Authentication Portal &amp; Registration Policy
+            </h2>
+            <div className="grid md:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold mb-1">Portal Title</label>
+                <input
+                  value={settingsForm.auth_portal_settings.portal_title}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      auth_portal_settings: { ...settingsForm.auth_portal_settings, portal_title: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Support / Access Notice</label>
+                <input
+                  value={settingsForm.auth_portal_settings.support_notice}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      auth_portal_settings: { ...settingsForm.auth_portal_settings, support_notice: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Welcome Headline (EN)</label>
+                <input
+                  value={settingsForm.auth_portal_settings.welcome_headline_en}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      auth_portal_settings: { ...settingsForm.auth_portal_settings, welcome_headline_en: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Welcome Headline (FR)</label>
+                <input
+                  value={settingsForm.auth_portal_settings.welcome_headline_fr}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      auth_portal_settings: { ...settingsForm.auth_portal_settings, welcome_headline_fr: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Welcome Subtitle (EN)</label>
+                <textarea
+                  rows={2}
+                  value={settingsForm.auth_portal_settings.welcome_subtitle_en}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      auth_portal_settings: { ...settingsForm.auth_portal_settings, welcome_subtitle_en: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Welcome Subtitle (FR)</label>
+                <textarea
+                  rows={2}
+                  value={settingsForm.auth_portal_settings.welcome_subtitle_fr}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      auth_portal_settings: { ...settingsForm.auth_portal_settings, welcome_subtitle_fr: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <label className="inline-flex items-center gap-2 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={settingsForm.auth_portal_settings.show_duty_post_cards}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      auth_portal_settings: { ...settingsForm.auth_portal_settings, show_duty_post_cards: e.target.checked },
+                    })
+                  }
+                />
+                Show Duty-Post Portal Cards on Login
+              </label>
+              <label className="inline-flex items-center gap-2 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={settingsForm.auth_portal_settings.allow_username_login}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      auth_portal_settings: { ...settingsForm.auth_portal_settings, allow_username_login: e.target.checked },
+                    })
+                  }
+                />
+                Allow Email or Username Sign-In
+              </label>
+              <label className="inline-flex items-center gap-2 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={settingsForm.registration_settings.parent_registration_enabled}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      registration_settings: { ...settingsForm.registration_settings, parent_registration_enabled: e.target.checked },
+                    })
+                  }
+                />
+                Enable Parent Self-Registration
+              </label>
+              <label className="inline-flex items-center gap-2 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={settingsForm.registration_settings.parent_require_email_verification}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      registration_settings: { ...settingsForm.registration_settings, parent_require_email_verification: e.target.checked },
+                    })
+                  }
+                />
+                Require Parent Email Verification
+              </label>
+              <label className="inline-flex items-center gap-2 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={settingsForm.registration_settings.parent_require_approval}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      registration_settings: { ...settingsForm.registration_settings, parent_require_approval: e.target.checked },
+                    })
+                  }
+                />
+                Require Admin Approval for New Parents
+              </label>
+              <label className="inline-flex items-center gap-2 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={settingsForm.registration_settings.parent_link_requires_approval}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      registration_settings: { ...settingsForm.registration_settings, parent_link_requires_approval: e.target.checked },
+                    })
+                  }
+                />
+                Require Staff Verification for Student Links
+              </label>
+            </div>
+          </div>
+
           <div className="flex justify-end">
             <button
               type="submit"
@@ -2379,66 +2892,216 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
 
       {subTab === 'settings' && settingsForm && (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5 text-xs">
-          <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h2 className="font-display text-base font-bold flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-[#0F2942] dark:text-amber-400" />
-                Authorized Platform Super Administrators
+                Super Admin Access Control &amp; Allowlist Governance
               </h2>
               <p className="text-slate-600 dark:text-slate-400 mt-1">
-                Super Admin claims are strictly restricted to pre-authorized administrator emails. Provision remaining authorized accounts here.
+                Manage the database-backed Super Admin email allowlist. Every allowlist modification requires your current Super Admin password. The final active, verified Super Admin cannot be deactivated or removed.
               </p>
+            </div>
+            <div className="min-w-[240px]">
+              <label className="block font-semibold mb-1 text-slate-700 dark:text-slate-200">
+                Re-authentication Password (Required for Changes)
+              </label>
+              <input
+                type="password"
+                value={reauthPassword}
+                onChange={(e) => setReauthPassword(e.target.value)}
+                placeholder="Enter your current password"
+                className="w-full px-3 py-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50/40 dark:bg-slate-950"
+              />
             </div>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-4">
-            <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-4 space-y-2">
-              <div className="font-semibold text-slate-700 dark:text-slate-200">Authorized Allowlist Status</div>
-              <ul className="space-y-1.5">
-                {allowedSuperAdminEmails.map((allowedEmail) => {
-                  const account = superAdmins.find((u) => u.email.toLowerCase() === allowedEmail.toLowerCase());
+          <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-800 dark:bg-slate-950">
+                <tr>
+                  <th className="px-3 py-2.5">Authorized Email &amp; Name</th>
+                  <th className="px-3 py-2.5">Status</th>
+                  <th className="px-3 py-2.5">Last Login</th>
+                  <th className="px-3 py-2.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                {allowlistEntries.map((entry) => {
+                  const isEditing = editingAllowlistId === entry.id;
+                  const lastLogin = entry.account_last_login_at || entry.last_login_at;
                   return (
-                    <li
-                      key={allowedEmail}
-                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
-                    >
-                      <span className="font-mono text-[11px]">{allowedEmail}</span>
-                      {account ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                          {account.is_active ? 'Active' : 'Inactive'}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 font-semibold">
-                          <Clock className="w-3.5 h-3.5" />
-                          Unclaimed
-                        </span>
-                      )}
-                    </li>
+                    <tr key={entry.id}>
+                      <td className="px-3 py-2.5">
+                        {isEditing ? (
+                          <div className="flex flex-wrap gap-2">
+                            <input
+                              value={editingAllowlistForm.email}
+                              onChange={(e) => setEditingAllowlistForm({ ...editingAllowlistForm, email: e.target.value })}
+                              className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                            />
+                            <input
+                              value={editingAllowlistForm.fullName}
+                              onChange={(e) => setEditingAllowlistForm({ ...editingAllowlistForm, fullName: e.target.value })}
+                              className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            />
+                          </div>
+                        ) : (
+                          <div>
+                            <div className="font-mono font-semibold text-slate-900 dark:text-white">{entry.email}</div>
+                            <div className="text-slate-500">{entry.full_name}</div>
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="flex flex-wrap gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                              entry.is_active
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                                : 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300'
+                            }`}
+                          >
+                            {entry.is_active ? 'ACTIVE' : 'INACTIVE'}
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                              entry.email_verified
+                                ? 'border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-300'
+                                : 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300'
+                            }`}
+                          >
+                            {entry.email_verified ? 'VERIFIED' : 'PENDING VERIFY'}
+                          </span>
+                          {entry.user_id ? (
+                            <span className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-600 dark:border-slate-700 dark:text-slate-300">
+                              Claimed
+                            </span>
+                          ) : (
+                            <span className="rounded border border-slate-200 px-1.5 py-0.5 text-[10px] text-slate-500 dark:border-slate-700">
+                              Unclaimed
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 font-mono text-[11px] text-slate-500">
+                        {lastLogin ? String(lastLogin).slice(0, 16) : '—'}
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        <div className="inline-flex flex-wrap justify-end gap-1.5">
+                          {isEditing ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() =>
+                                  handleUpdateAllowlist(
+                                    entry.id,
+                                    { email: editingAllowlistForm.email, fullName: editingAllowlistForm.fullName },
+                                    `Updated allowlist entry ${editingAllowlistForm.email}.`
+                                  )
+                                }
+                                className="rounded border border-emerald-600 px-2 py-1 font-medium text-emerald-700 dark:text-emerald-300"
+                              >
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingAllowlistId(null)}
+                                className="rounded border border-slate-300 px-2 py-1 dark:border-slate-700"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingAllowlistId(entry.id);
+                                  setEditingAllowlistForm({ email: entry.email, fullName: entry.full_name });
+                                }}
+                                className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                              >
+                                <Pencil className="w-3 h-3" /> Edit
+                              </button>
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() =>
+                                  handleUpdateAllowlist(
+                                    entry.id,
+                                    { isActive: !entry.is_active },
+                                    `${entry.is_active ? 'Deactivated' : 'Activated'} ${entry.email}.`
+                                  )
+                                }
+                                className="rounded border border-amber-300 px-2 py-1 text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300"
+                              >
+                                {entry.is_active ? 'Deactivate' : 'Activate'}
+                              </button>
+                              {!entry.email_verified && (
+                                <button
+                                  type="button"
+                                  disabled={saving}
+                                  onClick={() =>
+                                    handleUpdateAllowlist(entry.id, { emailVerified: true }, `Marked ${entry.email} as verified.`)
+                                  }
+                                  className="rounded border border-sky-300 px-2 py-1 text-sky-800 hover:bg-sky-50 dark:border-sky-800 dark:text-sky-300"
+                                >
+                                  Verify
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => handleDeleteAllowlist(entry.id, entry.email)}
+                                className="inline-flex items-center gap-1 rounded border border-rose-300 px-2 py-1 text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400"
+                              >
+                                <Trash2 className="w-3 h-3" /> Remove
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
                   );
                 })}
-              </ul>
-              {superAdmins.length > 0 && (
-                <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
-                  <div className="font-semibold text-slate-700 dark:text-slate-200 mb-1">Existing Super Admin Accounts</div>
-                  <div className="space-y-1">
-                    {superAdmins.map((u) => {
-                      const onAllowlist = allowedSuperAdminEmails.some((e) => e.toLowerCase() === u.email.toLowerCase());
-                      return (
-                        <div key={u.id} className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400">
-                          <span>
-                            {u.full_name} (<span className="font-mono">{u.email}</span>)
-                          </span>
-                          <span className={onAllowlist ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-                            {onAllowlist ? 'Allowlisted' : 'Not on allowlist'}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-4">
+            <form onSubmit={handleAddAllowlistEmail} className="rounded-lg border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+              <div className="font-semibold text-slate-700 dark:text-slate-200">Add Email to Super Admin Allowlist</div>
+              <p className="text-[11px] text-slate-500">
+                New emails require email verification before gaining active Super Admin access.
+              </p>
+              <input
+                type="email"
+                required
+                placeholder="new.admin@example.com"
+                value={newAllowlistForm.email}
+                onChange={(e) => setNewAllowlistForm({ ...newAllowlistForm, email: e.target.value })}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-[11px]"
+              />
+              <input
+                type="text"
+                placeholder="Administrator Full Name"
+                value={newAllowlistForm.fullName}
+                onChange={(e) => setNewAllowlistForm({ ...newAllowlistForm, fullName: e.target.value })}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold disabled:opacity-50"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add Allowlist Email
+                </button>
+              </div>
+            </form>
 
             <form onSubmit={provisionSuperAdmin} className="rounded-lg border border-slate-200 dark:border-slate-800 p-4 space-y-3">
               <div className="font-semibold text-slate-700 dark:text-slate-200">Activate Another Authorized Super Admin</div>
@@ -2512,6 +3175,24 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
               </div>
             </form>
           </div>
+
+          {allowlistAudit.length > 0 && (
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-4 space-y-2">
+              <div className="font-semibold text-slate-700 dark:text-slate-200">Recent Super Admin Allowlist Audit Events</div>
+              <div className="max-h-48 overflow-y-auto space-y-1 text-[11px]">
+                {allowlistAudit.slice(0, 15).map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-1 dark:border-slate-800/60"
+                  >
+                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{ev.action}</span>
+                    <span className="text-slate-500 truncate max-w-md">{ev.details_json}</span>
+                    <span className="font-mono text-slate-400">{String(ev.created_at).slice(0, 19)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -2836,6 +3517,12 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                   onChange={(e) => setSettingsForm({ ...settingsForm, adsense_publisher_id: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
                 />
+                {settingsForm.adsense_publisher_id.trim() &&
+                  !isValidAdSensePublisherId(settingsForm.adsense_publisher_id) && (
+                    <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-1">
+                      Must match format ca-pub- followed by 10–20 digits.
+                    </p>
+                  )}
               </div>
               <div className="flex flex-wrap items-center gap-4 pt-5">
                 <label className="inline-flex items-center gap-2 font-semibold">
@@ -2856,6 +3543,166 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                 </label>
               </div>
             </div>
+
+            {/* Unified Live Contact & Mobile Money Configuration + AdSense Readiness Checklist */}
+            <div className="pt-5 mt-2 border-t border-slate-200 dark:border-slate-800 space-y-4">
+              <div>
+                <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+                  Live Support Contact &amp; Mobile Money Details (Synced Across Public Site &amp; Onboarding)
+                </h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Replace every placeholder below before submitting to Google AdSense. Placeholder phone and Mobile Money numbers are automatically hidden publicly until customized.
+                </p>
+              </div>
+
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Live Support Email</label>
+                  <input
+                    type="email"
+                    placeholder="contact@krrglobal.online"
+                    value={settingsForm.support_email}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, support_email: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Live Support Phone / WhatsApp</label>
+                  <input
+                    placeholder="+237 6XX XXX XXX"
+                    value={settingsForm.support_phone}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, support_phone: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Office Address / City</label>
+                  <input
+                    placeholder="Douala, Cameroon"
+                    value={settingsForm.company_address}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, company_address: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">MTN MoMo Account Holder</label>
+                  <input
+                    value={settingsForm.mtn_momo_account_name}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, mtn_momo_account_name: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">MTN MoMo Number</label>
+                  <input
+                    placeholder="+237 67X XXX XXX"
+                    value={settingsForm.mtn_momo_number}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, mtn_momo_number: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                  />
+                </div>
+                <div className="flex items-end pb-2">
+                  <label className="inline-flex items-center gap-2 font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={settingsForm.mtn_momo_enabled}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, mtn_momo_enabled: e.target.checked })}
+                    />
+                    MTN MoMo Active
+                  </label>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Orange Money Account Holder</label>
+                  <input
+                    value={settingsForm.orange_money_account_name}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, orange_money_account_name: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Orange Money Number</label>
+                  <input
+                    placeholder="+237 69X XXX XXX"
+                    value={settingsForm.orange_money_number}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, orange_money_number: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                  />
+                </div>
+                <div className="flex items-end pb-2">
+                  <label className="inline-flex items-center gap-2 font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={settingsForm.orange_money_enabled}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, orange_money_enabled: e.target.checked })}
+                    />
+                    Orange Money Active
+                  </label>
+                </div>
+              </div>
+
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-[11px]">
+                {[
+                  {
+                    label: 'AdSense Publisher ID',
+                    ok: isValidAdSensePublisherId(settingsForm.adsense_publisher_id),
+                    detail: isValidAdSensePublisherId(settingsForm.adsense_publisher_id)
+                      ? 'Valid format saved'
+                      : 'Enter ca-pub-... ID',
+                  },
+                  {
+                    label: 'Live Support Email',
+                    ok: !isDefaultSupportEmail(settingsForm.support_email),
+                    detail: isDefaultSupportEmail(settingsForm.support_email)
+                      ? 'Still default placeholder'
+                      : settingsForm.support_email,
+                  },
+                  {
+                    label: 'Live Support Phone',
+                    ok: !isPlaceholderSupportPhone(settingsForm.support_phone),
+                    detail: isPlaceholderSupportPhone(settingsForm.support_phone)
+                      ? 'Hidden until customized'
+                      : settingsForm.support_phone,
+                  },
+                  {
+                    label: 'Mobile Money Accounts',
+                    ok:
+                      (!settingsForm.mtn_momo_enabled || !isPlaceholderMomoNumber(settingsForm.mtn_momo_number)) &&
+                      (!settingsForm.orange_money_enabled || !isPlaceholderMomoNumber(settingsForm.orange_money_number)),
+                    detail:
+                      (!settingsForm.mtn_momo_enabled || !isPlaceholderMomoNumber(settingsForm.mtn_momo_number)) &&
+                      (!settingsForm.orange_money_enabled || !isPlaceholderMomoNumber(settingsForm.orange_money_number))
+                        ? 'Customized & ready'
+                        : 'Placeholder hidden publicly',
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className={`p-3 rounded-lg border flex items-start gap-2 ${
+                      item.ok
+                        ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300'
+                        : 'border-amber-300 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300'
+                    }`}
+                  >
+                    {item.ok ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    ) : (
+                      <XCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    )}
+                    <div>
+                      <p className="font-bold">{item.label}</p>
+                      <p className="opacity-85 mt-0.5 break-all">{item.detail}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                When saved and enabled, <code className="font-mono">/ads.txt</code> automatically publishes{' '}
+                <code className="font-mono">
+                  google.com, {settingsForm.adsense_publisher_id ? settingsForm.adsense_publisher_id.trim().replace(/^ca-/, '') : 'pub-XXXXXXXXXXXXXXXX'}, DIRECT, f08c47fec0942fa0
+                </code>
+                .
+              </p>
+            </div>
           </div>
 
           <div className="flex justify-end">
@@ -2871,12 +3718,176 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
         </form>
       )}
 
+      {subTab === 'website_seo' && settingsForm && (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 text-xs mt-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-base font-bold flex items-center gap-2 text-slate-900 dark:text-white">
+                <Mail className="w-4 h-4" />
+                Contact Form SMTP Configuration (Exclusive Email Delivery)
+              </h2>
+              <p className="text-slate-600 dark:text-slate-400 mt-1">
+                The public contact form sends exclusively via SMTP to{' '}
+                <strong className="font-mono">{settingsForm.support_email || smtpForm.smtp_from_override || 'your Support Email'}</strong>
+                . If SMTP is not configured, visitors receive a clear notice and messages are never silently dropped or faked. Passwords are AES-256-GCM encrypted at rest.
+              </p>
+            </div>
+            <span
+              className={`px-2.5 py-1 rounded text-[11px] font-bold shrink-0 ${
+                smtpForm.smtp_host_override && smtpForm.smtp_user_override && smtpForm.smtp_pass_configured
+                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+              }`}
+            >
+              {smtpForm.smtp_host_override && smtpForm.smtp_user_override && smtpForm.smtp_pass_configured
+                ? 'SMTP CONFIGURED'
+                : 'SMTP REQUIRED'}
+            </span>
+          </div>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div>
+              <label className="block font-semibold mb-1">SMTP Host</label>
+              <input
+                placeholder="smtp.zoho.com / smtp.gmail.com / mail.yourdomain.com"
+                value={smtpForm.smtp_host_override}
+                onChange={(e) => setSmtpForm({ ...smtpForm, smtp_host_override: e.target.value })}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">SMTP Port</label>
+              <input
+                type="number"
+                min={1}
+                max={65535}
+                value={smtpForm.smtp_port_override}
+                onChange={(e) => setSmtpForm({ ...smtpForm, smtp_port_override: Number(e.target.value) })}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+              />
+            </div>
+            <div className="flex items-end pb-2">
+              <label className="inline-flex items-center gap-2 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={smtpForm.smtp_secure_override === 1}
+                  onChange={(e) => setSmtpForm({ ...smtpForm, smtp_secure_override: e.target.checked ? 1 : 0 })}
+                />
+                Use Implicit TLS / SSL (port 465)
+              </label>
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">SMTP Username</label>
+              <input
+                autoComplete="off"
+                placeholder="contact@yourdomain.com"
+                value={smtpForm.smtp_user_override}
+                onChange={(e) => setSmtpForm({ ...smtpForm, smtp_user_override: e.target.value })}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">
+                SMTP Password {smtpForm.smtp_pass_configured ? '(Saved & Encrypted)' : ''}
+              </label>
+              <input
+                type="password"
+                autoComplete="new-password"
+                placeholder={smtpForm.smtp_pass_masked || 'Enter SMTP password or app password'}
+                value={smtpPassInput}
+                onChange={(e) => setSmtpPassInput(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">From Address</label>
+              <input
+                placeholder="noreply@yourdomain.com"
+                value={smtpForm.smtp_from_override}
+                onChange={(e) => setSmtpForm({ ...smtpForm, smtp_from_override: e.target.value })}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Sender Display Name</label>
+              <input
+                value={smtpForm.smtp_sender_name}
+                onChange={(e) => setSmtpForm({ ...smtpForm, smtp_sender_name: e.target.value })}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+            </div>
+            <div className="sm:col-span-2 flex flex-wrap items-end gap-2">
+              <button
+                type="button"
+                disabled={smtpSaving}
+                onClick={() => saveSmtpSettings(false)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold"
+              >
+                <Save className="w-3.5 h-3.5" />
+                {smtpSaving ? 'Saving SMTP...' : 'Save SMTP Settings'}
+              </button>
+              {smtpForm.smtp_pass_configured && (
+                <button
+                  type="button"
+                  disabled={smtpSaving}
+                  onClick={() => saveSmtpSettings(true)}
+                  className="px-3 py-2 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 font-semibold"
+                >
+                  Clear Stored Password
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-end gap-3">
+            <div className="flex-1 min-w-[220px]">
+              <label className="block font-semibold mb-1">Test Recipient Email (optional)</label>
+              <input
+                type="email"
+                placeholder="admin@yourdomain.com"
+                value={smtpTestEmail}
+                onChange={(e) => setSmtpTestEmail(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+              />
+            </div>
+            <button
+              type="button"
+              disabled={smtpTesting}
+              onClick={handleTestSmtpConnection}
+              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              {smtpTesting ? 'Testing SMTP...' : 'Test SMTP Connection'}
+            </button>
+          </div>
+          {smtpTestResult && (
+            <div
+              className={`p-3 rounded-lg border text-xs font-medium ${
+                smtpTestResult.ok
+                  ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300'
+                  : 'border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300'
+              }`}
+            >
+              {smtpTestResult.message}
+            </div>
+          )}
+        </div>
+      )}
+
       {subTab === 'inquiries' && (
         <div className="space-y-4">
-          <h2 className="font-display text-lg font-bold">Public Contact &amp; Support Inquiries</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-display text-lg font-bold">Public Contact &amp; Support Inquiries (SMTP-Delivered)</h2>
+            <button
+              type="button"
+              onClick={() => setSubTab('website_seo')}
+              className="px-3.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              Configure Contact Form SMTP
+            </button>
+          </div>
           {inquiries.length === 0 ? (
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500">
-              No public contact inquiries submitted yet.
+              No SMTP-delivered contact inquiries logged yet.
             </div>
           ) : (
             <div className="space-y-3">

@@ -42,7 +42,8 @@ rbacAndProvisioningRouter.get(
       .prepare(`SELECT * FROM rbac_permissions ORDER BY module_key ASC, action_key ASC, permission_key ASC`)
       .all();
 
-    const portals = sid
+    const isSuperCaller = req.user!.role === 'platform_super_admin';
+    const portals = (sid
       ? await db
           .prepare(
             `SELECT * FROM portal_configurations
@@ -52,13 +53,13 @@ rbacAndProvisioningRouter.get(
           .all(sid)
       : await db
           .prepare(`SELECT * FROM portal_configurations WHERE school_id IS NULL ORDER BY portal_key ASC`)
-          .all();
+          .all()) as Array<Record<string, unknown>>;
 
     const roles = (sid
       ? await db
           .prepare(
             `SELECT r.*,
-                    (SELECT COUNT(*) FROM users u WHERE u.role = r.code AND (u.school_id = ? OR r.school_id IS NULL)) AS user_count
+                    (SELECT COUNT(*) FROM users u WHERE u.role = r.code AND u.school_id = ?) AS user_count
              FROM rbac_roles r
              WHERE r.school_id = ? OR r.school_id IS NULL
              ORDER BY r.hierarchy_level DESC, r.is_system DESC, r.name_en ASC`
@@ -72,7 +73,7 @@ rbacAndProvisioningRouter.get(
              WHERE r.school_id IS NULL
              ORDER BY r.hierarchy_level DESC, r.name_en ASC`
           )
-          .all()) as Array<Record<string, unknown> & { id: number }>;
+          .all()) as Array<Record<string, unknown> & { id: number; code?: string }>;
 
     const rolePermRows = (await db
       .prepare(`SELECT role_id, permission_key FROM rbac_role_permissions WHERE granted = 1`)
@@ -85,10 +86,20 @@ rbacAndProvisioningRouter.get(
       permMap.set(rp.role_id, arr);
     }
 
-    const enrichedRoles = roles.map((r) => ({
-      ...r,
-      permissions: permMap.get(r.id) ?? [],
-    }));
+    const enrichedRoles = roles
+      .filter((r) => isSuperCaller || r.code !== 'platform_super_admin')
+      .map((r) => ({
+        ...r,
+        permissions: permMap.get(r.id) ?? [],
+      }));
+
+    const filteredPortals = isSuperCaller
+      ? portals
+      : portals.filter((p) => String(p.portal_key || '') !== 'super_admin');
+
+    const visiblePortalKeys = isSuperCaller
+      ? KNOWN_PORTAL_KEYS
+      : KNOWN_PORTAL_KEYS.filter((k) => k !== 'super_admin');
 
     const portalAlerts = sid
       ? await db
@@ -112,10 +123,10 @@ rbacAndProvisioningRouter.get(
 
     res.json({
       permissions,
-      portals,
+      portals: filteredPortals,
       roles: enrichedRoles,
       portalAlerts,
-      knownPortalKeys: KNOWN_PORTAL_KEYS,
+      knownPortalKeys: visiblePortalKeys,
     });
   }
 );
@@ -442,7 +453,18 @@ rbacAndProvisioningRouter.put(
   requirePermission('rbac:manage'),
   async (req, res) => {
     const sid = req.effectiveSchoolId ?? null;
-    const { portalKey, titleEn, titleFr, description, allowedModules, allowedWidgets, isActive } = req.body ?? {};
+    const {
+      portalKey,
+      titleEn,
+      titleFr,
+      description,
+      routeSlug,
+      portalBranding,
+      loginPolicy,
+      allowedModules,
+      allowedWidgets,
+      isActive,
+    } = req.body ?? {};
     const cleanKey = String(portalKey || '')
       .trim()
       .toLowerCase()
@@ -450,6 +472,24 @@ rbacAndProvisioningRouter.put(
     if (!cleanKey || !titleEn) {
       res.status(400).json({ error: 'portalKey and titleEn are required.' });
       return;
+    }
+
+    const rawSlug = String(routeSlug || `/${cleanKey.replace(/_/g, '-')}`)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9/_-]/g, '');
+    const normalizedSlug = rawSlug.startsWith('/') ? rawSlug : `/${rawSlug}`;
+
+    // Strict tenant vs system boundary: schools manage their own school portals only
+    if (req.user!.role !== 'platform_super_admin') {
+      if (!sid) {
+        res.status(403).json({ error: 'Only Platform Super Admin can modify global system portal templates.' });
+        return;
+      }
+      if (cleanKey === 'super_admin' || normalizedSlug === '/super-admin') {
+        res.status(403).json({ error: 'Only Platform Super Admin can manage the Super Admin portal.' });
+        return;
+      }
     }
 
     const existing = sid
@@ -462,19 +502,25 @@ rbacAndProvisioningRouter.put(
 
     const modulesJson = JSON.stringify(Array.isArray(allowedModules) ? allowedModules : []);
     const widgetsJson = JSON.stringify(Array.isArray(allowedWidgets) ? allowedWidgets : []);
+    const brandingJson = portalBranding !== undefined ? JSON.stringify(portalBranding) : '{}';
+    const loginPolicyJson = loginPolicy !== undefined ? JSON.stringify(loginPolicy) : '{}';
 
     if (existing) {
       await db
         .prepare(
           `UPDATE portal_configurations SET
-             title_en = ?, title_fr = ?, description = ?, allowed_modules_json = ?,
-             allowed_widgets_json = ?, is_active = ?, updated_at = datetime('now')
+             title_en = ?, title_fr = ?, description = ?, route_slug = ?,
+             portal_branding_json = ?, login_policy_json = ?,
+             allowed_modules_json = ?, allowed_widgets_json = ?, is_active = ?, updated_at = datetime('now')
            WHERE id = ?`
         )
         .run(
           String(titleEn).trim(),
           String(titleFr || titleEn).trim(),
           String(description || '').trim(),
+          normalizedSlug,
+          brandingJson,
+          loginPolicyJson,
           modulesJson,
           widgetsJson,
           isActive === false ? 0 : 1,
@@ -484,8 +530,9 @@ rbacAndProvisioningRouter.put(
       await db
         .prepare(
           `INSERT INTO portal_configurations (
-            school_id, portal_key, title_en, title_fr, description, allowed_modules_json, allowed_widgets_json, is_active
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+            school_id, portal_key, title_en, title_fr, description, route_slug,
+            portal_branding_json, login_policy_json, allowed_modules_json, allowed_widgets_json, is_active
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           sid,
@@ -493,6 +540,9 @@ rbacAndProvisioningRouter.put(
           String(titleEn).trim(),
           String(titleFr || titleEn).trim(),
           String(description || '').trim(),
+          normalizedSlug,
+          brandingJson,
+          loginPolicyJson,
           modulesJson,
           widgetsJson,
           isActive === false ? 0 : 1
@@ -517,11 +567,11 @@ rbacAndProvisioningRouter.put(
       action: 'PORTAL_CONFIG_SAVED',
       entityType: 'portal_configuration',
       entityId: cleanKey,
-      after: { titleEn, allowedModules, allowedWidgets },
+      after: { titleEn, routeSlug: normalizedSlug, isActive: isActive !== false, allowedModules, allowedWidgets },
       ipAddress: req.ip,
     });
 
-    res.json({ ok: true, portalKey: cleanKey });
+    res.json({ ok: true, portalKey: cleanKey, routeSlug: normalizedSlug, isActive: isActive !== false });
   }
 );
 
@@ -767,10 +817,10 @@ rbacAndProvisioningRouter.get(
 
     const rows = (await db
       .prepare(
-        `SELECT u.id, u.school_id, u.full_name, u.email, u.phone, u.role, u.language,
-                u.is_active, u.duty_post_id, u.department_id, u.portal_key,
+        `SELECT u.id, u.school_id, u.full_name, u.email, u.username, u.phone, u.role, u.language,
+                u.is_active, u.email_verified, u.duty_post_id, u.department_id, u.portal_key,
                 u.must_change_password, u.suspended_reason,
-                u.last_password_changed_at, u.created_at,
+                u.last_password_changed_at, u.last_login_at, u.invited_at, u.created_at,
                 dp.title_en AS duty_post_title, dp.code AS duty_post_code,
                 d.name_en AS department_name,
                 sp.staff_code, sp.job_title, sp.employment_status
@@ -808,7 +858,7 @@ rbacAndProvisioningRouter.get(
         if (statusFilter === 'ACTIVE' && Number(u.is_active) !== 1) return false;
         if (statusFilter === 'SUSPENDED' && Number(u.is_active) !== 0) return false;
         if (search) {
-          const hay = `${u.full_name} ${u.email} ${u.role} ${u.duty_post_title || ''} ${u.staff_code || ''}`.toLowerCase();
+          const hay = `${u.full_name} ${u.email} ${u.username || ''} ${u.role} ${u.duty_post_title || ''} ${u.staff_code || ''}`.toLowerCase();
           if (!hay.includes(search)) return false;
         }
         return true;
@@ -833,6 +883,7 @@ rbacAndProvisioningRouter.post(
     const {
       fullName,
       email,
+      username,
       phone,
       password,
       role,
@@ -847,6 +898,7 @@ rbacAndProvisioningRouter.post(
     } = body;
 
     const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanUsername = String(username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
     const cleanRole = String(role || 'teacher').trim().toLowerCase();
 
     if (!fullName || !cleanEmail) {
@@ -878,10 +930,19 @@ rbacAndProvisioningRouter.post(
       }
     }
 
-    const existingEmail = await db.prepare(`SELECT id FROM users WHERE email = ?`).get(cleanEmail);
+    const existingEmail = await db.prepare(`SELECT id FROM users WHERE LOWER(email) = ?`).get(cleanEmail);
     if (existingEmail) {
       res.status(409).json({ error: 'An account with this email already exists.' });
       return;
+    }
+    if (cleanUsername) {
+      const existingUsername = await db
+        .prepare(`SELECT id FROM users WHERE username IS NOT NULL AND username != '' AND LOWER(username) = ?`)
+        .get(cleanUsername);
+      if (existingUsername) {
+        res.status(409).json({ error: `Username "${cleanUsername}" is already taken.` });
+        return;
+      }
     }
 
     const policy = await getAuthPolicySettings();
@@ -923,14 +984,15 @@ rbacAndProvisioningRouter.post(
       const ins = await db
         .prepare(
           `INSERT INTO users (
-            school_id, full_name, email, phone, password_hash, role, language,
-            duty_post_id, department_id, portal_key, must_change_password, is_active
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+            school_id, full_name, email, username, phone, password_hash, role, language,
+            duty_post_id, department_id, portal_key, must_change_password, email_verified, invited_at, is_active
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), 1)`
         )
         .run(
           sid,
           String(fullName).trim(),
           cleanEmail,
+          cleanUsername,
           String(phone || '').trim(),
           hashPassword(useActivationLink ? unguessableBootstrap : explicitPassword),
           cleanRole,
@@ -938,7 +1000,8 @@ rbacAndProvisioningRouter.post(
           dutyPostId ? Number(dutyPostId) : null,
           resolvedDeptId,
           resolvedPortalKey,
-          forceChange
+          forceChange,
+          useActivationLink ? 0 : 1
         );
       const id = Number(ins.lastInsertRowid);
 
@@ -1019,6 +1082,7 @@ rbacAndProvisioningRouter.post(
     res.status(201).json({
       id: userId,
       email: cleanEmail,
+      username: cleanUsername || undefined,
       role: cleanRole,
       mustChangePassword: Boolean(forceChange),
       activationMethod: useActivationLink ? 'ACTIVATION_LINK_EMAIL' : 'EXPLICIT_PASSWORD',
@@ -1037,7 +1101,7 @@ rbacAndProvisioningRouter.patch(
     const targetId = Number(req.params.id);
     const existing = (await db
       .prepare(
-        `SELECT id, school_id, full_name, email, phone, role, language, is_active,
+        `SELECT id, school_id, full_name, email, username, phone, role, language, is_active,
                 duty_post_id, department_id, portal_key, must_change_password, suspended_reason
          FROM users WHERE id = ? AND school_id = ?`
       )
@@ -1078,11 +1142,26 @@ rbacAndProvisioningRouter.patch(
     const suspendedReason =
       nextActive === 0 ? String(body.suspendedReason || existing.suspended_reason || 'Suspended by administrator').trim() : '';
 
+    const nextUsername =
+      body.username !== undefined
+        ? String(body.username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '')
+        : String(existing.username || '');
+    if (nextUsername && nextUsername !== String(existing.username || '').toLowerCase()) {
+      const clash = await db
+        .prepare(`SELECT id FROM users WHERE username IS NOT NULL AND username != '' AND LOWER(username) = ? AND id != ?`)
+        .get(nextUsername, targetId);
+      if (clash) {
+        res.status(409).json({ error: `Username "${nextUsername}" is already taken.` });
+        return;
+      }
+    }
+
     await db.transaction(async () => {
       await db
         .prepare(
           `UPDATE users SET
              full_name = ?,
+             username = ?,
              phone = ?,
              role = ?,
              language = ?,
@@ -1096,6 +1175,7 @@ rbacAndProvisioningRouter.patch(
         )
         .run(
           String(body.fullName ?? existing.full_name).trim(),
+          nextUsername,
           String(body.phone ?? existing.phone ?? '').trim(),
           nextRole,
           body.language === 'fr' ? 'fr' : body.language === 'en' ? 'en' : String(existing.language || 'en'),
@@ -1249,6 +1329,72 @@ rbacAndProvisioningRouter.post(
       resetExpiresAt: resetExpiresAt ?? undefined,
       sessionsRevoked: true,
     });
+  }
+);
+
+rbacAndProvisioningRouter.post(
+  '/users/:id/revoke-sessions',
+  authenticate,
+  requireSchoolContext,
+  requirePermission('users:provision'),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const targetId = Number(req.params.id);
+    const existing = (await db
+      .prepare(`SELECT id, email, role FROM users WHERE id = ? AND school_id = ?`)
+      .get(targetId, sid)) as { id: number; email: string; role: string } | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'User account not found in this school.' });
+      return;
+    }
+    if (existing.role === 'platform_super_admin') {
+      res.status(403).json({ error: 'Cannot revoke Platform Super Admin sessions here.' });
+      return;
+    }
+    const del = await db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(targetId);
+    await writeEnterpriseAuditLog({
+      schoolId: sid,
+      actorUserId: req.user!.id,
+      actorEmail: req.user!.email,
+      actorRole: req.user!.role,
+      moduleKey: 'users',
+      action: 'USER_SESSIONS_REVOKED',
+      entityType: 'user',
+      entityId: targetId,
+      after: { email: existing.email, sessionsRevoked: del.changes },
+      ipAddress: req.ip,
+    });
+    res.json({ ok: true, sessionsRevoked: del.changes });
+  }
+);
+
+rbacAndProvisioningRouter.get(
+  '/users/:id/activity',
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(['users:view', 'users:provision']),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const targetId = Number(req.params.id);
+    const userRow = (await db
+      .prepare(`SELECT id, email, full_name, last_login_at, invited_at FROM users WHERE id = ? AND school_id = ?`)
+      .get(targetId, sid)) as { id: number; email: string; full_name: string; last_login_at: string | null; invited_at: string | null } | undefined;
+    if (!userRow) {
+      res.status(404).json({ error: 'User account not found in this school.' });
+      return;
+    }
+    const logins = await db
+      .prepare(
+        `SELECT id, outcome, reason, ip_address, user_agent, created_at
+         FROM user_login_history
+         WHERE user_id = ? OR LOWER(email) = LOWER(?)
+         ORDER BY id DESC LIMIT 30`
+      )
+      .all(targetId, userRow.email);
+    const activeSessions = await db
+      .prepare(`SELECT id, ip_address, user_agent, expires_at, created_at FROM sessions WHERE user_id = ? ORDER BY id DESC`)
+      .all(targetId);
+    res.json({ user: userRow, logins, activeSessions });
   }
 );
 

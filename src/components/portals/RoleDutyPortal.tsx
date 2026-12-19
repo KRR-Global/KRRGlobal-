@@ -12,6 +12,7 @@ import {
   DollarSign,
   Download,
   FileCheck2,
+  FileDown,
   Globe,
   HeartHandshake,
   KeyRound,
@@ -67,6 +68,7 @@ import {
 } from '../admin/DepartmentalModulesPanel';
 import { FeeManagementPanel } from '../admin/FeeManagementPanel';
 import { RbacAndOrgPanel } from '../admin/RbacAndOrgPanel';
+import { ReportCardConfigPanel } from '../admin/ReportCardConfigPanel';
 import { ReportCardScannerPanel } from '../admin/ReportCardScannerPanel';
 import { SchoolOperationsPanel } from '../admin/SchoolOperationsPanel';
 import { TeacherManagementPanel } from '../admin/TeacherManagementPanel';
@@ -94,6 +96,7 @@ type DutyPortalTab =
   | 'teachers_marks'
   | 'academic_structure'
   | 'curriculum_trades'
+  | 'report_card_config'
   | 'report_scanner'
   | 'operations'
   | 'hr_staff'
@@ -122,13 +125,35 @@ function getDefaultTabForPortal(user: User): DutyPortalTab {
   if (portal === 'security_portal' && hasPerm(user, 'security:view')) return 'security_gate';
   if (portal === 'secretary_portal' && hasPerm(user, 'secretary:view')) return 'secretary_certificates';
   if (portal === 'inventory_portal' && hasPerm(user, 'inventory:view')) return 'inventory_procurement';
-  if (portal === 'hr_portal' && (hasPerm(user, 'payroll:view') || hasPerm(user, 'staff:manage'))) return 'hr_payroll';
-  if (portal === 'discipline_portal' && (hasPerm(user, 'welfare:view') || hasPerm(user, 'discipline:view'))) {
-    return hasPerm(user, 'welfare:view') ? 'welfare_lifecycle' : 'operations';
+  if (portal === 'hr_portal' && (hasPerm(user, 'payroll:view') || hasPerm(user, 'staff:manage') || hasPerm(user, 'staff:view'))) {
+    return hasPerm(user, 'payroll:view') ? 'hr_payroll' : 'hr_staff';
+  }
+  if (portal === 'welfare_portal' && hasPerm(user, 'welfare:view')) return 'welfare_lifecycle';
+  if (portal === 'discipline_portal' && (hasPerm(user, 'discipline:view') || hasPerm(user, 'discipline:manage') || hasPerm(user, 'welfare:view'))) {
+    return hasPerm(user, 'discipline:view') || hasPerm(user, 'discipline:manage') ? 'operations' : 'welfare_lifecycle';
+  }
+  if (portal === 'vice_principal_portal') {
+    if (hasPerm(user, 'marks:review')) return 'teachers_marks';
+    if (hasPerm(user, 'students:view') || hasPerm(user, 'report_cards:export')) return 'students_directory';
+  }
+  if (portal === 'hod_portal') {
+    if (hasPerm(user, 'marks:review') || hasPerm(user, 'marks:enter')) return 'teachers_marks';
+    if (hasPerm(user, 'academics:manage')) return 'curriculum_trades';
   }
   if (portal === 'exam_officer_portal' && hasPerm(user, 'marks:review')) return 'teachers_marks';
-  if (portal === 'academic_coordinator_portal' && hasPerm(user, 'curriculum:manage')) return 'curriculum_trades';
-  if (portal === 'library_portal' && hasPerm(user, 'library:manage')) return 'modules_resources';
+  if (portal === 'academic_coordinator_portal' && hasPerm(user, 'academics:manage')) return 'curriculum_trades';
+  if (portal === 'library_portal' && (hasPerm(user, 'library:manage') || hasPerm(user, 'campus_ops:manage'))) return 'modules_resources';
+  if (portal === 'health_portal' && hasPerm(user, 'welfare:view')) return 'welfare_lifecycle';
+  if (portal === 'transport_portal' && (hasPerm(user, 'campus_ops:manage') || hasPerm(user, 'security:view'))) {
+    return hasPerm(user, 'campus_ops:manage') ? 'modules_resources' : 'security_gate';
+  }
+  if (portal === 'boarding_portal' && (hasPerm(user, 'campus_ops:manage') || hasPerm(user, 'discipline:view') || hasPerm(user, 'welfare:view'))) {
+    return hasPerm(user, 'campus_ops:manage') ? 'modules_resources' : 'operations';
+  }
+  if (portal === 'ict_portal') {
+    if (hasPerm(user, 'report_cards:configure')) return 'report_card_config';
+    if (hasPerm(user, 'inventory:view')) return 'inventory_procurement';
+  }
   return 'overview';
 }
 
@@ -137,7 +162,8 @@ const PORTAL_DISPLAY_NAMES: Record<string, string> = {
   vice_principal_portal: 'Vice Principal Portal',
   bursar_portal: 'Bursar & Finance Portal',
   secretary_portal: 'School Secretary & Registry Portal',
-  discipline_portal: 'Discipline & Student Welfare Portal',
+  discipline_portal: 'Discipline Master & Conduct Portal',
+  welfare_portal: 'Student Welfare, Counseling & Health Portal',
   security_portal: 'Campus Security & Gate Portal',
   hod_portal: 'Head of Department Portal',
   exam_officer_portal: 'Examination Officer Portal',
@@ -145,6 +171,10 @@ const PORTAL_DISPLAY_NAMES: Record<string, string> = {
   hr_portal: 'Human Resources & Payroll Portal',
   inventory_portal: 'Inventory & Procurement Portal',
   library_portal: 'Library & Learning Resources Portal',
+  health_portal: 'School Infirmary & Health Portal',
+  transport_portal: 'Transport & Fleet Logistics Portal',
+  boarding_portal: 'Boarding House & Dormitory Portal',
+  ict_portal: 'ICT, Labs & Digital Systems Portal',
   staff_workspace: 'Staff Workspace',
 };
 
@@ -222,19 +252,25 @@ export function RoleDutyPortal({
 
   const canOverview = hasPerm(user, 'dashboard:view') || hasPerm(user, 'reports:view');
   const canFinanceView = hasPerm(user, 'finance:view');
-  const canFinanceManage = hasPerm(user, 'finance:manage') || hasPerm(user, 'finance:verify_payments');
+  const canFinanceManage =
+    hasPerm(user, 'finance:verify') || hasPerm(user, 'finance:configure') || hasPerm(user, 'finance:reverse');
+  const canFinanceConfigure = hasPerm(user, 'finance:configure');
   const canAdmissions = hasPerm(user, 'admissions:view') || hasPerm(user, 'admissions:manage');
-  const canStudents = hasPerm(user, 'students:view') || hasPerm(user, 'students:manage');
+  const canExportReportCards =
+    ['platform_super_admin', 'school_owner', 'principal'].includes(user.role) ||
+    hasPerm(user, 'report_cards:export');
+  const canReportCardConfig =
+    ['platform_super_admin', 'school_owner', 'principal'].includes(user.role) ||
+    hasPerm(user, 'report_cards:configure');
+  const canStudents = hasPerm(user, 'students:view') || hasPerm(user, 'students:manage') || canExportReportCards;
   const canMarksReview = hasPerm(user, 'marks:review') || hasPerm(user, 'marks:enter');
-  const canCurriculum = hasPerm(user, 'curriculum:manage');
+  const canCurriculum = hasPerm(user, 'academics:manage');
   const canScanner = canAdmissions || canMarksReview || hasPerm(user, 'academics:manage');
   const canOperations =
-    hasPerm(user, 'attendance:manage') ||
-    hasPerm(user, 'attendance:view') ||
     hasPerm(user, 'discipline:view') ||
     hasPerm(user, 'discipline:manage') ||
-    hasPerm(user, 'timetable:manage');
-  const canHrStaff = hasPerm(user, 'staff:manage') || hasPerm(user, 'hr:view');
+    hasPerm(user, 'academics:manage');
+  const canHrStaff = hasPerm(user, 'staff:view') || hasPerm(user, 'staff:manage');
   const canPayroll = hasPerm(user, 'payroll:view') || hasPerm(user, 'payroll:manage');
   const canInventory = hasPerm(user, 'inventory:view') || hasPerm(user, 'inventory:manage');
   const canSecurity = hasPerm(user, 'security:view') || hasPerm(user, 'security:manage');
@@ -242,10 +278,10 @@ export function RoleDutyPortal({
   const canApprovals = hasPerm(user, 'approvals:manage') || hasPerm(user, 'tasks:manage') || canOverview;
   const canWelfare = hasPerm(user, 'welfare:view') || hasPerm(user, 'welfare:manage') || canStudents;
   const canMessaging = hasPerm(user, 'messaging:use') || canSecretary || canOverview;
-  const canModules = hasPerm(user, 'library:manage') || hasPerm(user, 'settings:manage');
+  const canModules = hasPerm(user, 'library:manage') || hasPerm(user, 'campus_ops:manage') || hasPerm(user, 'settings:manage');
   const canBranding = hasPerm(user, 'settings:manage') || canFinanceManage;
   const canRbac = hasPerm(user, 'rbac:manage');
-  const canProvision = hasPerm(user, 'users:manage');
+  const canProvision = hasPerm(user, 'users:provision') || hasPerm(user, 'users:view');
   const canAudit = hasPerm(user, 'audit:view');
 
   async function loadPortalData() {
@@ -447,14 +483,15 @@ export function RoleDutyPortal({
     { id: 'executive_approvals', label: 'Tasks, Meetings & Approvals', icon: ClipboardCheck, show: canApprovals },
     { id: 'verify_payments', label: 'Payment Verification', icon: FileCheck2, show: canFinanceView },
     { id: 'expenses_cashbook', label: 'Expenses & Finance Reports', icon: DollarSign, show: canFinanceView },
-    { id: 'fees_config', label: 'Fees & Installments', icon: Wallet, show: canFinanceManage },
-    { id: 'momo_config', label: 'Mobile Money Channels', icon: Smartphone, show: canFinanceManage },
+    { id: 'fees_config', label: 'Fees & Installments', icon: Wallet, show: canFinanceConfigure },
+    { id: 'momo_config', label: 'Mobile Money Channels', icon: Smartphone, show: canFinanceConfigure },
     { id: 'admissions_ocr', label: 'Admissions Review', icon: Award, show: canAdmissions },
-    { id: 'students_directory', label: 'Students Registry', icon: Users, show: canStudents },
+    { id: 'students_directory', label: 'Students & Report Cards', icon: Users, show: canStudents },
     { id: 'welfare_lifecycle', label: 'Welfare & Lifecycle', icon: HeartHandshake, show: canWelfare },
     { id: 'teachers_marks', label: 'Teachers & Marks Review', icon: FileCheck2, show: canMarksReview },
     { id: 'academic_structure', label: 'Academic Systems', icon: BookOpen, show: canCurriculum },
     { id: 'curriculum_trades', label: 'Trades, Streams & Subjects', icon: Wrench, show: canCurriculum },
+    { id: 'report_card_config', label: 'Report Card Configuration', icon: FileDown, show: canReportCardConfig },
     { id: 'report_scanner', label: 'Report Card Scanner', icon: ScanSearch, show: canScanner },
     { id: 'operations', label: 'Attendance & Discipline', icon: CalendarDays, show: canOperations },
     { id: 'hr_payroll', label: 'Payroll & Compensation', icon: Briefcase, show: canPayroll },
@@ -509,6 +546,11 @@ export function RoleDutyPortal({
             <span className="inline-block px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-semibold uppercase tracking-wide">
               {portalLabel}
             </span>
+            {user.dutyPost?.title_en && (
+              <span className="inline-block ml-1.5 px-2 py-0.5 rounded border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 font-mono text-[10px] font-semibold">
+                {lang === 'fr' ? user.dutyPost.title_fr || user.dutyPost.title_en : user.dutyPost.title_en}
+              </span>
+            )}
             <p className="font-semibold text-sm pt-1 truncate">{user.full_name}</p>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
               {(lang === 'fr' ? user.dutyPost?.title_fr : user.dutyPost?.title_en) || user.dutyPost?.title_en || user.role.replace(/_/g, ' ')}
@@ -603,12 +645,23 @@ export function RoleDutyPortal({
           </div>
         )}
 
-        {subscriptionBlocked && (
-          <div className="p-4 rounded-xl border border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-sm text-amber-900 dark:text-amber-200 flex items-center gap-3">
-            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
-            <span>
-              <strong>School Subscription Locked:</strong> Access is temporarily restricted pending subscription renewal. Please notify your School Administrator or Proprietor to submit renewal proof.
-            </span>
+        {canExportReportCards && tab !== 'students_directory' && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/70 dark:bg-sky-950/25 px-4 py-2.5 text-xs text-sky-950 dark:text-sky-100">
+            <div className="flex items-center gap-2">
+              <FileDown className="w-4 h-4 text-sky-700 dark:text-sky-400 shrink-0" />
+              <span>
+                {lang === 'fr'
+                  ? 'Votre poste est autorisé à exporter les bulletins officiels (PDF et Word).'
+                  : 'Your duty post is authorized to export official student report cards (PDF & Word).'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTab('students_directory')}
+              className="px-3 py-1.5 rounded-lg bg-[#0F2942] text-white font-semibold hover:bg-[#163A5C] whitespace-nowrap"
+            >
+              {lang === 'fr' ? 'Ouvrir les bulletins' : 'Open Report Card Exports'}
+            </button>
           </div>
         )}
         {subscriptionBlocked && (
@@ -1180,6 +1233,7 @@ export function RoleDutyPortal({
                   canEditDraft={canMarksReview || hasPerm(user, 'report_cards:approve') || hasPerm(user, 'report_cards:publish')}
                   canOverrideGrades={hasPerm(user, 'marks:review') || hasPerm(user, 'report_cards:approve') || hasPerm(user, 'academics:manage')}
                   canApprovePublish={hasPerm(user, 'report_cards:approve') || hasPerm(user, 'report_cards:publish') || hasPerm(user, 'marks:review')}
+                  canExportOfficial={canExportReportCards}
                   onPacketUpdated={(nextPacket, nextCheck) => {
                     setRoleRcPreview((prev) =>
                       prev
@@ -1234,6 +1288,14 @@ export function RoleDutyPortal({
             staffList={staffList}
             onNotify={notify}
             onUpdated={loadPortalData}
+          />
+        )}
+
+        {tab === 'report_card_config' && canReportCardConfig && (
+          <ReportCardConfigPanel
+            lang={lang}
+            onNotify={notify}
+            onOpenExports={() => setTab('students_directory')}
           />
         )}
 
