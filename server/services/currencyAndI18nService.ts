@@ -60,14 +60,30 @@ export function getFallbackCurrencyMeta(codeRaw: string): Omit<PlatformCurrencyR
 }
 
 export async function seedPlatformCurrencies(): Promise<void> {
-  const sql = `INSERT OR IGNORE INTO platform_currencies
-    (code, name_en, name_fr, symbol, decimal_precision, locale, is_default, is_active, sort_order)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+  if (DEFAULT_CURRENCIES.length === 0) return;
+  const placeholders = DEFAULT_CURRENCIES.map(() => '(?, ?, ?, ?, ?, ?, ?, ?, ?)').join(', ');
+  const params: unknown[] = [];
   for (const c of DEFAULT_CURRENCIES) {
-    await db
-      .prepare(sql)
-      .run(c.code, c.name_en, c.name_fr, c.symbol, c.decimal_precision, c.locale, c.is_default, c.is_active, c.sort_order);
+    params.push(
+      c.code,
+      c.name_en,
+      c.name_fr,
+      c.symbol,
+      c.decimal_precision,
+      c.locale,
+      c.is_default,
+      c.is_active,
+      c.sort_order
+    );
   }
+  await db
+    .prepare(
+      `INSERT INTO platform_currencies
+        (code, name_en, name_fr, symbol, decimal_precision, locale, is_default, is_active, sort_order)
+       VALUES ${placeholders}
+       ON CONFLICT(code) DO NOTHING`
+    )
+    .run(...params);
 }
 
 export async function getPlatformCurrencies(includeInactive = false): Promise<PlatformCurrencyRow[]> {

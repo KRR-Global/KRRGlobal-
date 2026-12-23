@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'async_hooks';
+import crypto from 'crypto';
 import { drizzle as drizzleNodePg, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import fs from 'fs';
 import path from 'path';
@@ -112,15 +113,19 @@ class NeonPostgresAdapter implements KrrDatabaseAdapter {
 
   constructor(connectionString: string) {
     const isLocalHost = /localhost|127\.0\.0\.1/.test(connectionString);
+    const serverless = isServerlessReadOnly();
     const maxPool = Math.max(
       1,
-      Math.min(30, Number(process.env.DB_POOL_MAX || (isServerlessReadOnly() ? 4 : 10)))
+      Math.min(30, Number(process.env.DB_POOL_MAX || (serverless ? 2 : 10)))
     );
     this.pool = new pg.Pool({
       connectionString,
       max: maxPool,
       idleTimeoutMillis: 20_000,
-      connectionTimeoutMillis: 15_000,
+      connectionTimeoutMillis: 10_000,
+      query_timeout: 25_000,
+      keepAlive: true,
+      allowExitOnIdle: serverless,
       ssl: isLocalHost
         ? false
         : {
@@ -555,6 +560,50 @@ export function resolvePostgresMigrationFiles(): string[] {
   return [];
 }
 
+const SCHEMA_BOOTSTRAP_EPOCH = 'krr-bootstrap-v3';
+
+export function computeSchemaBootstrapFingerprint(): string {
+  const sqlFiles = resolvePostgresMigrationFiles();
+  const hash = crypto.createHash('sha256');
+  hash.update(SCHEMA_BOOTSTRAP_EPOCH);
+  for (const file of sqlFiles) {
+    hash.update(path.basename(file));
+    hash.update(fs.readFileSync(file));
+  }
+  return `${SCHEMA_BOOTSTRAP_EPOCH}:${hash.digest('hex').slice(0, 24)}`;
+}
+
+function wrapSafeDoBlock(stmt: string, exceptions: string[]): string {
+  const handlers = exceptions.map((e) => `WHEN ${e} THEN NULL;`).join(' ');
+  return `DO $krr$ BEGIN\n${ensureTrailingSemicolon(stmt)}\nEXCEPTION ${handlers}\nEND $krr$;`;
+}
+
+async function execBatchedStatements(
+  adapter: KrrDatabaseAdapter,
+  stmts: string[],
+  label: string,
+  exceptions: string[],
+  chunkSize = 60
+): Promise<void> {
+  if (stmts.length === 0) return;
+  for (let i = 0; i < stmts.length; i += chunkSize) {
+    const chunk = stmts.slice(i, i + chunkSize);
+    const wrappedSql = chunk.map((s) => wrapSafeDoBlock(s, exceptions)).join('\n');
+    try {
+      await adapter.exec(wrappedSql);
+    } catch {
+      // Fallback per-statement only if a batch hits an unexpected legacy PostgreSQL error
+      for (const s of chunk) {
+        try {
+          await adapter.exec(wrapSafeDoBlock(s, exceptions));
+        } catch (err) {
+          console.warn(`[KRR GLOBAL] Non-fatal ${label} warning: ${(err as Error).message}`);
+        }
+      }
+    }
+  }
+}
+
 function sanitizeColumnDefForAlter(rawDef: string): string {
   let def = rawDef.trim().replace(/,$/, '');
   // Strip inline foreign keys and primary/unique constraints (handled in separate index/constraint passes)
@@ -728,52 +777,67 @@ export async function applyDrizzlePostgresBaseline(adapter: KrrDatabaseAdapter):
     }
   }
 
-  // Pass 1: Create any missing tables idempotently (retrying without inline REFERENCES if a pre-existing parent table differs)
-  for (const stmt of createTableStmts) {
+  // Pass 1: Create any missing tables idempotently in a single batched round-trip
+  if (createTableStmts.length > 0) {
     try {
-      await adapter.exec(stmt);
-    } catch (err) {
-      const code = (err as { code?: string })?.code;
-      if (code === '42703' || code === '42804' || code === '42830' || code === '42P01') {
-        const stripped = stripInlineReferences(stmt);
+      await adapter.exec(createTableStmts.join('\n'));
+    } catch (batchErr) {
+      const batchCode = (batchErr as { code?: string })?.code;
+      if (batchCode === '42703' || batchCode === '42804' || batchCode === '42830' || batchCode === '42P01') {
         console.warn(
-          `[KRR GLOBAL] Retrying CREATE TABLE without inline REFERENCES due to legacy schema mismatch (${code}): ${(err as Error).message}`
+          `[KRR GLOBAL] Batched CREATE TABLE hit legacy schema mismatch (${batchCode}); falling back to per-table reconciliation.`
         );
-        await adapter.exec(stripped);
+        for (const stmt of createTableStmts) {
+          try {
+            await adapter.exec(stmt);
+          } catch (err) {
+            const code = (err as { code?: string })?.code;
+            if (code === '42703' || code === '42804' || code === '42830' || code === '42P01') {
+              const stripped = stripInlineReferences(stmt);
+              console.warn(
+                `[KRR GLOBAL] Retrying CREATE TABLE without inline REFERENCES due to legacy schema mismatch (${code}): ${(err as Error).message}`
+              );
+              await adapter.exec(stripped);
+            } else {
+              throw err;
+            }
+          }
+        }
       } else {
-        throw err;
+        throw batchErr;
       }
     }
   }
 
-  // Pass 2: Reconcile missing columns, obsolete legacy NOT NULL columns, and missing DEFAULTs on pre-existing tables
-  const existingColsRows = await adapter
-    .prepare(
-      `SELECT table_name, column_name, is_nullable, column_default, is_identity, data_type, udt_name
-       FROM information_schema.columns
-       WHERE table_schema = 'public'`
-    )
-    .all<{
-      table_name: string;
-      column_name: string;
-      is_nullable: string;
-      column_default: string | null;
-      is_identity: string;
-      data_type: string;
-      udt_name: string;
-    }>();
-
-  const pkRows = await adapter
-    .prepare(
-      `SELECT kcu.table_name, kcu.column_name
-       FROM information_schema.table_constraints tc
-       JOIN information_schema.key_column_usage kcu
-         ON tc.constraint_name = kcu.constraint_name
-        AND tc.table_schema = kcu.table_schema
-       WHERE tc.table_schema = 'public'
-         AND tc.constraint_type = 'PRIMARY KEY'`
-    )
-    .all<{ table_name: string; column_name: string }>();
+  // Pass 2: Inspect existing columns & primary keys in parallel (1 round-trip instead of 2)
+  const [existingColsRows, pkRows] = await Promise.all([
+    adapter
+      .prepare(
+        `SELECT table_name, column_name, is_nullable, column_default, is_identity, data_type, udt_name
+         FROM information_schema.columns
+         WHERE table_schema = 'public'`
+      )
+      .all<{
+        table_name: string;
+        column_name: string;
+        is_nullable: string;
+        column_default: string | null;
+        is_identity: string;
+        data_type: string;
+        udt_name: string;
+      }>(),
+    adapter
+      .prepare(
+        `SELECT kcu.table_name, kcu.column_name
+         FROM information_schema.table_constraints tc
+         JOIN information_schema.key_column_usage kcu
+           ON tc.constraint_name = kcu.constraint_name
+          AND tc.table_schema = kcu.table_schema
+         WHERE tc.table_schema = 'public'
+           AND tc.constraint_type = 'PRIMARY KEY'`
+      )
+      .all<{ table_name: string; column_name: string }>(),
+  ]);
 
   const pkByTable = new Map<string, Set<string>>();
   for (const r of pkRows) {
@@ -897,64 +961,47 @@ export async function applyDrizzlePostgresBaseline(adapter: KrrDatabaseAdapter):
     return null;
   };
 
+  const reconcileAlterStmts: string[] = [];
+
   for (const [table, colsMap] of expectedColumnsByTable.entries()) {
     const existingCols = existingByTable.get(table);
     if (!existingCols || !isSafeIdent(table)) continue;
 
-    // Pass 2a: Add missing expected columns
+    // Pass 2a: Collect missing expected columns
     for (const [colName, colDef] of colsMap.entries()) {
       if (existingCols.has(colName) || !isSafeIdent(colName)) continue;
-      const alterSql = `ALTER TABLE "${table}" ADD COLUMN IF NOT EXISTS "${colName}" ${colDef};`;
-      try {
-        await adapter.exec(alterSql);
-        existingCols.set(colName, {
-          is_nullable: /\bNOT\s+NULL\b/i.test(colDef) ? 'NO' : 'YES',
-          column_default: extractDefaultClause(colDef),
-          is_identity: 'NO',
-          data_type: '',
-          udt_name: '',
-        });
-      } catch (err) {
-        console.warn(
-          `[KRR GLOBAL] Non-fatal schema reconcile warning on "${table}"."${colName}": ${(err as Error).message}`
-        );
-      }
+      reconcileAlterStmts.push(`ALTER TABLE "${table}" ADD COLUMN IF NOT EXISTS "${colName}" ${colDef};`);
+      existingCols.set(colName, {
+        is_nullable: /\bNOT\s+NULL\b/i.test(colDef) ? 'NO' : 'YES',
+        column_default: extractDefaultClause(colDef),
+        is_identity: 'NO',
+        data_type: '',
+        udt_name: '',
+      });
     }
 
-    // Pass 2b: Relax obsolete extra legacy NOT NULL columns (e.g. legacy saas_platform_settings."key" NOT NULL)
+    // Pass 2b: Collect obsolete extra legacy NOT NULL relaxations (e.g. legacy saas_platform_settings."key" NOT NULL)
     const tablePkCols = pkByTable.get(table);
     for (const [existingColName, meta] of existingCols.entries()) {
       if (colsMap.has(existingColName) || !isSafeIdent(existingColName)) continue;
       if (meta.is_nullable !== 'NO' || meta.column_default !== null || meta.is_identity === 'YES') continue;
 
       const isLegacyPk = Boolean(tablePkCols?.has(existingColName));
-      try {
-        if (!isLegacyPk) {
-          await adapter.exec(`ALTER TABLE "${table}" ALTER COLUMN "${existingColName}" DROP NOT NULL;`);
-          meta.is_nullable = 'YES';
-          console.warn(
-            `[KRR GLOBAL] Relaxed obsolete legacy NOT NULL constraint on "${table}"."${existingColName}"`
+      if (!isLegacyPk) {
+        reconcileAlterStmts.push(`ALTER TABLE "${table}" ALTER COLUMN "${existingColName}" DROP NOT NULL;`);
+        meta.is_nullable = 'YES';
+      } else {
+        const fallbackExpr = legacyPkFallbackDefault(meta.data_type, meta.udt_name);
+        if (fallbackExpr) {
+          reconcileAlterStmts.push(
+            `ALTER TABLE "${table}" ALTER COLUMN "${existingColName}" SET DEFAULT ${fallbackExpr};`
           );
-        } else {
-          const fallbackExpr = legacyPkFallbackDefault(meta.data_type, meta.udt_name);
-          if (fallbackExpr) {
-            await adapter.exec(
-              `ALTER TABLE "${table}" ALTER COLUMN "${existingColName}" SET DEFAULT ${fallbackExpr};`
-            );
-            meta.column_default = fallbackExpr;
-            console.warn(
-              `[KRR GLOBAL] Added non-colliding fallback DEFAULT on legacy PK column "${table}"."${existingColName}"`
-            );
-          }
+          meta.column_default = fallbackExpr;
         }
-      } catch (err) {
-        console.warn(
-          `[KRR GLOBAL] Non-fatal legacy column relax warning on "${table}"."${existingColName}": ${(err as Error).message}`
-        );
       }
     }
 
-    // Pass 2c: Ensure existing expected NOT NULL columns with a schema DEFAULT actually have a DEFAULT set
+    // Pass 2c: Backfill missing DEFAULTs on existing expected NOT NULL columns
     for (const [colName, colDef] of colsMap.entries()) {
       const meta = existingCols.get(colName);
       if (!meta || !isSafeIdent(colName)) continue;
@@ -962,49 +1009,65 @@ export async function applyDrizzlePostgresBaseline(adapter: KrrDatabaseAdapter):
       if (/\bserial\b/i.test(colDef)) continue;
       const defaultExpr = extractDefaultClause(colDef);
       if (!defaultExpr) continue;
-      try {
-        await adapter.exec(`ALTER TABLE "${table}" ALTER COLUMN "${colName}" SET DEFAULT ${defaultExpr};`);
-        meta.column_default = defaultExpr;
-      } catch (err) {
-        console.warn(
-          `[KRR GLOBAL] Non-fatal default backfill warning on "${table}"."${colName}": ${(err as Error).message}`
-        );
+      reconcileAlterStmts.push(`ALTER TABLE "${table}" ALTER COLUMN "${colName}" SET DEFAULT ${defaultExpr};`);
+      meta.column_default = defaultExpr;
+    }
+  }
+
+  await execBatchedStatements(
+    adapter,
+    reconcileAlterStmts,
+    'schema reconcile',
+    ['duplicate_column', 'undefined_table', 'undefined_column', 'datatype_mismatch'],
+    60
+  );
+
+  // Pass 3: Skip single ADD COLUMN statements already confirmed present in Pass 2; batch any remaining
+  const pendingAddColStmts: string[] = [];
+  for (const stmt of addColumnStmts) {
+    const singleMatch = stmt.match(
+      /^ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:"public"\.)?"([^"]+)"\s+ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"([^"]+)"\s+[\s\S]+;?\s*$/i
+    );
+    if (singleMatch && !stmt.includes(';\n')) {
+      const tbl = singleMatch[1];
+      const col = singleMatch[2];
+      if (existingByTable.get(tbl)?.has(col)) continue;
+    }
+    pendingAddColStmts.push(stmt);
+  }
+  await execBatchedStatements(
+    adapter,
+    pendingAddColStmts,
+    'column migration',
+    ['duplicate_column', 'undefined_table', 'undefined_column', 'duplicate_object'],
+    50
+  );
+
+  // Pass 4: Create indexes idempotently in batched DO blocks
+  await execBatchedStatements(
+    adapter,
+    indexStmts,
+    'index migration',
+    ['duplicate_table', 'duplicate_object', 'undefined_column', 'undefined_table'],
+    80
+  );
+
+  // Pass 5: Apply foreign key & unique constraints safely in batched DO blocks
+  await execBatchedStatements(
+    adapter,
+    constraintStmts,
+    'constraint migration',
+    ['duplicate_object', 'undefined_column', 'undefined_table', 'foreign_key_violation', 'datatype_mismatch'],
+    80
+  );
+
+  if (otherStmts.length > 0) {
+    try {
+      await adapter.exec(otherStmts.join('\n'));
+    } catch {
+      for (const stmt of otherStmts) {
+        await adapter.exec(stmt);
       }
     }
-  }
-
-  // Pass 3: Run explicit ALTER TABLE ... ADD COLUMN statements from migrations
-  for (const stmt of addColumnStmts) {
-    try {
-      await adapter.exec(stmt);
-    } catch (err) {
-      console.warn(`[KRR GLOBAL] Non-fatal column migration warning: ${(err as Error).message}`);
-    }
-  }
-
-  // Pass 4: Create indexes idempotently
-  for (const stmt of indexStmts) {
-    try {
-      await adapter.exec(
-        `DO $$ BEGIN\n${stmt}\nEXCEPTION WHEN duplicate_table THEN NULL; WHEN duplicate_object THEN NULL; WHEN undefined_column THEN NULL; WHEN undefined_table THEN NULL;\nEND $$;`
-      );
-    } catch (err) {
-      console.warn(`[KRR GLOBAL] Non-fatal index migration warning: ${(err as Error).message}`);
-    }
-  }
-
-  // Pass 5: Apply foreign key & unique constraints safely
-  for (const stmt of constraintStmts) {
-    try {
-      await adapter.exec(
-        `DO $$ BEGIN\n${stmt}\nEXCEPTION WHEN duplicate_object THEN NULL; WHEN undefined_column THEN NULL; WHEN undefined_table THEN NULL; WHEN foreign_key_violation THEN NULL; WHEN datatype_mismatch THEN NULL;\nEND $$;`
-      );
-    } catch (err) {
-      console.warn(`[KRR GLOBAL] Non-fatal constraint migration warning: ${(err as Error).message}`);
-    }
-  }
-
-  for (const stmt of otherStmts) {
-    await adapter.exec(stmt);
   }
 }

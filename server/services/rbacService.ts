@@ -807,25 +807,25 @@ export function resetRbacSeedCache(): void {
 export async function seedRbacCatalog(): Promise<void> {
   if (rbacSeedDone) return;
 
-  const existingExportPerm = await db
-    .prepare(`SELECT permission_key FROM rbac_permissions WHERE permission_key = 'report_cards:export'`)
-    .get<{ permission_key: string }>();
+  const [existingExportPerm, existingPortals, existingRoles] = await Promise.all([
+    db
+      .prepare(`SELECT permission_key FROM rbac_permissions WHERE permission_key = 'report_cards:export'`)
+      .get<{ permission_key: string }>(),
+    db
+      .prepare(`SELECT id, portal_key, route_slug FROM portal_configurations WHERE school_id IS NULL`)
+      .all<{ id: number; portal_key: string; route_slug?: string }>(),
+    db
+      .prepare(`SELECT id, code FROM rbac_roles WHERE school_id IS NULL`)
+      .all<{ id: number; code: string }>(),
+  ]);
   const isNewExportPerm = !existingExportPerm;
 
-  for (const perm of RBAC_PERMISSIONS_CATALOG) {
-    await db
-      .prepare(
-        `INSERT INTO rbac_permissions (permission_key, module_key, action_key, label_en, label_fr, description, is_sensitive)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(permission_key) DO UPDATE SET
-           module_key = excluded.module_key,
-           action_key = excluded.action_key,
-           label_en = excluded.label_en,
-           label_fr = excluded.label_fr,
-           description = excluded.description,
-           is_sensitive = excluded.is_sensitive`
-      )
-      .run(
+  // 1. Batch upsert all RBAC permissions in a single query
+  if (RBAC_PERMISSIONS_CATALOG.length > 0) {
+    const placeholders = RBAC_PERMISSIONS_CATALOG.map(() => '(?, ?, ?, ?, ?, ?, ?)').join(', ');
+    const permParams: unknown[] = [];
+    for (const perm of RBAC_PERMISSIONS_CATALOG) {
+      permParams.push(
         perm.permission_key,
         perm.module_key,
         perm.action_key,
@@ -834,70 +834,111 @@ export async function seedRbacCatalog(): Promise<void> {
         perm.description,
         perm.is_sensitive
       );
+    }
+    await db
+      .prepare(
+        `INSERT INTO rbac_permissions (permission_key, module_key, action_key, label_en, label_fr, description, is_sensitive)
+         VALUES ${placeholders}
+         ON CONFLICT(permission_key) DO UPDATE SET
+           module_key = excluded.module_key,
+           action_key = excluded.action_key,
+           label_en = excluded.label_en,
+           label_fr = excluded.label_fr,
+           description = excluded.description,
+           is_sensitive = excluded.is_sensitive`
+      )
+      .run(...permParams);
   }
 
-  for (const portal of DEFAULT_PORTAL_CONFIGS) {
-    const existingPortal = await db
-      .prepare(`SELECT id, route_slug FROM portal_configurations WHERE school_id IS NULL AND portal_key = ?`)
-      .get<{ id: number; route_slug?: string }>(portal.portal_key);
-    if (!existingPortal) {
-      await db
-        .prepare(
-          `INSERT INTO portal_configurations (
-            school_id, portal_key, title_en, title_fr, description, route_slug, allowed_modules_json, allowed_widgets_json, is_active
-          ) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, 1)`
-        )
-        .run(
-          portal.portal_key,
-          portal.title_en,
-          portal.title_fr,
-          portal.description,
-          portal.route_slug,
-          JSON.stringify(portal.allowed_modules),
-          JSON.stringify(portal.allowed_widgets)
-        );
-    } else if (!existingPortal.route_slug) {
-      await db
-        .prepare(`UPDATE portal_configurations SET route_slug = ? WHERE id = ?`)
-        .run(portal.route_slug, existingPortal.id);
+  // 2. Insert missing portal configurations in batch; backfill any blank route_slug
+  const portalMap = new Map(existingPortals.map((p) => [p.portal_key, p]));
+  const missingPortals = DEFAULT_PORTAL_CONFIGS.filter((p) => !portalMap.has(p.portal_key));
+  if (missingPortals.length > 0) {
+    const placeholders = missingPortals.map(() => '(NULL, ?, ?, ?, ?, ?, ?, ?, 1)').join(', ');
+    const portalParams: unknown[] = [];
+    for (const portal of missingPortals) {
+      portalParams.push(
+        portal.portal_key,
+        portal.title_en,
+        portal.title_fr,
+        portal.description,
+        portal.route_slug,
+        JSON.stringify(portal.allowed_modules),
+        JSON.stringify(portal.allowed_widgets)
+      );
+    }
+    await db
+      .prepare(
+        `INSERT INTO portal_configurations (
+          school_id, portal_key, title_en, title_fr, description, route_slug, allowed_modules_json, allowed_widgets_json, is_active
+        ) VALUES ${placeholders}`
+      )
+      .run(...portalParams);
+  }
+  const slugBackfills = DEFAULT_PORTAL_CONFIGS.filter((p) => {
+    const existing = portalMap.get(p.portal_key);
+    return existing && !existing.route_slug;
+  });
+  for (const p of slugBackfills) {
+    const existing = portalMap.get(p.portal_key)!;
+    await db
+      .prepare(`UPDATE portal_configurations SET route_slug = ? WHERE id = ?`)
+      .run(p.route_slug, existing.id);
+  }
+
+  // 3. Insert missing system roles in batch, then load complete map
+  const roleIdByCode = new Map(existingRoles.map((r) => [r.code, r.id]));
+  const newRoleCodes = new Set<string>();
+  const missingRoles = SYSTEM_ROLE_TEMPLATES.filter((t) => !roleIdByCode.has(t.code));
+  if (missingRoles.length > 0) {
+    const placeholders = missingRoles.map(() => '(NULL, ?, ?, ?, ?, ?, ?, 1, 1)').join(', ');
+    const roleParams: unknown[] = [];
+    for (const tpl of missingRoles) {
+      newRoleCodes.add(tpl.code);
+      roleParams.push(tpl.code, tpl.name_en, tpl.name_fr, tpl.description, tpl.portal_key, tpl.hierarchy_level);
+    }
+    await db
+      .prepare(
+        `INSERT INTO rbac_roles (
+          school_id, code, name_en, name_fr, description, portal_key, hierarchy_level, is_system, is_active
+        ) VALUES ${placeholders}`
+      )
+      .run(...roleParams);
+    const reloaded = await db
+      .prepare(`SELECT id, code FROM rbac_roles WHERE school_id IS NULL`)
+      .all<{ id: number; code: string }>();
+    for (const r of reloaded) {
+      roleIdByCode.set(r.code, r.id);
     }
   }
 
+  // 4. Batch insert all role-permission grants in chunked multi-row queries
+  const grantPairs: Array<[number, string]> = [];
   for (const tpl of SYSTEM_ROLE_TEMPLATES) {
-    let roleRow = await db
-      .prepare(`SELECT id FROM rbac_roles WHERE school_id IS NULL AND code = ?`)
-      .get<{ id: number }>(tpl.code);
-
-    const roleIsNew = !roleRow;
-    if (!roleRow) {
-      const ins = await db
-        .prepare(
-          `INSERT INTO rbac_roles (
-            school_id, code, name_en, name_fr, description, portal_key, hierarchy_level, is_system, is_active
-          ) VALUES (NULL, ?, ?, ?, ?, ?, ?, 1, 1)`
-        )
-        .run(tpl.code, tpl.name_en, tpl.name_fr, tpl.description, tpl.portal_key, tpl.hierarchy_level);
-      roleRow = { id: Number(ins.lastInsertRowid) };
-    }
-
+    const roleId = roleIdByCode.get(tpl.code);
+    if (!roleId) continue;
+    const roleIsNew = newRoleCodes.has(tpl.code);
     for (const permKey of tpl.permissions) {
-      // Avoid re-granting revoked permissions on existing roles, except for brand-new catalog permissions
-      if (!roleIsNew && permKey !== 'report_cards:export') {
-        await db
-          .prepare(
-            `INSERT OR IGNORE INTO rbac_role_permissions (role_id, permission_key, granted)
-             VALUES (?, ?, 1)`
-          )
-          .run(roleRow.id, permKey);
-      } else if (roleIsNew || (isNewExportPerm && permKey === 'report_cards:export')) {
-        await db
-          .prepare(
-            `INSERT OR IGNORE INTO rbac_role_permissions (role_id, permission_key, granted)
-             VALUES (?, ?, 1)`
-          )
-          .run(roleRow.id, permKey);
+      if (roleIsNew || permKey !== 'report_cards:export' || isNewExportPerm) {
+        grantPairs.push([roleId, permKey]);
       }
     }
+  }
+  const chunkSize = 150;
+  for (let i = 0; i < grantPairs.length; i += chunkSize) {
+    const chunk = grantPairs.slice(i, i + chunkSize);
+    const placeholders = chunk.map(() => '(?, ?, 1)').join(', ');
+    const params: unknown[] = [];
+    for (const [roleId, permKey] of chunk) {
+      params.push(roleId, permKey);
+    }
+    await db
+      .prepare(
+        `INSERT INTO rbac_role_permissions (role_id, permission_key, granted)
+         VALUES ${placeholders}
+         ON CONFLICT(role_id, permission_key) DO NOTHING`
+      )
+      .run(...params);
   }
 
   rbacSeedDone = true;

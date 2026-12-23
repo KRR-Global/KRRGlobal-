@@ -3024,6 +3024,7 @@ var init_pgTranslator = __esm({
 
 // server/db/adapter.ts
 import { AsyncLocalStorage } from "async_hooks";
+import crypto from "crypto";
 import { drizzle as drizzleNodePg } from "drizzle-orm/node-postgres";
 import fs from "fs";
 import path from "path";
@@ -3249,6 +3250,41 @@ function resolvePostgresMigrationFiles() {
   }
   return [];
 }
+function computeSchemaBootstrapFingerprint() {
+  const sqlFiles = resolvePostgresMigrationFiles();
+  const hash = crypto.createHash("sha256");
+  hash.update(SCHEMA_BOOTSTRAP_EPOCH);
+  for (const file of sqlFiles) {
+    hash.update(path.basename(file));
+    hash.update(fs.readFileSync(file));
+  }
+  return `${SCHEMA_BOOTSTRAP_EPOCH}:${hash.digest("hex").slice(0, 24)}`;
+}
+function wrapSafeDoBlock(stmt, exceptions) {
+  const handlers = exceptions.map((e) => `WHEN ${e} THEN NULL;`).join(" ");
+  return `DO $krr$ BEGIN
+${ensureTrailingSemicolon(stmt)}
+EXCEPTION ${handlers}
+END $krr$;`;
+}
+async function execBatchedStatements(adapter, stmts, label, exceptions, chunkSize = 60) {
+  if (stmts.length === 0) return;
+  for (let i = 0; i < stmts.length; i += chunkSize) {
+    const chunk = stmts.slice(i, i + chunkSize);
+    const wrappedSql = chunk.map((s) => wrapSafeDoBlock(s, exceptions)).join("\n");
+    try {
+      await adapter.exec(wrappedSql);
+    } catch {
+      for (const s of chunk) {
+        try {
+          await adapter.exec(wrapSafeDoBlock(s, exceptions));
+        } catch (err) {
+          console.warn(`[KRR GLOBAL] Non-fatal ${label} warning: ${err.message}`);
+        }
+      }
+    }
+  }
+}
 function sanitizeColumnDefForAlter(rawDef) {
   let def = rawDef.trim().replace(/,$/, "");
   def = def.replace(/\s+REFERENCES\s+("[^"]+"\.)?"[^"]+"\s*\([^)]*\)(\s+ON\s+(DELETE|UPDATE)\s+(CASCADE|SET NULL|SET DEFAULT|RESTRICT|NO ACTION))*/gi, "").replace(/\s+PRIMARY\s+KEY\b/gi, "").replace(/\s+UNIQUE\b/gi, "").trim();
@@ -3394,36 +3430,52 @@ async function applyDrizzlePostgresBaseline(adapter) {
       }
     }
   }
-  for (const stmt of createTableStmts) {
+  if (createTableStmts.length > 0) {
     try {
-      await adapter.exec(stmt);
-    } catch (err) {
-      const code = err?.code;
-      if (code === "42703" || code === "42804" || code === "42830" || code === "42P01") {
-        const stripped = stripInlineReferences(stmt);
+      await adapter.exec(createTableStmts.join("\n"));
+    } catch (batchErr) {
+      const batchCode = batchErr?.code;
+      if (batchCode === "42703" || batchCode === "42804" || batchCode === "42830" || batchCode === "42P01") {
         console.warn(
-          `[KRR GLOBAL] Retrying CREATE TABLE without inline REFERENCES due to legacy schema mismatch (${code}): ${err.message}`
+          `[KRR GLOBAL] Batched CREATE TABLE hit legacy schema mismatch (${batchCode}); falling back to per-table reconciliation.`
         );
-        await adapter.exec(stripped);
+        for (const stmt of createTableStmts) {
+          try {
+            await adapter.exec(stmt);
+          } catch (err) {
+            const code = err?.code;
+            if (code === "42703" || code === "42804" || code === "42830" || code === "42P01") {
+              const stripped = stripInlineReferences(stmt);
+              console.warn(
+                `[KRR GLOBAL] Retrying CREATE TABLE without inline REFERENCES due to legacy schema mismatch (${code}): ${err.message}`
+              );
+              await adapter.exec(stripped);
+            } else {
+              throw err;
+            }
+          }
+        }
       } else {
-        throw err;
+        throw batchErr;
       }
     }
   }
-  const existingColsRows = await adapter.prepare(
-    `SELECT table_name, column_name, is_nullable, column_default, is_identity, data_type, udt_name
-       FROM information_schema.columns
-       WHERE table_schema = 'public'`
-  ).all();
-  const pkRows = await adapter.prepare(
-    `SELECT kcu.table_name, kcu.column_name
-       FROM information_schema.table_constraints tc
-       JOIN information_schema.key_column_usage kcu
-         ON tc.constraint_name = kcu.constraint_name
-        AND tc.table_schema = kcu.table_schema
-       WHERE tc.table_schema = 'public'
-         AND tc.constraint_type = 'PRIMARY KEY'`
-  ).all();
+  const [existingColsRows, pkRows] = await Promise.all([
+    adapter.prepare(
+      `SELECT table_name, column_name, is_nullable, column_default, is_identity, data_type, udt_name
+         FROM information_schema.columns
+         WHERE table_schema = 'public'`
+    ).all(),
+    adapter.prepare(
+      `SELECT kcu.table_name, kcu.column_name
+         FROM information_schema.table_constraints tc
+         JOIN information_schema.key_column_usage kcu
+           ON tc.constraint_name = kcu.constraint_name
+          AND tc.table_schema = kcu.table_schema
+         WHERE tc.table_schema = 'public'
+           AND tc.constraint_type = 'PRIMARY KEY'`
+    ).all()
+  ]);
   const pkByTable = /* @__PURE__ */ new Map();
   for (const r of pkRows) {
     let set = pkByTable.get(r.table_name);
@@ -3529,55 +3581,37 @@ async function applyDrizzlePostgresBaseline(adapter) {
     }
     return null;
   };
+  const reconcileAlterStmts = [];
   for (const [table, colsMap] of expectedColumnsByTable.entries()) {
     const existingCols = existingByTable.get(table);
     if (!existingCols || !isSafeIdent(table)) continue;
     for (const [colName, colDef] of colsMap.entries()) {
       if (existingCols.has(colName) || !isSafeIdent(colName)) continue;
-      const alterSql = `ALTER TABLE "${table}" ADD COLUMN IF NOT EXISTS "${colName}" ${colDef};`;
-      try {
-        await adapter.exec(alterSql);
-        existingCols.set(colName, {
-          is_nullable: /\bNOT\s+NULL\b/i.test(colDef) ? "NO" : "YES",
-          column_default: extractDefaultClause(colDef),
-          is_identity: "NO",
-          data_type: "",
-          udt_name: ""
-        });
-      } catch (err) {
-        console.warn(
-          `[KRR GLOBAL] Non-fatal schema reconcile warning on "${table}"."${colName}": ${err.message}`
-        );
-      }
+      reconcileAlterStmts.push(`ALTER TABLE "${table}" ADD COLUMN IF NOT EXISTS "${colName}" ${colDef};`);
+      existingCols.set(colName, {
+        is_nullable: /\bNOT\s+NULL\b/i.test(colDef) ? "NO" : "YES",
+        column_default: extractDefaultClause(colDef),
+        is_identity: "NO",
+        data_type: "",
+        udt_name: ""
+      });
     }
     const tablePkCols = pkByTable.get(table);
     for (const [existingColName, meta] of existingCols.entries()) {
       if (colsMap.has(existingColName) || !isSafeIdent(existingColName)) continue;
       if (meta.is_nullable !== "NO" || meta.column_default !== null || meta.is_identity === "YES") continue;
       const isLegacyPk = Boolean(tablePkCols?.has(existingColName));
-      try {
-        if (!isLegacyPk) {
-          await adapter.exec(`ALTER TABLE "${table}" ALTER COLUMN "${existingColName}" DROP NOT NULL;`);
-          meta.is_nullable = "YES";
-          console.warn(
-            `[KRR GLOBAL] Relaxed obsolete legacy NOT NULL constraint on "${table}"."${existingColName}"`
+      if (!isLegacyPk) {
+        reconcileAlterStmts.push(`ALTER TABLE "${table}" ALTER COLUMN "${existingColName}" DROP NOT NULL;`);
+        meta.is_nullable = "YES";
+      } else {
+        const fallbackExpr = legacyPkFallbackDefault(meta.data_type, meta.udt_name);
+        if (fallbackExpr) {
+          reconcileAlterStmts.push(
+            `ALTER TABLE "${table}" ALTER COLUMN "${existingColName}" SET DEFAULT ${fallbackExpr};`
           );
-        } else {
-          const fallbackExpr = legacyPkFallbackDefault(meta.data_type, meta.udt_name);
-          if (fallbackExpr) {
-            await adapter.exec(
-              `ALTER TABLE "${table}" ALTER COLUMN "${existingColName}" SET DEFAULT ${fallbackExpr};`
-            );
-            meta.column_default = fallbackExpr;
-            console.warn(
-              `[KRR GLOBAL] Added non-colliding fallback DEFAULT on legacy PK column "${table}"."${existingColName}"`
-            );
-          }
+          meta.column_default = fallbackExpr;
         }
-      } catch (err) {
-        console.warn(
-          `[KRR GLOBAL] Non-fatal legacy column relax warning on "${table}"."${existingColName}": ${err.message}`
-        );
       }
     }
     for (const [colName, colDef] of colsMap.entries()) {
@@ -3587,52 +3621,61 @@ async function applyDrizzlePostgresBaseline(adapter) {
       if (/\bserial\b/i.test(colDef)) continue;
       const defaultExpr = extractDefaultClause(colDef);
       if (!defaultExpr) continue;
-      try {
-        await adapter.exec(`ALTER TABLE "${table}" ALTER COLUMN "${colName}" SET DEFAULT ${defaultExpr};`);
-        meta.column_default = defaultExpr;
-      } catch (err) {
-        console.warn(
-          `[KRR GLOBAL] Non-fatal default backfill warning on "${table}"."${colName}": ${err.message}`
-        );
+      reconcileAlterStmts.push(`ALTER TABLE "${table}" ALTER COLUMN "${colName}" SET DEFAULT ${defaultExpr};`);
+      meta.column_default = defaultExpr;
+    }
+  }
+  await execBatchedStatements(
+    adapter,
+    reconcileAlterStmts,
+    "schema reconcile",
+    ["duplicate_column", "undefined_table", "undefined_column", "datatype_mismatch"],
+    60
+  );
+  const pendingAddColStmts = [];
+  for (const stmt of addColumnStmts) {
+    const singleMatch = stmt.match(
+      /^ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:"public"\.)?"([^"]+)"\s+ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?"([^"]+)"\s+[\s\S]+;?\s*$/i
+    );
+    if (singleMatch && !stmt.includes(";\n")) {
+      const tbl = singleMatch[1];
+      const col = singleMatch[2];
+      if (existingByTable.get(tbl)?.has(col)) continue;
+    }
+    pendingAddColStmts.push(stmt);
+  }
+  await execBatchedStatements(
+    adapter,
+    pendingAddColStmts,
+    "column migration",
+    ["duplicate_column", "undefined_table", "undefined_column", "duplicate_object"],
+    50
+  );
+  await execBatchedStatements(
+    adapter,
+    indexStmts,
+    "index migration",
+    ["duplicate_table", "duplicate_object", "undefined_column", "undefined_table"],
+    80
+  );
+  await execBatchedStatements(
+    adapter,
+    constraintStmts,
+    "constraint migration",
+    ["duplicate_object", "undefined_column", "undefined_table", "foreign_key_violation", "datatype_mismatch"],
+    80
+  );
+  if (otherStmts.length > 0) {
+    try {
+      await adapter.exec(otherStmts.join("\n"));
+    } catch {
+      for (const stmt of otherStmts) {
+        await adapter.exec(stmt);
       }
     }
   }
-  for (const stmt of addColumnStmts) {
-    try {
-      await adapter.exec(stmt);
-    } catch (err) {
-      console.warn(`[KRR GLOBAL] Non-fatal column migration warning: ${err.message}`);
-    }
-  }
-  for (const stmt of indexStmts) {
-    try {
-      await adapter.exec(
-        `DO $$ BEGIN
-${stmt}
-EXCEPTION WHEN duplicate_table THEN NULL; WHEN duplicate_object THEN NULL; WHEN undefined_column THEN NULL; WHEN undefined_table THEN NULL;
-END $$;`
-      );
-    } catch (err) {
-      console.warn(`[KRR GLOBAL] Non-fatal index migration warning: ${err.message}`);
-    }
-  }
-  for (const stmt of constraintStmts) {
-    try {
-      await adapter.exec(
-        `DO $$ BEGIN
-${stmt}
-EXCEPTION WHEN duplicate_object THEN NULL; WHEN undefined_column THEN NULL; WHEN undefined_table THEN NULL; WHEN foreign_key_violation THEN NULL; WHEN datatype_mismatch THEN NULL;
-END $$;`
-      );
-    } catch (err) {
-      console.warn(`[KRR GLOBAL] Non-fatal constraint migration warning: ${err.message}`);
-    }
-  }
-  for (const stmt of otherStmts) {
-    await adapter.exec(stmt);
-  }
 }
-var DATA_DIR, STORAGE_BASE_DIR, DOCUMENTS_DIR, PROOFS_DIR, RECEIPTS_DIR, BRANDING_DIR, SIGNATURES_DIR, SCANNER_DIR, SAAS_PROOFS_DIR, DEV_PROOFS_DIR, BACKUPS_DIR, pgTxContext, NeonPostgresAdapter, pgliteTxContext, PglitePostgresAdapter, activeAdapter, initError, adapterInitPromise;
+var DATA_DIR, STORAGE_BASE_DIR, DOCUMENTS_DIR, PROOFS_DIR, RECEIPTS_DIR, BRANDING_DIR, SIGNATURES_DIR, SCANNER_DIR, SAAS_PROOFS_DIR, DEV_PROOFS_DIR, BACKUPS_DIR, pgTxContext, NeonPostgresAdapter, pgliteTxContext, PglitePostgresAdapter, activeAdapter, initError, adapterInitPromise, SCHEMA_BOOTSTRAP_EPOCH;
 var init_adapter = __esm({
   "server/db/adapter.ts"() {
     init_pgTranslator();
@@ -3662,15 +3705,19 @@ var init_adapter = __esm({
         this.driver = "NEON_POSTGRES";
         this.isPostgres = true;
         const isLocalHost = /localhost|127\.0\.0\.1/.test(connectionString);
+        const serverless = isServerlessReadOnly();
         const maxPool = Math.max(
           1,
-          Math.min(30, Number(process.env.DB_POOL_MAX || (isServerlessReadOnly() ? 4 : 10)))
+          Math.min(30, Number(process.env.DB_POOL_MAX || (serverless ? 2 : 10)))
         );
         this.pool = new pg.Pool({
           connectionString,
           max: maxPool,
           idleTimeoutMillis: 2e4,
-          connectionTimeoutMillis: 15e3,
+          connectionTimeoutMillis: 1e4,
+          query_timeout: 25e3,
+          keepAlive: true,
+          allowExitOnIdle: serverless,
           ssl: isLocalHost ? false : {
             rejectUnauthorized: process.env.PGSSL_REJECT_UNAUTHORIZED === "true"
           }
@@ -3836,22 +3883,40 @@ var init_adapter = __esm({
     activeAdapter = null;
     initError = null;
     adapterInitPromise = null;
+    SCHEMA_BOOTSTRAP_EPOCH = "krr-bootstrap-v3";
   }
 });
 
 // server/services/rbacService.ts
-import crypto from "crypto";
+import crypto2 from "crypto";
 function resetRbacSeedCache() {
   rbacSeedDone = false;
 }
 async function seedRbacCatalog() {
   if (rbacSeedDone) return;
-  const existingExportPerm = await db.prepare(`SELECT permission_key FROM rbac_permissions WHERE permission_key = 'report_cards:export'`).get();
+  const [existingExportPerm, existingPortals, existingRoles] = await Promise.all([
+    db.prepare(`SELECT permission_key FROM rbac_permissions WHERE permission_key = 'report_cards:export'`).get(),
+    db.prepare(`SELECT id, portal_key, route_slug FROM portal_configurations WHERE school_id IS NULL`).all(),
+    db.prepare(`SELECT id, code FROM rbac_roles WHERE school_id IS NULL`).all()
+  ]);
   const isNewExportPerm = !existingExportPerm;
-  for (const perm of RBAC_PERMISSIONS_CATALOG) {
+  if (RBAC_PERMISSIONS_CATALOG.length > 0) {
+    const placeholders = RBAC_PERMISSIONS_CATALOG.map(() => "(?, ?, ?, ?, ?, ?, ?)").join(", ");
+    const permParams = [];
+    for (const perm of RBAC_PERMISSIONS_CATALOG) {
+      permParams.push(
+        perm.permission_key,
+        perm.module_key,
+        perm.action_key,
+        perm.label_en,
+        perm.label_fr,
+        perm.description,
+        perm.is_sensitive
+      );
+    }
     await db.prepare(
       `INSERT INTO rbac_permissions (permission_key, module_key, action_key, label_en, label_fr, description, is_sensitive)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
+         VALUES ${placeholders}
          ON CONFLICT(permission_key) DO UPDATE SET
            module_key = excluded.module_key,
            action_key = excluded.action_key,
@@ -3859,24 +3924,15 @@ async function seedRbacCatalog() {
            label_fr = excluded.label_fr,
            description = excluded.description,
            is_sensitive = excluded.is_sensitive`
-    ).run(
-      perm.permission_key,
-      perm.module_key,
-      perm.action_key,
-      perm.label_en,
-      perm.label_fr,
-      perm.description,
-      perm.is_sensitive
-    );
+    ).run(...permParams);
   }
-  for (const portal of DEFAULT_PORTAL_CONFIGS) {
-    const existingPortal = await db.prepare(`SELECT id, route_slug FROM portal_configurations WHERE school_id IS NULL AND portal_key = ?`).get(portal.portal_key);
-    if (!existingPortal) {
-      await db.prepare(
-        `INSERT INTO portal_configurations (
-            school_id, portal_key, title_en, title_fr, description, route_slug, allowed_modules_json, allowed_widgets_json, is_active
-          ) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, 1)`
-      ).run(
+  const portalMap = new Map(existingPortals.map((p) => [p.portal_key, p]));
+  const missingPortals = DEFAULT_PORTAL_CONFIGS.filter((p) => !portalMap.has(p.portal_key));
+  if (missingPortals.length > 0) {
+    const placeholders = missingPortals.map(() => "(NULL, ?, ?, ?, ?, ?, ?, ?, 1)").join(", ");
+    const portalParams = [];
+    for (const portal of missingPortals) {
+      portalParams.push(
         portal.portal_key,
         portal.title_en,
         portal.title_fr,
@@ -3885,34 +3941,65 @@ async function seedRbacCatalog() {
         JSON.stringify(portal.allowed_modules),
         JSON.stringify(portal.allowed_widgets)
       );
-    } else if (!existingPortal.route_slug) {
-      await db.prepare(`UPDATE portal_configurations SET route_slug = ? WHERE id = ?`).run(portal.route_slug, existingPortal.id);
+    }
+    await db.prepare(
+      `INSERT INTO portal_configurations (
+          school_id, portal_key, title_en, title_fr, description, route_slug, allowed_modules_json, allowed_widgets_json, is_active
+        ) VALUES ${placeholders}`
+    ).run(...portalParams);
+  }
+  const slugBackfills = DEFAULT_PORTAL_CONFIGS.filter((p) => {
+    const existing = portalMap.get(p.portal_key);
+    return existing && !existing.route_slug;
+  });
+  for (const p of slugBackfills) {
+    const existing = portalMap.get(p.portal_key);
+    await db.prepare(`UPDATE portal_configurations SET route_slug = ? WHERE id = ?`).run(p.route_slug, existing.id);
+  }
+  const roleIdByCode = new Map(existingRoles.map((r) => [r.code, r.id]));
+  const newRoleCodes = /* @__PURE__ */ new Set();
+  const missingRoles = SYSTEM_ROLE_TEMPLATES.filter((t) => !roleIdByCode.has(t.code));
+  if (missingRoles.length > 0) {
+    const placeholders = missingRoles.map(() => "(NULL, ?, ?, ?, ?, ?, ?, 1, 1)").join(", ");
+    const roleParams = [];
+    for (const tpl of missingRoles) {
+      newRoleCodes.add(tpl.code);
+      roleParams.push(tpl.code, tpl.name_en, tpl.name_fr, tpl.description, tpl.portal_key, tpl.hierarchy_level);
+    }
+    await db.prepare(
+      `INSERT INTO rbac_roles (
+          school_id, code, name_en, name_fr, description, portal_key, hierarchy_level, is_system, is_active
+        ) VALUES ${placeholders}`
+    ).run(...roleParams);
+    const reloaded = await db.prepare(`SELECT id, code FROM rbac_roles WHERE school_id IS NULL`).all();
+    for (const r of reloaded) {
+      roleIdByCode.set(r.code, r.id);
     }
   }
+  const grantPairs = [];
   for (const tpl of SYSTEM_ROLE_TEMPLATES) {
-    let roleRow = await db.prepare(`SELECT id FROM rbac_roles WHERE school_id IS NULL AND code = ?`).get(tpl.code);
-    const roleIsNew = !roleRow;
-    if (!roleRow) {
-      const ins = await db.prepare(
-        `INSERT INTO rbac_roles (
-            school_id, code, name_en, name_fr, description, portal_key, hierarchy_level, is_system, is_active
-          ) VALUES (NULL, ?, ?, ?, ?, ?, ?, 1, 1)`
-      ).run(tpl.code, tpl.name_en, tpl.name_fr, tpl.description, tpl.portal_key, tpl.hierarchy_level);
-      roleRow = { id: Number(ins.lastInsertRowid) };
-    }
+    const roleId = roleIdByCode.get(tpl.code);
+    if (!roleId) continue;
+    const roleIsNew = newRoleCodes.has(tpl.code);
     for (const permKey of tpl.permissions) {
-      if (!roleIsNew && permKey !== "report_cards:export") {
-        await db.prepare(
-          `INSERT OR IGNORE INTO rbac_role_permissions (role_id, permission_key, granted)
-             VALUES (?, ?, 1)`
-        ).run(roleRow.id, permKey);
-      } else if (roleIsNew || isNewExportPerm && permKey === "report_cards:export") {
-        await db.prepare(
-          `INSERT OR IGNORE INTO rbac_role_permissions (role_id, permission_key, granted)
-             VALUES (?, ?, 1)`
-        ).run(roleRow.id, permKey);
+      if (roleIsNew || permKey !== "report_cards:export" || isNewExportPerm) {
+        grantPairs.push([roleId, permKey]);
       }
     }
+  }
+  const chunkSize = 150;
+  for (let i = 0; i < grantPairs.length; i += chunkSize) {
+    const chunk = grantPairs.slice(i, i + chunkSize);
+    const placeholders = chunk.map(() => "(?, ?, 1)").join(", ");
+    const params = [];
+    for (const [roleId, permKey] of chunk) {
+      params.push(roleId, permKey);
+    }
+    await db.prepare(
+      `INSERT INTO rbac_role_permissions (role_id, permission_key, granted)
+         VALUES ${placeholders}
+         ON CONFLICT(role_id, permission_key) DO NOTHING`
+    ).run(...params);
   }
   rbacSeedDone = true;
 }
@@ -4254,7 +4341,7 @@ async function writeEnterpriseAuditLog(params) {
       String(params.entityId),
       JSON.stringify(params.before ?? {}),
       JSON.stringify(params.after ?? {}),
-      params.correlationId || crypto.randomUUID().slice(0, 12),
+      params.correlationId || crypto2.randomUUID().slice(0, 12),
       params.ipAddress ?? ""
     );
   } catch (err) {
@@ -5188,12 +5275,28 @@ function getFallbackCurrencyMeta(codeRaw) {
   };
 }
 async function seedPlatformCurrencies() {
-  const sql2 = `INSERT OR IGNORE INTO platform_currencies
-    (code, name_en, name_fr, symbol, decimal_precision, locale, is_default, is_active, sort_order)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+  if (DEFAULT_CURRENCIES.length === 0) return;
+  const placeholders = DEFAULT_CURRENCIES.map(() => "(?, ?, ?, ?, ?, ?, ?, ?, ?)").join(", ");
+  const params = [];
   for (const c of DEFAULT_CURRENCIES) {
-    await db.prepare(sql2).run(c.code, c.name_en, c.name_fr, c.symbol, c.decimal_precision, c.locale, c.is_default, c.is_active, c.sort_order);
+    params.push(
+      c.code,
+      c.name_en,
+      c.name_fr,
+      c.symbol,
+      c.decimal_precision,
+      c.locale,
+      c.is_default,
+      c.is_active,
+      c.sort_order
+    );
   }
+  await db.prepare(
+    `INSERT INTO platform_currencies
+        (code, name_en, name_fr, symbol, decimal_precision, locale, is_default, is_active, sort_order)
+       VALUES ${placeholders}
+       ON CONFLICT(code) DO NOTHING`
+  ).run(...params);
 }
 async function getPlatformCurrencies(includeInactive = false) {
   const where = includeInactive ? "" : "WHERE is_active = 1";
@@ -5496,7 +5599,7 @@ __export(security_exports, {
   verifyPassword: () => verifyPassword,
   wrapRouterAsync: () => wrapRouterAsync
 });
-import crypto2 from "crypto";
+import crypto3 from "crypto";
 import path2 from "path";
 function resetSuperAdminAllowlistCache() {
   dbAllowlistEmailsCache = null;
@@ -5580,8 +5683,8 @@ function wrapRouterAsync(router) {
   return router;
 }
 function hashPassword(password) {
-  const salt = crypto2.randomBytes(16).toString("hex");
-  const derived = crypto2.scryptSync(password, salt, 64).toString("hex");
+  const salt = crypto3.randomBytes(16).toString("hex");
+  const derived = crypto3.scryptSync(password, salt, 64).toString("hex");
   return `${salt}:${derived}`;
 }
 function verifyPassword(password, storedHash) {
@@ -5589,21 +5692,21 @@ function verifyPassword(password, storedHash) {
   if (parts.length !== 2) return false;
   const [salt, keyHex] = parts;
   const keyBuf = Buffer.from(keyHex, "hex");
-  const derivedBuf = crypto2.scryptSync(password, salt, 64);
+  const derivedBuf = crypto3.scryptSync(password, salt, 64);
   if (keyBuf.length !== derivedBuf.length) return false;
-  return crypto2.timingSafeEqual(keyBuf, derivedBuf);
+  return crypto3.timingSafeEqual(keyBuf, derivedBuf);
 }
 function hashToken(token) {
-  return crypto2.createHash("sha256").update(token).digest("hex");
+  return crypto3.createHash("sha256").update(token).digest("hex");
 }
 function getSecretEncryptionKey() {
   const seed = process.env.INFRA_SECRET_KEY?.trim() || process.env.SESSION_SECRET?.trim() || process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || process.env.DATABASE_URL?.trim() || "krr-global-local-dev-ephemeral-secret-key";
-  return crypto2.createHash("sha256").update(seed).digest();
+  return crypto3.createHash("sha256").update(seed).digest();
 }
 function encryptInfraSecret(plaintext) {
   if (!plaintext) return "";
-  const iv = crypto2.randomBytes(12);
-  const cipher = crypto2.createCipheriv("aes-256-gcm", getSecretEncryptionKey(), iv);
+  const iv = crypto3.randomBytes(12);
+  const cipher = crypto3.createCipheriv("aes-256-gcm", getSecretEncryptionKey(), iv);
   const encrypted = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
   const tag = cipher.getAuthTag();
   return `v1:${iv.toString("hex")}:${tag.toString("hex")}:${encrypted.toString("hex")}`;
@@ -5616,7 +5719,7 @@ function decryptInfraSecret(encoded) {
     const iv = Buffer.from(parts[1], "hex");
     const tag = Buffer.from(parts[2], "hex");
     const data = Buffer.from(parts[3], "hex");
-    const decipher = crypto2.createDecipheriv("aes-256-gcm", getSecretEncryptionKey(), iv);
+    const decipher = crypto3.createDecipheriv("aes-256-gcm", getSecretEncryptionKey(), iv);
     decipher.setAuthTag(tag);
     return Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
   } catch {
@@ -5653,7 +5756,7 @@ async function getAuthPolicySettings() {
   };
 }
 async function createSession(userId, ip, userAgent) {
-  const token = crypto2.randomBytes(32).toString("hex");
+  const token = crypto3.randomBytes(32).toString("hex");
   const tokenHash = hashToken(token);
   const policy = await getAuthPolicySettings();
   const expiresAt = new Date(
@@ -6218,12 +6321,409 @@ var init_domainConfigService = __esm({
   }
 });
 
+// server/services/feeSnapshotService.ts
+var feeSnapshotService_exports = {};
+__export(feeSnapshotService_exports, {
+  CAMEROON_PATHWAY_PRESETS: () => CAMEROON_PATHWAY_PRESETS,
+  FEE_CATEGORIES: () => FEE_CATEGORIES,
+  backfillCompleteClassesForAllSchools: () => backfillCompleteClassesForAllSchools,
+  createStudentFeeSnapshotAndInvoices: () => createStudentFeeSnapshotAndInvoices,
+  ensureCompleteCameroonClassesForSchool: () => ensureCompleteCameroonClassesForSchool,
+  generateFeeSchedulePdfBuffer: () => generateFeeSchedulePdfBuffer,
+  resolveApplicableFeesForClass: () => resolveApplicableFeesForClass,
+  seedEducationPreset: () => seedEducationPreset
+});
+import crypto4 from "crypto";
+import PDFDocument from "pdfkit";
+async function seedEducationPreset(params) {
+  const { schoolId, academicYearId, presetKey } = params;
+  const preset = CAMEROON_PATHWAY_PRESETS[presetKey];
+  return db.transaction(async () => {
+    await db.prepare(
+      `INSERT OR IGNORE INTO education_systems (school_id, code, name_en, name_fr, is_active)
+       VALUES (?, ?, ?, ?, 1)`
+    ).run(
+      schoolId,
+      preset.systemCode,
+      preset.systemCode === "ANGLOPHONE" ? "Anglophone Education System" : "Francophone Education System",
+      preset.systemCode === "ANGLOPHONE" ? "Syst\xE8me \xC9ducatif Anglophone" : "Syst\xE8me \xC9ducatif Francophone"
+    );
+    await db.prepare(
+      `INSERT OR IGNORE INTO education_pathways (school_id, system_code, pathway_type, code, name_en, name_fr, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, 1)`
+    ).run(schoolId, preset.systemCode, preset.pathwayType, preset.code, preset.nameEn, preset.nameFr);
+    const pathway = await db.prepare(`SELECT id FROM education_pathways WHERE school_id = ? AND code = ?`).get(schoolId, preset.code);
+    let createdCount = 0;
+    const insertedOrExisting = [];
+    const insertCls = db.prepare(
+      `INSERT OR IGNORE INTO classes (
+        school_id, academic_year_id, name, section, level_order, min_promotion_average,
+        education_system, pathway_type, pathway_id, level_code, name_en, name_fr,
+        exam_category, admission_eligible, is_active
+      ) VALUES (?, ?, ?, ?, ?, 10.0, ?, ?, ?, ?, ?, ?, ?, 1, 1)`
+    );
+    const createdByCode = /* @__PURE__ */ new Map();
+    for (const lvl of preset.levels) {
+      const displayName = preset.systemCode === "FRANCOPHONE" ? lvl.nameFr : lvl.nameEn;
+      const res = await insertCls.run(
+        schoolId,
+        academicYearId,
+        displayName,
+        lvl.section,
+        lvl.order,
+        preset.systemCode,
+        preset.pathwayType,
+        pathway.id,
+        lvl.code,
+        lvl.nameEn,
+        lvl.nameFr,
+        lvl.exam
+      );
+      if (res.changes > 0) createdCount += 1;
+      const row = await db.prepare(`SELECT id, name FROM classes WHERE school_id = ? AND academic_year_id = ? AND name = ? AND section = ?`).get(schoolId, academicYearId, displayName, lvl.section);
+      if (row) {
+        createdByCode.set(lvl.code, row.id);
+        insertedOrExisting.push(row);
+      }
+    }
+    for (let i = 0; i < preset.levels.length - 1; i += 1) {
+      const currId = createdByCode.get(preset.levels[i].code);
+      const nextId = createdByCode.get(preset.levels[i + 1].code);
+      if (currId && nextId) {
+        await db.prepare(`UPDATE classes SET next_class_id = COALESCE(next_class_id, ?) WHERE id = ? AND school_id = ?`).run(nextId, currId, schoolId);
+      }
+    }
+    return { pathwayId: pathway.id, createdCount, classes: insertedOrExisting };
+  });
+}
+async function ensureCompleteCameroonClassesForSchool(schoolId, academicYearId) {
+  const presets = [
+    "ANGLOPHONE_TECHNICAL",
+    "ANGLOPHONE_GENERAL",
+    "FRANCOPHONE_TECHNICAL",
+    "FRANCOPHONE_GENERAL"
+  ];
+  let totalAdded = 0;
+  for (const presetKey of presets) {
+    const res = await seedEducationPreset({ schoolId, academicYearId, presetKey });
+    totalAdded += res.createdCount;
+  }
+  return totalAdded;
+}
+async function backfillCompleteClassesForAllSchools() {
+  const schools2 = await db.prepare(`SELECT id FROM schools WHERE is_active = 1`).all();
+  let schoolsUpdated = 0;
+  let classesAdded = 0;
+  for (const sc of schools2) {
+    let yearRow = await db.prepare(`SELECT id FROM academic_years WHERE school_id = ? ORDER BY is_current DESC, start_date DESC LIMIT 1`).get(sc.id);
+    if (!yearRow) {
+      const yRes = await db.prepare(
+        `INSERT INTO academic_years (school_id, name, start_date, end_date, is_current)
+           VALUES (?, '2026-2027', '2026-09-01', '2027-06-30', 1)`
+      ).run(sc.id);
+      yearRow = { id: Number(yRes.lastInsertRowid) };
+    }
+    const added = await ensureCompleteCameroonClassesForSchool(sc.id, yearRow.id);
+    if (added > 0) {
+      schoolsUpdated += 1;
+      classesAdded += added;
+    }
+  }
+  return { schoolsUpdated, classesAdded };
+}
+async function resolveApplicableFeesForClass(params) {
+  const {
+    schoolId,
+    academicYearId,
+    classRow,
+    tradeId,
+    streamId,
+    studentCategory = "NEW",
+    optionalFeeIds = [],
+    asOfDate
+  } = params;
+  const checkDate = asOfDate || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const effectiveTradeId = tradeId ?? classRow.trade_id ?? null;
+  const effectiveStreamId = streamId ?? classRow.stream_id ?? null;
+  const candidates = await db.prepare(
+    `SELECT * FROM fee_structures
+       WHERE school_id = ? AND academic_year_id = ? AND COALESCE(is_active, 1) = 1`
+  ).all(schoolId, academicYearId);
+  return candidates.filter((fee) => {
+    if (fee.effective_start_date && fee.effective_start_date > checkDate) return false;
+    if (fee.expiry_date && fee.expiry_date < checkDate) return false;
+    const feeStuCat = String(fee.student_category || "ALL").toUpperCase();
+    if (feeStuCat !== "ALL" && feeStuCat !== studentCategory.toUpperCase()) return false;
+    if (fee.trade_id && fee.trade_id !== effectiveTradeId) return false;
+    if (fee.stream_id && fee.stream_id !== effectiveStreamId) return false;
+    let multiClassIds = [];
+    try {
+      const parsed = JSON.parse(fee.class_ids_json || "[]");
+      if (Array.isArray(parsed)) multiClassIds = parsed.map(Number).filter((n) => !Number.isNaN(n));
+    } catch {
+      multiClassIds = [];
+    }
+    const targetsSpecificClass = fee.class_id === classRow.id || multiClassIds.includes(classRow.id);
+    const hasExplicitClassScope = Boolean(fee.class_id) || multiClassIds.length > 0;
+    if (hasExplicitClassScope) {
+      if (!targetsSpecificClass) return false;
+    } else {
+      if (fee.education_system && classRow.education_system && fee.education_system !== classRow.education_system) {
+        return false;
+      }
+      if (fee.pathway_type && classRow.pathway_type && fee.pathway_type !== classRow.pathway_type) {
+        return false;
+      }
+    }
+    if (fee.is_mandatory === 1) return true;
+    return optionalFeeIds.includes(fee.id);
+  });
+}
+async function createStudentFeeSnapshotAndInvoices(params) {
+  const {
+    schoolId,
+    studentId,
+    academicYearId,
+    classRow,
+    tradeId,
+    streamId,
+    studentCategory = "NEW",
+    optionalFeeIds = [],
+    actorUserId
+  } = params;
+  const effectiveTradeId = tradeId ?? classRow.trade_id ?? null;
+  const effectiveStreamId = streamId ?? classRow.stream_id ?? null;
+  const fees = await resolveApplicableFeesForClass({
+    schoolId,
+    academicYearId,
+    classRow,
+    tradeId: effectiveTradeId,
+    streamId: effectiveStreamId,
+    studentCategory,
+    optionalFeeIds
+  });
+  const matchingPolicy = await db.prepare(
+    `SELECT * FROM installment_policies
+         WHERE school_id = ? AND academic_year_id = ? AND is_active = 1
+           AND (class_id = ? OR class_id IS NULL)
+         ORDER BY CASE WHEN class_id = ? THEN 0 ELSE 1 END, id DESC LIMIT 1`
+  ).get(schoolId, academicYearId, classRow.id, classRow.id) || {};
+  let runningBalance = 0;
+  const billedItems = [];
+  const schoolCurrency = await getSchoolCurrencyConfig(schoolId);
+  for (const fee of fees) {
+    const invNo = `INV-${schoolId}-${studentId}-${fee.id}-${crypto4.randomBytes(2).toString("hex").toUpperCase()}`;
+    const snapCode = String(fee.currency || schoolCurrency.currency || "XAF").toUpperCase();
+    const snapLabel = snapCode === schoolCurrency.currency ? schoolCurrency.symbol : snapCode;
+    await db.prepare(
+      `INSERT INTO student_invoices (
+        school_id, student_id, academic_year_id, invoice_number, title, category, total_amount, confirmed_paid, status, due_date, currency_snapshot, currency_label_snapshot
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'UNPAID', ?, ?, ?)`
+    ).run(schoolId, studentId, academicYearId, invNo, fee.title, fee.category, fee.amount, fee.due_date, snapCode, snapLabel);
+    const prev = runningBalance;
+    runningBalance += fee.amount;
+    await db.prepare(
+      `INSERT INTO financial_ledger (
+        school_id, student_id, transaction_id, entry_type, amount, previous_balance, new_balance, reference, description, created_by
+      ) VALUES (?, ?, NULL, 'INVOICE_DEBIT', ?, ?, ?, ?, ?, ?)`
+    ).run(schoolId, studentId, fee.amount, prev, runningBalance, invNo, fee.title, actorUserId);
+    billedItems.push({
+      feeId: fee.id,
+      invoiceNumber: invNo,
+      title: fee.title,
+      category: fee.category,
+      amount: fee.amount,
+      currency: fee.currency,
+      dueDate: fee.due_date,
+      isMandatory: Boolean(fee.is_mandatory)
+    });
+  }
+  const snapRes = await db.prepare(
+    `INSERT INTO student_fee_snapshots (
+        school_id, student_id, academic_year_id, class_id, education_system, pathway_type,
+        trade_id, stream_id, student_category, fee_items_json, installment_policy_json, total_billed, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    schoolId,
+    studentId,
+    academicYearId,
+    classRow.id,
+    classRow.education_system || "",
+    classRow.pathway_type || "",
+    effectiveTradeId,
+    effectiveStreamId,
+    studentCategory,
+    JSON.stringify(billedItems),
+    JSON.stringify(matchingPolicy),
+    runningBalance,
+    actorUserId
+  );
+  return {
+    invoiceCount: billedItems.length,
+    totalBilled: runningBalance,
+    snapshotId: Number(snapRes.lastInsertRowid)
+  };
+}
+async function generateFeeSchedulePdfBuffer(params) {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: "A4", margin: 42 });
+    const chunks = [];
+    doc.on("data", (c) => chunks.push(c));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", (err) => reject(err));
+    const width = doc.page.width - 84;
+    doc.rect(42, 42, width, 60).fill("#0F2942");
+    doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(15).text(params.schoolName, 56, 54);
+    doc.font("Helvetica").fontSize(9.5).fillColor("#E2E8F0").text(`${params.scheduleTitle} \xB7 Academic Year: ${params.academicYearName} \xB7 Currency: ${params.currency}`, 56, 76);
+    let y = 120;
+    doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#334155");
+    doc.text("Class / Scope", 42, y);
+    doc.text("System / Pathway", 155, y);
+    doc.text("Category", 265, y);
+    doc.text("Fee Description", 345, y);
+    doc.text("Amount", 465, y, { width: 70, align: "right" });
+    y += 14;
+    doc.moveTo(42, y).lineTo(42 + width, y).stroke("#CBD5E1");
+    y += 8;
+    for (const r of params.rows) {
+      if (y > doc.page.height - 70) {
+        doc.addPage();
+        y = 50;
+      }
+      doc.font("Helvetica").fontSize(8).fillColor("#0F172A");
+      doc.text(r.className, 42, y, { width: 108 });
+      doc.text(`${r.system || "All"} / ${r.pathway || "All"}`, 155, y, { width: 105 });
+      doc.text(`${r.category}${r.mandatory ? "" : " (Opt)"}`, 265, y, { width: 76 });
+      doc.text(`${r.title} (Due ${r.dueDate})`, 345, y, { width: 118 });
+      doc.font("Helvetica-Bold").text(`${r.amount.toLocaleString("en-US")} ${params.currency}`, 465, y, {
+        width: 70,
+        align: "right"
+      });
+      y += 20;
+    }
+    doc.end();
+  });
+}
+var FEE_CATEGORIES, CAMEROON_PATHWAY_PRESETS;
+var init_feeSnapshotService = __esm({
+  "server/services/feeSnapshotService.ts"() {
+    init_db();
+    init_currencyAndI18nService();
+    FEE_CATEGORIES = [
+      "REGISTRATION",
+      "RE_REGISTRATION",
+      "ADMISSION_APPLICATION",
+      "LATE_REGISTRATION",
+      "TUITION",
+      "EXAMINATION",
+      "PRACTICAL_WORKSHOP",
+      "LABORATORY",
+      "DEVELOPMENT",
+      "LIBRARY",
+      "ICT_COMPUTER",
+      "SPORTS",
+      "UNIFORM",
+      "TEXTBOOKS",
+      "TRANSPORT",
+      "BOARDING",
+      "OTHER"
+    ];
+    CAMEROON_PATHWAY_PRESETS = {
+      ANGLOPHONE_TECHNICAL: {
+        systemCode: "ANGLOPHONE",
+        pathwayType: "TECHNICAL",
+        code: "TECH_ANGLOPHONE",
+        nameEn: "Technical Education \u2014 Anglophone System",
+        nameFr: "Enseignement Technique \u2014 Syst\xE8me Anglophone",
+        levels: [
+          { code: "TECH-EN-Y1", nameEn: "Year 1", nameFr: "Year 1 (Technique Anglophone)", section: "Technical", order: 101, exam: "School Promotion" },
+          { code: "TECH-EN-Y2", nameEn: "Year 2", nameFr: "Year 2 (Technique Anglophone)", section: "Technical", order: 102, exam: "School Promotion" },
+          { code: "TECH-EN-Y3", nameEn: "Year 3", nameFr: "Year 3 (Technique Anglophone)", section: "Technical", order: 103, exam: "School Promotion" },
+          { code: "TECH-EN-Y4", nameEn: "Year 4", nameFr: "Year 4 (Technique Anglophone)", section: "Technical", order: 104, exam: "Intermediate Technical" },
+          { code: "TECH-EN-Y5", nameEn: "Year 5", nameFr: "Year 5 (Technique Anglophone)", section: "Technical", order: 105, exam: "GCE Technical Ordinary Level" },
+          { code: "TECH-EN-Y6", nameEn: "Year 6", nameFr: "Year 6 (Technique Anglophone)", section: "Technical", order: 106, exam: "Lower Technical Advanced" },
+          { code: "TECH-EN-Y7", nameEn: "Year 7", nameFr: "Year 7 (Technique Anglophone)", section: "Technical", order: 107, exam: "GCE Technical Advanced Level" }
+        ]
+      },
+      FRANCOPHONE_TECHNICAL: {
+        systemCode: "FRANCOPHONE",
+        pathwayType: "TECHNICAL",
+        code: "TECH_FRANCOPHONE",
+        nameEn: "Technical Education \u2014 Francophone System",
+        nameFr: "Enseignement Technique \u2014 Syst\xE8me Francophone",
+        levels: [
+          { code: "TECH-FR-1A", nameEn: "Premi\xE8re Ann\xE9e (Technical)", nameFr: "Premi\xE8re Ann\xE9e", section: "Technique", order: 201, exam: "Passage" },
+          { code: "TECH-FR-2A", nameEn: "Deuxi\xE8me Ann\xE9e (Technical)", nameFr: "Deuxi\xE8me Ann\xE9e", section: "Technique", order: 202, exam: "Passage" },
+          { code: "TECH-FR-3A", nameEn: "Troisi\xE8me Ann\xE9e (Technical)", nameFr: "Troisi\xE8me Ann\xE9e", section: "Technique", order: 203, exam: "Passage" },
+          { code: "TECH-FR-4A", nameEn: "Quatri\xE8me Ann\xE9e (Technical)", nameFr: "Quatri\xE8me Ann\xE9e", section: "Technique", order: 204, exam: "CAP / BEPC Technique" },
+          { code: "TECH-FR-PROB", nameEn: "Premi\xE8re Ann\xE9e de Probatoire", nameFr: "Premi\xE8re Ann\xE9e de Probatoire", section: "Technique", order: 205, exam: "Probatoire Technique / BT" },
+          { code: "TECH-FR-TLE", nameEn: "Terminale Technique", nameFr: "Terminale", section: "Technique", order: 206, exam: "Baccalaur\xE9at Technique / BT" }
+        ]
+      },
+      ANGLOPHONE_GENERAL: {
+        systemCode: "ANGLOPHONE",
+        pathwayType: "GENERAL",
+        code: "GEN_ANGLOPHONE",
+        nameEn: "General Education \u2014 Anglophone System",
+        nameFr: "Enseignement G\xE9n\xE9ral \u2014 Syst\xE8me Anglophone",
+        levels: [
+          { code: "GEN-EN-F1", nameEn: "Form 1", nameFr: "Form 1", section: "General", order: 301, exam: "Internal Promotion" },
+          { code: "GEN-EN-F2", nameEn: "Form 2", nameFr: "Form 2", section: "General", order: 302, exam: "Internal Promotion" },
+          { code: "GEN-EN-F3", nameEn: "Form 3", nameFr: "Form 3", section: "General", order: 303, exam: "Internal Promotion" },
+          { code: "GEN-EN-F4", nameEn: "Form 4", nameFr: "Form 4", section: "General", order: 304, exam: "Internal Promotion" },
+          { code: "GEN-EN-F5", nameEn: "Form 5", nameFr: "Form 5", section: "General", order: 305, exam: "GCE Ordinary Level" },
+          { code: "GEN-EN-LS", nameEn: "Lower Sixth", nameFr: "Lower Sixth", section: "General", order: 306, exam: "Internal Promotion" },
+          { code: "GEN-EN-US", nameEn: "Upper Sixth", nameFr: "Upper Sixth", section: "General", order: 307, exam: "GCE Advanced Level" }
+        ]
+      },
+      FRANCOPHONE_GENERAL: {
+        systemCode: "FRANCOPHONE",
+        pathwayType: "GENERAL",
+        code: "GEN_FRANCOPHONE",
+        nameEn: "General Education \u2014 Francophone System",
+        nameFr: "Enseignement G\xE9n\xE9ral \u2014 Syst\xE8me Francophone",
+        levels: [
+          { code: "GEN-FR-6E", nameEn: "6\xE8me", nameFr: "6\xE8me", section: "G\xE9n\xE9ral", order: 401, exam: "Passage" },
+          { code: "GEN-FR-5E", nameEn: "5\xE8me", nameFr: "5\xE8me", section: "G\xE9n\xE9ral", order: 402, exam: "Passage" },
+          { code: "GEN-FR-4E", nameEn: "4\xE8me", nameFr: "4\xE8me", section: "G\xE9n\xE9ral", order: 403, exam: "Passage" },
+          { code: "GEN-FR-3E", nameEn: "3\xE8me", nameFr: "3\xE8me", section: "G\xE9n\xE9ral", order: 404, exam: "BEPC" },
+          { code: "GEN-FR-2DE", nameEn: "Seconde", nameFr: "Seconde", section: "G\xE9n\xE9ral", order: 405, exam: "Passage" },
+          { code: "GEN-FR-1RE", nameEn: "Premi\xE8re", nameFr: "Premi\xE8re", section: "G\xE9n\xE9ral", order: 406, exam: "Probatoire" },
+          { code: "GEN-FR-TLE", nameEn: "Terminale", nameFr: "Terminale", section: "G\xE9n\xE9ral", order: 407, exam: "Baccalaur\xE9at" }
+        ]
+      }
+    };
+  }
+});
+
 // server/db.ts
 async function initializeDatabase() {
+  const startedAt = Date.now();
   resetRbacSeedCache();
-  const { resetSuperAdminAllowlistCache: resetSuperAdminAllowlistCache2 } = await Promise.resolve().then(() => (init_security(), security_exports));
+  const { resetSuperAdminAllowlistCache: resetSuperAdminAllowlistCache2, refreshSuperAdminAllowlistCache: refreshSuperAdminAllowlistCache2 } = await Promise.resolve().then(() => (init_security(), security_exports));
   resetSuperAdminAllowlistCache2();
+  const { refreshDomainConfigCache: refreshDomainConfigCache2 } = await Promise.resolve().then(() => (init_domainConfigService(), domainConfigService_exports));
   const adapter = await initializeDatabaseAdapter();
+  const targetFingerprint = computeSchemaBootstrapFingerprint();
+  const allowFastPath = process.env.FORCE_FULL_DB_BOOTSTRAP !== "1";
+  if (allowFastPath) {
+    try {
+      const stamp = await db.prepare(
+        `SELECT sc.value_json AS fingerprint,
+                  (SELECT 1 FROM schema_migrations WHERE version = '014_live_domains_and_contact_smtp' LIMIT 1) AS has_014,
+                  (SELECT 1 FROM schema_migrations WHERE version = '013_super_admin_allowlist_seed_v2' LIMIT 1) AS has_013
+           FROM system_configurations sc
+           WHERE sc.key = 'schema_bootstrap_fingerprint'
+           LIMIT 1`
+      ).get();
+      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1) {
+        await Promise.all([refreshSuperAdminAllowlistCache2(), refreshDomainConfigCache2()]);
+        console.info(`[KRR GLOBAL] Database initialized (fast-path) in ${Date.now() - startedAt}ms.`);
+        return;
+      }
+    } catch {
+    }
+  }
   await applyDrizzlePostgresBaseline(adapter);
   const planCountRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM saas_subscription_plans`).get();
   const planCount = Number(planCountRow?.cnt ?? 0);
@@ -6602,42 +7102,25 @@ async function initializeDatabase() {
     );
   }
   const recMigSql = `INSERT OR IGNORE INTO schema_migrations (version, description) VALUES (?, ?)`;
-  await db.prepare(recMigSql).run(
-    "001_core_multi_tenant_schema",
-    "Core schools, users, admissions, invoices, installments, Mobile Money verification, receipts, and reminders"
-  );
-  await db.prepare(recMigSql).run(
-    "002_expanded_academics_fees_branding_scanner",
-    "Bilingual Anglophone/Francophone pathways, trades, streams, curriculum, fee snapshots, signatures, branding, public CMS, and anti-fraud report card scanner"
-  );
-  await db.prepare(recMigSql).run(
-    "003_operations_hr_portal_modules",
-    "Password reset tokens, HR departments/staff/attendance, leave requests, timetable, events, discipline, messaging, student portal user linkage, and configurable campus modules"
-  );
-  await db.prepare(recMigSql).run(
-    "004_saas_subscriptions_onboarding",
-    "SaaS subscription plan catalog, singleton platform/SEO/payment configuration, 7-step school onboarding applications, manual Mobile Money proof verification, subscription history, and tenant limit enforcement"
-  );
-  await db.prepare(recMigSql).run(
-    "005_teacher_management_assessments",
-    "Teacher provisioning extensions, multi-component student assessments, marks draft/submission/review workflow, and digital report card metadata"
-  );
-  await db.prepare(recMigSql).run(
-    "006_commercial_developer_api",
-    "Commercial developer API plans, developer accounts, purchase orders, scoped API keys, and request usage telemetry"
-  );
-  await db.prepare(recMigSql).run(
-    "007_contact_inquiries_and_portability",
-    "Persistent public contact and support inquiries ledger with Super Admin inbox workflow"
-  );
-  await db.prepare(recMigSql).run(
-    "008_cloud_neon_drizzle_supabase_infrastructure",
-    "Neon PostgreSQL Drizzle ORM schema, Supabase/Cloudinary unified file storage metadata, infrastructure control centre settings, backup ledger, login history, error tracking, and audit logs"
-  );
-  await db.prepare(recMigSql).run(
-    "009_smis_enterprise_rbac_portals",
-    "Dynamic RBAC roles/permissions, duty posts & reporting hierarchy, configurable duty portals, user provisioning, expenses, restricted payroll, inventory & procurement, campus security, secretary & verifiable certificates, welfare, student lifecycle, parent meetings, and centralized audit logs"
-  );
+  const baseMigrations = [
+    ["001_core_multi_tenant_schema", "Core schools, users, admissions, invoices, installments, Mobile Money verification, receipts, and reminders"],
+    ["002_expanded_academics_fees_branding_scanner", "Bilingual Anglophone/Francophone pathways, trades, streams, curriculum, fee snapshots, signatures, branding, public CMS, and anti-fraud report card scanner"],
+    ["003_operations_hr_portal_modules", "Password reset tokens, HR departments/staff/attendance, leave requests, timetable, events, discipline, messaging, student portal user linkage, and configurable campus modules"],
+    ["004_saas_subscriptions_onboarding", "SaaS subscription plan catalog, singleton platform/SEO/payment configuration, 7-step school onboarding applications, manual Mobile Money proof verification, subscription history, and tenant limit enforcement"],
+    ["005_teacher_management_assessments", "Teacher provisioning extensions, multi-component student assessments, marks draft/submission/review workflow, and digital report card metadata"],
+    ["006_commercial_developer_api", "Commercial developer API plans, developer accounts, purchase orders, scoped API keys, and request usage telemetry"],
+    ["007_contact_inquiries_and_portability", "Persistent public contact and support inquiries ledger with Super Admin inbox workflow"],
+    ["008_cloud_neon_drizzle_supabase_infrastructure", "Neon PostgreSQL Drizzle ORM schema, Supabase/Cloudinary unified file storage metadata, infrastructure control centre settings, backup ledger, login history, error tracking, and audit logs"],
+    ["009_smis_enterprise_rbac_portals", "Dynamic RBAC roles/permissions, duty posts & reporting hierarchy, configurable duty portals, user provisioning, expenses, restricted payroll, inventory & procurement, campus security, secretary & verifiable certificates, welfare, student lifecycle, parent meetings, and centralized audit logs"],
+    ["010_report_card_i18n_currency", "Multi-page configurable digital report card templates, non-overlapping grading scales, competency remarks, bilingual comment bank, report card versioning/approval workflow, verified FX exchange rates, platform currencies, and persistent translation overrides"],
+    ["011_report_card_docx_cover_subs_webhooks", "A4 Word (.docx) export, visual resizable Front/Back Cover designer with template versions, authorized grade override audit log, automated subscription expiry alerts, commercial developer applications, environment-scoped API keys, grading-scales API product, and HMAC-signed webhooks"],
+    ["012_multi_portal_auth_rbac", "Database-persisted Super Admin allowlist, platform/institution initialization gates, username & email login, dedicated portal route slugs, welfare portal, and parent-student link verification requests"]
+  ];
+  await db.prepare(
+    `INSERT INTO schema_migrations (version, description)
+       VALUES ${baseMigrations.map(() => "(?, ?)").join(", ")}
+       ON CONFLICT(version) DO NOTHING`
+  ).run(...baseMigrations.flat());
   const devProductsCountRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM developer_api_products`).get();
   if (Number(devProductsCountRow?.cnt ?? 0) === 0) {
     const insProdSql = `INSERT INTO developer_api_products (
@@ -6699,27 +7182,23 @@ async function initializeDatabase() {
       5
     );
   }
-  await db.prepare(recMigSql).run(
-    "010_report_card_i18n_currency",
-    "Multi-page configurable digital report card templates, non-overlapping grading scales, competency remarks, bilingual comment bank, report card versioning/approval workflow, verified FX exchange rates, platform currencies, and persistent translation overrides"
-  );
-  await db.prepare(recMigSql).run(
-    "011_report_card_docx_cover_subs_webhooks",
-    "A4 Word (.docx) export, visual resizable Front/Back Cover designer with template versions, authorized grade override audit log, automated subscription expiry alerts, commercial developer applications, environment-scoped API keys, grading-scales API product, and HMAC-signed webhooks"
-  );
-  await db.prepare(recMigSql).run(
-    "012_multi_portal_auth_rbac",
-    "Database-persisted Super Admin allowlist, platform/institution initialization gates, username & email login, dedicated portal route slugs, welfare portal, and parent-student link verification requests"
-  );
-  const { DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES: DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES2, refreshSuperAdminAllowlistCache: refreshSuperAdminAllowlistCache2 } = await Promise.resolve().then(() => (init_security(), security_exports));
-  const allowlistCountRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM super_admin_allowlist`).get();
-  const seededV2 = await db.prepare(`SELECT version FROM schema_migrations WHERE version = ?`).get("013_super_admin_allowlist_seed_v2");
+  const { DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES: DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES2 } = await Promise.resolve().then(() => (init_security(), security_exports));
+  const [allowlistCountRow, seededV2] = await Promise.all([
+    db.prepare(`SELECT COUNT(*) AS cnt FROM super_admin_allowlist`).get(),
+    db.prepare(`SELECT version FROM schema_migrations WHERE version = ?`).get("013_super_admin_allowlist_seed_v2")
+  ]);
   if (Number(allowlistCountRow?.cnt ?? 0) === 0 || !seededV2) {
+    const placeholders = DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES2.map(() => "(?, ?, 1, 1)").join(", ");
+    const params = [];
     for (const entry of DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES2) {
-      await db.prepare(
-        `INSERT OR IGNORE INTO super_admin_allowlist (email, full_name, is_active, email_verified)
-           VALUES (?, ?, 1, 1)`
-      ).run(entry.email, entry.fullName);
+      params.push(entry.email, entry.fullName);
+    }
+    await db.prepare(
+      `INSERT INTO super_admin_allowlist (email, full_name, is_active, email_verified)
+         VALUES ${placeholders}
+         ON CONFLICT(email) DO NOTHING`
+    ).run(...params);
+    for (const entry of DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES2) {
       await db.prepare(
         `UPDATE super_admin_allowlist
            SET full_name = ?, updated_at = datetime('now')
@@ -6731,19 +7210,36 @@ async function initializeDatabase() {
       "Seed updated official Super Admin allowlist emails (including reboyakasah59@gmail.com, infomadeccconstruction@gmail.com, madeccconstruction@gmail.com) with display names"
     );
   }
-  await refreshSuperAdminAllowlistCache2();
   await db.prepare(recMigSql).run(
     "014_live_domains_and_contact_smtp",
     "Super Admin configurable live primary domain, allowed CORS origins, API base URL override, and dedicated contact form SMTP recipient email"
   );
-  const { refreshDomainConfigCache: refreshDomainConfigCache2 } = await Promise.resolve().then(() => (init_domainConfigService(), domainConfigService_exports));
-  await refreshDomainConfigCache2();
-  await seedPlatformCurrencies();
-  await seedRbacCatalog();
+  await Promise.all([
+    refreshSuperAdminAllowlistCache2(),
+    refreshDomainConfigCache2(),
+    seedPlatformCurrencies(),
+    seedRbacCatalog()
+  ]);
   const activeSchools = await db.prepare(`SELECT id FROM schools WHERE is_active = 1`).all();
   for (const s of activeSchools) {
     await seedSchoolOrganizationDefaults(s.id);
   }
+  if (activeSchools.length > 0) {
+    const { backfillCompleteClassesForAllSchools: backfillCompleteClassesForAllSchools2 } = await Promise.resolve().then(() => (init_feeSnapshotService(), feeSnapshotService_exports));
+    await backfillCompleteClassesForAllSchools2();
+  }
+  try {
+    await db.prepare(
+      `INSERT INTO system_configurations (key, value_json, updated_at)
+         VALUES ('schema_bootstrap_fingerprint', ?, datetime('now'))
+         ON CONFLICT(key) DO UPDATE SET
+           value_json = excluded.value_json,
+           updated_at = datetime('now')`
+    ).run(targetFingerprint);
+  } catch (err) {
+    console.warn(`[KRR GLOBAL] Non-fatal fingerprint stamp warning: ${err.message}`);
+  }
+  console.info(`[KRR GLOBAL] Database initialized (full-bootstrap) in ${Date.now() - startedAt}ms.`);
 }
 async function logAudit(params) {
   await db.prepare(
@@ -6828,7 +7324,7 @@ var init_db = __esm({
 // server/services/storageService.ts
 import { createClient } from "@supabase/supabase-js";
 import { v2 as cloudinary } from "cloudinary";
-import crypto4 from "crypto";
+import crypto5 from "crypto";
 import fs2 from "fs";
 import path3 from "path";
 function isSupabaseConfigured() {
@@ -6961,12 +7457,12 @@ function sanitizeKeySegment(seg) {
 }
 async function uploadCloudObject(params) {
   const cfg = await getStorageConfig();
-  const sha256 = crypto4.createHash("sha256").update(params.buffer).digest("hex");
-  const fileUuid = crypto4.randomUUID();
+  const sha256 = crypto5.createHash("sha256").update(params.buffer).digest("hex");
+  const fileUuid = crypto5.randomUUID();
   const safeExt = params.ext.startsWith(".") ? params.ext.toLowerCase() : `.${params.ext.toLowerCase()}`;
   const accessLevel = params.accessLevel || (cfg.bucket_privacy[params.bucket] === "PUBLIC" ? "PUBLIC" : "PRIVATE");
   const schoolSegment = params.schoolId ? `school_${params.schoolId}` : "platform";
-  const safeFilename = params.legacyStoredFilename ? path3.basename(params.legacyStoredFilename) : `${Date.now()}_${crypto4.randomBytes(6).toString("hex")}${safeExt}`;
+  const safeFilename = params.legacyStoredFilename ? path3.basename(params.legacyStoredFilename) : `${Date.now()}_${crypto5.randomBytes(6).toString("hex")}${safeExt}`;
   const objectKey = params.customObjectKey ? params.customObjectKey : `${schoolSegment}/${sanitizeKeySegment(params.entityType)}/${sanitizeKeySegment(safeFilename)}`;
   let storageProvider = "LOCAL_PRIVATE";
   let cloudinaryPublicId = "";
@@ -9386,7 +9882,7 @@ var init_reportCardDocxService = __esm({
 
 // server/services/reportCardScannerService.ts
 import { GoogleGenAI as GoogleGenAI2, Type as Type2 } from "@google/genai";
-import crypto9 from "crypto";
+import crypto10 from "crypto";
 async function getOrInitScannerConfig(schoolId) {
   let row = await db.prepare(`SELECT * FROM report_card_scanner_configs WHERE school_id = ?`).get(schoolId);
   if (!row) {
@@ -9551,8 +10047,8 @@ async function analyzeAndVerifyReportCard(params) {
       throw new Error(check.error || "Unsupported or invalid report card file.");
     }
     validatedMime = check.detectedMime;
-    fileSha256 = crypto9.createHash("sha256").update(params.fileBuffer).digest("hex");
-    storedFilename = `scan-${params.schoolId}-${Date.now()}-${crypto9.randomBytes(6).toString("hex")}${check.ext}`;
+    fileSha256 = crypto10.createHash("sha256").update(params.fileBuffer).digest("hex");
+    storedFilename = `scan-${params.schoolId}-${Date.now()}-${crypto10.randomBytes(6).toString("hex")}${check.ext}`;
     await uploadCloudObject({
       schoolId: params.schoolId,
       ownerUserId: params.actorUserId,
@@ -9957,7 +10453,7 @@ __export(reportCardService_exports, {
   validateGradingBands: () => validateGradingBands,
   validateReportCardTranslations: () => validateReportCardTranslations
 });
-import crypto10 from "crypto";
+import crypto11 from "crypto";
 import PDFDocument3 from "pdfkit";
 import QRCode3 from "qrcode";
 function sanitizeHex(raw, fallback) {
@@ -10621,7 +11117,7 @@ async function buildStudentReportCardPacket(params) {
     storedFilename: s.stored_filename,
     imageUrl: `/api/school/signatures/${s.id}/image`
   }));
-  const verificationCode = String(existingRecord?.verification_code || "") || `KRR-RC-${schoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto10.randomBytes(4).toString("hex").toUpperCase()}`;
+  const verificationCode = String(existingRecord?.verification_code || "") || `KRR-RC-${schoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto11.randomBytes(4).toString("hex").toUpperCase()}`;
   const cleanBase = (params.baseUrl || process.env.APP_URL || "https://krrglobal.online").replace(/\/$/, "");
   const qrPayload = String(existingRecord?.qr_payload || `${cleanBase}/?verify=${encodeURIComponent(verificationCode)}`);
   const canonicalSnapshot = JSON.stringify({
@@ -10644,7 +11140,7 @@ async function buildStudentReportCardPacket(params) {
       grade: r.gradeLetter
     }))
   });
-  const snapshotHash = crypto10.createHash("sha256").update(canonicalSnapshot).digest("hex");
+  const snapshotHash = crypto11.createHash("sha256").update(canonicalSnapshot).digest("hex");
   const tradeOrStreamLabel = [
     student.trade_code ? `${student.trade_code} \u2014 ${student.trade_name}` : "",
     student.stream_code ? `${student.stream_code} \u2014 ${student.stream_name}` : ""
@@ -12068,7 +12564,7 @@ async function transitionReportCardWorkflow(params) {
     generateMultiPageReportCardPdf(packet),
     generateMultiPageReportCardDocx(packet)
   ]);
-  const docSha256 = crypto10.createHash("sha256").update(pdfBuffer).digest("hex");
+  const docSha256 = crypto11.createHash("sha256").update(pdfBuffer).digest("hex");
   packet.documentSha256 = docSha256;
   const cloudObj = await uploadCloudObject({
     schoolId,
@@ -12298,7 +12794,7 @@ var init_reportCardService = __esm({
 });
 
 // server/vercel/cronReminders.ts
-import crypto24 from "crypto";
+import crypto25 from "crypto";
 
 // server/app.ts
 import dotenv from "dotenv";
@@ -12308,372 +12804,12 @@ init_db();
 // server/routes/academicAndConfig.ts
 init_db();
 init_security();
-import crypto5 from "crypto";
+init_feeSnapshotService();
+init_storageService();
+import crypto6 from "crypto";
 import { Router } from "express";
 import multer from "multer";
 import path4 from "path";
-
-// server/services/feeSnapshotService.ts
-init_db();
-init_currencyAndI18nService();
-import crypto3 from "crypto";
-import PDFDocument from "pdfkit";
-var FEE_CATEGORIES = [
-  "REGISTRATION",
-  "RE_REGISTRATION",
-  "ADMISSION_APPLICATION",
-  "LATE_REGISTRATION",
-  "TUITION",
-  "EXAMINATION",
-  "PRACTICAL_WORKSHOP",
-  "LABORATORY",
-  "DEVELOPMENT",
-  "LIBRARY",
-  "ICT_COMPUTER",
-  "SPORTS",
-  "UNIFORM",
-  "TEXTBOOKS",
-  "TRANSPORT",
-  "BOARDING",
-  "OTHER"
-];
-var CAMEROON_PATHWAY_PRESETS = {
-  ANGLOPHONE_TECHNICAL: {
-    systemCode: "ANGLOPHONE",
-    pathwayType: "TECHNICAL",
-    code: "TECH_ANGLOPHONE",
-    nameEn: "Technical Education \u2014 Anglophone System",
-    nameFr: "Enseignement Technique \u2014 Syst\xE8me Anglophone",
-    levels: [
-      { code: "TECH-EN-Y1", nameEn: "Year 1", nameFr: "Year 1 (Technique Anglophone)", section: "Technical", order: 101, exam: "School Promotion" },
-      { code: "TECH-EN-Y2", nameEn: "Year 2", nameFr: "Year 2 (Technique Anglophone)", section: "Technical", order: 102, exam: "School Promotion" },
-      { code: "TECH-EN-Y3", nameEn: "Year 3", nameFr: "Year 3 (Technique Anglophone)", section: "Technical", order: 103, exam: "School Promotion" },
-      { code: "TECH-EN-Y4", nameEn: "Year 4", nameFr: "Year 4 (Technique Anglophone)", section: "Technical", order: 104, exam: "Intermediate Technical" },
-      { code: "TECH-EN-Y5", nameEn: "Year 5", nameFr: "Year 5 (Technique Anglophone)", section: "Technical", order: 105, exam: "GCE Technical Ordinary Level" },
-      { code: "TECH-EN-Y6", nameEn: "Year 6", nameFr: "Year 6 (Technique Anglophone)", section: "Technical", order: 106, exam: "Lower Technical Advanced" },
-      { code: "TECH-EN-Y7", nameEn: "Year 7", nameFr: "Year 7 (Technique Anglophone)", section: "Technical", order: 107, exam: "GCE Technical Advanced Level" }
-    ]
-  },
-  FRANCOPHONE_TECHNICAL: {
-    systemCode: "FRANCOPHONE",
-    pathwayType: "TECHNICAL",
-    code: "TECH_FRANCOPHONE",
-    nameEn: "Technical Education \u2014 Francophone System",
-    nameFr: "Enseignement Technique \u2014 Syst\xE8me Francophone",
-    levels: [
-      { code: "TECH-FR-1A", nameEn: "Premi\xE8re Ann\xE9e (Technical)", nameFr: "Premi\xE8re Ann\xE9e", section: "Technique", order: 201, exam: "Passage" },
-      { code: "TECH-FR-2A", nameEn: "Deuxi\xE8me Ann\xE9e (Technical)", nameFr: "Deuxi\xE8me Ann\xE9e", section: "Technique", order: 202, exam: "Passage" },
-      { code: "TECH-FR-3A", nameEn: "Troisi\xE8me Ann\xE9e (Technical)", nameFr: "Troisi\xE8me Ann\xE9e", section: "Technique", order: 203, exam: "Passage" },
-      { code: "TECH-FR-4A", nameEn: "Quatri\xE8me Ann\xE9e (Technical)", nameFr: "Quatri\xE8me Ann\xE9e", section: "Technique", order: 204, exam: "CAP / BEPC Technique" },
-      { code: "TECH-FR-PROB", nameEn: "Premi\xE8re Ann\xE9e de Probatoire", nameFr: "Premi\xE8re Ann\xE9e de Probatoire", section: "Technique", order: 205, exam: "Probatoire Technique / BT" },
-      { code: "TECH-FR-TLE", nameEn: "Terminale Technique", nameFr: "Terminale", section: "Technique", order: 206, exam: "Baccalaur\xE9at Technique / BT" }
-    ]
-  },
-  ANGLOPHONE_GENERAL: {
-    systemCode: "ANGLOPHONE",
-    pathwayType: "GENERAL",
-    code: "GEN_ANGLOPHONE",
-    nameEn: "General Education \u2014 Anglophone System",
-    nameFr: "Enseignement G\xE9n\xE9ral \u2014 Syst\xE8me Anglophone",
-    levels: [
-      { code: "GEN-EN-F1", nameEn: "Form 1", nameFr: "Form 1", section: "General", order: 301, exam: "Internal Promotion" },
-      { code: "GEN-EN-F2", nameEn: "Form 2", nameFr: "Form 2", section: "General", order: 302, exam: "Internal Promotion" },
-      { code: "GEN-EN-F3", nameEn: "Form 3", nameFr: "Form 3", section: "General", order: 303, exam: "Internal Promotion" },
-      { code: "GEN-EN-F4", nameEn: "Form 4", nameFr: "Form 4", section: "General", order: 304, exam: "Internal Promotion" },
-      { code: "GEN-EN-F5", nameEn: "Form 5", nameFr: "Form 5", section: "General", order: 305, exam: "GCE Ordinary Level" },
-      { code: "GEN-EN-LS", nameEn: "Lower Sixth", nameFr: "Lower Sixth", section: "General", order: 306, exam: "Internal Promotion" },
-      { code: "GEN-EN-US", nameEn: "Upper Sixth", nameFr: "Upper Sixth", section: "General", order: 307, exam: "GCE Advanced Level" }
-    ]
-  },
-  FRANCOPHONE_GENERAL: {
-    systemCode: "FRANCOPHONE",
-    pathwayType: "GENERAL",
-    code: "GEN_FRANCOPHONE",
-    nameEn: "General Education \u2014 Francophone System",
-    nameFr: "Enseignement G\xE9n\xE9ral \u2014 Syst\xE8me Francophone",
-    levels: [
-      { code: "GEN-FR-6E", nameEn: "6\xE8me", nameFr: "6\xE8me", section: "G\xE9n\xE9ral", order: 401, exam: "Passage" },
-      { code: "GEN-FR-5E", nameEn: "5\xE8me", nameFr: "5\xE8me", section: "G\xE9n\xE9ral", order: 402, exam: "Passage" },
-      { code: "GEN-FR-4E", nameEn: "4\xE8me", nameFr: "4\xE8me", section: "G\xE9n\xE9ral", order: 403, exam: "Passage" },
-      { code: "GEN-FR-3E", nameEn: "3\xE8me", nameFr: "3\xE8me", section: "G\xE9n\xE9ral", order: 404, exam: "BEPC" },
-      { code: "GEN-FR-2DE", nameEn: "Seconde", nameFr: "Seconde", section: "G\xE9n\xE9ral", order: 405, exam: "Passage" },
-      { code: "GEN-FR-1RE", nameEn: "Premi\xE8re", nameFr: "Premi\xE8re", section: "G\xE9n\xE9ral", order: 406, exam: "Probatoire" },
-      { code: "GEN-FR-TLE", nameEn: "Terminale", nameFr: "Terminale", section: "G\xE9n\xE9ral", order: 407, exam: "Baccalaur\xE9at" }
-    ]
-  }
-};
-async function seedEducationPreset(params) {
-  const { schoolId, academicYearId, presetKey } = params;
-  const preset = CAMEROON_PATHWAY_PRESETS[presetKey];
-  return db.transaction(async () => {
-    await db.prepare(
-      `INSERT OR IGNORE INTO education_systems (school_id, code, name_en, name_fr, is_active)
-       VALUES (?, ?, ?, ?, 1)`
-    ).run(
-      schoolId,
-      preset.systemCode,
-      preset.systemCode === "ANGLOPHONE" ? "Anglophone Education System" : "Francophone Education System",
-      preset.systemCode === "ANGLOPHONE" ? "Syst\xE8me \xC9ducatif Anglophone" : "Syst\xE8me \xC9ducatif Francophone"
-    );
-    await db.prepare(
-      `INSERT OR IGNORE INTO education_pathways (school_id, system_code, pathway_type, code, name_en, name_fr, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, 1)`
-    ).run(schoolId, preset.systemCode, preset.pathwayType, preset.code, preset.nameEn, preset.nameFr);
-    const pathway = await db.prepare(`SELECT id FROM education_pathways WHERE school_id = ? AND code = ?`).get(schoolId, preset.code);
-    let createdCount = 0;
-    const insertedOrExisting = [];
-    const insertCls = db.prepare(
-      `INSERT OR IGNORE INTO classes (
-        school_id, academic_year_id, name, section, level_order, min_promotion_average,
-        education_system, pathway_type, pathway_id, level_code, name_en, name_fr,
-        exam_category, admission_eligible, is_active
-      ) VALUES (?, ?, ?, ?, ?, 10.0, ?, ?, ?, ?, ?, ?, ?, 1, 1)`
-    );
-    const createdByCode = /* @__PURE__ */ new Map();
-    for (const lvl of preset.levels) {
-      const displayName = preset.systemCode === "FRANCOPHONE" ? lvl.nameFr : lvl.nameEn;
-      const res = await insertCls.run(
-        schoolId,
-        academicYearId,
-        displayName,
-        lvl.section,
-        lvl.order,
-        preset.systemCode,
-        preset.pathwayType,
-        pathway.id,
-        lvl.code,
-        lvl.nameEn,
-        lvl.nameFr,
-        lvl.exam
-      );
-      if (res.changes > 0) createdCount += 1;
-      const row = await db.prepare(`SELECT id, name FROM classes WHERE school_id = ? AND academic_year_id = ? AND name = ? AND section = ?`).get(schoolId, academicYearId, displayName, lvl.section);
-      if (row) {
-        createdByCode.set(lvl.code, row.id);
-        insertedOrExisting.push(row);
-      }
-    }
-    for (let i = 0; i < preset.levels.length - 1; i += 1) {
-      const currId = createdByCode.get(preset.levels[i].code);
-      const nextId = createdByCode.get(preset.levels[i + 1].code);
-      if (currId && nextId) {
-        await db.prepare(`UPDATE classes SET next_class_id = COALESCE(next_class_id, ?) WHERE id = ? AND school_id = ?`).run(nextId, currId, schoolId);
-      }
-    }
-    return { pathwayId: pathway.id, createdCount, classes: insertedOrExisting };
-  });
-}
-async function ensureCompleteCameroonClassesForSchool(schoolId, academicYearId) {
-  const presets = [
-    "ANGLOPHONE_TECHNICAL",
-    "ANGLOPHONE_GENERAL",
-    "FRANCOPHONE_TECHNICAL",
-    "FRANCOPHONE_GENERAL"
-  ];
-  let totalAdded = 0;
-  for (const presetKey of presets) {
-    const res = await seedEducationPreset({ schoolId, academicYearId, presetKey });
-    totalAdded += res.createdCount;
-  }
-  return totalAdded;
-}
-async function backfillCompleteClassesForAllSchools() {
-  const schools2 = await db.prepare(`SELECT id FROM schools WHERE is_active = 1`).all();
-  let schoolsUpdated = 0;
-  let classesAdded = 0;
-  for (const sc of schools2) {
-    let yearRow = await db.prepare(`SELECT id FROM academic_years WHERE school_id = ? ORDER BY is_current DESC, start_date DESC LIMIT 1`).get(sc.id);
-    if (!yearRow) {
-      const yRes = await db.prepare(
-        `INSERT INTO academic_years (school_id, name, start_date, end_date, is_current)
-           VALUES (?, '2026-2027', '2026-09-01', '2027-06-30', 1)`
-      ).run(sc.id);
-      yearRow = { id: Number(yRes.lastInsertRowid) };
-    }
-    const added = await ensureCompleteCameroonClassesForSchool(sc.id, yearRow.id);
-    if (added > 0) {
-      schoolsUpdated += 1;
-      classesAdded += added;
-    }
-  }
-  return { schoolsUpdated, classesAdded };
-}
-async function resolveApplicableFeesForClass(params) {
-  const {
-    schoolId,
-    academicYearId,
-    classRow,
-    tradeId,
-    streamId,
-    studentCategory = "NEW",
-    optionalFeeIds = [],
-    asOfDate
-  } = params;
-  const checkDate = asOfDate || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-  const effectiveTradeId = tradeId ?? classRow.trade_id ?? null;
-  const effectiveStreamId = streamId ?? classRow.stream_id ?? null;
-  const candidates = await db.prepare(
-    `SELECT * FROM fee_structures
-       WHERE school_id = ? AND academic_year_id = ? AND COALESCE(is_active, 1) = 1`
-  ).all(schoolId, academicYearId);
-  return candidates.filter((fee) => {
-    if (fee.effective_start_date && fee.effective_start_date > checkDate) return false;
-    if (fee.expiry_date && fee.expiry_date < checkDate) return false;
-    const feeStuCat = String(fee.student_category || "ALL").toUpperCase();
-    if (feeStuCat !== "ALL" && feeStuCat !== studentCategory.toUpperCase()) return false;
-    if (fee.trade_id && fee.trade_id !== effectiveTradeId) return false;
-    if (fee.stream_id && fee.stream_id !== effectiveStreamId) return false;
-    let multiClassIds = [];
-    try {
-      const parsed = JSON.parse(fee.class_ids_json || "[]");
-      if (Array.isArray(parsed)) multiClassIds = parsed.map(Number).filter((n) => !Number.isNaN(n));
-    } catch {
-      multiClassIds = [];
-    }
-    const targetsSpecificClass = fee.class_id === classRow.id || multiClassIds.includes(classRow.id);
-    const hasExplicitClassScope = Boolean(fee.class_id) || multiClassIds.length > 0;
-    if (hasExplicitClassScope) {
-      if (!targetsSpecificClass) return false;
-    } else {
-      if (fee.education_system && classRow.education_system && fee.education_system !== classRow.education_system) {
-        return false;
-      }
-      if (fee.pathway_type && classRow.pathway_type && fee.pathway_type !== classRow.pathway_type) {
-        return false;
-      }
-    }
-    if (fee.is_mandatory === 1) return true;
-    return optionalFeeIds.includes(fee.id);
-  });
-}
-async function createStudentFeeSnapshotAndInvoices(params) {
-  const {
-    schoolId,
-    studentId,
-    academicYearId,
-    classRow,
-    tradeId,
-    streamId,
-    studentCategory = "NEW",
-    optionalFeeIds = [],
-    actorUserId
-  } = params;
-  const effectiveTradeId = tradeId ?? classRow.trade_id ?? null;
-  const effectiveStreamId = streamId ?? classRow.stream_id ?? null;
-  const fees = await resolveApplicableFeesForClass({
-    schoolId,
-    academicYearId,
-    classRow,
-    tradeId: effectiveTradeId,
-    streamId: effectiveStreamId,
-    studentCategory,
-    optionalFeeIds
-  });
-  const matchingPolicy = await db.prepare(
-    `SELECT * FROM installment_policies
-         WHERE school_id = ? AND academic_year_id = ? AND is_active = 1
-           AND (class_id = ? OR class_id IS NULL)
-         ORDER BY CASE WHEN class_id = ? THEN 0 ELSE 1 END, id DESC LIMIT 1`
-  ).get(schoolId, academicYearId, classRow.id, classRow.id) || {};
-  let runningBalance = 0;
-  const billedItems = [];
-  const schoolCurrency = await getSchoolCurrencyConfig(schoolId);
-  for (const fee of fees) {
-    const invNo = `INV-${schoolId}-${studentId}-${fee.id}-${crypto3.randomBytes(2).toString("hex").toUpperCase()}`;
-    const snapCode = String(fee.currency || schoolCurrency.currency || "XAF").toUpperCase();
-    const snapLabel = snapCode === schoolCurrency.currency ? schoolCurrency.symbol : snapCode;
-    await db.prepare(
-      `INSERT INTO student_invoices (
-        school_id, student_id, academic_year_id, invoice_number, title, category, total_amount, confirmed_paid, status, due_date, currency_snapshot, currency_label_snapshot
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'UNPAID', ?, ?, ?)`
-    ).run(schoolId, studentId, academicYearId, invNo, fee.title, fee.category, fee.amount, fee.due_date, snapCode, snapLabel);
-    const prev = runningBalance;
-    runningBalance += fee.amount;
-    await db.prepare(
-      `INSERT INTO financial_ledger (
-        school_id, student_id, transaction_id, entry_type, amount, previous_balance, new_balance, reference, description, created_by
-      ) VALUES (?, ?, NULL, 'INVOICE_DEBIT', ?, ?, ?, ?, ?, ?)`
-    ).run(schoolId, studentId, fee.amount, prev, runningBalance, invNo, fee.title, actorUserId);
-    billedItems.push({
-      feeId: fee.id,
-      invoiceNumber: invNo,
-      title: fee.title,
-      category: fee.category,
-      amount: fee.amount,
-      currency: fee.currency,
-      dueDate: fee.due_date,
-      isMandatory: Boolean(fee.is_mandatory)
-    });
-  }
-  const snapRes = await db.prepare(
-    `INSERT INTO student_fee_snapshots (
-        school_id, student_id, academic_year_id, class_id, education_system, pathway_type,
-        trade_id, stream_id, student_category, fee_items_json, installment_policy_json, total_billed, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    schoolId,
-    studentId,
-    academicYearId,
-    classRow.id,
-    classRow.education_system || "",
-    classRow.pathway_type || "",
-    effectiveTradeId,
-    effectiveStreamId,
-    studentCategory,
-    JSON.stringify(billedItems),
-    JSON.stringify(matchingPolicy),
-    runningBalance,
-    actorUserId
-  );
-  return {
-    invoiceCount: billedItems.length,
-    totalBilled: runningBalance,
-    snapshotId: Number(snapRes.lastInsertRowid)
-  };
-}
-async function generateFeeSchedulePdfBuffer(params) {
-  return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 42 });
-    const chunks = [];
-    doc.on("data", (c) => chunks.push(c));
-    doc.on("end", () => resolve(Buffer.concat(chunks)));
-    doc.on("error", (err) => reject(err));
-    const width = doc.page.width - 84;
-    doc.rect(42, 42, width, 60).fill("#0F2942");
-    doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(15).text(params.schoolName, 56, 54);
-    doc.font("Helvetica").fontSize(9.5).fillColor("#E2E8F0").text(`${params.scheduleTitle} \xB7 Academic Year: ${params.academicYearName} \xB7 Currency: ${params.currency}`, 56, 76);
-    let y = 120;
-    doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#334155");
-    doc.text("Class / Scope", 42, y);
-    doc.text("System / Pathway", 155, y);
-    doc.text("Category", 265, y);
-    doc.text("Fee Description", 345, y);
-    doc.text("Amount", 465, y, { width: 70, align: "right" });
-    y += 14;
-    doc.moveTo(42, y).lineTo(42 + width, y).stroke("#CBD5E1");
-    y += 8;
-    for (const r of params.rows) {
-      if (y > doc.page.height - 70) {
-        doc.addPage();
-        y = 50;
-      }
-      doc.font("Helvetica").fontSize(8).fillColor("#0F172A");
-      doc.text(r.className, 42, y, { width: 108 });
-      doc.text(`${r.system || "All"} / ${r.pathway || "All"}`, 155, y, { width: 105 });
-      doc.text(`${r.category}${r.mandatory ? "" : " (Opt)"}`, 265, y, { width: 76 });
-      doc.text(`${r.title} (Due ${r.dueDate})`, 345, y, { width: 118 });
-      doc.font("Helvetica-Bold").text(`${r.amount.toLocaleString("en-US")} ${params.currency}`, 465, y, {
-        width: 70,
-        align: "right"
-      });
-      y += 20;
-    }
-    doc.end();
-  });
-}
-
-// server/routes/academicAndConfig.ts
-init_storageService();
 var academicAndConfigRouter = wrapRouterAsync(Router());
 var uploadBranding = multer({
   storage: multer.memoryStorage(),
@@ -13510,9 +13646,9 @@ academicAndConfigRouter.post(
       res.status(400).json({ error: check.error });
       return;
     }
-    const storedName = `brand_${req.effectiveSchoolId}_${assetType.toLowerCase()}_${crypto5.randomUUID()}${check.ext}`;
+    const storedName = `brand_${req.effectiveSchoolId}_${assetType.toLowerCase()}_${crypto6.randomUUID()}${check.ext}`;
     const dataToWrite = check.sanitizedBuffer ?? req.file.buffer;
-    const sha256 = crypto5.createHash("sha256").update(dataToWrite).digest("hex");
+    const sha256 = crypto6.createHash("sha256").update(dataToWrite).digest("hex");
     await uploadCloudObject({
       schoolId: req.effectiveSchoolId,
       ownerUserId: req.user.id,
@@ -13704,8 +13840,8 @@ academicAndConfigRouter.post(
       res.status(400).json({ error: "Provide either an uploaded signature image or a drawn signature PNG." });
       return;
     }
-    const storedName = `sig_${sid}_${crypto5.randomUUID()}${ext}`;
-    const sha256 = crypto5.createHash("sha256").update(fileBuffer).digest("hex");
+    const storedName = `sig_${sid}_${crypto6.randomUUID()}${ext}`;
+    const sha256 = crypto6.createHash("sha256").update(fileBuffer).digest("hex");
     await uploadCloudObject({
       schoolId: sid,
       ownerUserId: req.user.id,
@@ -14432,7 +14568,8 @@ academicAndConfigRouter.get("/school/website-readiness", authenticate, requireSc
 // server/routes/admissionsAndAcademics.ts
 init_db();
 init_security();
-import crypto7 from "crypto";
+init_feeSnapshotService();
+import crypto8 from "crypto";
 import { Router as Router2 } from "express";
 import multer2 from "multer";
 import path5 from "path";
@@ -15195,10 +15332,11 @@ init_ocrService();
 
 // server/services/saasService.ts
 init_db();
-import crypto6 from "crypto";
+init_feeSnapshotService();
 init_currencyAndI18nService();
 init_rbacService();
 init_reportCardDefaults();
+import crypto7 from "crypto";
 function slugify(input) {
   return input.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 }
@@ -15600,11 +15738,11 @@ async function activateSchoolFromApplication(params) {
 }
 function generateSaasAppNumber() {
   const year = (/* @__PURE__ */ new Date()).getFullYear();
-  return `SAAS-${year}-${crypto6.randomBytes(3).toString("hex").toUpperCase()}`;
+  return `SAAS-${year}-${crypto7.randomBytes(3).toString("hex").toUpperCase()}`;
 }
 function generateSaasSubmissionRef() {
   const year = (/* @__PURE__ */ new Date()).getFullYear();
-  return `SPAY-${year}-${crypto6.randomBytes(3).toString("hex").toUpperCase()}`;
+  return `SPAY-${year}-${crypto7.randomBytes(3).toString("hex").toUpperCase()}`;
 }
 
 // server/routes/admissionsAndAcademics.ts
@@ -15807,7 +15945,7 @@ admissionsAndAcademicsRouter.post(
         return;
       }
     }
-    const appNo = `APP-${req.effectiveSchoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto7.randomBytes(3).toString("hex").toUpperCase()}`;
+    const appNo = `APP-${req.effectiveSchoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto8.randomBytes(3).toString("hex").toUpperCase()}`;
     const status = submitNow ? "SUBMITTED" : "DRAFT";
     const history = [
       {
@@ -15974,9 +16112,9 @@ admissionsAndAcademicsRouter.post(
       return;
     }
     const docType = ["STUDENT_PHOTO", "REPORT_CARD", "BIRTH_CERTIFICATE", "ADMISSION_EXTRA"].includes(req.body.docType) ? req.body.docType : "ADMISSION_EXTRA";
-    const storedName = `doc_${crypto7.randomUUID()}${check.ext}`;
+    const storedName = `doc_${crypto8.randomUUID()}${check.ext}`;
     const originalClean = path5.basename(req.file.originalname).slice(0, 180);
-    const sha256 = crypto7.createHash("sha256").update(req.file.buffer).digest("hex");
+    const sha256 = crypto8.createHash("sha256").update(req.file.buffer).digest("hex");
     await uploadCloudObject({
       schoolId: req.effectiveSchoolId,
       ownerUserId: req.user.id,
@@ -16567,7 +16705,7 @@ admissionsAndAcademicsRouter.post(
           emergencyContact,
           parentPassword
         });
-        const appNo = `APP-${req.effectiveSchoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto7.randomBytes(3).toString("hex").toUpperCase()}`;
+        const appNo = `APP-${req.effectiveSchoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto8.randomBytes(3).toString("hex").toUpperCase()}`;
         const history = [
           {
             at: (/* @__PURE__ */ new Date()).toISOString(),
@@ -16713,7 +16851,7 @@ admissionsAndAcademicsRouter.post(
             parentPassword: entry.parentPassword,
             rowLabel
           });
-          const appNo = `APP-${req.effectiveSchoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto7.randomBytes(3).toString("hex").toUpperCase()}`;
+          const appNo = `APP-${req.effectiveSchoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto8.randomBytes(3).toString("hex").toUpperCase()}`;
           const history = [
             {
               at: (/* @__PURE__ */ new Date()).toISOString(),
@@ -17116,9 +17254,10 @@ admissionsAndAcademicsRouter.post(
 init_db();
 init_security();
 init_domainConfigService();
-import crypto8 from "crypto";
-import { Router as Router3 } from "express";
+init_feeSnapshotService();
 init_currencyAndI18nService();
+import crypto9 from "crypto";
+import { Router as Router3 } from "express";
 init_rbacService();
 var authAndSchoolsRouter = wrapRouterAsync(Router3());
 async function buildAuthUserResponse(userRow) {
@@ -17560,7 +17699,7 @@ authAndSchoolsRouter.post("/auth/register-parent", rateLimit(15, 6e4), async (re
       linkRequestCreated = true;
     }
     if (requireEmailVerif) {
-      rawVerificationToken = crypto8.randomBytes(24).toString("hex");
+      rawVerificationToken = crypto9.randomBytes(24).toString("hex");
       const expiresAt2 = new Date(Date.now() + 24 * 60 * 60 * 1e3).toISOString();
       await db.prepare(
         `INSERT INTO account_verification_tokens (user_id, token_hash, expires_at)
@@ -17650,7 +17789,7 @@ authAndSchoolsRouter.post("/auth/resend-verification", rateLimit(10, 6e4), async
   if (userRow && userRow.is_active) {
     const unverified = await db.prepare(`SELECT id FROM account_verification_tokens WHERE user_id = ? AND verified_at IS NULL LIMIT 1`).get(userRow.id);
     if (unverified) {
-      const rawToken = crypto8.randomBytes(24).toString("hex");
+      const rawToken = crypto9.randomBytes(24).toString("hex");
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1e3).toISOString();
       await db.prepare(
         `INSERT INTO account_verification_tokens (user_id, token_hash, expires_at)
@@ -18775,7 +18914,7 @@ init_reportCardDefaults();
 init_reportCardDocxService();
 init_reportCardService();
 init_storageService();
-import crypto11 from "crypto";
+import crypto12 from "crypto";
 import { Router as Router4 } from "express";
 import multer3 from "multer";
 import path6 from "path";
@@ -20035,9 +20174,9 @@ currencyI18nAndReportCardConfigRouter.post(
       return;
     }
     const sid = req.effectiveSchoolId;
-    const storedName = `rc_asset_${sid}_${assetType.toLowerCase()}_${crypto11.randomUUID()}${check.ext}`;
+    const storedName = `rc_asset_${sid}_${assetType.toLowerCase()}_${crypto12.randomUUID()}${check.ext}`;
     const dataToWrite = check.sanitizedBuffer ?? req.file.buffer;
-    const sha256 = crypto11.createHash("sha256").update(dataToWrite).digest("hex");
+    const sha256 = crypto12.createHash("sha256").update(dataToWrite).digest("hex");
     await uploadCloudObject({
       schoolId: sid,
       ownerUserId: req.user.id,
@@ -20471,7 +20610,7 @@ currencyI18nAndReportCardConfigRouter.get(
 // server/routes/curriculumAndTrades.ts
 init_db();
 init_security();
-import crypto12 from "crypto";
+import crypto13 from "crypto";
 import { Router as Router5 } from "express";
 init_reportCardService();
 var curriculumAndTradesRouter = wrapRouterAsync(Router5());
@@ -21653,7 +21792,7 @@ curriculumAndTradesRouter.get("/students/:id/report-card", authenticate, require
     if (format === "pdf") {
       const pdfBuf = await generateMultiPageReportCardPdf(packet);
       if (packet.recordId) {
-        const docSha = crypto12.createHash("sha256").update(pdfBuf).digest("hex");
+        const docSha = crypto13.createHash("sha256").update(pdfBuf).digest("hex");
         await db.prepare(`UPDATE report_card_records SET document_sha256 = ? WHERE id = ?`).run(docSha, packet.recordId);
       }
       const fname = `report-card-${packet.student.studentRegNo || studentId}-${term.replace(/\s+/g, "_")}.pdf`;
@@ -21692,12 +21831,12 @@ init_db();
 init_security();
 init_currencyAndI18nService();
 init_rbacService();
-import crypto13 from "crypto";
+import crypto14 from "crypto";
 import { Router as Router6 } from "express";
 var departmentalOperationsRouter = wrapRouterAsync(Router6());
 function randomRef(prefix) {
   const ym = (/* @__PURE__ */ new Date()).toISOString().slice(0, 7).replace("-", "");
-  const rnd = crypto13.randomBytes(3).toString("hex").toUpperCase();
+  const rnd = crypto14.randomBytes(3).toString("hex").toUpperCase();
   return `${prefix}-${ym}-${rnd}`;
 }
 async function assertSchoolModuleFlag(schoolId, flagColumn) {
@@ -22346,7 +22485,7 @@ departmentalOperationsRouter.post(
       res.status(400).json({ error: "Visitor full name and purpose of visit are required." });
       return;
     }
-    const badge = String(badgeNumber || `VIS-${crypto13.randomInt(100, 999)}`).trim();
+    const badge = String(badgeNumber || `VIS-${crypto14.randomInt(100, 999)}`).trim();
     const ins = await db.prepare(
       `INSERT INTO security_visitors (
           school_id, visitor_name, id_document_type, id_document_number, phone, organization,
@@ -22647,7 +22786,7 @@ departmentalOperationsRouter.post(
       return;
     }
     const certNumber = randomRef("CERT");
-    const verCode = `KRR-CERT-${crypto13.randomBytes(4).toString("hex").toUpperCase()}`;
+    const verCode = `KRR-CERT-${crypto14.randomBytes(4).toString("hex").toUpperCase()}`;
     const ins = await db.prepare(
       `INSERT INTO issued_certificates (
           school_id, certificate_number, verification_code, student_id, staff_user_id,
@@ -23257,7 +23396,7 @@ departmentalOperationsRouter.get(
 // server/routes/developerApi.ts
 init_db();
 init_security();
-import crypto15 from "crypto";
+import crypto16 from "crypto";
 import { Router as Router7 } from "express";
 import multer4 from "multer";
 init_storageService();
@@ -23265,7 +23404,7 @@ init_storageService();
 // server/services/webhookService.ts
 init_db();
 init_security();
-import crypto14 from "crypto";
+import crypto15 from "crypto";
 var SUPPORTED_WEBHOOK_EVENTS = [
   "admission.submitted",
   "api_key.revoked",
@@ -23311,7 +23450,7 @@ function decryptWebhookSecret(encodedSecret) {
 }
 function signWebhookPayload(secret, timestampSec, bodyString) {
   const signedContent = `${timestampSec}.${bodyString}`;
-  const hmacHex = crypto14.createHmac("sha256", secret).update(signedContent, "utf8").digest("hex");
+  const hmacHex = crypto15.createHmac("sha256", secret).update(signedContent, "utf8").digest("hex");
   return {
     hmacHex,
     header: `t=${timestampSec},v1=${hmacHex}`
@@ -23459,7 +23598,7 @@ async function dispatchWebhookEvent(developerId, eventType, payload, options) {
       continue;
     }
     dispatched += 1;
-    const eventId = `evt_${crypto14.randomBytes(8).toString("hex")}`;
+    const eventId = `evt_${crypto15.randomBytes(8).toString("hex")}`;
     const res = await deliverToSingleWebhook({
       webhook: hook,
       eventType,
@@ -23482,7 +23621,7 @@ async function sendTestWebhook(webhookId, developerId, customEventType = "webhoo
   if (!hook) {
     throw new Error("Webhook endpoint not found.");
   }
-  const eventId = `evt_test_${crypto14.randomBytes(6).toString("hex")}`;
+  const eventId = `evt_test_${crypto15.randomBytes(6).toString("hex")}`;
   return deliverToSingleWebhook({
     webhook: hook,
     eventType: customEventType,
@@ -23552,18 +23691,18 @@ var DEVELOPER_API_SCOPES = [
 ];
 function generateRawApiKey(environment = "live") {
   const env = environment === "test" ? "test" : "live";
-  const prefixHex = crypto15.randomBytes(4).toString("hex");
-  const secretHex = crypto15.randomBytes(20).toString("hex");
+  const prefixHex = crypto16.randomBytes(4).toString("hex");
+  const secretHex = crypto16.randomBytes(20).toString("hex");
   const tag = env === "test" ? "krr_test_" : "krr_live_";
   const rawKey = `${tag}${prefixHex}_${secretHex}`;
   const keyPrefix = `${tag}${prefixHex}`;
   return { rawKey, keyPrefix, keyHash: hashToken(rawKey), environment: env };
 }
 function generateDevOrderNumber() {
-  return `DEV-ORD-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto15.randomBytes(3).toString("hex").toUpperCase()}`;
+  return `DEV-ORD-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto16.randomBytes(3).toString("hex").toUpperCase()}`;
 }
 async function createDeveloperSession(developerId, ip, userAgent) {
-  const token = crypto15.randomBytes(32).toString("hex");
+  const token = crypto16.randomBytes(32).toString("hex");
   const tokenHash = hashToken(token);
   const policy = await getAuthPolicySettings();
   const expiresAt = new Date(Date.now() + policy.auth_session_expiry_hours * 60 * 60 * 1e3).toISOString();
@@ -24120,7 +24259,7 @@ developerApiRouter.post("/developer/apps", authenticateDeveloper, async (req, re
     return;
   }
   const baseSlug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "app";
-  const slug = `${baseSlug}-${crypto15.randomBytes(2).toString("hex")}`;
+  const slug = `${baseSlug}-${crypto16.randomBytes(2).toString("hex")}`;
   const env = environment === "test" ? "test" : "live";
   const ins = await db.prepare(
     `INSERT INTO developer_applications (
@@ -24179,7 +24318,7 @@ developerApiRouter.post("/developer/webhooks", authenticateDeveloper, async (req
     return;
   }
   const eventList = Array.isArray(events) && events.length > 0 ? events.map(String) : ["*"];
-  const rawSecret = `whsec_${crypto15.randomBytes(24).toString("hex")}`;
+  const rawSecret = `whsec_${crypto16.randomBytes(24).toString("hex")}`;
   const secretPrefix = rawSecret.slice(0, 12);
   const encrypted = encryptWebhookSecret(rawSecret);
   const ins = await db.prepare(
@@ -24313,7 +24452,7 @@ developerApiRouter.post(
         res.status(400).json({ error: check.error || "Invalid payment proof file." });
         return;
       }
-      proofStored = `dev_proof_${req.developer.id}_${crypto15.randomBytes(10).toString("hex")}${check.ext}`;
+      proofStored = `dev_proof_${req.developer.id}_${crypto16.randomBytes(10).toString("hex")}${check.ext}`;
       proofOriginal = req.file.originalname;
       proofMime = check.detectedMime;
       proofSize = req.file.buffer.length;
@@ -24442,7 +24581,7 @@ developerApiRouter.post("/developer/keys", authenticateDeveloper, async (req, re
   }
   const keyEnv = environment === "test" ? "test" : "live";
   const { rawKey, keyPrefix, keyHash } = generateRawApiKey(keyEnv);
-  const webhookSecret = cleanWebhook ? `whsec_${crypto15.randomBytes(16).toString("hex")}` : "";
+  const webhookSecret = cleanWebhook ? `whsec_${crypto16.randomBytes(16).toString("hex")}` : "";
   const pinnedSchoolId = sub.school_id ? Number(sub.school_id) : schoolId ? Number(schoolId) : null;
   const ins = await db.prepare(
     `INSERT INTO developer_api_keys (
@@ -25119,7 +25258,7 @@ developerApiRouter.post("/v1/admissions", authenticateDeveloperApiKey("admission
     return;
   }
   const cleanParentEmail = String(parentEmail).trim().toLowerCase();
-  const appNumber = `APP-${school.id}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto15.randomBytes(3).toString("hex").toUpperCase()}`;
+  const appNumber = `APP-${school.id}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto16.randomBytes(3).toString("hex").toUpperCase()}`;
   let out;
   try {
     out = await db.transaction(async () => {
@@ -25129,7 +25268,7 @@ developerApiRouter.post("/v1/admissions", authenticateDeveloperApiKey("admission
       }
       let userId;
       if (!userRow) {
-        const initialPass = parentPassword && String(parentPassword).length >= 8 ? String(parentPassword) : crypto15.randomBytes(12).toString("hex");
+        const initialPass = parentPassword && String(parentPassword).length >= 8 ? String(parentPassword) : crypto16.randomBytes(12).toString("hex");
         const uRes = await db.prepare(
           `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language)
            VALUES (?, ?, ?, ?, ?, 'parent', 'en')`
@@ -25214,7 +25353,7 @@ import path9 from "path";
 init_db();
 init_schema();
 init_storageService();
-import crypto16 from "crypto";
+import crypto17 from "crypto";
 import fs3 from "fs";
 import path7 from "path";
 function quoteIdent(ident) {
@@ -25224,7 +25363,7 @@ function quoteIdent(ident) {
   return `"${ident}"`;
 }
 async function createVerifiedSnapshotBackup(params) {
-  const backupId = `bkp_${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}_${crypto16.randomBytes(3).toString("hex")}`;
+  const backupId = `bkp_${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}_${crypto17.randomBytes(3).toString("hex")}`;
   const adapter = getDatabaseAdapter();
   const tablesData = {};
   let totalRows = 0;
@@ -25247,7 +25386,7 @@ async function createVerifiedSnapshotBackup(params) {
     tables: tablesData
   };
   const jsonBuffer = Buffer.from(JSON.stringify(payload, null, 2), "utf8");
-  const checksumSha256 = crypto16.createHash("sha256").update(jsonBuffer).digest("hex");
+  const checksumSha256 = crypto17.createHash("sha256").update(jsonBuffer).digest("hex");
   const objectKey = `snapshots/${backupId}.json`;
   let storageProvider = "LOCAL_PRIVATE";
   let status = "VERIFIED";
@@ -25267,7 +25406,7 @@ async function createVerifiedSnapshotBackup(params) {
       throw new Error(`Backup uploaded to Supabase but verification read-back failed: ${dlErr?.message}`);
     }
     const dlBuf = Buffer.from(await dlData.arrayBuffer());
-    const dlHash = crypto16.createHash("sha256").update(dlBuf).digest("hex");
+    const dlHash = crypto17.createHash("sha256").update(dlBuf).digest("hex");
     if (dlHash !== checksumSha256) {
       status = "FAILED_VERIFICATION";
       throw new Error("Backup checksum mismatch on Supabase verification read-back.");
@@ -25280,7 +25419,7 @@ async function createVerifiedSnapshotBackup(params) {
     }
     const localFile = path7.join(BACKUPS_DIR, `${backupId}.json`);
     fs3.writeFileSync(localFile, jsonBuffer);
-    const readBackHash = crypto16.createHash("sha256").update(fs3.readFileSync(localFile)).digest("hex");
+    const readBackHash = crypto17.createHash("sha256").update(fs3.readFileSync(localFile)).digest("hex");
     if (readBackHash !== checksumSha256) {
       throw new Error("Local backup checksum verification failed.");
     }
@@ -26270,7 +26409,7 @@ infrastructureAndFilesRouter.get(
 // server/routes/operationsAndPortal.ts
 init_db();
 init_security();
-import crypto17 from "crypto";
+import crypto18 from "crypto";
 import { Router as Router9 } from "express";
 init_rbacService();
 var operationsAndPortalRouter = wrapRouterAsync(Router9());
@@ -26346,7 +26485,7 @@ operationsAndPortalRouter.post("/auth/forgot-password", rateLimit(10, 6e4), asyn
   );
   if (userRow && userRow.is_active) {
     const policy = await getAuthPolicySettings();
-    const rawToken = crypto17.randomBytes(24).toString("hex");
+    const rawToken = crypto18.randomBytes(24).toString("hex");
     const tokenHash = hashToken(rawToken);
     const expiresAt = new Date(Date.now() + policy.auth_reset_expiry_minutes * 60 * 1e3).toISOString();
     await db.prepare(`INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)`).run(userRow.id, tokenHash, expiresAt);
@@ -27839,7 +27978,7 @@ operationsAndPortalRouter.post(
 // server/routes/paymentsAndReceipts.ts
 init_db();
 init_security();
-import crypto19 from "crypto";
+import crypto20 from "crypto";
 import { Router as Router10 } from "express";
 import fs6 from "fs";
 import multer6 from "multer";
@@ -27849,7 +27988,7 @@ init_ocrService();
 // server/services/pdfReceiptService.ts
 init_db();
 init_storageService();
-import crypto18 from "crypto";
+import crypto19 from "crypto";
 import fs5 from "fs";
 import PDFDocument4 from "pdfkit";
 import QRCode4 from "qrcode";
@@ -27955,7 +28094,7 @@ function resolveEmbeddableImageBuffer(buf, filePath) {
   return isPng || isJpg ? target : null;
 }
 async function generateOfficialPdfReceipt(input) {
-  const storedFilename = `receipt_${crypto18.randomUUID()}.pdf`;
+  const storedFilename = `receipt_${crypto19.randomUUID()}.pdf`;
   const qrBuffer = await QRCode4.toBuffer(input.verificationUrl, {
     width: 110,
     margin: 1,
@@ -28664,10 +28803,10 @@ paymentsAndReceiptsRouter.post(
       });
       return;
     }
-    const storedName = `proof_${crypto19.randomUUID()}${check.ext}`;
+    const storedName = `proof_${crypto20.randomUUID()}${check.ext}`;
     const originalClean = path10.basename(req.file.originalname).slice(0, 180);
-    const sha256 = crypto19.createHash("sha256").update(req.file.buffer).digest("hex");
-    const submissionRef = `SUB-${req.effectiveSchoolId}-${Date.now().toString(36).toUpperCase()}-${crypto19.randomBytes(2).toString("hex").toUpperCase()}`;
+    const sha256 = crypto20.createHash("sha256").update(req.file.buffer).digest("hex");
+    const submissionRef = `SUB-${req.effectiveSchoolId}-${Date.now().toString(36).toUpperCase()}-${crypto20.randomBytes(2).toString("hex").toUpperCase()}`;
     await uploadCloudObject({
       schoolId: req.effectiveSchoolId,
       ownerUserId: req.user.id,
@@ -29000,7 +29139,7 @@ paymentsAndReceiptsRouter.post(
         const recRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM official_receipts WHERE school_id = ?`).get(req.effectiveSchoolId);
         const recSeq = Number(recRow?.cnt ?? 0) + 1;
         receiptNumber = `RCP-${req.effectiveSchoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${String(recSeq).padStart(5, "0")}`;
-        verificationCode = `KRRV-${crypto19.randomBytes(6).toString("hex").toUpperCase()}`;
+        verificationCode = `KRRV-${crypto20.randomBytes(6).toString("hex").toUpperCase()}`;
         return { txId, receiptNumber, verificationCode };
       });
       txId = txResult.txId;
@@ -29098,7 +29237,7 @@ paymentsAndReceiptsRouter.post(
       schoolId: req.effectiveSchoolId,
       legacyDir: RECEIPTS_DIR
     });
-    const documentSha256 = crypto19.createHash("sha256").update(generatedPdfBuf).digest("hex");
+    const documentSha256 = crypto20.createHash("sha256").update(generatedPdfBuf).digest("hex");
     const curSnapRec = await buildCurrencySnapshotFields(req.effectiveSchoolId);
     receiptId = await db.transaction(async () => {
       const recInsert = await db.prepare(
@@ -29573,7 +29712,7 @@ paymentsAndReceiptsRouter.get(
 // server/routes/rbacAndProvisioning.ts
 init_db();
 init_security();
-import crypto20 from "crypto";
+import crypto21 from "crypto";
 import { Router as Router11 } from "express";
 init_rbacService();
 var rbacAndProvisioningRouter = wrapRouterAsync(Router11());
@@ -30297,8 +30436,8 @@ rbacAndProvisioningRouter.post(
     if (!extraRoleIds.includes(validRole.id)) {
       extraRoleIds.unshift(validRole.id);
     }
-    const unguessableBootstrap = crypto20.randomBytes(32).toString("hex");
-    const rawActivationToken = useActivationLink ? crypto20.randomBytes(24).toString("hex") : "";
+    const unguessableBootstrap = crypto21.randomBytes(32).toString("hex");
+    const rawActivationToken = useActivationLink ? crypto21.randomBytes(24).toString("hex") : "";
     const activationExpiresAt = useActivationLink ? new Date(Date.now() + 24 * 60 * 60 * 1e3).toISOString() : null;
     const userId = await db.transaction(async () => {
       const ins = await db.prepare(
@@ -30527,7 +30666,7 @@ rbacAndProvisioningRouter.post(
       res.status(400).json({ error: `Password must be at least ${policy.auth_min_password_length} characters.` });
       return;
     }
-    const rawResetToken = useResetLink ? crypto20.randomBytes(24).toString("hex") : "";
+    const rawResetToken = useResetLink ? crypto21.randomBytes(24).toString("hex") : "";
     const resetExpiresAt = useResetLink ? new Date(Date.now() + policy.auth_reset_expiry_minutes * 60 * 1e3).toISOString() : null;
     await db.transaction(async () => {
       if (useResetLink && rawResetToken && resetExpiresAt) {
@@ -31158,7 +31297,7 @@ reportCardScannerRouter.get("/public/verify-report-card/:code", async (req, res)
 init_db();
 init_security();
 init_domainConfigService();
-import crypto21 from "crypto";
+import crypto22 from "crypto";
 import { Router as Router13 } from "express";
 import multer8 from "multer";
 import path11 from "path";
@@ -31468,8 +31607,8 @@ saasControlRouter.post(
       res.status(400).json({ error: check.error });
       return;
     }
-    const storedName = `saas_doc_${crypto21.randomUUID()}${check.ext}`;
-    const sha256 = crypto21.createHash("sha256").update(req.file.buffer).digest("hex");
+    const storedName = `saas_doc_${crypto22.randomUUID()}${check.ext}`;
+    const sha256 = crypto22.createHash("sha256").update(req.file.buffer).digest("hex");
     await uploadCloudObject({
       schoolId: null,
       ownerUserId: null,
@@ -31562,11 +31701,11 @@ saasControlRouter.post(
         res.status(400).json({ error: check.error });
         return;
       }
-      storedFilename = `saas_proof_${crypto21.randomUUID()}${check.ext}`;
+      storedFilename = `saas_proof_${crypto22.randomUUID()}${check.ext}`;
       origFilename = path11.basename(req.file.originalname).slice(0, 180);
       mimeType = check.detectedMime;
       sizeBytes = req.file.buffer.length;
-      sha256 = crypto21.createHash("sha256").update(req.file.buffer).digest("hex");
+      sha256 = crypto22.createHash("sha256").update(req.file.buffer).digest("hex");
       await uploadCloudObject({
         schoolId: null,
         ownerUserId: null,
@@ -31776,11 +31915,11 @@ saasControlRouter.post(
         res.status(400).json({ error: check.error });
         return;
       }
-      storedFilename = `saas_renew_${crypto21.randomUUID()}${check.ext}`;
+      storedFilename = `saas_renew_${crypto22.randomUUID()}${check.ext}`;
       origFilename = path11.basename(req.file.originalname).slice(0, 180);
       mimeType = check.detectedMime;
       sizeBytes = req.file.buffer.length;
-      sha256 = crypto21.createHash("sha256").update(req.file.buffer).digest("hex");
+      sha256 = crypto22.createHash("sha256").update(req.file.buffer).digest("hex");
       await uploadCloudObject({
         schoolId: sid,
         ownerUserId: req.user.id,
@@ -32707,7 +32846,7 @@ saasControlRouter.post(
       return;
     }
     const verifiedNow = Boolean(skipVerification) ? 1 : 0;
-    const rawToken = verifiedNow === 1 ? "" : crypto21.randomBytes(24).toString("hex");
+    const rawToken = verifiedNow === 1 ? "" : crypto22.randomBytes(24).toString("hex");
     const expiresAt = verifiedNow === 1 ? null : new Date(Date.now() + 24 * 60 * 60 * 1e3).toISOString();
     const ins = await db.prepare(
       `INSERT INTO super_admin_allowlist (
@@ -32966,7 +33105,7 @@ saasControlRouter.post("/public/contact", rateLimit(10, 6e4), async (req, res) =
   }
   const rawType = String(inquiryType || "GENERAL_SUPPORT").toUpperCase();
   const validType = INQUIRY_TYPES.includes(rawType) ? rawType : "GENERAL_SUPPORT";
-  const refCode = `INQ-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto21.randomBytes(3).toString("hex").toUpperCase()}`;
+  const refCode = `INQ-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto22.randomBytes(3).toString("hex").toUpperCase()}`;
   const emailResult = await sendEmailNotification({
     schoolId: null,
     to: recipientEmail,
@@ -33073,7 +33212,7 @@ saasControlRouter.patch(
 // server/routes/teacherPortal.ts
 init_db();
 init_security();
-import crypto22 from "crypto";
+import crypto23 from "crypto";
 import { Router as Router14 } from "express";
 var teacherPortalRouter = wrapRouterAsync(Router14());
 var VALID_ASSESSMENT_TYPES = /* @__PURE__ */ new Set([
@@ -33476,7 +33615,7 @@ teacherPortalRouter.post(
       res.status(404).json({ error: "Teacher account not found in this school." });
       return;
     }
-    const rawResetToken = useResetLink ? crypto22.randomBytes(24).toString("hex") : "";
+    const rawResetToken = useResetLink ? crypto23.randomBytes(24).toString("hex") : "";
     const resetExpiresAt = useResetLink ? new Date(Date.now() + policy.auth_reset_expiry_minutes * 60 * 1e3).toISOString() : null;
     await db.transaction(async () => {
       if (useResetLink && rawResetToken && resetExpiresAt) {
@@ -34490,7 +34629,7 @@ teacherPortalRouter.get(
 // server/routes/wordpressBridge.ts
 init_db();
 init_security();
-import crypto23 from "crypto";
+import crypto24 from "crypto";
 import { Router as Router15 } from "express";
 var wordpressBridgeRouter = wrapRouterAsync(Router15());
 wordpressBridgeRouter.get("/wp-bridge/manifest", (_req, res) => {
@@ -34567,7 +34706,7 @@ wordpressBridgeRouter.get(
       classes: classes2,
       subjects: subjects2
     };
-    const digest = crypto23.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+    const digest = crypto24.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
     await logAudit({
       schoolId: null,
       actorUserId: req.user.id,
@@ -34591,7 +34730,6 @@ async function ensureAppInitialized() {
   if (!initPromise) {
     initPromise = (async () => {
       await initializeDatabase();
-      await backfillCompleteClassesForAllSchools();
     })().catch((err) => {
       initPromise = null;
       throw err;
@@ -34609,7 +34747,7 @@ function isAuthorizedCronRequest(req) {
   const provided = Buffer.from(auth.slice(7).trim(), "utf8");
   const expected = Buffer.from(secret, "utf8");
   if (provided.length !== expected.length) return false;
-  return crypto24.timingSafeEqual(provided, expected);
+  return crypto25.timingSafeEqual(provided, expected);
 }
 async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");

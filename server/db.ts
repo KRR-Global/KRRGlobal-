@@ -2,6 +2,7 @@ import {
   applyDrizzlePostgresBaseline,
   BACKUPS_DIR,
   BRANDING_DIR,
+  computeSchemaBootstrapFingerprint,
   DATA_DIR,
   DEV_PROOFS_DIR,
   DOCUMENTS_DIR,
@@ -67,10 +68,40 @@ export const db: KrrDatabaseAdapter = {
 };
 
 export async function initializeDatabase(): Promise<void> {
+  const startedAt = Date.now();
   resetRbacSeedCache();
-  const { resetSuperAdminAllowlistCache } = await import('./security.ts');
+  const { resetSuperAdminAllowlistCache, refreshSuperAdminAllowlistCache } = await import('./security.ts');
   resetSuperAdminAllowlistCache();
+  const { refreshDomainConfigCache } = await import('./services/domainConfigService.ts');
   const adapter = await initializeDatabaseAdapter();
+
+  const targetFingerprint = computeSchemaBootstrapFingerprint();
+  const allowFastPath = process.env.FORCE_FULL_DB_BOOTSTRAP !== '1';
+
+  // Single-query fast path: skips hundreds of DDL/seed round-trips on already-initialized Neon databases
+  if (allowFastPath) {
+    try {
+      const stamp = (await db
+        .prepare(
+          `SELECT sc.value_json AS fingerprint,
+                  (SELECT 1 FROM schema_migrations WHERE version = '014_live_domains_and_contact_smtp' LIMIT 1) AS has_014,
+                  (SELECT 1 FROM schema_migrations WHERE version = '013_super_admin_allowlist_seed_v2' LIMIT 1) AS has_013
+           FROM system_configurations sc
+           WHERE sc.key = 'schema_bootstrap_fingerprint'
+           LIMIT 1`
+        )
+        .get()) as { fingerprint?: string; has_014?: number | null; has_013?: number | null } | undefined;
+
+      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1) {
+        await Promise.all([refreshSuperAdminAllowlistCache(), refreshDomainConfigCache()]);
+        console.info(`[KRR GLOBAL] Database initialized (fast-path) in ${Date.now() - startedAt}ms.`);
+        return;
+      }
+    } catch {
+      // Fresh or legacy DB without fingerprint table yet — proceed with batched full bootstrap
+    }
+  }
+
   await applyDrizzlePostgresBaseline(adapter);
 
   // Seed default SaaS subscription plans ONLY when catalog is empty (works identically on Neon PostgreSQL & SQLite)
@@ -472,44 +503,30 @@ export async function initializeDatabase(): Promise<void> {
     );
   }
 
-  // Non-destructive migration version ledger
+  // Non-destructive migration version ledger (single batched multi-row insert)
   const recMigSql = `INSERT OR IGNORE INTO schema_migrations (version, description) VALUES (?, ?)`;
-  await db.prepare(recMigSql).run(
-    '001_core_multi_tenant_schema',
-    'Core schools, users, admissions, invoices, installments, Mobile Money verification, receipts, and reminders'
-  );
-  await db.prepare(recMigSql).run(
-    '002_expanded_academics_fees_branding_scanner',
-    'Bilingual Anglophone/Francophone pathways, trades, streams, curriculum, fee snapshots, signatures, branding, public CMS, and anti-fraud report card scanner'
-  );
-  await db.prepare(recMigSql).run(
-    '003_operations_hr_portal_modules',
-    'Password reset tokens, HR departments/staff/attendance, leave requests, timetable, events, discipline, messaging, student portal user linkage, and configurable campus modules'
-  );
-  await db.prepare(recMigSql).run(
-    '004_saas_subscriptions_onboarding',
-    'SaaS subscription plan catalog, singleton platform/SEO/payment configuration, 7-step school onboarding applications, manual Mobile Money proof verification, subscription history, and tenant limit enforcement'
-  );
-  await db.prepare(recMigSql).run(
-    '005_teacher_management_assessments',
-    'Teacher provisioning extensions, multi-component student assessments, marks draft/submission/review workflow, and digital report card metadata'
-  );
-  await db.prepare(recMigSql).run(
-    '006_commercial_developer_api',
-    'Commercial developer API plans, developer accounts, purchase orders, scoped API keys, and request usage telemetry'
-  );
-  await db.prepare(recMigSql).run(
-    '007_contact_inquiries_and_portability',
-    'Persistent public contact and support inquiries ledger with Super Admin inbox workflow'
-  );
-  await db.prepare(recMigSql).run(
-    '008_cloud_neon_drizzle_supabase_infrastructure',
-    'Neon PostgreSQL Drizzle ORM schema, Supabase/Cloudinary unified file storage metadata, infrastructure control centre settings, backup ledger, login history, error tracking, and audit logs'
-  );
-  await db.prepare(recMigSql).run(
-    '009_smis_enterprise_rbac_portals',
-    'Dynamic RBAC roles/permissions, duty posts & reporting hierarchy, configurable duty portals, user provisioning, expenses, restricted payroll, inventory & procurement, campus security, secretary & verifiable certificates, welfare, student lifecycle, parent meetings, and centralized audit logs'
-  );
+  const baseMigrations: ReadonlyArray<[string, string]> = [
+    ['001_core_multi_tenant_schema', 'Core schools, users, admissions, invoices, installments, Mobile Money verification, receipts, and reminders'],
+    ['002_expanded_academics_fees_branding_scanner', 'Bilingual Anglophone/Francophone pathways, trades, streams, curriculum, fee snapshots, signatures, branding, public CMS, and anti-fraud report card scanner'],
+    ['003_operations_hr_portal_modules', 'Password reset tokens, HR departments/staff/attendance, leave requests, timetable, events, discipline, messaging, student portal user linkage, and configurable campus modules'],
+    ['004_saas_subscriptions_onboarding', 'SaaS subscription plan catalog, singleton platform/SEO/payment configuration, 7-step school onboarding applications, manual Mobile Money proof verification, subscription history, and tenant limit enforcement'],
+    ['005_teacher_management_assessments', 'Teacher provisioning extensions, multi-component student assessments, marks draft/submission/review workflow, and digital report card metadata'],
+    ['006_commercial_developer_api', 'Commercial developer API plans, developer accounts, purchase orders, scoped API keys, and request usage telemetry'],
+    ['007_contact_inquiries_and_portability', 'Persistent public contact and support inquiries ledger with Super Admin inbox workflow'],
+    ['008_cloud_neon_drizzle_supabase_infrastructure', 'Neon PostgreSQL Drizzle ORM schema, Supabase/Cloudinary unified file storage metadata, infrastructure control centre settings, backup ledger, login history, error tracking, and audit logs'],
+    ['009_smis_enterprise_rbac_portals', 'Dynamic RBAC roles/permissions, duty posts & reporting hierarchy, configurable duty portals, user provisioning, expenses, restricted payroll, inventory & procurement, campus security, secretary & verifiable certificates, welfare, student lifecycle, parent meetings, and centralized audit logs'],
+    ['010_report_card_i18n_currency', 'Multi-page configurable digital report card templates, non-overlapping grading scales, competency remarks, bilingual comment bank, report card versioning/approval workflow, verified FX exchange rates, platform currencies, and persistent translation overrides'],
+    ['011_report_card_docx_cover_subs_webhooks', 'A4 Word (.docx) export, visual resizable Front/Back Cover designer with template versions, authorized grade override audit log, automated subscription expiry alerts, commercial developer applications, environment-scoped API keys, grading-scales API product, and HMAC-signed webhooks'],
+    ['012_multi_portal_auth_rbac', 'Database-persisted Super Admin allowlist, platform/institution initialization gates, username & email login, dedicated portal route slugs, welfare portal, and parent-student link verification requests'],
+  ];
+  await db
+    .prepare(
+      `INSERT INTO schema_migrations (version, description)
+       VALUES ${baseMigrations.map(() => '(?, ?)').join(', ')}
+       ON CONFLICT(version) DO NOTHING`
+    )
+    .run(...baseMigrations.flat());
+
   // Seed Developer API Products catalog when empty
   const devProductsCountRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM developer_api_products`).get<{ cnt: number }>();
   if (Number(devProductsCountRow?.cnt ?? 0) === 0) {
@@ -573,33 +590,26 @@ export async function initializeDatabase(): Promise<void> {
     );
   }
 
-  await db.prepare(recMigSql).run(
-    '010_report_card_i18n_currency',
-    'Multi-page configurable digital report card templates, non-overlapping grading scales, competency remarks, bilingual comment bank, report card versioning/approval workflow, verified FX exchange rates, platform currencies, and persistent translation overrides'
-  );
-  await db.prepare(recMigSql).run(
-    '011_report_card_docx_cover_subs_webhooks',
-    'A4 Word (.docx) export, visual resizable Front/Back Cover designer with template versions, authorized grade override audit log, automated subscription expiry alerts, commercial developer applications, environment-scoped API keys, grading-scales API product, and HMAC-signed webhooks'
-  );
-  await db.prepare(recMigSql).run(
-    '012_multi_portal_auth_rbac',
-    'Database-persisted Super Admin allowlist, platform/institution initialization gates, username & email login, dedicated portal route slugs, welfare portal, and parent-student link verification requests'
-  );
-
   // Seed official Super Admin email allowlist idempotently (tracked once via schema_migrations so later admin removals persist)
-  const { DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES, refreshSuperAdminAllowlistCache } = await import('./security.ts');
-  const allowlistCountRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM super_admin_allowlist`).get<{ cnt: number }>();
-  const seededV2 = await db
-    .prepare(`SELECT version FROM schema_migrations WHERE version = ?`)
-    .get('013_super_admin_allowlist_seed_v2');
+  const { DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES } = await import('./security.ts');
+  const [allowlistCountRow, seededV2] = await Promise.all([
+    db.prepare(`SELECT COUNT(*) AS cnt FROM super_admin_allowlist`).get<{ cnt: number }>(),
+    db.prepare(`SELECT version FROM schema_migrations WHERE version = ?`).get('013_super_admin_allowlist_seed_v2'),
+  ]);
   if (Number(allowlistCountRow?.cnt ?? 0) === 0 || !seededV2) {
+    const placeholders = DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES.map(() => '(?, ?, 1, 1)').join(', ');
+    const params: unknown[] = [];
     for (const entry of DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES) {
-      await db
-        .prepare(
-          `INSERT OR IGNORE INTO super_admin_allowlist (email, full_name, is_active, email_verified)
-           VALUES (?, ?, 1, 1)`
-        )
-        .run(entry.email, entry.fullName);
+      params.push(entry.email, entry.fullName);
+    }
+    await db
+      .prepare(
+        `INSERT INTO super_admin_allowlist (email, full_name, is_active, email_verified)
+         VALUES ${placeholders}
+         ON CONFLICT(email) DO NOTHING`
+      )
+      .run(...params);
+    for (const entry of DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES) {
       await db
         .prepare(
           `UPDATE super_admin_allowlist
@@ -613,21 +623,45 @@ export async function initializeDatabase(): Promise<void> {
       'Seed updated official Super Admin allowlist emails (including reboyakasah59@gmail.com, infomadeccconstruction@gmail.com, madeccconstruction@gmail.com) with display names'
     );
   }
-  await refreshSuperAdminAllowlistCache();
 
-  // Seed platform currencies, enterprise RBAC catalog & default organizational structure for active schools
   await db.prepare(recMigSql).run(
     '014_live_domains_and_contact_smtp',
     'Super Admin configurable live primary domain, allowed CORS origins, API base URL override, and dedicated contact form SMTP recipient email'
   );
-  const { refreshDomainConfigCache } = await import('./services/domainConfigService.ts');
-  await refreshDomainConfigCache();
-  await seedPlatformCurrencies();
-  await seedRbacCatalog();
+
+  // Seed platform currencies, enterprise RBAC catalog & caches in parallel where independent
+  await Promise.all([
+    refreshSuperAdminAllowlistCache(),
+    refreshDomainConfigCache(),
+    seedPlatformCurrencies(),
+    seedRbacCatalog(),
+  ]);
+
   const activeSchools = (await db.prepare(`SELECT id FROM schools WHERE is_active = 1`).all()) as Array<{ id: number }>;
   for (const s of activeSchools) {
     await seedSchoolOrganizationDefaults(s.id);
   }
+
+  if (activeSchools.length > 0) {
+    const { backfillCompleteClassesForAllSchools } = await import('./services/feeSnapshotService.ts');
+    await backfillCompleteClassesForAllSchools();
+  }
+
+  // Stamp fingerprint so subsequent Vercel/Netlify cold starts take the single-query fast path
+  try {
+    await db
+      .prepare(
+        `INSERT INTO system_configurations (key, value_json, updated_at)
+         VALUES ('schema_bootstrap_fingerprint', ?, datetime('now'))
+         ON CONFLICT(key) DO UPDATE SET
+           value_json = excluded.value_json,
+           updated_at = datetime('now')`
+      )
+      .run(targetFingerprint);
+  } catch (err) {
+    console.warn(`[KRR GLOBAL] Non-fatal fingerprint stamp warning: ${(err as Error).message}`);
+  }
+  console.info(`[KRR GLOBAL] Database initialized (full-bootstrap) in ${Date.now() - startedAt}ms.`);
 }
 
 export async function logAudit(params: {

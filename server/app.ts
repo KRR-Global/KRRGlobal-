@@ -31,7 +31,6 @@ import {
   getResolvedDomainConfig,
   isAllowedCorsOrigin,
 } from './services/domainConfigService.ts';
-import { backfillCompleteClassesForAllSchools } from './services/feeSnapshotService.ts';
 import { resolveUserRbacContext } from './services/rbacService.ts';
 import { getEffectiveSchoolSubscription, getPlatformSettings } from './services/saasService.ts';
 
@@ -43,7 +42,6 @@ export async function ensureAppInitialized(): Promise<void> {
   if (!initPromise) {
     initPromise = (async () => {
       await initializeDatabase();
-      await backfillCompleteClassesForAllSchools();
     })().catch((err) => {
       initPromise = null;
       throw err;
