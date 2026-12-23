@@ -1910,6 +1910,10 @@ var init_schema = __esm({
       smtp_pass_encrypted: text("smtp_pass_encrypted").notNull().default(""),
       smtp_from_override: text("smtp_from_override").notNull().default(""),
       smtp_sender_name: text("smtp_sender_name").notNull().default("KRR GLOBAL"),
+      primary_domain_url: text("primary_domain_url").notNull().default(""),
+      allowed_origins_json: text("allowed_origins_json").notNull().default("[]"),
+      api_base_url_override: text("api_base_url_override").notNull().default(""),
+      contact_recipient_email: text("contact_recipient_email").notNull().default(""),
       rate_limit_max_requests: integer("rate_limit_max_requests").notNull().default(120),
       rate_limit_window_seconds: integer("rate_limit_window_seconds").notNull().default(60),
       maintenance_mode: integer("maintenance_mode").notNull().default(0),
@@ -6043,6 +6047,173 @@ var init_security = __esm({
   }
 });
 
+// server/services/domainConfigService.ts
+var domainConfigService_exports = {};
+__export(domainConfigService_exports, {
+  getCachedDomainConfig: () => getCachedDomainConfig,
+  getPublicBaseUrl: () => getPublicBaseUrl,
+  getResolvedAllowedOriginsSet: () => getResolvedAllowedOriginsSet,
+  getResolvedDomainConfig: () => getResolvedDomainConfig,
+  isAllowedCorsOrigin: () => isAllowedCorsOrigin,
+  normalizeBaseUrlWithPath: () => normalizeBaseUrlWithPath,
+  normalizeOriginUrl: () => normalizeOriginUrl,
+  parseAllowedOriginsInput: () => parseAllowedOriginsInput,
+  refreshDomainConfigCache: () => refreshDomainConfigCache
+});
+function normalizeOriginUrl(raw) {
+  const input = String(raw || "").trim();
+  if (!input) return null;
+  const withScheme = /^https?:\/\//i.test(input) ? input : `https://${input}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    if (!parsed.hostname || /\s/.test(parsed.hostname)) return null;
+    return `${parsed.protocol}//${parsed.host}`.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+function normalizeBaseUrlWithPath(raw) {
+  const input = String(raw || "").trim();
+  if (!input) return null;
+  const withScheme = /^https?:\/\//i.test(input) ? input : `https://${input}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    if (!parsed.hostname || /\s/.test(parsed.hostname)) return null;
+    const cleanPath = parsed.pathname.replace(/\/+$/, "");
+    return `${parsed.protocol}//${parsed.host}${cleanPath}`.replace(/\/+$/, "");
+  } catch {
+    return null;
+  }
+}
+function parseAllowedOriginsInput(input) {
+  const rawItems = [];
+  if (Array.isArray(input)) {
+    for (const item of input) rawItems.push(String(item || ""));
+  } else if (typeof input === "string") {
+    for (const part of input.split(/[\n,;]+/)) {
+      rawItems.push(part);
+    }
+  }
+  const seen = /* @__PURE__ */ new Set();
+  const valid = [];
+  for (const item of rawItems) {
+    const normalized = normalizeOriginUrl(item);
+    if (normalized && !seen.has(normalized)) {
+      seen.add(normalized);
+      valid.push(normalized);
+    }
+  }
+  return valid;
+}
+function buildFallbackConfig() {
+  const envOrigin = normalizeOriginUrl(process.env.APP_URL) || "https://krrglobal.online";
+  const envOrigins = parseAllowedOriginsInput(process.env.CORS_ALLOWED_ORIGINS || "");
+  return {
+    primaryDomainUrl: envOrigin,
+    apiBaseUrl: `${envOrigin}/api`,
+    allowedOrigins: Array.from(/* @__PURE__ */ new Set([envOrigin, ...envOrigins])),
+    contactRecipientEmail: ""
+  };
+}
+async function refreshDomainConfigCache() {
+  const fallback = buildFallbackConfig();
+  try {
+    const row = await db.prepare(
+      `SELECT primary_domain_url, allowed_origins_json, api_base_url_override, contact_recipient_email
+         FROM infrastructure_settings WHERE id = 1`
+    ).get();
+    if (!row) {
+      cachedConfig = fallback;
+      cacheTimestamp = Date.now();
+      return fallback;
+    }
+    const dbPrimary = normalizeOriginUrl(row.primary_domain_url);
+    const primaryDomainUrl = dbPrimary || fallback.primaryDomainUrl;
+    let parsedDbOrigins = [];
+    if (row.allowed_origins_json) {
+      try {
+        const parsed = JSON.parse(row.allowed_origins_json);
+        parsedDbOrigins = parseAllowedOriginsInput(parsed);
+      } catch {
+        parsedDbOrigins = [];
+      }
+    }
+    const dbApiBase = normalizeBaseUrlWithPath(row.api_base_url_override);
+    const apiBaseUrl = dbApiBase || `${primaryDomainUrl}/api`;
+    const contactRecipientEmail = String(row.contact_recipient_email || "").trim().toLowerCase();
+    const mergedOrigins = Array.from(
+      /* @__PURE__ */ new Set([
+        primaryDomainUrl,
+        ...parsedDbOrigins,
+        ...fallback.allowedOrigins
+      ])
+    );
+    cachedConfig = {
+      primaryDomainUrl,
+      apiBaseUrl,
+      allowedOrigins: mergedOrigins,
+      contactRecipientEmail
+    };
+    cacheTimestamp = Date.now();
+    return cachedConfig;
+  } catch {
+    cachedConfig = fallback;
+    cacheTimestamp = Date.now();
+    return fallback;
+  }
+}
+async function getResolvedDomainConfig() {
+  if (cachedConfig && Date.now() - cacheTimestamp < CACHE_TTL_MS) {
+    return cachedConfig;
+  }
+  return refreshDomainConfigCache();
+}
+function getCachedDomainConfig() {
+  return cachedConfig || buildFallbackConfig();
+}
+function getResolvedAllowedOriginsSet() {
+  const cfg = getCachedDomainConfig();
+  return /* @__PURE__ */ new Set([
+    cfg.primaryDomainUrl,
+    ...cfg.allowedOrigins,
+    "https://krrglobal.online",
+    "https://www.krrglobal.online",
+    ...normalizeOriginUrl(process.env.APP_URL) ? [normalizeOriginUrl(process.env.APP_URL)] : [],
+    ...parseAllowedOriginsInput(process.env.CORS_ALLOWED_ORIGINS || "")
+  ]);
+}
+function isAllowedCorsOrigin(origin) {
+  if (!origin) return false;
+  const normalized = normalizeOriginUrl(origin);
+  if (!normalized) return false;
+  if (getResolvedAllowedOriginsSet().has(normalized)) return true;
+  return /^https:\/\/[a-z0-9-]+\.(netlify\.app|vercel\.app)$/i.test(normalized);
+}
+async function getPublicBaseUrl(req, saasCanonicalUrl) {
+  const cfg = await getResolvedDomainConfig();
+  const dbPrimary = normalizeOriginUrl(cfg.primaryDomainUrl);
+  if (cfg.primaryDomainUrl && dbPrimary && dbPrimary !== "https://krrglobal.online") {
+    return dbPrimary;
+  }
+  const canonical = normalizeOriginUrl(saasCanonicalUrl);
+  if (canonical) return canonical;
+  if (dbPrimary) return dbPrimary;
+  const envAppUrl = normalizeOriginUrl(process.env.APP_URL);
+  if (envAppUrl) return envAppUrl;
+  return `${req.protocol}://${req.get("host")}`;
+}
+var cachedConfig, cacheTimestamp, CACHE_TTL_MS;
+var init_domainConfigService = __esm({
+  "server/services/domainConfigService.ts"() {
+    init_db();
+    cachedConfig = null;
+    cacheTimestamp = 0;
+    CACHE_TTL_MS = 15e3;
+  }
+});
+
 // server/db.ts
 async function initializeDatabase() {
   resetRbacSeedCache();
@@ -6557,6 +6728,12 @@ async function initializeDatabase() {
     );
   }
   await refreshSuperAdminAllowlistCache2();
+  await db.prepare(recMigSql).run(
+    "014_live_domains_and_contact_smtp",
+    "Super Admin configurable live primary domain, allowed CORS origins, API base URL override, and dedicated contact form SMTP recipient email"
+  );
+  const { refreshDomainConfigCache: refreshDomainConfigCache2 } = await Promise.resolve().then(() => (init_domainConfigService(), domainConfigService_exports));
+  await refreshDomainConfigCache2();
   await seedPlatformCurrencies();
   await seedRbacCatalog();
   const activeSchools = await db.prepare(`SELECT id FROM schools WHERE is_active = 1`).all();
@@ -25122,6 +25299,9 @@ async function readBackupSnapshotBuffer(backupId) {
   throw new Error("Backup snapshot file is unavailable on local or cloud storage.");
 }
 
+// server/routes/infrastructureAndFiles.ts
+init_domainConfigService();
+
 // server/services/migrationService.ts
 init_db();
 init_schema();
@@ -25421,6 +25601,10 @@ function maskInfraSettings(row) {
     smtp_pass_configured: hasStoredPass || hasEnvPass,
     smtp_from_override: String(r.smtp_from_override || ""),
     smtp_sender_name: String(r.smtp_sender_name || "KRR GLOBAL"),
+    primary_domain_url: String(r.primary_domain_url || ""),
+    allowed_origins: safeParseJson2(r.allowed_origins_json, []),
+    api_base_url_override: String(r.api_base_url_override || ""),
+    contact_recipient_email: String(r.contact_recipient_email || ""),
     api_rate_limit_per_minute: Number(r.rate_limit_max_requests ?? 120),
     rate_limit_window_seconds: Number(r.rate_limit_window_seconds ?? 60),
     maintenance_mode: Number(r.maintenance_mode ?? 0),
@@ -25464,6 +25648,7 @@ infrastructureAndFilesRouter.get(
     const errorCount = await db.prepare(`SELECT COUNT(*) AS cnt FROM system_error_logs`).get();
     const backups = await listCloudBackups(5);
     const resolvedSmtp = await getResolvedSmtpConfig();
+    const resolvedDomains = await getResolvedDomainConfig();
     res.json({
       database: {
         ...dbSummary,
@@ -25492,11 +25677,14 @@ infrastructureAndFilesRouter.get(
         user: resolvedSmtp.user,
         from: resolvedSmtp.from,
         senderName: resolvedSmtp.senderName,
+        contactRecipientEmail: resolvedDomains.contactRecipientEmail,
+        contactFormSmtpOnly: true,
         logsSummary: emailCounts
       },
       api: {
-        officialDomain: process.env.APP_URL || "https://krrglobal.online",
-        apiBaseUrl: `${(process.env.APP_URL || "https://krrglobal.online").replace(/\/$/, "")}/api`,
+        officialDomain: resolvedDomains.primaryDomainUrl,
+        apiBaseUrl: resolvedDomains.apiBaseUrl,
+        allowedOrigins: resolvedDomains.allowedOrigins,
         vercelRuntime: process.env.VERCEL === "1",
         maintenanceMode: settings.maintenance_mode === 1,
         maintenanceMessage: settings.maintenance_message,
@@ -25552,6 +25740,44 @@ infrastructureAndFilesRouter.put(
       1,
       Math.min(365, Number(body.backup_retention_count ?? prevRow?.backup_retention_count ?? 14))
     );
+    let nextPrimaryDomain = String(prevRow?.primary_domain_url || "");
+    if (body.primary_domain_url !== void 0) {
+      const rawPrimary = String(body.primary_domain_url || "").trim();
+      if (!rawPrimary) {
+        nextPrimaryDomain = "";
+      } else {
+        const normalizedPrimary = normalizeOriginUrl(rawPrimary);
+        if (!normalizedPrimary) {
+          res.status(400).json({ error: "Invalid Primary Live Domain URL. Example: https://krrglobal.online" });
+          return;
+        }
+        nextPrimaryDomain = normalizedPrimary;
+      }
+    }
+    let nextApiBaseUrl = String(prevRow?.api_base_url_override || "");
+    if (body.api_base_url_override !== void 0) {
+      const rawApiBase = String(body.api_base_url_override || "").trim();
+      if (!rawApiBase) {
+        nextApiBaseUrl = "";
+      } else {
+        const normalizedApiBase = normalizeBaseUrlWithPath(rawApiBase);
+        if (!normalizedApiBase) {
+          res.status(400).json({ error: "Invalid Public API Base URL. Example: https://krrglobal.online/api" });
+          return;
+        }
+        nextApiBaseUrl = normalizedApiBase;
+      }
+    }
+    const nextAllowedOriginsJson = body.allowed_origins !== void 0 ? JSON.stringify(parseAllowedOriginsInput(body.allowed_origins)) : String(prevRow?.allowed_origins_json || "[]");
+    let nextContactRecipient = String(prevRow?.contact_recipient_email || "");
+    if (body.contact_recipient_email !== void 0) {
+      const rawEmail = String(body.contact_recipient_email || "").trim().toLowerCase();
+      if (rawEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+        res.status(400).json({ error: "Invalid Contact Form Recipient Email address." });
+        return;
+      }
+      nextContactRecipient = rawEmail;
+    }
     await db.prepare(
       `UPDATE infrastructure_settings SET
           active_storage_provider = ?,
@@ -25575,6 +25801,10 @@ infrastructureAndFilesRouter.put(
           smtp_pass_encrypted = ?,
           smtp_from_override = ?,
           smtp_sender_name = ?,
+          primary_domain_url = ?,
+          allowed_origins_json = ?,
+          api_base_url_override = ?,
+          contact_recipient_email = ?,
           rate_limit_max_requests = ?,
           maintenance_mode = ?,
           maintenance_message = ?,
@@ -25604,12 +25834,17 @@ infrastructureAndFilesRouter.put(
       nextPassEncrypted,
       body.smtp_from_override !== void 0 ? String(body.smtp_from_override).trim() : String(prevRow?.smtp_from_override || ""),
       body.smtp_sender_name !== void 0 ? String(body.smtp_sender_name).trim() || "KRR GLOBAL" : String(prevRow?.smtp_sender_name || "KRR GLOBAL"),
+      nextPrimaryDomain,
+      nextAllowedOriginsJson,
+      nextApiBaseUrl,
+      nextContactRecipient,
       apiRateLimit,
       body.maintenance_mode !== void 0 ? body.maintenance_mode ? 1 : 0 : Number(prevRow?.maintenance_mode ?? 0),
       body.maintenance_message !== void 0 ? String(body.maintenance_message).trim() : String(prevRow?.maintenance_message || ""),
       backupRetentionCount,
       req.user.id
     );
+    await refreshDomainConfigCache();
     const nextRow = await db.prepare(`SELECT * FROM infrastructure_settings WHERE id = 1`).get();
     await logInfrastructureAudit({
       actorUserId: req.user.id,
@@ -30884,6 +31119,7 @@ reportCardScannerRouter.get("/public/verify-report-card/:code", async (req, res)
 // server/routes/saasControl.ts
 init_db();
 init_security();
+init_domainConfigService();
 import crypto21 from "crypto";
 import { Router as Router13 } from "express";
 import multer8 from "multer";
@@ -32001,7 +32237,8 @@ saasControlRouter.post(
           adminNotes: note,
           ipAddress: req.ip || ""
         });
-        const baseUrl = settings.canonical_base_url || process.env.APP_URL || "";
+        const domainCfg = await getResolvedDomainConfig();
+        const baseUrl = settings.canonical_base_url || domainCfg.primaryDomainUrl || process.env.APP_URL || "";
         const msgBody = renderTemplate(settings.email_activated_tpl, {
           schoolName: String(app2.school_name),
           applicationNumber: String(app2.application_number),
@@ -32678,10 +32915,13 @@ saasControlRouter.post("/public/contact", rateLimit(10, 6e4), async (req, res) =
     return;
   }
   const settings = await getPlatformSettings();
-  const recipientEmail = String(settings.support_email || smtpCfg.from || "").trim();
+  const domainCfg = await getResolvedDomainConfig();
+  const recipientEmail = String(
+    domainCfg.contactRecipientEmail || settings.support_email || smtpCfg.from || ""
+  ).trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
     res.status(503).json({
-      error: "No valid support recipient email is configured for SMTP delivery. Please update Support Email in the Super Admin dashboard.",
+      error: "No valid support recipient email is configured for SMTP delivery. Please set the Contact Form Recipient Email or Support Email in the Super Admin dashboard.",
       code: "SMTP_RECIPIENT_MISSING"
     });
     return;
@@ -34305,6 +34545,7 @@ wordpressBridgeRouter.get(
 
 // server/app.ts
 init_security();
+init_domainConfigService();
 init_rbacService();
 dotenv.config();
 var initPromise = null;
@@ -34387,20 +34628,10 @@ function createExpressApp(options) {
     res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
     next();
   });
-  const defaultOfficialOrigin = (process.env.APP_URL || "https://krrglobal.online").replace(/\/+$/, "");
-  const allowedOrigins = /* @__PURE__ */ new Set(
-    [
-      defaultOfficialOrigin,
-      "https://krrglobal.online",
-      "https://www.krrglobal.online",
-      ...String(process.env.CORS_ALLOWED_ORIGINS || "").split(",").map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean)
-    ]
-  );
   app2.use("/api", (req, res, next) => {
     res.setHeader("X-Robots-Tag", "noindex, nofollow");
     const origin = req.headers.origin;
-    const normalizedOrigin = origin ? origin.replace(/\/+$/, "") : "";
-    const isAllowed = Boolean(normalizedOrigin) && (allowedOrigins.has(normalizedOrigin) || /^https:\/\/[a-z0-9-]+\.(netlify\.app|vercel\.app)$/i.test(normalizedOrigin));
+    const isAllowed = isAllowedCorsOrigin(origin);
     if (isAllowed && origin) {
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.setHeader("Vary", "Origin");
@@ -34447,7 +34678,7 @@ function createExpressApp(options) {
         res.status(404).send("Sitemap disabled by platform administrator.");
         return;
       }
-      const baseUrl = saasCfg.canonical_base_url?.replace(/\/$/, "") || process.env.APP_URL?.replace(/\/$/, "") || `${req.protocol}://${req.get("host")}`;
+      const baseUrl = await getPublicBaseUrl(req, saasCfg.canonical_base_url);
       const schools2 = await db.prepare(`SELECT * FROM schools WHERE is_active = 1`).all();
       const pageUrls = [];
       for (const s of schools2) {
@@ -34496,7 +34727,7 @@ ${urls.join("\n")}
   app2.get("/robots.txt", async (req, res, next) => {
     try {
       const saasCfg = await getPlatformSettings();
-      const baseUrl = saasCfg.canonical_base_url?.replace(/\/$/, "") || process.env.APP_URL?.replace(/\/$/, "") || `${req.protocol}://${req.get("host")}`;
+      const baseUrl = await getPublicBaseUrl(req, saasCfg.canonical_base_url);
       const noindex = String(saasCfg.robots_directive || "").toLowerCase().includes("noindex");
       res.setHeader("Content-Type", "text/plain; charset=utf-8");
       res.send(

@@ -19,6 +19,7 @@ import {
   verifyPassword,
   wrapRouterAsync,
 } from '../security.ts';
+import { getResolvedDomainConfig } from '../services/domainConfigService.ts';
 import {
   getResolvedSmtpConfig,
   processSubscriptionExpiryNotifications,
@@ -1367,7 +1368,8 @@ saasControlRouter.post(
           ipAddress: req.ip || '',
         });
 
-        const baseUrl = settings.canonical_base_url || process.env.APP_URL || '';
+        const domainCfg = await getResolvedDomainConfig();
+        const baseUrl = settings.canonical_base_url || domainCfg.primaryDomainUrl || process.env.APP_URL || '';
         const msgBody = renderTemplate(settings.email_activated_tpl, {
           schoolName: String(app.school_name),
           applicationNumber: String(app.application_number),
@@ -2226,11 +2228,14 @@ saasControlRouter.post('/public/contact', rateLimit(10, 60_000), async (req, res
   }
 
   const settings = await getPlatformSettings();
-  const recipientEmail = String(settings.support_email || smtpCfg.from || '').trim();
+  const domainCfg = await getResolvedDomainConfig();
+  const recipientEmail = String(
+    domainCfg.contactRecipientEmail || settings.support_email || smtpCfg.from || ''
+  ).trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
     res.status(503).json({
       error:
-        'No valid support recipient email is configured for SMTP delivery. Please update Support Email in the Super Admin dashboard.',
+        'No valid support recipient email is configured for SMTP delivery. Please set the Contact Form Recipient Email or Support Email in the Super Admin dashboard.',
       code: 'SMTP_RECIPIENT_MISSING',
     });
     return;

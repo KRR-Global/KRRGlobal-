@@ -52,6 +52,10 @@ interface InfraSettings {
   smtp_pass_configured: boolean;
   smtp_from_override: string;
   smtp_sender_name: string;
+  primary_domain_url: string;
+  allowed_origins: string[];
+  api_base_url_override: string;
+  contact_recipient_email: string;
   api_rate_limit_per_minute: number;
   maintenance_mode: number;
   maintenance_message: string;
@@ -96,11 +100,14 @@ interface InfraOverviewResponse {
     user: string;
     from: string;
     senderName: string;
+    contactRecipientEmail?: string;
+    contactFormSmtpOnly?: boolean;
     logsSummary: { total: number; sent: number; failed: number; queued: number };
   };
   api: {
     officialDomain: string;
     apiBaseUrl: string;
+    allowedOrigins?: string[];
     vercelRuntime: boolean;
     maintenanceMode: boolean;
     maintenanceMessage: string;
@@ -163,6 +170,7 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
   const [overview, setOverview] = useState<InfraOverviewResponse | null>(null);
   const [settingsForm, setSettingsForm] = useState<InfraSettings | null>(null);
   const [smtpPasswordInput, setSmtpPasswordInput] = useState('');
+  const [allowedOriginsInput, setAllowedOriginsInput] = useState('');
 
   // Database tab state
   const [dbTestResult, setDbTestResult] = useState<{
@@ -253,6 +261,7 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
     const res = await apiJson<InfraOverviewResponse>('/api/infrastructure/overview');
     setOverview(res);
     setSettingsForm(res.settings);
+    setAllowedOriginsInput((res.settings.allowed_origins || []).join('\n'));
   }
 
   async function loadTabDetails(targetTab: InfraSubTab, currentSearch = userSearch, currentBucket = bucketFilter) {
@@ -313,6 +322,7 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
         body: JSON.stringify(partial),
       });
       setSettingsForm(res.settings);
+      setAllowedOriginsInput((res.settings.allowed_origins || []).join('\n'));
       setSmtpPasswordInput('');
       await loadOverview();
       onNotify('success', successMsg);
@@ -537,7 +547,7 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
     { id: 'storage', label: 'Supabase & Cloudinary', icon: Cloud },
     { id: 'auth', label: 'Auth, Security & Users', icon: Lock },
     { id: 'email', label: 'SMTP Email Server', icon: Mail },
-    { id: 'api_errors', label: 'API, Maintenance & Errors', icon: ShieldAlert },
+    { id: 'api_errors', label: 'Domains, API & Maintenance', icon: ShieldAlert },
     { id: 'backups', label: 'Verified Backups & Audit', icon: History },
     { id: 'secrets', label: 'Secrets & Env Audit', icon: KeyRound },
   ];
@@ -553,7 +563,7 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
           </span>
           <h1 className="font-display text-2xl font-bold mt-1">Infrastructure &amp; Cloud Control Centre</h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            Manage Neon PostgreSQL, Drizzle migrations, Supabase buckets, Cloudinary media, authentication security, SMTP, backups, and https://krrglobal.online runtime.
+            Manage Neon PostgreSQL, Drizzle migrations, Supabase buckets, Cloudinary media, authentication security, SMTP-only contact delivery, live domains, and backups.
           </p>
         </div>
         <button
@@ -1299,6 +1309,21 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                 />
               </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                  Contact Form Recipient Email (SMTP-Only Delivery)
+                </label>
+                <input
+                  type="email"
+                  placeholder="support@yourdomain.com (falls back to Support Email or From Address)"
+                  value={settingsForm.contact_recipient_email || ''}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, contact_recipient_email: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  The public contact form strictly delivers through SMTP only—if SMTP is not configured or fails, submissions fail closed rather than pretending to send.
+                </p>
+              </div>
             </div>
             <label className="flex items-center gap-2 text-xs">
               <input
@@ -1322,8 +1347,9 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
                       smtp_pass_override: smtpPasswordInput || undefined,
                       smtp_from_override: settingsForm.smtp_from_override,
                       smtp_sender_name: settingsForm.smtp_sender_name,
+                      contact_recipient_email: settingsForm.contact_recipient_email,
                     },
-                    'Encrypted SMTP override settings saved.'
+                    'Encrypted SMTP & contact form settings saved.'
                   )
                 }
                 className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#0F2942] text-white dark:bg-amber-600"
@@ -1389,18 +1415,53 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
       {subTab === 'api_errors' && overview && settingsForm && (
         <div className="space-y-6">
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
-            <h2 className="font-display text-lg font-bold">Domain Routing, Rate Limiting &amp; Maintenance Mode</h2>
+            <h2 className="font-display text-lg font-bold">Live Domains, CORS Routing, Rate Limiting &amp; Maintenance Mode</h2>
             <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs space-y-1">
               <p>
-                <strong>Official Domain:</strong> <code>https://krrglobal.online</code> · <strong>Public API:</strong>{' '}
-                <code>https://krrglobal.online/api</code>
+                <strong>Active Primary Domain:</strong> <code>{overview.api.officialDomain}</code> ·{' '}
+                <strong>Active Public API:</strong> <code>{overview.api.apiBaseUrl}</code>
               </p>
               <p className="text-slate-600 dark:text-slate-400">
-                Namecheap DNS targets Vercel only (<code>A @ 76.76.21.21</code> &amp; <code>CNAME www cname.vercel-dns.com</code>). KRR GLOBAL infrastructure operates independently with zero interference to any external company domain.
+                Changes saved below take effect immediately in PostgreSQL for CORS origin checks, sitemap.xml, robots.txt, and outbound email links—no redeploy required.
               </p>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">Primary Live Domain URL</label>
+                <input
+                  placeholder="https://krrglobal.online"
+                  value={settingsForm.primary_domain_url || ''}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, primary_domain_url: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                  Public API Base URL Override (optional)
+                </label>
+                <input
+                  placeholder="Defaults to Primary Domain + /api"
+                  value={settingsForm.api_base_url_override || ''}
+                  onChange={(e) => setSettingsForm({ ...settingsForm, api_base_url_override: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                  Additional Allowed Live Domains (CORS) — one domain per line
+                </label>
+                <textarea
+                  rows={3}
+                  placeholder={'https://www.krrglobal.online\nhttps://krr-global.vercel.app\nhttps://krr-global.netlify.app'}
+                  value={allowedOriginsInput}
+                  onChange={(e) => setAllowedOriginsInput(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-[11px]"
+                />
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Add every live custom domain or mirror allowed to call your API. <code>*.vercel.app</code> and <code>*.netlify.app</code> HTTPS preview domains are also supported.
+                </p>
+              </div>
               <div>
                 <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">API Rate Limit (req / min)</label>
                 <input
@@ -1438,16 +1499,19 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
               onClick={() =>
                 saveSettings(
                   {
+                    primary_domain_url: settingsForm.primary_domain_url,
+                    api_base_url_override: settingsForm.api_base_url_override,
+                    allowed_origins: allowedOriginsInput,
                     api_rate_limit_per_minute: settingsForm.api_rate_limit_per_minute,
                     maintenance_mode: settingsForm.maintenance_mode === 1,
                     maintenance_message: settingsForm.maintenance_message,
                   },
-                  'API rate limit & maintenance settings updated.'
+                  'Live domains, CORS allowlist, API rate limit & maintenance settings updated.'
                 )
               }
               className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#0F2942] text-white dark:bg-amber-600"
             >
-              Apply API &amp; Maintenance Settings
+              Apply Live Domain, API &amp; Maintenance Settings
             </button>
           </div>
 

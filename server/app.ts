@@ -26,6 +26,10 @@ import { saasControlRouter } from './routes/saasControl.ts';
 import { teacherPortalRouter } from './routes/teacherPortal.ts';
 import { wordpressBridgeRouter } from './routes/wordpressBridge.ts';
 import { hashToken, isAllowedSuperAdminEmailAsync } from './security.ts';
+import {
+  getPublicBaseUrl,
+  isAllowedCorsOrigin,
+} from './services/domainConfigService.ts';
 import { backfillCompleteClassesForAllSchools } from './services/feeSnapshotService.ts';
 import { resolveUserRbacContext } from './services/rbacService.ts';
 import { getEffectiveSchoolSubscription, getPlatformSettings } from './services/saasService.ts';
@@ -134,28 +138,11 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
     next();
   });
 
-  // Strict origin allowlist when decoupled frontends call /api/*
-  const defaultOfficialOrigin = (process.env.APP_URL || 'https://krrglobal.online').replace(/\/+$/, '');
-  const allowedOrigins = new Set(
-    [
-      defaultOfficialOrigin,
-      'https://krrglobal.online',
-      'https://www.krrglobal.online',
-      ...String(process.env.CORS_ALLOWED_ORIGINS || '')
-        .split(',')
-        .map((s) => s.trim().replace(/\/+$/, ''))
-        .filter(Boolean),
-    ]
-  );
-
+  // Dynamic DB-backed origin allowlist configurable by Super Admin in Infrastructure Control Centre
   app.use('/api', (req, res, next) => {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     const origin = req.headers.origin;
-    const normalizedOrigin = origin ? origin.replace(/\/+$/, '') : '';
-    const isAllowed =
-      Boolean(normalizedOrigin) &&
-      (allowedOrigins.has(normalizedOrigin) ||
-        /^https:\/\/[a-z0-9-]+\.(netlify\.app|vercel\.app)$/i.test(normalizedOrigin));
+    const isAllowed = isAllowedCorsOrigin(origin);
     if (isAllowed && origin) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
@@ -212,10 +199,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
         return;
       }
 
-      const baseUrl =
-        saasCfg.canonical_base_url?.replace(/\/$/, '') ||
-        process.env.APP_URL?.replace(/\/$/, '') ||
-        `${req.protocol}://${req.get('host')}`;
+      const baseUrl = await getPublicBaseUrl(req, saasCfg.canonical_base_url);
       const schools = (await db
         .prepare(`SELECT * FROM schools WHERE is_active = 1`)
         .all()) as Array<Record<string, unknown> & { id: number; slug: string; created_at: string }>;
@@ -272,10 +256,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
   app.get('/robots.txt', async (req, res, next) => {
     try {
       const saasCfg = await getPlatformSettings();
-      const baseUrl =
-        saasCfg.canonical_base_url?.replace(/\/$/, '') ||
-        process.env.APP_URL?.replace(/\/$/, '') ||
-        `${req.protocol}://${req.get('host')}`;
+      const baseUrl = await getPublicBaseUrl(req, saasCfg.canonical_base_url);
       const noindex = String(saasCfg.robots_directive || '').toLowerCase().includes('noindex');
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
       res.send(

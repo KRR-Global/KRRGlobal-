@@ -24,6 +24,13 @@ import {
   readBackupSnapshotBuffer,
 } from '../services/backupService.ts';
 import {
+  getResolvedDomainConfig,
+  normalizeBaseUrlWithPath,
+  normalizeOriginUrl,
+  parseAllowedOriginsInput,
+  refreshDomainConfigCache,
+} from '../services/domainConfigService.ts';
+import {
   getPostgreSqlTableRowCounts,
   getSchemaMigrationsLedger,
   listRecentMigrationReports,
@@ -350,6 +357,10 @@ function maskInfraSettings(row: Record<string, unknown> | undefined) {
     smtp_pass_configured: hasStoredPass || hasEnvPass,
     smtp_from_override: String(r.smtp_from_override || ''),
     smtp_sender_name: String(r.smtp_sender_name || 'KRR GLOBAL'),
+    primary_domain_url: String(r.primary_domain_url || ''),
+    allowed_origins: safeParseJson<string[]>(r.allowed_origins_json, []),
+    api_base_url_override: String(r.api_base_url_override || ''),
+    contact_recipient_email: String(r.contact_recipient_email || ''),
     api_rate_limit_per_minute: Number(r.rate_limit_max_requests ?? 120),
     rate_limit_window_seconds: Number(r.rate_limit_window_seconds ?? 60),
     maintenance_mode: Number(r.maintenance_mode ?? 0),
@@ -416,6 +427,7 @@ infrastructureAndFilesRouter.get(
 
     const backups = await listCloudBackups(5);
     const resolvedSmtp = await getResolvedSmtpConfig();
+    const resolvedDomains = await getResolvedDomainConfig();
 
     res.json({
       database: {
@@ -445,11 +457,14 @@ infrastructureAndFilesRouter.get(
         user: resolvedSmtp.user,
         from: resolvedSmtp.from,
         senderName: resolvedSmtp.senderName,
+        contactRecipientEmail: resolvedDomains.contactRecipientEmail,
+        contactFormSmtpOnly: true,
         logsSummary: emailCounts,
       },
       api: {
-        officialDomain: process.env.APP_URL || 'https://krrglobal.online',
-        apiBaseUrl: `${(process.env.APP_URL || 'https://krrglobal.online').replace(/\/$/, '')}/api`,
+        officialDomain: resolvedDomains.primaryDomainUrl,
+        apiBaseUrl: resolvedDomains.apiBaseUrl,
+        allowedOrigins: resolvedDomains.allowedOrigins,
         vercelRuntime: process.env.VERCEL === '1',
         maintenanceMode: settings.maintenance_mode === 1,
         maintenanceMessage: settings.maintenance_message,
@@ -521,6 +536,51 @@ infrastructureAndFilesRouter.put(
       Math.min(365, Number(body.backup_retention_count ?? prevRow?.backup_retention_count ?? 14))
     );
 
+    let nextPrimaryDomain = String(prevRow?.primary_domain_url || '');
+    if (body.primary_domain_url !== undefined) {
+      const rawPrimary = String(body.primary_domain_url || '').trim();
+      if (!rawPrimary) {
+        nextPrimaryDomain = '';
+      } else {
+        const normalizedPrimary = normalizeOriginUrl(rawPrimary);
+        if (!normalizedPrimary) {
+          res.status(400).json({ error: 'Invalid Primary Live Domain URL. Example: https://krrglobal.online' });
+          return;
+        }
+        nextPrimaryDomain = normalizedPrimary;
+      }
+    }
+
+    let nextApiBaseUrl = String(prevRow?.api_base_url_override || '');
+    if (body.api_base_url_override !== undefined) {
+      const rawApiBase = String(body.api_base_url_override || '').trim();
+      if (!rawApiBase) {
+        nextApiBaseUrl = '';
+      } else {
+        const normalizedApiBase = normalizeBaseUrlWithPath(rawApiBase);
+        if (!normalizedApiBase) {
+          res.status(400).json({ error: 'Invalid Public API Base URL. Example: https://krrglobal.online/api' });
+          return;
+        }
+        nextApiBaseUrl = normalizedApiBase;
+      }
+    }
+
+    const nextAllowedOriginsJson =
+      body.allowed_origins !== undefined
+        ? JSON.stringify(parseAllowedOriginsInput(body.allowed_origins))
+        : String(prevRow?.allowed_origins_json || '[]');
+
+    let nextContactRecipient = String(prevRow?.contact_recipient_email || '');
+    if (body.contact_recipient_email !== undefined) {
+      const rawEmail = String(body.contact_recipient_email || '').trim().toLowerCase();
+      if (rawEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+        res.status(400).json({ error: 'Invalid Contact Form Recipient Email address.' });
+        return;
+      }
+      nextContactRecipient = rawEmail;
+    }
+
     await db
       .prepare(
         `UPDATE infrastructure_settings SET
@@ -545,6 +605,10 @@ infrastructureAndFilesRouter.put(
           smtp_pass_encrypted = ?,
           smtp_from_override = ?,
           smtp_sender_name = ?,
+          primary_domain_url = ?,
+          allowed_origins_json = ?,
+          api_base_url_override = ?,
+          contact_recipient_email = ?,
           rate_limit_max_requests = ?,
           maintenance_mode = ?,
           maintenance_message = ?,
@@ -599,6 +663,10 @@ infrastructureAndFilesRouter.put(
         body.smtp_sender_name !== undefined
           ? String(body.smtp_sender_name).trim() || 'KRR GLOBAL'
           : String(prevRow?.smtp_sender_name || 'KRR GLOBAL'),
+        nextPrimaryDomain,
+        nextAllowedOriginsJson,
+        nextApiBaseUrl,
+        nextContactRecipient,
         apiRateLimit,
         body.maintenance_mode !== undefined ? (body.maintenance_mode ? 1 : 0) : Number(prevRow?.maintenance_mode ?? 0),
         body.maintenance_message !== undefined
@@ -607,6 +675,8 @@ infrastructureAndFilesRouter.put(
         backupRetentionCount,
         req.user!.id
       );
+
+    await refreshDomainConfigCache();
 
     const nextRow = (await db
       .prepare(`SELECT * FROM infrastructure_settings WHERE id = 1`)

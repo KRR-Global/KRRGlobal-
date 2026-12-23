@@ -616,6 +616,12 @@ export async function initializeDatabase(): Promise<void> {
   await refreshSuperAdminAllowlistCache();
 
   // Seed platform currencies, enterprise RBAC catalog & default organizational structure for active schools
+  await db.prepare(recMigSql).run(
+    '014_live_domains_and_contact_smtp',
+    'Super Admin configurable live primary domain, allowed CORS origins, API base URL override, and dedicated contact form SMTP recipient email'
+  );
+  const { refreshDomainConfigCache } = await import('./services/domainConfigService.ts');
+  await refreshDomainConfigCache();
   await seedPlatformCurrencies();
   await seedRbacCatalog();
   const activeSchools = (await db.prepare(`SELECT id FROM schools WHERE is_active = 1`).all()) as Array<{ id: number }>;
