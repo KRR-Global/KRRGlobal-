@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build",
+    "build": "npm run build:api && vite build",
     "build:api": "node scripts/build_vercel_api.mjs",
     "start": "tsx server.ts --prod",
     "start:prod": "tsx server.ts --prod",

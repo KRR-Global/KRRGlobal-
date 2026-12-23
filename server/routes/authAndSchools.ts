@@ -175,6 +175,7 @@ async function recordLoginHistory(params: {
 }
 
 authAndSchoolsRouter.get('/auth/bootstrap-status', async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   const allowedClaimedCount = await countClaimedAllowedSuperAdmins();
   const schoolCount = Number(
     ((await db.prepare(`SELECT COUNT(*) AS cnt FROM schools WHERE is_active = 1`).get()) as { cnt: number })?.cnt || 0

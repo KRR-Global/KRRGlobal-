@@ -38,11 +38,13 @@ function main() {
     });
   }
 
-  console.log('Building Vercel serverless ESM API bundles...');
-  execFileSync('node', [path.join(ROOT, 'scripts/build_vercel_api.mjs')], {
-    cwd: ROOT,
-    stdio: 'inherit',
-  });
+  if (skipBuild && !fs.existsSync(path.join(ROOT, 'api/index.mjs'))) {
+    console.log('Building Vercel/Netlify serverless ESM API bundles...');
+    execFileSync('node', [path.join(ROOT, 'scripts/build_vercel_api.mjs')], {
+      cwd: ROOT,
+      stdio: 'inherit',
+    });
+  }
 
   console.log('Refreshing installable WordPress Theme & Plugin ZIP archives...');
   execFileSync('node', [path.join(ROOT, 'scripts/package_wordpress.mjs')], {
@@ -56,14 +58,18 @@ function main() {
     fs.rmSync(path.join(OUT_ROOT, sub), { recursive: true, force: true });
   }
 
-  // 1. Netlify static bundle
+  // 1. Netlify full-stack bundle (SPA + Netlify Functions + drizzle migrations)
   const netlifyDir = path.join(OUT_ROOT, 'netlify-static');
   copyTree(DIST_DIR, netlifyDir);
+  copyTree(path.join(ROOT, 'netlify'), path.join(netlifyDir, 'netlify'));
+  copyTree(path.join(ROOT, 'drizzle'), path.join(netlifyDir, 'drizzle'));
   fs.copyFileSync(path.join(ROOT, 'netlify.toml'), path.join(netlifyDir, 'netlify.toml'));
 
-  // 2. Vercel static bundle
+  // 2. Vercel full-stack bundle (SPA + serverless functions + drizzle migrations)
   const vercelDir = path.join(OUT_ROOT, 'vercel-static');
   copyTree(DIST_DIR, vercelDir);
+  copyTree(path.join(ROOT, 'api'), path.join(vercelDir, 'api'));
+  copyTree(path.join(ROOT, 'drizzle'), path.join(vercelDir, 'drizzle'));
   fs.copyFileSync(path.join(ROOT, 'vercel.json'), path.join(vercelDir, 'vercel.json'));
   if (fs.existsSync(path.join(ROOT, 'deploy/vercel/README.md'))) {
     fs.copyFileSync(path.join(ROOT, 'deploy/vercel/README.md'), path.join(vercelDir, 'README_VERCEL.md'));
