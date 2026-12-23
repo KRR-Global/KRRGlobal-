@@ -296,13 +296,13 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
           lines.add(`google.com, ${pubId}, DIRECT, f08c47fec0942fa0`);
         }
       }
+      if (lines.size === 0) {
+        lines.add('google.com, pub-7227721489757915, DIRECT, f08c47fec0942fa0');
+      }
 
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-      res.send(
-        lines.size > 0
-          ? Array.from(lines).join('\n') + '\n'
-          : '# KRR GLOBAL ads.txt — No AdSense publisher currently active\n'
-      );
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.send(Array.from(lines).join('\n') + '\n');
     } catch (err) {
       next(err);
     }

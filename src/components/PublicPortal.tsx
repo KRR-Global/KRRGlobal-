@@ -902,7 +902,7 @@ export function PublicPortal({
       ['home', 'about', 'features', 'academics', 'guides', 'pricing', 'faq'].includes(publicView)
   );
 
-  // Strict AdSense loader: injects AdSense script ONLY on substantial public informational pages
+  // Strict AdSense loader: avoids duplicating the static head verification script for the same publisher ID
   useEffect(() => {
     const existing = document.getElementById('krr-adsense-script');
     if (!showCommercialAds) {
@@ -910,12 +910,16 @@ export function PublicPortal({
       return;
     }
     const pubId = activeAdPublisherId.trim();
-    if (!existing) {
+    const expectedSrc = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(pubId)}`;
+    const alreadyInHead = Array.from(document.querySelectorAll<HTMLScriptElement>('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]')).some(
+      (el) => el.src.includes(`client=${encodeURIComponent(pubId)}`) || el.src === expectedSrc
+    );
+    if (!existing && !alreadyInHead) {
       const s = document.createElement('script');
       s.id = 'krr-adsense-script';
       s.async = true;
       s.crossOrigin = 'anonymous';
-      s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(pubId)}`;
+      s.src = expectedSrc;
       document.head.appendChild(s);
     }
   }, [showCommercialAds, activeAdPublisherId]);

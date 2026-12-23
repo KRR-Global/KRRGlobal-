@@ -448,8 +448,8 @@ export const DEFAULT_SAAS_SETTINGS: SaasPublicSettings = {
   og_image_url: '/assets/aistudio/KRR_Global_Education_Branding_Suite_3039b553.png',
   robots_directive: 'index, follow',
   sitemap_enabled: true,
-  adsense_publisher_id: '',
-  adsense_enabled: false,
+  adsense_publisher_id: 'ca-pub-7227721489757915',
+  adsense_enabled: true,
   footer_copyright: 'KRR GLOBAL. All rights reserved.',
 };
 
