@@ -32,3 +32,11 @@ DirectoryIndex index.php index.html
 <FilesMatch "^(\.env.*|composer\.(json|lock)|package(-lock)?\.json|.*\.sql|.*\.db.*)$">
     Require all denied
 </FilesMatch>
+
+<FilesMatch "^(index\.html|sw\.js|registerSW\.js|workbox-.*\.js|manifest\.webmanifest|site\.webmanifest)$">
+    <IfModule mod_headers.c>
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set Pragma "no-cache"
+        Header set Expires "0"
+    </IfModule>
+</FilesMatch>

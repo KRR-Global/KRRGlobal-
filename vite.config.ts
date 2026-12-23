@@ -12,6 +12,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        injectRegister: null,
         includeAssets: [
           'favicon.ico',
           'favicon-16x16.png',
@@ -57,13 +58,24 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          cacheId: 'krr-global',
           cleanupOutdatedCaches: true,
           skipWaiting: true,
           clientsClaim: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallback: '/index.html',
-          navigateFallbackDenylist: [/^\/api\//, /^\/robots\.txt$/, /^\/sitemap\.xml$/, /^\/ads\.txt$/],
+          navigateFallbackDenylist: [
+            /^\/api\//,
+            /^\/robots\.txt$/,
+            /^\/sitemap\.xml$/,
+            /^\/ads\.txt$/,
+            /^\/sw\.js$/,
+            /^\/registerSW\.js$/,
+            /^\/workbox-.*\.js$/,
+            /^\/manifest\.webmanifest$/,
+            /^\/site\.webmanifest$/,
+          ],
           runtimeCaching: [
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

@@ -196,7 +196,7 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
         status: res.status,
         data: {
           error:
-            'Backend API is not connected on this domain. Configure VITE_API_BASE_URL to point to your live KRR GLOBAL backend server.',
+            'Backend API is not connected on this domain. Configure your Live Domain or API Base URL in the Super Admin dashboard (or set VITE_API_BASE_URL).',
         },
         isHtml: true,
       };
@@ -230,7 +230,7 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
       // Static-only frontend host fallback (e.g. Vercel/Netlify before VITE_API_BASE_URL is connected)
       setCatalog(getDefaultDeveloperApiCatalog(window.location.origin));
       setCatalogNotice(
-        'Showing published API tier plans and OpenAPI endpoint docs. Connect VITE_API_BASE_URL (or enable the /api/* rewrite in vercel.json) to activate live developer signup, key generation, and playground requests.'
+        'Showing published API tier plans and OpenAPI endpoint docs. Configure your Live Domain / API Base URL in the Super Admin dashboard (or set VITE_API_BASE_URL / enable /api/* rewrites) to activate live developer signup, key generation, and playground requests.'
       );
     } finally {
       setLoadingCatalog(false);

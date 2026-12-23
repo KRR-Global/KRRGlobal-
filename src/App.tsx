@@ -5,7 +5,13 @@
 
 import { ShieldAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { apiJson, setActiveSchoolOverride, setAuthToken } from './api';
+import {
+  apiJson,
+  applyPublicDomainConfig,
+  setActiveSchoolOverride,
+  setAuthToken,
+  type PublicDomainConfig,
+} from './api';
 import { AdminDashboard } from './components/AdminDashboard';
 import { FirstLoginPasswordGate } from './components/FirstLoginPasswordGate';
 import { ParentPortal } from './components/ParentPortal';
@@ -85,8 +91,10 @@ export default function App() {
       needsSetup: boolean;
       hasBootstrapPasscodeEnv: boolean;
       platformInitialized?: boolean;
+      domainConfig?: PublicDomainConfig;
     }>('/api/auth/bootstrap-status')
       .then((res) => {
+        applyPublicDomainConfig(res.domainConfig);
         setNeedsSetup(res.needsSetup);
         setHasBootstrapPasscodeEnv(res.hasBootstrapPasscodeEnv);
         if (typeof res.platformInitialized === 'boolean') {

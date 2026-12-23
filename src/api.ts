@@ -2,18 +2,103 @@
 let authToken: string | null = null;
 let activeSchoolOverride: number | null = null;
 
-const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+const BUILD_API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+const RUNTIME_API_BASE_KEY = 'krr_runtime_api_base_url';
 
-export function resolveApiUrl(url: string): string {
-  if (!API_BASE_URL || /^https?:\/\//i.test(url)) {
+export interface PublicDomainConfig {
+  primaryDomainUrl?: string;
+  apiBaseUrl?: string;
+  hasExplicitPrimaryDomain?: boolean;
+  hasExplicitApiBaseUrl?: boolean;
+}
+
+function isLocalPreviewHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return (
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host.endsWith('.run.app') ||
+    host.endsWith('.webcontainer.io')
+  );
+}
+
+function normalizeClientApiBase(raw: string | undefined | null): string {
+  const trimmed = String(raw || '').trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withScheme);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+    if (!parsed.hostname || /\s/.test(parsed.hostname)) return '';
+    const cleanPath = parsed.pathname.replace(/\/+$/, '');
+    return `${parsed.protocol}//${parsed.host}${cleanPath}`.replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+function readStoredRuntimeApiBase(): string {
+  if (typeof window === 'undefined' || isLocalPreviewHost()) return '';
+  try {
+    return normalizeClientApiBase(window.localStorage.getItem(RUNTIME_API_BASE_KEY));
+  } catch {
+    return '';
+  }
+}
+
+let runtimeApiBaseUrl: string = readStoredRuntimeApiBase();
+
+export function getEffectiveApiBaseUrl(): string {
+  if (isLocalPreviewHost()) {
+    return BUILD_API_BASE_URL;
+  }
+  return runtimeApiBaseUrl || BUILD_API_BASE_URL;
+}
+
+export function setRuntimeApiBaseUrl(rawUrl: string | null | undefined): void {
+  const normalized = normalizeClientApiBase(rawUrl);
+  runtimeApiBaseUrl = normalized;
+  if (typeof window === 'undefined') return;
+  try {
+    if (normalized) {
+      window.localStorage.setItem(RUNTIME_API_BASE_KEY, normalized);
+    } else {
+      window.localStorage.removeItem(RUNTIME_API_BASE_KEY);
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function applyPublicDomainConfig(cfg: PublicDomainConfig | null | undefined): void {
+  if (!cfg || isLocalPreviewHost()) return;
+  if (cfg.hasExplicitApiBaseUrl && cfg.apiBaseUrl) {
+    setRuntimeApiBaseUrl(cfg.apiBaseUrl);
+    return;
+  }
+  if (cfg.hasExplicitPrimaryDomain && cfg.primaryDomainUrl) {
+    const base = normalizeClientApiBase(cfg.primaryDomainUrl);
+    setRuntimeApiBaseUrl(base ? `${base.replace(/\/api$/i, '')}/api` : '');
+    return;
+  }
+  setRuntimeApiBaseUrl('');
+}
+
+function resolveWithBase(url: string, base: string): string {
+  if (!base || /^https?:\/\//i.test(url)) {
     return url;
   }
   const normalizedUrl = url.startsWith('/') ? url : `/${url}`;
-  if (API_BASE_URL.endsWith('/api') && (normalizedUrl === '/api' || normalizedUrl.startsWith('/api/'))) {
+  if (base.endsWith('/api') && (normalizedUrl === '/api' || normalizedUrl.startsWith('/api/'))) {
     const suffix = normalizedUrl.slice(4);
-    return `${API_BASE_URL}${suffix}`;
+    return `${base}${suffix}`;
   }
-  return `${API_BASE_URL}${normalizedUrl}`;
+  return `${base}${normalizedUrl}`;
+}
+
+export function resolveApiUrl(url: string): string {
+  return resolveWithBase(url, getEffectiveApiBaseUrl());
 }
 
 export function setAuthToken(token: string | null): void {
@@ -39,8 +124,25 @@ function buildHeaders(extra?: Record<string, string>): Record<string, string> {
   return headers;
 }
 
+async function fetchWithSameOriginFallback(url: string, init: RequestInit): Promise<Response> {
+  const effectiveBase = getEffectiveApiBaseUrl();
+  const primaryUrl = resolveWithBase(url, effectiveBase);
+  try {
+    return await fetch(primaryUrl, init);
+  } catch (err) {
+    // If the runtime Super Admin domain is unreachable or has a typo, fall back to same-origin /api so admin can fix it
+    if (effectiveBase && runtimeApiBaseUrl && !/^https?:\/\//i.test(url)) {
+      const fallbackUrl = url.startsWith('/') ? url : `/${url}`;
+      const resp = await fetch(fallbackUrl, init);
+      setRuntimeApiBaseUrl('');
+      return resp;
+    }
+    throw err;
+  }
+}
+
 const API_HTML_FALLBACK_MSG =
-  'Backend API is not connected on this domain. Configure VITE_API_BASE_URL to point to your live KRR GLOBAL backend server (or enable the /api/* rewrite in vercel.json).';
+  'Backend API is not connected on this domain. Configure your Live Domain or API Base URL in the Super Admin dashboard (or set VITE_API_BASE_URL / enable /api/* rewrites).';
 
 function isUnconnectedStaticResponse(status: number, text: string): boolean {
   const trimmed = text.trim();
@@ -76,7 +178,7 @@ export function isSubscriptionBlockedError(err: unknown): boolean {
 }
 
 export async function apiJson<T = unknown>(url: string, options?: RequestInit): Promise<T> {
-  const resp = await fetch(resolveApiUrl(url), {
+  const resp = await fetchWithSameOriginFallback(url, {
     ...options,
     headers: buildHeaders({
       'Content-Type': 'application/json',
@@ -108,7 +210,7 @@ export async function apiJson<T = unknown>(url: string, options?: RequestInit): 
 }
 
 export async function apiFormData<T = unknown>(url: string, formData: FormData): Promise<T> {
-  const resp = await fetch(resolveApiUrl(url), {
+  const resp = await fetchWithSameOriginFallback(url, {
     method: 'POST',
     headers: buildHeaders(),
     body: formData,
@@ -140,7 +242,7 @@ export async function apiFormData<T = unknown>(url: string, formData: FormData):
 export async function fetchAuthenticatedBlob(
   url: string
 ): Promise<{ blobUrl: string; mimeType: string; filename?: string }> {
-  const resp = await fetch(resolveApiUrl(url), { headers: buildHeaders() });
+  const resp = await fetchWithSameOriginFallback(url, { headers: buildHeaders() });
   if (!resp.ok) {
     let errText = `Download failed (${resp.status})`;
     let errCode: string | undefined;

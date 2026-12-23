@@ -19,6 +19,7 @@ import {
   verifyPassword,
   wrapRouterAsync,
 } from '../security.ts';
+import { getResolvedDomainConfig } from '../services/domainConfigService.ts';
 import { FEE_CATEGORIES } from '../services/feeSnapshotService.ts';
 import { getCurrencyCatalogEntry } from '../services/currencyAndI18nService.ts';
 import { sendEmailNotification } from '../services/notificationService.ts';
@@ -182,6 +183,7 @@ authAndSchoolsRouter.get('/auth/bootstrap-status', async (_req, res) => {
   );
   const platformCfg = await getPlatformSettings();
   const portalDirectory = await getSafePortalDirectory();
+  const domainCfg = await getResolvedDomainConfig();
   res.json({
     needsSetup: allowedClaimedCount === 0,
     hasBootstrapPasscodeEnv: Boolean(process.env.ADMIN_BOOTSTRAP_PASSCODE?.trim()),
@@ -190,6 +192,12 @@ authAndSchoolsRouter.get('/auth/bootstrap-status', async (_req, res) => {
     authPortalSettings: getAuthPortalSettingsFromRow(platformCfg),
     registrationPolicy: getRegistrationPolicyFromRow(platformCfg),
     portalDirectory: portalDirectory.filter((p) => p.is_active),
+    domainConfig: {
+      primaryDomainUrl: domainCfg.primaryDomainUrl,
+      apiBaseUrl: domainCfg.apiBaseUrl,
+      hasExplicitPrimaryDomain: domainCfg.hasExplicitPrimaryDomain,
+      hasExplicitApiBaseUrl: domainCfg.hasExplicitApiBaseUrl,
+    },
   });
 });
 

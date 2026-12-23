@@ -6114,7 +6114,9 @@ function buildFallbackConfig() {
     primaryDomainUrl: envOrigin,
     apiBaseUrl: `${envOrigin}/api`,
     allowedOrigins: Array.from(/* @__PURE__ */ new Set([envOrigin, ...envOrigins])),
-    contactRecipientEmail: ""
+    contactRecipientEmail: "",
+    hasExplicitPrimaryDomain: false,
+    hasExplicitApiBaseUrl: false
   };
 }
 async function refreshDomainConfigCache() {
@@ -6154,7 +6156,9 @@ async function refreshDomainConfigCache() {
       primaryDomainUrl,
       apiBaseUrl,
       allowedOrigins: mergedOrigins,
-      contactRecipientEmail
+      contactRecipientEmail,
+      hasExplicitPrimaryDomain: Boolean(dbPrimary),
+      hasExplicitApiBaseUrl: Boolean(dbApiBase)
     };
     cacheTimestamp = Date.now();
     return cachedConfig;
@@ -17127,6 +17131,7 @@ admissionsAndAcademicsRouter.post(
 // server/routes/authAndSchools.ts
 init_db();
 init_security();
+init_domainConfigService();
 import crypto8 from "crypto";
 import { Router as Router3 } from "express";
 init_currencyAndI18nService();
@@ -17231,6 +17236,7 @@ authAndSchoolsRouter.get("/auth/bootstrap-status", async (_req, res) => {
   );
   const platformCfg = await getPlatformSettings();
   const portalDirectory = await getSafePortalDirectory();
+  const domainCfg = await getResolvedDomainConfig();
   res.json({
     needsSetup: allowedClaimedCount === 0,
     hasBootstrapPasscodeEnv: Boolean(process.env.ADMIN_BOOTSTRAP_PASSCODE?.trim()),
@@ -17238,7 +17244,13 @@ authAndSchoolsRouter.get("/auth/bootstrap-status", async (_req, res) => {
     platformInitialized: Number(platformCfg.platform_initialized ?? 0) === 1,
     authPortalSettings: getAuthPortalSettingsFromRow(platformCfg),
     registrationPolicy: getRegistrationPolicyFromRow(platformCfg),
-    portalDirectory: portalDirectory.filter((p) => p.is_active)
+    portalDirectory: portalDirectory.filter((p) => p.is_active),
+    domainConfig: {
+      primaryDomainUrl: domainCfg.primaryDomainUrl,
+      apiBaseUrl: domainCfg.apiBaseUrl,
+      hasExplicitPrimaryDomain: domainCfg.hasExplicitPrimaryDomain,
+      hasExplicitApiBaseUrl: domainCfg.hasExplicitApiBaseUrl
+    }
   });
 });
 authAndSchoolsRouter.get("/public/portal-entry", async (_req, res) => {
@@ -25685,6 +25697,8 @@ infrastructureAndFilesRouter.get(
         officialDomain: resolvedDomains.primaryDomainUrl,
         apiBaseUrl: resolvedDomains.apiBaseUrl,
         allowedOrigins: resolvedDomains.allowedOrigins,
+        hasExplicitPrimaryDomain: resolvedDomains.hasExplicitPrimaryDomain,
+        hasExplicitApiBaseUrl: resolvedDomains.hasExplicitApiBaseUrl,
         vercelRuntime: process.env.VERCEL === "1",
         maintenanceMode: settings.maintenance_mode === 1,
         maintenanceMessage: settings.maintenance_message,
@@ -34809,6 +34823,25 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
       });
     } catch (err) {
       res.status(503).json({ ok: false, database: "CONNECTION_FAILED", error: err.message });
+    }
+  });
+  app2.get("/api/public/domain-config", async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+    try {
+      const cfg = await getResolvedDomainConfig();
+      res.json({
+        primaryDomainUrl: cfg.primaryDomainUrl,
+        apiBaseUrl: cfg.apiBaseUrl,
+        hasExplicitPrimaryDomain: cfg.hasExplicitPrimaryDomain,
+        hasExplicitApiBaseUrl: cfg.hasExplicitApiBaseUrl
+      });
+    } catch {
+      res.json({
+        primaryDomainUrl: "",
+        apiBaseUrl: "",
+        hasExplicitPrimaryDomain: false,
+        hasExplicitApiBaseUrl: false
+      });
     }
   });
   const PORTAL_GATE_BYPASS_PREFIXES = [

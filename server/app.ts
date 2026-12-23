@@ -28,6 +28,7 @@ import { wordpressBridgeRouter } from './routes/wordpressBridge.ts';
 import { hashToken, isAllowedSuperAdminEmailAsync } from './security.ts';
 import {
   getPublicBaseUrl,
+  getResolvedDomainConfig,
   isAllowedCorsOrigin,
 } from './services/domainConfigService.ts';
 import { backfillCompleteClassesForAllSchools } from './services/feeSnapshotService.ts';
@@ -348,6 +349,27 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
       });
     } catch (err) {
       res.status(503).json({ ok: false, database: 'CONNECTION_FAILED', error: (err as Error).message });
+    }
+  });
+
+  // Public runtime API domain config (no secrets) so frontends adopt Super Admin configured live domains dynamically
+  app.get('/api/public/domain-config', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    try {
+      const cfg = await getResolvedDomainConfig();
+      res.json({
+        primaryDomainUrl: cfg.primaryDomainUrl,
+        apiBaseUrl: cfg.apiBaseUrl,
+        hasExplicitPrimaryDomain: cfg.hasExplicitPrimaryDomain,
+        hasExplicitApiBaseUrl: cfg.hasExplicitApiBaseUrl,
+      });
+    } catch {
+      res.json({
+        primaryDomainUrl: '',
+        apiBaseUrl: '',
+        hasExplicitPrimaryDomain: false,
+        hasExplicitApiBaseUrl: false,
+      });
     }
   });
 

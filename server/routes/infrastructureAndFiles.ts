@@ -465,6 +465,8 @@ infrastructureAndFilesRouter.get(
         officialDomain: resolvedDomains.primaryDomainUrl,
         apiBaseUrl: resolvedDomains.apiBaseUrl,
         allowedOrigins: resolvedDomains.allowedOrigins,
+        hasExplicitPrimaryDomain: resolvedDomains.hasExplicitPrimaryDomain,
+        hasExplicitApiBaseUrl: resolvedDomains.hasExplicitApiBaseUrl,
         vercelRuntime: process.env.VERCEL === '1',
         maintenanceMode: settings.maintenance_mode === 1,
         maintenanceMessage: settings.maintenance_message,

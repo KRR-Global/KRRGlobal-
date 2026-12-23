@@ -6,6 +6,8 @@ export interface ResolvedDomainConfig {
   apiBaseUrl: string;
   allowedOrigins: string[];
   contactRecipientEmail: string;
+  hasExplicitPrimaryDomain: boolean;
+  hasExplicitApiBaseUrl: boolean;
 }
 
 let cachedConfig: ResolvedDomainConfig | null = null;
@@ -70,6 +72,8 @@ function buildFallbackConfig(): ResolvedDomainConfig {
     apiBaseUrl: `${envOrigin}/api`,
     allowedOrigins: Array.from(new Set([envOrigin, ...envOrigins])),
     contactRecipientEmail: '',
+    hasExplicitPrimaryDomain: false,
+    hasExplicitApiBaseUrl: false,
   };
 }
 
@@ -126,6 +130,8 @@ export async function refreshDomainConfigCache(): Promise<ResolvedDomainConfig> 
       apiBaseUrl,
       allowedOrigins: mergedOrigins,
       contactRecipientEmail,
+      hasExplicitPrimaryDomain: Boolean(dbPrimary),
+      hasExplicitApiBaseUrl: Boolean(dbApiBase),
     };
     cacheTimestamp = Date.now();
     return cachedConfig;

@@ -20,7 +20,14 @@ import {
   Upload,
   Users,
 } from 'lucide-react';
-import { apiFormData, apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../../api';
+import {
+  apiFormData,
+  apiJson,
+  applyPublicDomainConfig,
+  fetchAuthenticatedBlob,
+  getEffectiveApiBaseUrl,
+  openBlobDocument,
+} from '../../api';
 import type { SecretsAuditItem } from '../../types';
 
 interface InfrastructureControlPanelProps {
@@ -108,6 +115,8 @@ interface InfraOverviewResponse {
     officialDomain: string;
     apiBaseUrl: string;
     allowedOrigins?: string[];
+    hasExplicitPrimaryDomain?: boolean;
+    hasExplicitApiBaseUrl?: boolean;
     vercelRuntime: boolean;
     maintenanceMode: boolean;
     maintenanceMessage: string;
@@ -262,6 +271,12 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
     setOverview(res);
     setSettingsForm(res.settings);
     setAllowedOriginsInput((res.settings.allowed_origins || []).join('\n'));
+    applyPublicDomainConfig({
+      primaryDomainUrl: res.api.officialDomain,
+      apiBaseUrl: res.api.apiBaseUrl,
+      hasExplicitPrimaryDomain: res.api.hasExplicitPrimaryDomain,
+      hasExplicitApiBaseUrl: res.api.hasExplicitApiBaseUrl,
+    });
   }
 
   async function loadTabDetails(targetTab: InfraSubTab, currentSearch = userSearch, currentBucket = bucketFilter) {
@@ -1416,13 +1431,17 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
         <div className="space-y-6">
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
             <h2 className="font-display text-lg font-bold">Live Domains, CORS Routing, Rate Limiting &amp; Maintenance Mode</h2>
-            <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs space-y-1">
+            <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs space-y-1.5">
               <p>
                 <strong>Active Primary Domain:</strong> <code>{overview.api.officialDomain}</code> ·{' '}
                 <strong>Active Public API:</strong> <code>{overview.api.apiBaseUrl}</code>
               </p>
+              <p>
+                <strong>Effective Runtime <code>VITE_API_BASE_URL</code>:</strong>{' '}
+                <code>{getEffectiveApiBaseUrl() || '(same-origin /api)'}</code>
+              </p>
               <p className="text-slate-600 dark:text-slate-400">
-                Changes saved below take effect immediately in PostgreSQL for CORS origin checks, sitemap.xml, robots.txt, and outbound email links—no redeploy required.
+                Changes saved below take effect immediately in PostgreSQL for CORS origin checks, sitemap.xml, robots.txt, outbound email links, and browser API requests (used as the live runtime <code>VITE_API_BASE_URL</code> on deployed hosts—no rebuild required, with automatic same-origin fallback if unreachable). Local preview hosts stay on same-origin <code>/api</code>.
               </p>
             </div>
 
