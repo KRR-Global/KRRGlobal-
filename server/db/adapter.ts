@@ -127,6 +127,9 @@ class NeonPostgresAdapter implements KrrDatabaseAdapter {
             rejectUnauthorized: process.env.PGSSL_REJECT_UNAUTHORIZED === 'true',
           },
     });
+    this.pool.on('error', (err) => {
+      console.warn('[KRR GLOBAL] Idle PostgreSQL pool client error:', err.message);
+    });
     this.orm = drizzleNodePg(this.pool, { schema });
   }
 

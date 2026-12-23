@@ -3671,6 +3671,9 @@ var init_adapter = __esm({
             rejectUnauthorized: process.env.PGSSL_REJECT_UNAUTHORIZED === "true"
           }
         });
+        this.pool.on("error", (err) => {
+          console.warn("[KRR GLOBAL] Idle PostgreSQL pool client error:", err.message);
+        });
         this.orm = drizzleNodePg(this.pool, { schema });
       }
       async queryRaw(pgSql, params) {
@@ -34912,6 +34915,10 @@ async function handler(req, res) {
     return;
   }
   req.url = resolveExpressUrl(req.url || "/api/health", req.headers);
+  const reqWithBody = req;
+  if (reqWithBody.body !== void 0 && reqWithBody.body !== null && reqWithBody._body !== true) {
+    reqWithBody._body = true;
+  }
   return new Promise((resolve) => {
     res.on("finish", () => resolve());
     res.on("close", () => resolve());

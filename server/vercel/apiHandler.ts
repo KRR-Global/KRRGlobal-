@@ -82,6 +82,11 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
 
   req.url = resolveExpressUrl(req.url || '/api/health', req.headers);
 
+  const reqWithBody = req as unknown as { body?: unknown; _body?: boolean };
+  if (reqWithBody.body !== undefined && reqWithBody.body !== null && reqWithBody._body !== true) {
+    reqWithBody._body = true;
+  }
+
   return new Promise<void>((resolve) => {
     res.on('finish', () => resolve());
     res.on('close', () => resolve());
