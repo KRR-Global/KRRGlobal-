@@ -366,9 +366,16 @@ export async function getEffectiveSchoolSubscription(schoolId: number) {
       `SELECT COUNT(*) AS cnt FROM users WHERE school_id = ? AND is_active = 1 AND role NOT IN ('parent', 'student')`
     )
     .get(schoolId)) as { cnt: number };
+  const storageBytesRow = (await db
+    .prepare(
+      `SELECT COALESCE(SUM(size_bytes), 0) AS total_bytes FROM cloud_storage_objects WHERE school_id = ? AND storage_bucket <> 'system-backups'`
+    )
+    .get(schoolId)) as { total_bytes: number };
 
   const studentCount = Number(studentCountRow.cnt);
   const staffCount = Number(staffCountRow.cnt);
+  const storageBytes = Number(storageBytesRow?.total_bytes ?? 0);
+  const storageMb = Number((storageBytes / (1024 * 1024)).toFixed(2));
 
   const maxStudents = sub?.max_students || plan?.max_students || 1000;
   const maxStaff = sub?.max_staff || plan?.max_staff || 50;
@@ -404,6 +411,8 @@ export async function getEffectiveSchoolSubscription(schoolId: number) {
     usage: {
       students: studentCount,
       staff: staffCount,
+      storageBytes,
+      storageMb,
     },
   };
 }
@@ -411,8 +420,9 @@ export async function getEffectiveSchoolSubscription(schoolId: number) {
 export async function assertTenantQuota(
   schoolId: number,
   check: {
-    kind: 'mutation' | 'student' | 'staff' | 'module';
+    kind: 'mutation' | 'student' | 'staff' | 'module' | 'storage';
     additionalCount?: number;
+    additionalBytes?: number;
     moduleKey?: string;
   }
 ): Promise<void> {
@@ -451,6 +461,18 @@ export async function assertTenantQuota(
         402,
         'STAFF_QUOTA_EXCEEDED',
         `Staff quota reached (${status.usage.staff}/${status.limits.maxStaff} active staff accounts on your plan). Upgrade your subscription plan to add more staff.`
+      );
+    }
+  }
+
+  if (check.kind === 'storage') {
+    const addBytes = Math.max(0, Number(check.additionalBytes ?? 0));
+    const maxBytes = Math.max(1, status.limits.storageLimitMb) * 1024 * 1024;
+    if (status.usage.storageBytes + addBytes > maxBytes) {
+      throw new SaasLimitError(
+        402,
+        'STORAGE_QUOTA_EXCEEDED',
+        `School storage vault quota reached (${status.usage.storageMb} MB / ${status.limits.storageLimitMb} MB on ${status.plan?.name_en || status.subscription?.plan_name || 'current plan'}). Upgrade your subscription plan to upload more files.`
       );
     }
   }

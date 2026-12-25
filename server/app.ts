@@ -25,7 +25,7 @@ import { reportCardScannerRouter } from './routes/reportCardScanner.ts';
 import { saasControlRouter } from './routes/saasControl.ts';
 import { teacherPortalRouter } from './routes/teacherPortal.ts';
 import { wordpressBridgeRouter } from './routes/wordpressBridge.ts';
-import { hashToken, isAllowedSuperAdminEmailAsync } from './security.ts';
+import { extractSessionToken, hashToken, isAllowedSuperAdminEmailAsync } from './security.ts';
 import {
   getPublicBaseUrl,
   isAllowedCorsOrigin,
@@ -89,9 +89,8 @@ function isSubscriptionBypassPath(method: string, reqPath: string): boolean {
   return SUBSCRIPTION_BYPASS_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
 }
 
-async function isActiveSuperAdminBearer(authHeader: string | undefined): Promise<boolean> {
-  if (!authHeader || !authHeader.startsWith('Bearer ')) return false;
-  const token = authHeader.slice(7).trim();
+async function isActiveSuperAdminBearer(req: express.Request): Promise<boolean> {
+  const token = extractSessionToken(req);
   if (!token) return false;
   try {
     const row = (await db
@@ -151,6 +150,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
     const isAllowed = isAllowedCorsOrigin(origin);
     if (isAllowed && origin) {
       res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-School-Id, X-API-Key, X-Requested-With, Accept');
@@ -179,7 +179,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
         .get()) as { maintenance_mode?: number; maintenance_message?: string } | undefined;
 
       if (Number(cfg?.maintenance_mode ?? 0) === 1) {
-        const isSuper = await isActiveSuperAdminBearer(req.headers.authorization);
+        const isSuper = await isActiveSuperAdminBearer(req);
         if (!isSuper) {
           res.status(503).json({
             maintenanceMode: true,

@@ -3,9 +3,11 @@ import { Router } from 'express';
 import { db, logAudit } from '../db.ts';
 import {
   authenticate,
+  clearSessionCookie,
   createSession,
   deleteSessionByToken,
   escapeHtml,
+  extractSessionToken,
   getAllowedSuperAdminEmails,
   getAuthPolicySettings,
   hashPassword,
@@ -16,6 +18,7 @@ import {
   requirePermission,
   requireRoles,
   requireSchoolContext,
+  setSessionCookie,
   verifyPassword,
   wrapRouterAsync,
 } from '../security.ts';
@@ -302,6 +305,7 @@ authAndSchoolsRouter.post('/auth/setup', rateLimit(10, 60_000), async (req, res)
     )
     .get(result)) as Parameters<typeof buildAuthUserResponse>[0];
   const user = await buildAuthUserResponse(rawUser);
+  setSessionCookie(req, res, token, expiresAt);
   res.status(201).json({ token, expiresAt, user });
 });
 
@@ -448,6 +452,7 @@ authAndSchoolsRouter.post(
       .get(userId)) as Parameters<typeof buildAuthUserResponse>[0];
     const user = await buildAuthUserResponse(rawUser);
     const school = await db.prepare(`SELECT * FROM schools WHERE id = ?`).get(schoolId);
+    setSessionCookie(req, res, token, expiresAt);
     res.status(201).json({ token, expiresAt, user, school });
   }
 );
@@ -649,6 +654,7 @@ authAndSchoolsRouter.post('/auth/register-parent', rateLimit(15, 60_000), async 
   }
 
   const { token, expiresAt } = await createSession(userId, req.ip || '', req.get('user-agent') || '');
+  setSessionCookie(req, res, token, expiresAt);
   res.status(201).json({ token, expiresAt, user, school, linkRequestCreated });
 });
 
@@ -1035,6 +1041,7 @@ authAndSchoolsRouter.post('/auth/login', rateLimit(30, 60_000), async (req, res)
     ? await db.prepare(`SELECT * FROM school_module_settings WHERE school_id = ?`).get(userRow.school_id)
     : null;
 
+  setSessionCookie(req, res, token, expiresAt);
   res.json({
     token,
     expiresAt,
@@ -1209,9 +1216,10 @@ authAndSchoolsRouter.patch(
   }
 );
 
-authAndSchoolsRouter.post('/auth/logout', authenticate, async (req, res) => {
-  const token = req.headers.authorization?.slice(7).trim();
+authAndSchoolsRouter.post('/auth/logout', async (req, res) => {
+  const token = extractSessionToken(req);
   if (token) await deleteSessionByToken(token);
+  clearSessionCookie(req, res);
   res.json({ ok: true });
 });
 
@@ -1232,7 +1240,7 @@ authAndSchoolsRouter.get('/auth/me', authenticate, async (req, res) => {
 });
 
 authAndSchoolsRouter.get('/auth/sessions', authenticate, async (req, res) => {
-  const currentHash = hashToken(req.headers.authorization?.slice(7).trim() || '');
+  const currentHash = hashToken(extractSessionToken(req) || '');
   const sessions = (await db
     .prepare(
       `SELECT id, ip_address, user_agent, expires_at, created_at, token_hash

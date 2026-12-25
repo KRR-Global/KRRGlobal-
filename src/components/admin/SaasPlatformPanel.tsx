@@ -205,6 +205,7 @@ interface PlanFormState {
   is_featured: boolean;
   is_active: boolean;
   sort_order: number;
+  syncActiveSubscriptions: boolean;
 }
 
 const emptyPlanForm = (): PlanFormState => ({
@@ -232,10 +233,38 @@ const emptyPlanForm = (): PlanFormState => ({
   is_featured: false,
   is_active: true,
   sort_order: 20,
+  syncActiveSubscriptions: true,
 });
 
 export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlatformPanelProps) {
-  const [subTab, setSubTab] = useState<ControlSubTab>('applications');
+  const ALLOWED_SAAS_SUBTABS: ControlSubTab[] = [
+    'applications',
+    'schools',
+    'plans',
+    'inquiries',
+    'settings',
+    'website_seo',
+    'developer_api',
+  ];
+  const [subTab, setSubTab] = useState<ControlSubTab>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('krr_saas_subtab') as ControlSubTab | null;
+      if (saved && ALLOWED_SAAS_SUBTABS.includes(saved)) {
+        return saved;
+      }
+    } catch {
+      // ignore storage access issues
+    }
+    return 'applications';
+  });
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem('krr_saas_subtab', subTab);
+    } catch {
+      // ignore storage access issues
+    }
+  }, [subTab]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -739,6 +768,7 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
       is_featured: Boolean(p.is_featured),
       is_active: Boolean(p.is_active),
       sort_order: p.sort_order,
+      syncActiveSubscriptions: true,
     });
   }
 
@@ -774,14 +804,21 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
         is_featured: planForm.is_featured,
         is_active: planForm.is_active,
         sort_order: Number(planForm.sort_order),
+        syncActiveSubscriptions: planForm.syncActiveSubscriptions,
       };
 
       if (planForm.id) {
-        await apiJson(`/api/saas/plans/${planForm.id}`, {
+        const res = await apiJson<{ plan: unknown; syncedSubscriptions?: number }>(`/api/saas/plans/${planForm.id}`, {
           method: 'PATCH',
           body: JSON.stringify(payload),
         });
-        onNotify('success', `Subscription plan "${planForm.name_en}" updated.`);
+        const synced = Number(res.syncedSubscriptions ?? 0);
+        onNotify(
+          'success',
+          synced > 0
+            ? `Subscription plan "${planForm.name_en}" updated and synced to ${synced} active school subscription(s).`
+            : `Subscription plan "${planForm.name_en}" updated.`
+        );
       } else {
         await apiJson('/api/saas/plans', {
           method: 'POST',
@@ -2151,6 +2188,16 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                   />
                   Allow Downgrades
                 </label>
+                {planForm.id && (
+                  <label className="inline-flex items-center gap-2 font-semibold text-[#0F2942] dark:text-amber-300">
+                    <input
+                      type="checkbox"
+                      checked={planForm.syncActiveSubscriptions}
+                      onChange={(e) => setPlanForm({ ...planForm, syncActiveSubscriptions: e.target.checked })}
+                    />
+                    Apply updated limits &amp; modules to active schools now
+                  </label>
+                )}
                 <div className="ml-auto">
                   <button
                     type="submit"

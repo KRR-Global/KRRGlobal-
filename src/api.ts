@@ -127,13 +127,17 @@ function buildHeaders(extra?: Record<string, string>): Record<string, string> {
 async function fetchWithSameOriginFallback(url: string, init: RequestInit): Promise<Response> {
   const effectiveBase = getEffectiveApiBaseUrl();
   const primaryUrl = resolveWithBase(url, effectiveBase);
+  const requestInit: RequestInit = {
+    credentials: 'include',
+    ...init,
+  };
   try {
-    return await fetch(primaryUrl, init);
+    return await fetch(primaryUrl, requestInit);
   } catch (err) {
     // If the runtime Super Admin domain is unreachable or has a typo, fall back to same-origin /api so admin can fix it
     if (effectiveBase && runtimeApiBaseUrl && !/^https?:\/\//i.test(url)) {
       const fallbackUrl = url.startsWith('/') ? url : `/${url}`;
-      const resp = await fetch(fallbackUrl, init);
+      const resp = await fetch(fallbackUrl, requestInit);
       setRuntimeApiBaseUrl('');
       return resp;
     }

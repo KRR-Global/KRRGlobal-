@@ -1198,17 +1198,49 @@ saasControlRouter.patch('/saas/plans/:id', authenticate, requireRoles('platform_
     id
   );
 
+  const updatedPlan = (await db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(id)) as SaasPlanRow;
+  let syncedSubscriptions = 0;
+  if (b.syncActiveSubscriptions !== false) {
+    const syncRes = await db
+      .prepare(
+        `UPDATE school_subscriptions
+         SET max_students = ?, max_staff = ?, storage_limit_mb = ?,
+             allowed_modules_json = ?, expired_mode = ?, updated_at = datetime('now')
+         WHERE plan_id = ? AND status IN ('ACTIVE', 'TRIAL', 'GRACE_PERIOD')`
+      )
+      .run(
+        updatedPlan.max_students,
+        updatedPlan.max_staff,
+        updatedPlan.storage_limit_mb,
+        updatedPlan.allowed_modules_json,
+        updatedPlan.expired_mode,
+        id
+      );
+    syncedSubscriptions = syncRes.changes;
+    if (syncedSubscriptions > 0) {
+      const affectedSchools = (await db
+        .prepare(
+          `SELECT DISTINCT school_id FROM school_subscriptions
+           WHERE plan_id = ? AND status IN ('ACTIVE', 'TRIAL', 'GRACE_PERIOD')`
+        )
+        .all(id)) as Array<{ school_id: number }>;
+      for (const s of affectedSchools) {
+        await syncModuleSettingsFromPlan(Number(s.school_id), updatedPlan.allowed_modules_json);
+      }
+    }
+  }
+
   await logAudit({
     schoolId: null,
     actorUserId: req.user!.id,
     entityType: 'saas_plan',
     entityId: id,
     action: 'SAAS_PLAN_UPDATED',
-    details: { code: existing.code },
+    details: { code: existing.code, syncedSubscriptions },
     ipAddress: req.ip,
   });
 
-  res.json({ plan: await db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(id) });
+  res.json({ plan: updatedPlan, syncedSubscriptions });
 });
 
 saasControlRouter.delete('/saas/plans/:id', authenticate, requireRoles('platform_super_admin'), async (req, res) => {

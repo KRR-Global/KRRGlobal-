@@ -192,7 +192,65 @@ export function AdminDashboard({
           ? 'academics'
           : 'health_deploy';
 
-  const [tab, setTab] = useState<AdminTab>(defaultTab);
+  const ALLOWED_ADMIN_TABS: AdminTab[] = [
+    'saas_control',
+    'infrastructure_cloud',
+    'overview',
+    'subscription',
+    'verify_payments',
+    'expenses_cashbook',
+    'momo_config',
+    'fees_config',
+    'admissions_ocr',
+    'academics',
+    'welfare_lifecycle',
+    'teachers_marks',
+    'operations',
+    'hr_staff',
+    'hr_payroll',
+    'inventory_procurement',
+    'security_gate',
+    'secretary_certificates',
+    'executive_approvals',
+    'messaging',
+    'modules_resources',
+    'academic_structure',
+    'curriculum_trades',
+    'report_cards_config',
+    'currency_language',
+    'report_scanner',
+    'reminders',
+    'branding_signatures',
+    'website_adsense',
+    'rbac_org',
+    'user_provisioning',
+    'audit_logs',
+    'security',
+    'health_deploy',
+  ];
+
+  const [tab, setTab] = useState<AdminTab>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('krr_admin_tab') as AdminTab | null;
+      if (saved && ALLOWED_ADMIN_TABS.includes(saved)) {
+        if ((saved === 'saas_control' || saved === 'infrastructure_cloud') && !isSuperAdmin) {
+          return defaultTab;
+        }
+        return saved;
+      }
+    } catch {
+      // ignore storage access issues
+    }
+    return defaultTab;
+  });
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem('krr_admin_tab', tab);
+    } catch {
+      // ignore storage access issues
+    }
+  }, [tab]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [school, setSchool] = useState<School | null>(initialSchool);
   const [allSchools, setAllSchools] = useState<School[]>([]);

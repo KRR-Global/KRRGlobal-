@@ -36,6 +36,7 @@ export default function App() {
 
   const [user, setUser] = useState<User | null>(null);
   const [school, setSchool] = useState<School | null>(null);
+  const [authHydrating, setAuthHydrating] = useState(true);
 
   const parsedRoute = parsePublicLocation(currentPath, window.location.search);
   const initialVerifyCode = parsedRoute.verifyCode;
@@ -106,6 +107,35 @@ export default function App() {
         setBootstrapError((err as Error)?.message || 'Unable to verify backend setup status.');
       });
 
+    let cancelled = false;
+    apiJson<{ user: User; school: School | null }>('/api/auth/me')
+      .then((res) => {
+        if (cancelled || !res?.user) return;
+        setUser(res.user);
+        setSchool(res.school ?? null);
+        if (res.user.language === 'fr' || res.user.language === 'en') {
+          setLang(res.user.language);
+        }
+        const activeRoutePortal = resolvePortalFromPath(window.location.pathname);
+        if (!activeRoutePortal) {
+          const targetRoute =
+            res.user.portalRouteSlug ||
+            PORTAL_KEY_TO_ROUTE[res.user.assignedPortal || res.user.portal_key || ''] ||
+            (res.user.role === 'platform_super_admin' ? '/super-admin' : '/');
+          if (targetRoute !== '/' && window.location.pathname === '/') {
+            navigateAppPath(targetRoute);
+          }
+        }
+      })
+      .catch(() => {
+        // Not signed in or session expired — stay unauthenticated
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setAuthHydrating(false);
+        }
+      });
+
     if (parsedRoute.verifySuperAdminToken) {
       apiJson<{ ok: boolean; email: string }>('/api/saas/verify-super-admin-email', {
         method: 'POST',
@@ -118,6 +148,10 @@ export default function App() {
           setSuperAdminVerifyNotice(`Verification failed: ${(err as Error).message}`);
         });
     }
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function navigateAppPath(nextPath: string) {
@@ -135,6 +169,13 @@ export default function App() {
     }
     setAuthToken(null);
     setActiveSchoolOverride(null);
+    try {
+      window.sessionStorage.removeItem('krr_admin_tab');
+      window.sessionStorage.removeItem('krr_saas_subtab');
+      window.sessionStorage.removeItem('krr_infra_subtab');
+    } catch {
+      // ignore storage access issues
+    }
     setUser(null);
     setSchool(null);
     navigateAppPath('/');
@@ -185,6 +226,17 @@ export default function App() {
       setActiveCurrencyMeta({ currency: 'XAF', symbol: 'FCFA', precision: 0, locale: 'fr-CM' });
     }
   }, [user, school]);
+
+  if (!user && authHydrating && resolvePortalFromPath(currentPath)) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 flex items-center justify-center p-6">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 rounded-full border-2 border-slate-300 dark:border-slate-700 border-t-[#0F2942] dark:border-t-amber-500 animate-spin" />
+          <p className="text-sm font-medium">Restoring your secure session…</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!user) {
     return (

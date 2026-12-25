@@ -260,6 +260,36 @@ export async function uploadCloudObject(params: {
   customObjectKey?: string;
 }): Promise<StoredCloudObject> {
   const cfg = await getStorageConfig();
+  if (params.schoolId && params.bucket !== 'system-backups') {
+    const subRow = (await db
+      .prepare(
+        `SELECT ss.storage_limit_mb, p.storage_limit_mb AS plan_storage_mb
+         FROM school_subscriptions ss
+         LEFT JOIN saas_subscription_plans p ON p.id = ss.plan_id
+         WHERE ss.school_id = ?
+         ORDER BY ss.id DESC LIMIT 1`
+      )
+      .get(params.schoolId)) as { storage_limit_mb?: number; plan_storage_mb?: number } | undefined;
+    const limitMb = Math.max(1, Number(subRow?.storage_limit_mb || subRow?.plan_storage_mb || 0));
+    if (subRow && limitMb > 0) {
+      const usedRow = (await db
+        .prepare(
+          `SELECT COALESCE(SUM(size_bytes), 0) AS total_bytes
+           FROM cloud_storage_objects
+           WHERE school_id = ? AND storage_bucket <> 'system-backups'`
+        )
+        .get(params.schoolId)) as { total_bytes?: number } | undefined;
+      const usedBytes = Number(usedRow?.total_bytes ?? 0);
+      if (usedBytes + params.buffer.length > limitMb * 1024 * 1024) {
+        const err = new Error(
+          `School storage limit exceeded (${(usedBytes / (1024 * 1024)).toFixed(1)} MB used of ${limitMb} MB allowed on your active subscription plan). Upgrade your plan to upload more files.`
+        ) as Error & { status?: number; code?: string };
+        err.status = 402;
+        err.code = 'STORAGE_QUOTA_EXCEEDED';
+        throw err;
+      }
+    }
+  }
   const sha256 = crypto.createHash('sha256').update(params.buffer).digest('hex');
   const fileUuid = crypto.randomUUID();
   const safeExt = params.ext.startsWith('.') ? params.ext.toLowerCase() : `.${params.ext.toLowerCase()}`;

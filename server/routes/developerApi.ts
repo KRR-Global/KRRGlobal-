@@ -66,6 +66,10 @@ interface DeveloperApiContext {
   rateLimitPerMinute: number;
   monthlyQuota: number;
   requestsUsedMonth: number;
+  allowIpAllowlist: boolean;
+  allowOpenApiAccess: boolean;
+  allowMultiSchool: boolean;
+  prioritySupport: boolean;
 }
 
 declare global {
@@ -164,20 +168,24 @@ function isSafeWebhookUrl(rawUrl: string): boolean {
   return isSafeOptionalWebhookUrl(rawUrl);
 }
 
-// Per-API-key in-memory sliding minute rate limiter
-const keyMinuteBuckets = new Map<number, { count: number; resetAt: number }>();
+// Per-subscription in-memory sliding minute rate limiter (keys sharing a subscription share its plan burst limit)
+const subscriptionMinuteBuckets = new Map<number, { count: number; resetAt: number }>();
+
+function extractRawApiKey(req: Request): string {
+  const xApiKey = typeof req.headers['x-api-key'] === 'string' ? req.headers['x-api-key'].trim() : '';
+  const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+  const bearerKey =
+    authHeader.startsWith('Bearer krr_live_') || authHeader.startsWith('Bearer krr_test_')
+      ? authHeader.slice(7).trim()
+      : '';
+  return xApiKey || bearerKey;
+}
 
 function authenticateDeveloperApiKey(requiredScope: DeveloperScope) {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const startedAt = Date.now();
-      const xApiKey = typeof req.headers['x-api-key'] === 'string' ? req.headers['x-api-key'].trim() : '';
-      const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
-      const bearerKey =
-        authHeader.startsWith('Bearer krr_live_') || authHeader.startsWith('Bearer krr_test_')
-          ? authHeader.slice(7).trim()
-          : '';
-      const rawKey = xApiKey || bearerKey;
+      const rawKey = extractRawApiKey(req);
 
       if (!rawKey || (!rawKey.startsWith('krr_live_') && !rawKey.startsWith('krr_test_'))) {
         res.status(401).json({
@@ -192,6 +200,7 @@ function authenticateDeveloperApiKey(requiredScope: DeveloperScope) {
                   k.allowed_ips, k.status AS key_status, k.expires_at AS key_expires_at, k.environment,
                   s.status AS sub_status, s.expires_at, s.monthly_request_quota, s.rate_limit_per_minute,
                   s.requests_used_month, s.quota_reset_at,
+                  s.allow_ip_allowlist, s.allow_openapi_access, s.allow_multi_school, s.priority_support,
                   d.status AS dev_status
            FROM developer_api_keys k
            JOIN developer_api_subscriptions s ON s.id = k.subscription_id
@@ -214,6 +223,10 @@ function authenticateDeveloperApiKey(requiredScope: DeveloperScope) {
           rate_limit_per_minute: number;
           requests_used_month: number;
           quota_reset_at: string;
+          allow_ip_allowlist: number;
+          allow_openapi_access: number;
+          allow_multi_school: number;
+          priority_support: number;
           dev_status: string;
         }>(hashToken(rawKey));
 
@@ -232,7 +245,21 @@ function authenticateDeveloperApiKey(requiredScope: DeveloperScope) {
         return;
       }
 
-      if (row.allowed_ips.trim()) {
+      const allowIpAllowlist = Number(row.allow_ip_allowlist ?? 0) === 1;
+      const allowOpenApiAccess = Number(row.allow_openapi_access ?? 0) === 1;
+      const allowMultiSchool = Number(row.allow_multi_school ?? 0) === 1;
+      const prioritySupport = Number(row.priority_support ?? 0) === 1;
+
+      if (!allowMultiSchool && !row.school_id) {
+        res.status(403).json({
+          code: 'MULTI_SCHOOL_NOT_INCLUDED_IN_PLAN',
+          error:
+            'Your current API plan only permits single-school tenant keys. Pin this key to a school or upgrade to a multi-school plan.',
+        });
+        return;
+      }
+
+      if (row.allowed_ips.trim() && allowIpAllowlist) {
         const allowedList = row.allowed_ips
           .split(',')
           .map((s) => s.trim())
@@ -254,7 +281,7 @@ function authenticateDeveloperApiKey(requiredScope: DeveloperScope) {
         usedMonth = 0;
       }
 
-      const monthlyQuota = Number(row.monthly_request_quota || 25000);
+      const monthlyQuota = Math.max(1, Number(row.monthly_request_quota || 25000));
       if (usedMonth >= monthlyQuota) {
         res.setHeader('X-Quota-Limit', String(monthlyQuota));
         res.setHeader('X-Quota-Remaining', '0');
@@ -263,25 +290,34 @@ function authenticateDeveloperApiKey(requiredScope: DeveloperScope) {
           monthlyQuota,
           requestsUsedMonth: usedMonth,
         });
-        res.status(429).json({ error: 'Monthly API request quota exceeded for your current plan.' });
+        res.status(429).json({
+          code: 'MONTHLY_QUOTA_EXCEEDED',
+          error: `Monthly API request quota exceeded (${usedMonth.toLocaleString()}/${monthlyQuota.toLocaleString()}). Upgrade your plan or wait for quota reset.`,
+        });
         return;
       }
 
-      // Per-minute rate check
-      const rateCap = Math.max(10, Number(row.rate_limit_per_minute || 60));
+      // Per-minute rate check shared across all keys on this subscription
+      const rateCap = Math.max(1, Number(row.rate_limit_per_minute || 60));
       const now = Date.now();
-      const bucket = keyMinuteBuckets.get(row.key_id);
+      const bucket = subscriptionMinuteBuckets.get(row.subscription_id);
       let currentMinCount = 1;
+      let resetAtMs = now + 60_000;
       if (!bucket || bucket.resetAt <= now) {
-        keyMinuteBuckets.set(row.key_id, { count: 1, resetAt: now + 60_000 });
+        subscriptionMinuteBuckets.set(row.subscription_id, { count: 1, resetAt: resetAtMs });
       } else if (bucket.count >= rateCap) {
         res.setHeader('X-RateLimit-Limit', String(rateCap));
         res.setHeader('X-RateLimit-Remaining', '0');
-        res.status(429).json({ error: 'Per-minute API rate limit exceeded. Slow down requests or upgrade plan.' });
+        res.setHeader('X-RateLimit-Reset', String(Math.ceil(bucket.resetAt / 1000)));
+        res.status(429).json({
+          code: 'RATE_LIMIT_EXCEEDED',
+          error: `Per-minute API rate limit exceeded (${rateCap} requests/min on your plan). Slow down requests or upgrade plan.`,
+        });
         return;
       } else {
         bucket.count += 1;
         currentMinCount = bucket.count;
+        resetAtMs = bucket.resetAt;
       }
 
       const scopes = parseJsonSafe<string[]>(row.scopes_json, []);
@@ -292,8 +328,32 @@ function authenticateDeveloperApiKey(requiredScope: DeveloperScope) {
         return;
       }
 
+      // Reserve one monthly request unit atomically in PostgreSQL so concurrent requests cannot overshoot quota
+      const reserve = await db
+        .prepare(
+          `UPDATE developer_api_subscriptions
+           SET requests_used_month = requests_used_month + 1
+           WHERE id = ? AND requests_used_month < ?`
+        )
+        .run(row.subscription_id, monthlyQuota);
+      if (reserve.changes === 0) {
+        res.setHeader('X-Quota-Limit', String(monthlyQuota));
+        res.setHeader('X-Quota-Remaining', '0');
+        void dispatchWebhookEvent(row.developer_id, 'api_quota.exceeded', {
+          subscriptionId: row.subscription_id,
+          monthlyQuota,
+          requestsUsedMonth: monthlyQuota,
+        });
+        res.status(429).json({
+          code: 'MONTHLY_QUOTA_EXCEEDED',
+          error: `Monthly API request quota exceeded (${monthlyQuota.toLocaleString()} limit on your plan).`,
+        });
+        return;
+      }
+
       res.setHeader('X-RateLimit-Limit', String(rateCap));
       res.setHeader('X-RateLimit-Remaining', String(Math.max(0, rateCap - currentMinCount)));
+      res.setHeader('X-RateLimit-Reset', String(Math.ceil(resetAtMs / 1000)));
       res.setHeader('X-Quota-Limit', String(monthlyQuota));
       res.setHeader('X-Quota-Remaining', String(Math.max(0, monthlyQuota - (usedMonth + 1))));
 
@@ -306,15 +366,16 @@ function authenticateDeveloperApiKey(requiredScope: DeveloperScope) {
         rateLimitPerMinute: rateCap,
         monthlyQuota,
         requestsUsedMonth: usedMonth + 1,
+        allowIpAllowlist,
+        allowOpenApiAccess,
+        allowMultiSchool,
+        prioritySupport,
       };
 
       res.on('finish', () => {
         void (async () => {
           try {
             const latency = Math.max(1, Date.now() - startedAt);
-            await db
-              .prepare(`UPDATE developer_api_subscriptions SET requests_used_month = requests_used_month + 1 WHERE id = ?`)
-              .run(row.subscription_id);
             await db
               .prepare(`UPDATE developer_api_keys SET total_requests = total_requests + 1, last_used_at = datetime('now') WHERE id = ?`)
               .run(row.key_id);
@@ -388,6 +449,10 @@ developerApiRouter.get('/public/developer-api/catalog', async (req, res) => {
       ...p,
       allowed_scopes: parseJsonSafe<string[]>(String(p.allowed_scopes_json || '[]'), []),
       features: parseJsonSafe<string[]>(String(p.features_json || '[]'), []),
+      allow_ip_allowlist: Boolean(p.allow_ip_allowlist),
+      allow_openapi_access: Boolean(p.allow_openapi_access),
+      allow_multi_school: Boolean(p.allow_multi_school),
+      priority_support: Boolean(p.priority_support),
       is_featured: Boolean(p.is_featured),
       is_active: Boolean(p.is_active),
     })),
@@ -445,6 +510,46 @@ developerApiRouter.get('/public/developer-api/catalog', async (req, res) => {
 });
 
 developerApiRouter.get('/v1/openapi.json', async (req, res) => {
+  // Enforce plan-level OpenAPI 3.1 schema access whenever an API key is supplied
+  const rawKey = extractRawApiKey(req);
+  if (rawKey) {
+    if (!rawKey.startsWith('krr_live_') && !rawKey.startsWith('krr_test_')) {
+      res.status(401).json({ error: 'Invalid API key format.' });
+      return;
+    }
+    const keyRow = await db
+      .prepare(
+        `SELECT k.status AS key_status, s.status AS sub_status, s.expires_at, s.allow_openapi_access, d.status AS dev_status
+         FROM developer_api_keys k
+         JOIN developer_api_subscriptions s ON s.id = k.subscription_id
+         JOIN developer_accounts d ON d.id = k.developer_id
+         WHERE k.key_hash = ?`
+      )
+      .get<{
+        key_status: string;
+        sub_status: string;
+        expires_at: string;
+        allow_openapi_access: number;
+        dev_status: string;
+      }>(hashToken(rawKey));
+    if (!keyRow || keyRow.key_status !== 'ACTIVE' || keyRow.dev_status !== 'ACTIVE') {
+      res.status(401).json({ error: 'API key is invalid, revoked, or account suspended.' });
+      return;
+    }
+    if (keyRow.sub_status !== 'ACTIVE' || new Date(keyRow.expires_at).getTime() < Date.now()) {
+      res.status(402).json({ error: 'API subscription has expired or is inactive.' });
+      return;
+    }
+    if (Number(keyRow.allow_openapi_access ?? 0) !== 1) {
+      res.status(403).json({
+        code: 'OPENAPI_NOT_INCLUDED_IN_PLAN',
+        error:
+          'OpenAPI 3.1 authenticated schema access is not included in your current API plan. Upgrade to Enterprise Partner Suite.',
+      });
+      return;
+    }
+  }
+
   const settings = await getPlatformSettings();
   const baseUrl =
     settings.canonical_base_url?.replace(/\/$/, '') ||
@@ -1173,10 +1278,45 @@ developerApiRouter.post('/developer/keys', authenticateDeveloper, async (req, re
     return;
   }
 
+  const cleanAllowedIps = String(allowedIps || '').trim();
+  if (cleanAllowedIps && Number(sub.allow_ip_allowlist ?? 0) !== 1) {
+    res.status(403).json({
+      code: 'IP_ALLOWLIST_NOT_INCLUDED_IN_PLAN',
+      error:
+        'IP allowlisting is not included in your current API plan. Upgrade to Growth EdTech API or Enterprise Partner Suite.',
+    });
+    return;
+  }
+
+  const allowMultiSchool = Number(sub.allow_multi_school ?? 0) === 1;
+  let pinnedSchoolId: number | null = sub.school_id ? Number(sub.school_id) : null;
+  if (!pinnedSchoolId && schoolId !== undefined && schoolId !== null && String(schoolId).trim() !== '') {
+    const parsedSchoolId = Number(schoolId);
+    if (!Number.isInteger(parsedSchoolId) || parsedSchoolId <= 0) {
+      res.status(400).json({ error: 'Selected schoolId must be a valid positive integer.' });
+      return;
+    }
+    const targetSchool = await db
+      .prepare(`SELECT id FROM schools WHERE id = ? AND is_active = 1`)
+      .get<{ id: number }>(parsedSchoolId);
+    if (!targetSchool) {
+      res.status(404).json({ error: 'Selected school not found or inactive.' });
+      return;
+    }
+    pinnedSchoolId = targetSchool.id;
+  }
+  if (!allowMultiSchool && !pinnedSchoolId) {
+    res.status(403).json({
+      code: 'MULTI_SCHOOL_NOT_INCLUDED_IN_PLAN',
+      error:
+        'Multi-school tenant access is not included in your current API plan. Select a single schoolId for this key or upgrade to Enterprise Partner Suite.',
+    });
+    return;
+  }
+
   const keyEnv: 'live' | 'test' = environment === 'test' ? 'test' : 'live';
   const { rawKey, keyPrefix, keyHash } = generateRawApiKey(keyEnv);
   const webhookSecret = cleanWebhook ? `whsec_${crypto.randomBytes(16).toString('hex')}` : '';
-  const pinnedSchoolId = sub.school_id ? Number(sub.school_id) : schoolId ? Number(schoolId) : null;
 
   const ins = await db
     .prepare(
@@ -1196,7 +1336,7 @@ developerApiRouter.post('/developer/keys', authenticateDeveloper, async (req, re
       keyEnv,
       cleanExpiresAt,
       JSON.stringify(grantedScopes),
-      String(allowedIps || '').trim(),
+      cleanAllowedIps,
       cleanWebhook,
       webhookSecret ? hashToken(webhookSecret) : ''
     );
@@ -1338,6 +1478,10 @@ developerApiRouter.get(
         ...p,
         allowed_scopes: parseJsonSafe<string[]>(String(p.allowed_scopes_json || '[]'), []),
         features: parseJsonSafe<string[]>(String(p.features_json || '[]'), []),
+        allow_ip_allowlist: Boolean(p.allow_ip_allowlist),
+        allow_openapi_access: Boolean(p.allow_openapi_access),
+        allow_multi_school: Boolean(p.allow_multi_school),
+        priority_support: Boolean(p.priority_support),
         is_featured: Boolean(p.is_featured),
         is_active: Boolean(p.is_active),
       })),
@@ -1370,9 +1514,14 @@ developerApiRouter.post(
       rate_limit_per_minute,
       max_api_keys,
       allowed_scopes,
+      allow_ip_allowlist,
+      allow_openapi_access,
+      allow_multi_school,
+      priority_support,
       features,
       is_featured,
       is_active,
+      sort_order,
     } = req.body ?? {};
 
     if (!code || !name_en) {
@@ -1381,34 +1530,49 @@ developerApiRouter.post(
     }
 
     const cleanCode = String(code).trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_');
-    const ins = await db
-      .prepare(
-        `INSERT INTO developer_api_plans (
-          code, name_en, name_fr, description_en, description_fr, billing_period, duration_days,
-          price, currency, monthly_request_quota, rate_limit_per_minute, max_api_keys,
-          allowed_scopes_json, features_json, is_featured, is_active
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
-        cleanCode,
-        String(name_en).trim(),
-        String(name_fr || name_en).trim(),
-        String(description_en || '').trim(),
-        String(description_fr || '').trim(),
-        ['MONTHLY', 'ANNUAL', 'LIFETIME'].includes(String(billing_period)) ? String(billing_period) : 'MONTHLY',
-        Math.max(1, Number(duration_days || 30)),
-        Math.max(0, Number(price || 0)),
-        String(currency || 'XAF').toUpperCase(),
-        Math.max(100, Number(monthly_request_quota || 25000)),
-        Math.max(10, Number(rate_limit_per_minute || 60)),
-        Math.max(1, Number(max_api_keys || 2)),
-        JSON.stringify(Array.isArray(allowed_scopes) && allowed_scopes.length ? allowed_scopes : ['usage:read', 'schools:read', 'verify:read']),
-        JSON.stringify(Array.isArray(features) ? features : []),
-        is_featured ? 1 : 0,
-        is_active === false ? 0 : 1
-      );
+    try {
+      const ins = await db
+        .prepare(
+          `INSERT INTO developer_api_plans (
+            code, name_en, name_fr, description_en, description_fr, billing_period, duration_days,
+            price, currency, monthly_request_quota, rate_limit_per_minute, max_api_keys,
+            allowed_scopes_json, allow_ip_allowlist, allow_openapi_access, allow_multi_school, priority_support,
+            features_json, is_featured, is_active, sort_order
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          cleanCode,
+          String(name_en).trim(),
+          String(name_fr || name_en).trim(),
+          String(description_en || '').trim(),
+          String(description_fr || '').trim(),
+          ['MONTHLY', 'ANNUAL', 'LIFETIME'].includes(String(billing_period)) ? String(billing_period) : 'MONTHLY',
+          Math.max(1, Number(duration_days || 30)),
+          Math.max(0, Number(price || 0)),
+          String(currency || 'XAF').toUpperCase(),
+          Math.max(100, Number(monthly_request_quota || 25000)),
+          Math.max(1, Number(rate_limit_per_minute || 60)),
+          Math.max(1, Number(max_api_keys || 2)),
+          JSON.stringify(Array.isArray(allowed_scopes) && allowed_scopes.length ? allowed_scopes : ['usage:read', 'schools:read', 'verify:read']),
+          allow_ip_allowlist ? 1 : 0,
+          allow_openapi_access ? 1 : 0,
+          allow_multi_school ? 1 : 0,
+          priority_support ? 1 : 0,
+          JSON.stringify(Array.isArray(features) ? features : []),
+          is_featured ? 1 : 0,
+          is_active === false ? 0 : 1,
+          Number.isFinite(Number(sort_order)) ? Number(sort_order) : 10
+        );
 
-    res.status(201).json({ id: Number(ins.lastInsertRowid), code: cleanCode });
+      res.status(201).json({ id: Number(ins.lastInsertRowid), code: cleanCode });
+    } catch (err) {
+      const e = err as { code?: string; message?: string };
+      if (e?.code === '23505' || /unique|duplicate key/i.test(String(e?.message || ''))) {
+        res.status(409).json({ error: `A Developer API plan with code "${cleanCode}" already exists.` });
+        return;
+      }
+      throw err;
+    }
   }
 );
 
@@ -1418,18 +1582,26 @@ developerApiRouter.patch(
   requireRoles('platform_super_admin'),
   async (req, res) => {
     const planId = Number(req.params.id);
-    const existing = await db.prepare(`SELECT * FROM developer_api_plans WHERE id = ?`).get(planId);
+    const existing = (await db.prepare(`SELECT * FROM developer_api_plans WHERE id = ?`).get(planId)) as
+      | Record<string, unknown>
+      | undefined;
     if (!existing) {
       res.status(404).json({ error: 'Developer API plan not found.' });
       return;
     }
     const body = req.body ?? {};
+    const nextBillingPeriod =
+      body.billing_period && ['MONTHLY', 'ANNUAL', 'LIFETIME'].includes(String(body.billing_period))
+        ? String(body.billing_period)
+        : null;
     await db
       .prepare(
         `UPDATE developer_api_plans SET
           name_en = COALESCE(?, name_en),
           name_fr = COALESCE(?, name_fr),
           description_en = COALESCE(?, description_en),
+          description_fr = COALESCE(?, description_fr),
+          billing_period = COALESCE(?, billing_period),
           price = COALESCE(?, price),
           currency = COALESCE(?, currency),
           duration_days = COALESCE(?, duration_days),
@@ -1437,29 +1609,86 @@ developerApiRouter.patch(
           rate_limit_per_minute = COALESCE(?, rate_limit_per_minute),
           max_api_keys = COALESCE(?, max_api_keys),
           allowed_scopes_json = COALESCE(?, allowed_scopes_json),
+          allow_ip_allowlist = COALESCE(?, allow_ip_allowlist),
+          allow_openapi_access = COALESCE(?, allow_openapi_access),
+          allow_multi_school = COALESCE(?, allow_multi_school),
+          priority_support = COALESCE(?, priority_support),
           features_json = COALESCE(?, features_json),
           is_featured = COALESCE(?, is_featured),
           is_active = COALESCE(?, is_active),
+          sort_order = COALESCE(?, sort_order),
           updated_at = datetime('now')
          WHERE id = ?`
       )
       .run(
-        body.name_en ?? null,
-        body.name_fr ?? null,
-        body.description_en ?? null,
-        body.price !== undefined ? Number(body.price) : null,
-        body.currency ?? null,
-        body.duration_days !== undefined ? Number(body.duration_days) : null,
-        body.monthly_request_quota !== undefined ? Number(body.monthly_request_quota) : null,
-        body.rate_limit_per_minute !== undefined ? Number(body.rate_limit_per_minute) : null,
-        body.max_api_keys !== undefined ? Number(body.max_api_keys) : null,
+        body.name_en !== undefined ? String(body.name_en).trim() : null,
+        body.name_fr !== undefined ? String(body.name_fr).trim() : null,
+        body.description_en !== undefined ? String(body.description_en).trim() : null,
+        body.description_fr !== undefined ? String(body.description_fr).trim() : null,
+        nextBillingPeriod,
+        body.price !== undefined ? Math.max(0, Number(body.price)) : null,
+        body.currency !== undefined ? String(body.currency).trim().toUpperCase().slice(0, 6) : null,
+        body.duration_days !== undefined ? Math.max(1, Number(body.duration_days)) : null,
+        body.monthly_request_quota !== undefined ? Math.max(100, Number(body.monthly_request_quota)) : null,
+        body.rate_limit_per_minute !== undefined ? Math.max(1, Number(body.rate_limit_per_minute)) : null,
+        body.max_api_keys !== undefined ? Math.max(1, Number(body.max_api_keys)) : null,
         Array.isArray(body.allowed_scopes) ? JSON.stringify(body.allowed_scopes) : null,
+        body.allow_ip_allowlist !== undefined ? (body.allow_ip_allowlist ? 1 : 0) : null,
+        body.allow_openapi_access !== undefined ? (body.allow_openapi_access ? 1 : 0) : null,
+        body.allow_multi_school !== undefined ? (body.allow_multi_school ? 1 : 0) : null,
+        body.priority_support !== undefined ? (body.priority_support ? 1 : 0) : null,
         Array.isArray(body.features) ? JSON.stringify(body.features) : null,
         body.is_featured !== undefined ? (body.is_featured ? 1 : 0) : null,
         body.is_active !== undefined ? (body.is_active ? 1 : 0) : null,
+        body.sort_order !== undefined && Number.isFinite(Number(body.sort_order)) ? Number(body.sort_order) : null,
         planId
       );
-    res.json({ ok: true });
+
+    const updatedPlan = (await db.prepare(`SELECT * FROM developer_api_plans WHERE id = ?`).get(planId)) as Record<string, unknown>;
+    let syncedSubscriptions = 0;
+    if (body.syncActiveSubscriptions !== false) {
+      const syncRes = await db
+        .prepare(
+          `UPDATE developer_api_subscriptions
+           SET monthly_request_quota = ?,
+               rate_limit_per_minute = ?,
+               max_api_keys = ?,
+               allowed_scopes_json = ?,
+               allow_ip_allowlist = ?,
+               allow_openapi_access = ?,
+               allow_multi_school = ?,
+               priority_support = ?
+           WHERE plan_id = ? AND status = 'ACTIVE'`
+        )
+        .run(
+          Number(updatedPlan.monthly_request_quota),
+          Number(updatedPlan.rate_limit_per_minute),
+          Number(updatedPlan.max_api_keys),
+          String(updatedPlan.allowed_scopes_json),
+          Number(updatedPlan.allow_ip_allowlist ?? 0),
+          Number(updatedPlan.allow_openapi_access ?? 0),
+          Number(updatedPlan.allow_multi_school ?? 0),
+          Number(updatedPlan.priority_support ?? 0),
+          planId
+        );
+      syncedSubscriptions = syncRes.changes;
+    }
+
+    res.json({
+      ok: true,
+      syncedSubscriptions,
+      plan: {
+        ...updatedPlan,
+        allowed_scopes: parseJsonSafe<string[]>(String(updatedPlan.allowed_scopes_json || '[]'), []),
+        features: parseJsonSafe<string[]>(String(updatedPlan.features_json || '[]'), []),
+        allow_ip_allowlist: Boolean(updatedPlan.allow_ip_allowlist),
+        allow_openapi_access: Boolean(updatedPlan.allow_openapi_access),
+        allow_multi_school: Boolean(updatedPlan.allow_multi_school),
+        priority_support: Boolean(updatedPlan.priority_support),
+        is_featured: Boolean(updatedPlan.is_featured),
+        is_active: Boolean(updatedPlan.is_active),
+      },
+    });
   }
 );
 
@@ -1512,7 +1741,8 @@ developerApiRouter.post(
       .prepare(
         `SELECT o.*, d.full_name AS dev_name, d.email AS dev_email,
                 p.name_en AS plan_name, p.duration_days, p.monthly_request_quota,
-                p.rate_limit_per_minute, p.max_api_keys, p.allowed_scopes_json
+                p.rate_limit_per_minute, p.max_api_keys, p.allowed_scopes_json,
+                p.allow_ip_allowlist, p.allow_openapi_access, p.allow_multi_school, p.priority_support
          FROM developer_api_orders o
          JOIN developer_accounts d ON d.id = o.developer_id
          JOIN developer_api_plans p ON p.id = o.plan_id
@@ -1573,8 +1803,9 @@ developerApiRouter.post(
           `INSERT INTO developer_api_subscriptions (
             developer_id, plan_id, order_id, school_id, status, starts_at, expires_at,
             monthly_request_quota, rate_limit_per_minute, max_api_keys, allowed_scopes_json,
+            allow_ip_allowlist, allow_openapi_access, allow_multi_school, priority_support,
             requests_used_month, quota_reset_at
-          ) VALUES (?, ?, ?, ?, 'ACTIVE', datetime('now'), ?, ?, ?, ?, ?, 0, ?)`
+          ) VALUES (?, ?, ?, ?, 'ACTIVE', datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
         )
         .run(
           Number(order.developer_id),
@@ -1586,6 +1817,10 @@ developerApiRouter.post(
           Number(order.rate_limit_per_minute || 60),
           Number(order.max_api_keys || 2),
           String(order.allowed_scopes_json || '["usage:read","schools:read","verify:read"]'),
+          Number(order.allow_ip_allowlist ?? 0),
+          Number(order.allow_openapi_access ?? 0),
+          Number(order.allow_multi_school ?? 0),
+          Number(order.priority_support ?? 0),
           quotaResetAt
         );
 
@@ -1683,6 +1918,7 @@ developerApiRouter.get('/v1/account/usage', authenticateDeveloperApiKey('usage:r
     .prepare(
       `SELECT s.id, s.status, s.starts_at, s.expires_at, s.monthly_request_quota,
               s.rate_limit_per_minute, s.max_api_keys, s.requests_used_month, s.quota_reset_at,
+              s.allow_ip_allowlist, s.allow_openapi_access, s.allow_multi_school, s.priority_support,
               p.code AS plan_code, p.name_en AS plan_name
        FROM developer_api_subscriptions s
        JOIN developer_api_plans p ON p.id = s.plan_id
@@ -1694,6 +1930,12 @@ developerApiRouter.get('/v1/account/usage', authenticateDeveloperApiKey('usage:r
     keyId: ctx.keyId,
     scopes: ctx.scopes,
     pinnedSchoolId: ctx.schoolId,
+    entitlements: {
+      allowIpAllowlist: ctx.allowIpAllowlist,
+      allowOpenApiAccess: ctx.allowOpenApiAccess,
+      allowMultiSchool: ctx.allowMultiSchool,
+      prioritySupport: ctx.prioritySupport,
+    },
     subscription: sub,
     quotaRemaining: Math.max(0, ctx.monthlyQuota - ctx.requestsUsedMonth),
   });

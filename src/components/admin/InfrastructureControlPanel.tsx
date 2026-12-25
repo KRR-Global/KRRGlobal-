@@ -173,7 +173,35 @@ function formatBytes(bytes: number): string {
 }
 
 export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPanelProps) {
-  const [subTab, setSubTab] = useState<InfraSubTab>('overview');
+  const ALLOWED_INFRA_SUBTABS: InfraSubTab[] = [
+    'overview',
+    'database',
+    'storage',
+    'auth',
+    'email',
+    'api_errors',
+    'backups',
+    'secrets',
+  ];
+  const [subTab, setSubTab] = useState<InfraSubTab>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('krr_infra_subtab') as InfraSubTab | null;
+      if (saved && ALLOWED_INFRA_SUBTABS.includes(saved)) {
+        return saved;
+      }
+    } catch {
+      // ignore storage access issues
+    }
+    return 'overview';
+  });
+
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem('krr_infra_subtab', subTab);
+    } catch {
+      // ignore storage access issues
+    }
+  }, [subTab]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 

@@ -2350,6 +2350,7 @@ async function runAcceptanceSuite() {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${devToken}` },
       body: JSON.stringify({
         subscriptionId: devSubId,
+        schoolId: schoolAId,
         keyName: 'Read-Only Key',
         scopes: ['usage:read', 'schools:read', 'academics:read', 'fees:read', 'verify:read'],
       }),
@@ -2406,6 +2407,7 @@ async function runAcceptanceSuite() {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${devToken}` },
       body: JSON.stringify({
         subscriptionId: devSubId,
+        schoolId: schoolAId,
         keyName: 'Write Admissions Key',
         scopes: ['usage:read', 'admissions:write'],
       }),
@@ -4070,6 +4072,7 @@ async function runAcceptanceSuite() {
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${devToken}` },
       body: JSON.stringify({
         subscriptionId: devSubId,
+        schoolId: schoolAId,
         applicationId: devAppId,
         keyName: 'Sandbox Grading Sync Key',
         environment: 'test',

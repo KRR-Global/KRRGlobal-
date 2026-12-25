@@ -278,6 +278,72 @@ export async function getAuthPolicySettings(): Promise<AuthPolicySettings> {
   };
 }
 
+export const SESSION_COOKIE_NAME = 'krr_session';
+
+export function parseCookieHeader(header: string | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!header) return out;
+  for (const part of header.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+export function extractSessionToken(req: Request): string {
+  const header = req.headers.authorization;
+  if (header && header.startsWith('Bearer ')) {
+    const bearer = header.slice(7).trim();
+    if (bearer) return bearer;
+  }
+  const cookies = parseCookieHeader(req.headers.cookie);
+  return String(cookies[SESSION_COOKIE_NAME] || '').trim();
+}
+
+function isHttpsRequest(req: Request): boolean {
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  return req.secure || proto === 'https' || process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE);
+}
+
+export function setSessionCookie(req: Request, res: Response, token: string, expiresAtIso: string): void {
+  const expiresMs = Date.parse(expiresAtIso);
+  const maxAgeSec = Number.isFinite(expiresMs) ? Math.max(60, Math.floor((expiresMs - Date.now()) / 1000)) : 7 * 86400;
+  const secure = isHttpsRequest(req);
+  const sameSite = secure ? 'None' : 'Lax';
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    'HttpOnly',
+    `Max-Age=${maxAgeSec}`,
+    `SameSite=${sameSite}`,
+  ];
+  if (secure) parts.push('Secure');
+  res.append('Set-Cookie', parts.join('; '));
+}
+
+export function clearSessionCookie(req: Request, res: Response): void {
+  const secure = isHttpsRequest(req);
+  const sameSite = secure ? 'None' : 'Lax';
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    'Path=/',
+    'HttpOnly',
+    'Max-Age=0',
+    'Expires=Thu, 01 Jan 1970 00:00:00 GMT',
+    `SameSite=${sameSite}`,
+  ];
+  if (secure) parts.push('Secure');
+  res.append('Set-Cookie', parts.join('; '));
+}
+
 export async function createSession(
   userId: number,
   ip: string,
@@ -306,15 +372,9 @@ export async function deleteSessionByToken(token: string): Promise<void> {
 
 export async function authenticate(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
-    const header = req.headers.authorization;
-    if (!header || !header.startsWith('Bearer ')) {
-      res.status(401).json({ error: 'Authentication required.' });
-      return;
-    }
-
-    const token = header.slice(7).trim();
+    const token = extractSessionToken(req);
     if (!token) {
-      res.status(401).json({ error: 'Invalid authentication token.' });
+      res.status(401).json({ error: 'Authentication required.' });
       return;
     }
 

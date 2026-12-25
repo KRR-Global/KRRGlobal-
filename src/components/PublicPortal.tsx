@@ -317,24 +317,30 @@ export function PublicPortal({
     relationship: 'PARENT',
   });
 
-  async function loadSaasPortal() {
+  async function loadSaasPortal(attempt = 0) {
     try {
       const data = await apiJson<{ settings: SaasPublicSettings; plans: SaasSubscriptionPlan[] }>('/api/public/saas-portal');
       if (data?.settings) {
         setSaasSettings((prev) => ({
           ...prev,
           ...data.settings,
-          features: data.settings.features?.length ? data.settings.features : prev.features,
-          benefits: data.settings.benefits?.length ? data.settings.benefits : prev.benefits,
-          onboarding_steps: data.settings.onboarding_steps?.length ? data.settings.onboarding_steps : prev.onboarding_steps,
-          faqs: data.settings.faqs?.length ? data.settings.faqs : prev.faqs,
+          features: Array.isArray(data.settings.features) ? data.settings.features : prev.features,
+          benefits: Array.isArray(data.settings.benefits) ? data.settings.benefits : prev.benefits,
+          onboarding_steps: Array.isArray(data.settings.onboarding_steps)
+            ? data.settings.onboarding_steps
+            : prev.onboarding_steps,
+          faqs: Array.isArray(data.settings.faqs) ? data.settings.faqs : prev.faqs,
         }));
       }
-      if (Array.isArray(data?.plans) && data.plans.length > 0) {
+      if (Array.isArray(data?.plans)) {
         setPlans(data.plans);
       }
     } catch {
-      // non-fatal fallback to static defaults
+      if (attempt < 1) {
+        window.setTimeout(() => {
+          void loadSaasPortal(attempt + 1);
+        }, 1500);
+      }
     }
   }
 

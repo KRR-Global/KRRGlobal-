@@ -1559,6 +1559,10 @@ export interface DeveloperApiPlan {
   rate_limit_per_minute: number;
   max_api_keys: number;
   allowed_scopes: string[];
+  allow_ip_allowlist?: boolean;
+  allow_openapi_access?: boolean;
+  allow_multi_school?: boolean;
+  priority_support?: boolean;
   features: string[];
   is_featured: boolean;
   is_active: boolean;
@@ -1622,6 +1626,10 @@ export interface DeveloperApiSubscription {
   rate_limit_per_minute: number;
   max_api_keys: number;
   allowed_scopes: string[];
+  allow_ip_allowlist?: boolean | number;
+  allow_openapi_access?: boolean | number;
+  allow_multi_school?: boolean | number;
+  priority_support?: boolean | number;
   requests_used_month: number;
   quota_reset_at: string;
 }

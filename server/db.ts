@@ -211,7 +211,8 @@ export async function initializeDatabase(): Promise<void> {
 
   // Ensure singleton SaaS platform settings & infrastructure settings rows exist
   const existingSaasSettings = await db.prepare(`SELECT id FROM saas_platform_settings WHERE id = 1 LIMIT 1`).get();
-  if (!existingSaasSettings) {
+  const isFreshSaasSettingsRow = !existingSaasSettings;
+  if (isFreshSaasSettingsRow) {
     await db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
   }
   const existingInfraSettings = await db.prepare(`SELECT id FROM infrastructure_settings WHERE id = 1 LIMIT 1`).get();
@@ -287,7 +288,7 @@ export async function initializeDatabase(): Promise<void> {
     },
   ];
 
-  if (!settingsRow.features_json || settingsRow.features_json === '[]') {
+  if (isFreshSaasSettingsRow || (!settingsRow.features_json && !settingsRow.faqs_json)) {
     await db.prepare(
       `UPDATE saas_platform_settings SET
         features_json = ?,
@@ -412,16 +413,9 @@ export async function initializeDatabase(): Promise<void> {
       await db.prepare(`UPDATE saas_platform_settings SET ${col} = ? WHERE id = 1`).run(upgradedVal);
     }
   }
-  try {
-    const parsedFaqs = JSON.parse(settingsRow.faqs_json || '[]');
-    if (Array.isArray(parsedFaqs) && parsedFaqs.length <= 4) {
-      const hasFirstDefault = parsedFaqs.length === 0 || parsedFaqs[0]?.q_en === defaultFaqs[0].q_en;
-      if (hasFirstDefault) {
-        await db.prepare(`UPDATE saas_platform_settings SET faqs_json = ? WHERE id = 1`).run(JSON.stringify(defaultFaqs));
-      }
-    }
-  } catch {
-    // preserve custom FAQ payload if non-standard
+  if (isFreshSaasSettingsRow) {
+    // Only backfill expanded default FAQs on a freshly created settings row; never overwrite Super Admin edits
+    await db.prepare(`UPDATE saas_platform_settings SET faqs_json = ? WHERE id = 1`).run(JSON.stringify(defaultFaqs));
   }
 
   // Seed default Developer API plans when catalog is empty
@@ -430,8 +424,9 @@ export async function initializeDatabase(): Promise<void> {
     const insDevPlanSql = `INSERT INTO developer_api_plans (
         code, name_en, name_fr, description_en, description_fr, billing_period, duration_days,
         price, currency, monthly_request_quota, rate_limit_per_minute, max_api_keys,
-        allowed_scopes_json, features_json, is_featured, is_active, sort_order
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`;
+        allowed_scopes_json, allow_ip_allowlist, allow_openapi_access, allow_multi_school, priority_support,
+        features_json, is_featured, is_active, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`;
     await db.prepare(insDevPlanSql).run(
       'DEV_STARTER',
       'Starter Integrator API',
@@ -446,6 +441,10 @@ export async function initializeDatabase(): Promise<void> {
       60,
       2,
       JSON.stringify(['usage:read', 'schools:read', 'academics:read', 'verify:read']),
+      0,
+      0,
+      0,
+      0,
       JSON.stringify([
         '25,000 API requests / month',
         '60 requests / minute rate limit',
@@ -469,6 +468,10 @@ export async function initializeDatabase(): Promise<void> {
       300,
       5,
       JSON.stringify(['usage:read', 'schools:read', 'academics:read', 'fees:read', 'verify:read', 'admissions:write']),
+      1,
+      0,
+      0,
+      0,
       JSON.stringify([
         '250,000 API requests / month',
         '300 requests / minute rate limit',
@@ -492,6 +495,10 @@ export async function initializeDatabase(): Promise<void> {
       1200,
       20,
       JSON.stringify(['usage:read', 'schools:read', 'academics:read', 'fees:read', 'verify:read', 'admissions:write']),
+      1,
+      1,
+      1,
+      1,
       JSON.stringify([
         '2,000,000 API requests / month',
         '1,200 requests / minute burst limit',

@@ -582,6 +582,10 @@ var init_schema = __esm({
       rate_limit_per_minute: integer("rate_limit_per_minute").notNull().default(60),
       max_api_keys: integer("max_api_keys").notNull().default(2),
       allowed_scopes_json: text("allowed_scopes_json").notNull().default('["usage:read","schools:read","academics:read","verify:read"]'),
+      allow_ip_allowlist: integer("allow_ip_allowlist").notNull().default(0),
+      allow_openapi_access: integer("allow_openapi_access").notNull().default(0),
+      allow_multi_school: integer("allow_multi_school").notNull().default(0),
+      priority_support: integer("priority_support").notNull().default(0),
       features_json: text("features_json").notNull().default("[]"),
       is_featured: integer("is_featured").notNull().default(0),
       is_active: integer("is_active").notNull().default(1),
@@ -630,6 +634,10 @@ var init_schema = __esm({
       rate_limit_per_minute: integer("rate_limit_per_minute").notNull().default(60),
       max_api_keys: integer("max_api_keys").notNull().default(2),
       allowed_scopes_json: text("allowed_scopes_json").notNull().default('["usage:read","schools:read","academics:read","verify:read"]'),
+      allow_ip_allowlist: integer("allow_ip_allowlist").notNull().default(0),
+      allow_openapi_access: integer("allow_openapi_access").notNull().default(0),
+      allow_multi_school: integer("allow_multi_school").notNull().default(0),
+      priority_support: integer("priority_support").notNull().default(0),
       requests_used_month: integer("requests_used_month").notNull().default(0),
       quota_reset_at: text("quota_reset_at").notNull().default(sql`to_char((CURRENT_TIMESTAMP + INTERVAL '30 days') AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
       created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
@@ -3116,13 +3124,46 @@ async function initializeDatabaseAdapter() {
       await client.waitReady;
     } catch (err) {
       if (dataDir) {
-        const tmpDir = "/tmp/krr_global_data/pglite";
-        console.warn(
-          `[KRR GLOBAL] Failed to open PGlite at ${dataDir} (${err.message}); falling back to ${tmpDir}.`
-        );
-        fs.mkdirSync(tmpDir, { recursive: true });
-        client = new PGliteCtor(tmpDir);
-        await client.waitReady;
+        const msg = err.message;
+        try {
+          await client?.close?.();
+        } catch {
+        }
+        const stalePid = path.join(dataDir, "postmaster.pid");
+        if (fs.existsSync(stalePid)) {
+          try {
+            fs.unlinkSync(stalePid);
+          } catch {
+          }
+        }
+        let dataDirWritable = true;
+        try {
+          fs.accessSync(path.dirname(dataDir), fs.constants.W_OK);
+        } catch {
+          dataDirWritable = false;
+        }
+        if (dataDirWritable) {
+          console.warn(
+            `[KRR GLOBAL] Persistent PGlite directory ${dataDir} failed to open (${msg}); moving aside backup and re-initializing persistent directory.`
+          );
+          const brokenBackup = `${dataDir}.corrupt-${Date.now()}`;
+          try {
+            fs.renameSync(dataDir, brokenBackup);
+          } catch {
+            fs.rmSync(dataDir, { recursive: true, force: true });
+          }
+          fs.mkdirSync(dataDir, { recursive: true });
+          client = new PGliteCtor(dataDir);
+          await client.waitReady;
+        } else {
+          const tmpDir = "/tmp/krr_global_data/pglite";
+          console.warn(
+            `[KRR GLOBAL] Read-only PGlite dir ${dataDir} (${msg}); falling back to ${tmpDir}.`
+          );
+          fs.mkdirSync(tmpDir, { recursive: true });
+          client = new PGliteCtor(tmpDir);
+          await client.waitReady;
+        }
       } else {
         throw err;
       }
@@ -5570,12 +5611,15 @@ var security_exports = {};
 __export(security_exports, {
   DEFAULT_SUPER_ADMIN_ALLOWLIST: () => DEFAULT_SUPER_ADMIN_ALLOWLIST,
   DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES: () => DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES,
+  SESSION_COOKIE_NAME: () => SESSION_COOKIE_NAME,
   authenticate: () => authenticate,
+  clearSessionCookie: () => clearSessionCookie,
   createSession: () => createSession,
   decryptInfraSecret: () => decryptInfraSecret,
   deleteSessionByToken: () => deleteSessionByToken,
   encryptInfraSecret: () => encryptInfraSecret,
   escapeHtml: () => escapeHtml,
+  extractSessionToken: () => extractSessionToken,
   getAllowedSuperAdminEmails: () => getAllowedSuperAdminEmails,
   getAuthPolicySettings: () => getAuthPolicySettings,
   hasPermission: () => hasPermission,
@@ -5584,6 +5628,7 @@ __export(security_exports, {
   hashToken: () => hashToken,
   isAllowedSuperAdminEmail: () => isAllowedSuperAdminEmail,
   isAllowedSuperAdminEmailAsync: () => isAllowedSuperAdminEmailAsync,
+  parseCookieHeader: () => parseCookieHeader,
   rateLimit: () => rateLimit,
   refreshSuperAdminAllowlistCache: () => refreshSuperAdminAllowlistCache,
   requireAnyPermission: () => requireAnyPermission,
@@ -5593,6 +5638,7 @@ __export(security_exports, {
   resetSuperAdminAllowlistCache: () => resetSuperAdminAllowlistCache,
   resolveSafePrivatePath: () => resolveSafePrivatePath,
   sanitizeSvgContent: () => sanitizeSvgContent,
+  setSessionCookie: () => setSessionCookie,
   validateBrandingAssetFile: () => validateBrandingAssetFile,
   validateCloudDocumentFile: () => validateCloudDocumentFile,
   validateUploadedFile: () => validateUploadedFile,
@@ -5755,6 +5801,65 @@ async function getAuthPolicySettings() {
     auth_lockout_minutes: 15
   };
 }
+function parseCookieHeader(header) {
+  const out = {};
+  if (!header) return out;
+  for (const part of header.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx <= 0) continue;
+    const key = part.slice(0, idx).trim();
+    const val = part.slice(idx + 1).trim();
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+function extractSessionToken(req) {
+  const header = req.headers.authorization;
+  if (header && header.startsWith("Bearer ")) {
+    const bearer = header.slice(7).trim();
+    if (bearer) return bearer;
+  }
+  const cookies = parseCookieHeader(req.headers.cookie);
+  return String(cookies[SESSION_COOKIE_NAME] || "").trim();
+}
+function isHttpsRequest(req) {
+  const proto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
+  return req.secure || proto === "https" || process.env.NODE_ENV === "production" || Boolean(process.env.K_SERVICE);
+}
+function setSessionCookie(req, res, token, expiresAtIso) {
+  const expiresMs = Date.parse(expiresAtIso);
+  const maxAgeSec = Number.isFinite(expiresMs) ? Math.max(60, Math.floor((expiresMs - Date.now()) / 1e3)) : 7 * 86400;
+  const secure = isHttpsRequest(req);
+  const sameSite = secure ? "None" : "Lax";
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    "Path=/",
+    "HttpOnly",
+    `Max-Age=${maxAgeSec}`,
+    `SameSite=${sameSite}`
+  ];
+  if (secure) parts.push("Secure");
+  res.append("Set-Cookie", parts.join("; "));
+}
+function clearSessionCookie(req, res) {
+  const secure = isHttpsRequest(req);
+  const sameSite = secure ? "None" : "Lax";
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    "Path=/",
+    "HttpOnly",
+    "Max-Age=0",
+    "Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+    `SameSite=${sameSite}`
+  ];
+  if (secure) parts.push("Secure");
+  res.append("Set-Cookie", parts.join("; "));
+}
 async function createSession(userId, ip, userAgent) {
   const token = crypto3.randomBytes(32).toString("hex");
   const tokenHash = hashToken(token);
@@ -5773,14 +5878,9 @@ async function deleteSessionByToken(token) {
 }
 async function authenticate(req, res, next) {
   try {
-    const header = req.headers.authorization;
-    if (!header || !header.startsWith("Bearer ")) {
-      res.status(401).json({ error: "Authentication required." });
-      return;
-    }
-    const token = header.slice(7).trim();
+    const token = extractSessionToken(req);
     if (!token) {
-      res.status(401).json({ error: "Invalid authentication token." });
+      res.status(401).json({ error: "Authentication required." });
       return;
     }
     const row = await db.prepare(
@@ -6128,7 +6228,7 @@ function rateLimit(maxRequests, windowMs) {
 function escapeHtml(value) {
   return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
-var DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES, DEFAULT_SUPER_ADMIN_ALLOWLIST, dbAllowlistEmailsCache, rateBuckets;
+var DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES, DEFAULT_SUPER_ADMIN_ALLOWLIST, dbAllowlistEmailsCache, SESSION_COOKIE_NAME, rateBuckets;
 var init_security = __esm({
   "server/security.ts"() {
     init_db();
@@ -6146,6 +6246,7 @@ var init_security = __esm({
     ];
     DEFAULT_SUPER_ADMIN_ALLOWLIST = DEFAULT_SUPER_ADMIN_ALLOWLIST_ENTRIES.map((e) => e.email);
     dbAllowlistEmailsCache = null;
+    SESSION_COOKIE_NAME = "krr_session";
     rateBuckets = /* @__PURE__ */ new Map();
   }
 });
@@ -6829,7 +6930,8 @@ async function initializeDatabase() {
     );
   }
   const existingSaasSettings = await db.prepare(`SELECT id FROM saas_platform_settings WHERE id = 1 LIMIT 1`).get();
-  if (!existingSaasSettings) {
+  const isFreshSaasSettingsRow = !existingSaasSettings;
+  if (isFreshSaasSettingsRow) {
     await db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
   }
   const existingInfraSettings = await db.prepare(`SELECT id FROM infrastructure_settings WHERE id = 1 LIMIT 1`).get();
@@ -6891,7 +6993,7 @@ async function initializeDatabase() {
       a_fr: "Aucune donn\xE9e n\u2019est supprim\xE9e. Apr\xE8s la p\xE9riode de gr\xE2ce, l\u2019\xE9tablissement passe en lecture seule jusqu\u2019\xE0 validation de la preuve de renouvellement."
     }
   ];
-  if (!settingsRow.features_json || settingsRow.features_json === "[]") {
+  if (isFreshSaasSettingsRow || !settingsRow.features_json && !settingsRow.faqs_json) {
     await db.prepare(
       `UPDATE saas_platform_settings SET
         features_json = ?,
@@ -7014,23 +7116,17 @@ async function initializeDatabase() {
       await db.prepare(`UPDATE saas_platform_settings SET ${col} = ? WHERE id = 1`).run(upgradedVal);
     }
   }
-  try {
-    const parsedFaqs = JSON.parse(settingsRow.faqs_json || "[]");
-    if (Array.isArray(parsedFaqs) && parsedFaqs.length <= 4) {
-      const hasFirstDefault = parsedFaqs.length === 0 || parsedFaqs[0]?.q_en === defaultFaqs[0].q_en;
-      if (hasFirstDefault) {
-        await db.prepare(`UPDATE saas_platform_settings SET faqs_json = ? WHERE id = 1`).run(JSON.stringify(defaultFaqs));
-      }
-    }
-  } catch {
+  if (isFreshSaasSettingsRow) {
+    await db.prepare(`UPDATE saas_platform_settings SET faqs_json = ? WHERE id = 1`).run(JSON.stringify(defaultFaqs));
   }
   const devPlansCountRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM developer_api_plans`).get();
   if (Number(devPlansCountRow?.cnt ?? 0) === 0) {
     const insDevPlanSql = `INSERT INTO developer_api_plans (
         code, name_en, name_fr, description_en, description_fr, billing_period, duration_days,
         price, currency, monthly_request_quota, rate_limit_per_minute, max_api_keys,
-        allowed_scopes_json, features_json, is_featured, is_active, sort_order
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`;
+        allowed_scopes_json, allow_ip_allowlist, allow_openapi_access, allow_multi_school, priority_support,
+        features_json, is_featured, is_active, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`;
     await db.prepare(insDevPlanSql).run(
       "DEV_STARTER",
       "Starter Integrator API",
@@ -7045,6 +7141,10 @@ async function initializeDatabase() {
       60,
       2,
       JSON.stringify(["usage:read", "schools:read", "academics:read", "verify:read"]),
+      0,
+      0,
+      0,
+      0,
       JSON.stringify([
         "25,000 API requests / month",
         "60 requests / minute rate limit",
@@ -7068,6 +7168,10 @@ async function initializeDatabase() {
       300,
       5,
       JSON.stringify(["usage:read", "schools:read", "academics:read", "fees:read", "verify:read", "admissions:write"]),
+      1,
+      0,
+      0,
+      0,
       JSON.stringify([
         "250,000 API requests / month",
         "300 requests / minute rate limit",
@@ -7091,6 +7195,10 @@ async function initializeDatabase() {
       1200,
       20,
       JSON.stringify(["usage:read", "schools:read", "academics:read", "fees:read", "verify:read", "admissions:write"]),
+      1,
+      1,
+      1,
+      1,
       JSON.stringify([
         "2,000,000 API requests / month",
         "1,200 requests / minute burst limit",
@@ -7480,6 +7588,32 @@ function sanitizeKeySegment(seg) {
 }
 async function uploadCloudObject(params) {
   const cfg = await getStorageConfig();
+  if (params.schoolId && params.bucket !== "system-backups") {
+    const subRow = await db.prepare(
+      `SELECT ss.storage_limit_mb, p.storage_limit_mb AS plan_storage_mb
+         FROM school_subscriptions ss
+         LEFT JOIN saas_subscription_plans p ON p.id = ss.plan_id
+         WHERE ss.school_id = ?
+         ORDER BY ss.id DESC LIMIT 1`
+    ).get(params.schoolId);
+    const limitMb = Math.max(1, Number(subRow?.storage_limit_mb || subRow?.plan_storage_mb || 0));
+    if (subRow && limitMb > 0) {
+      const usedRow = await db.prepare(
+        `SELECT COALESCE(SUM(size_bytes), 0) AS total_bytes
+           FROM cloud_storage_objects
+           WHERE school_id = ? AND storage_bucket <> 'system-backups'`
+      ).get(params.schoolId);
+      const usedBytes = Number(usedRow?.total_bytes ?? 0);
+      if (usedBytes + params.buffer.length > limitMb * 1024 * 1024) {
+        const err = new Error(
+          `School storage limit exceeded (${(usedBytes / (1024 * 1024)).toFixed(1)} MB used of ${limitMb} MB allowed on your active subscription plan). Upgrade your plan to upload more files.`
+        );
+        err.status = 402;
+        err.code = "STORAGE_QUOTA_EXCEEDED";
+        throw err;
+      }
+    }
+  }
   const sha256 = crypto5.createHash("sha256").update(params.buffer).digest("hex");
   const fileUuid = crypto5.randomUUID();
   const safeExt = params.ext.startsWith(".") ? params.ext.toLowerCase() : `.${params.ext.toLowerCase()}`;
@@ -15562,8 +15696,13 @@ async function getEffectiveSchoolSubscription(schoolId) {
   const staffCountRow = await db.prepare(
     `SELECT COUNT(*) AS cnt FROM users WHERE school_id = ? AND is_active = 1 AND role NOT IN ('parent', 'student')`
   ).get(schoolId);
+  const storageBytesRow = await db.prepare(
+    `SELECT COALESCE(SUM(size_bytes), 0) AS total_bytes FROM cloud_storage_objects WHERE school_id = ? AND storage_bucket <> 'system-backups'`
+  ).get(schoolId);
   const studentCount = Number(studentCountRow.cnt);
   const staffCount = Number(staffCountRow.cnt);
+  const storageBytes = Number(storageBytesRow?.total_bytes ?? 0);
+  const storageMb = Number((storageBytes / (1024 * 1024)).toFixed(2));
   const maxStudents = sub?.max_students || plan?.max_students || 1e3;
   const maxStaff = sub?.max_staff || plan?.max_staff || 50;
   const storageLimitMb = sub?.storage_limit_mb || plan?.storage_limit_mb || 2048;
@@ -15595,7 +15734,9 @@ async function getEffectiveSchoolSubscription(schoolId) {
     },
     usage: {
       students: studentCount,
-      staff: staffCount
+      staff: staffCount,
+      storageBytes,
+      storageMb
     }
   };
 }
@@ -15632,6 +15773,17 @@ async function assertTenantQuota(schoolId, check) {
         402,
         "STAFF_QUOTA_EXCEEDED",
         `Staff quota reached (${status.usage.staff}/${status.limits.maxStaff} active staff accounts on your plan). Upgrade your subscription plan to add more staff.`
+      );
+    }
+  }
+  if (check.kind === "storage") {
+    const addBytes = Math.max(0, Number(check.additionalBytes ?? 0));
+    const maxBytes = Math.max(1, status.limits.storageLimitMb) * 1024 * 1024;
+    if (status.usage.storageBytes + addBytes > maxBytes) {
+      throw new SaasLimitError(
+        402,
+        "STORAGE_QUOTA_EXCEEDED",
+        `School storage vault quota reached (${status.usage.storageMb} MB / ${status.limits.storageLimitMb} MB on ${status.plan?.name_en || status.subscription?.plan_name || "current plan"}). Upgrade your subscription plan to upload more files.`
       );
     }
   }
@@ -17531,6 +17683,7 @@ authAndSchoolsRouter.post("/auth/setup", rateLimit(10, 6e4), async (req, res) =>
        FROM users WHERE id = ?`
   ).get(result);
   const user = await buildAuthUserResponse(rawUser);
+  setSessionCookie(req, res, token, expiresAt);
   res.status(201).json({ token, expiresAt, user });
 });
 authAndSchoolsRouter.post(
@@ -17655,6 +17808,7 @@ authAndSchoolsRouter.post(
     ).get(userId);
     const user = await buildAuthUserResponse(rawUser);
     const school = await db.prepare(`SELECT * FROM schools WHERE id = ?`).get(schoolId);
+    setSessionCookie(req, res, token, expiresAt);
     res.status(201).json({ token, expiresAt, user, school });
   }
 );
@@ -17820,6 +17974,7 @@ authAndSchoolsRouter.post("/auth/register-parent", rateLimit(15, 6e4), async (re
     return;
   }
   const { token, expiresAt } = await createSession(userId, req.ip || "", req.get("user-agent") || "");
+  setSessionCookie(req, res, token, expiresAt);
   res.status(201).json({ token, expiresAt, user, school, linkRequestCreated });
 });
 authAndSchoolsRouter.post("/auth/verify-account", rateLimit(15, 6e4), async (req, res) => {
@@ -18100,6 +18255,7 @@ authAndSchoolsRouter.post("/auth/login", rateLimit(30, 6e4), async (req, res) =>
   const { token, expiresAt } = await createSession(userRow.id, req.ip || "", req.get("user-agent") || "");
   const school = userRow.school_id ? await db.prepare(`SELECT * FROM schools WHERE id = ?`).get(userRow.school_id) : null;
   const modules = userRow.school_id ? await db.prepare(`SELECT * FROM school_module_settings WHERE school_id = ?`).get(userRow.school_id) : null;
+  setSessionCookie(req, res, token, expiresAt);
   res.json({
     token,
     expiresAt,
@@ -18238,9 +18394,10 @@ authAndSchoolsRouter.patch(
     res.json({ ok: true, status, studentId: resolvedStudentId });
   }
 );
-authAndSchoolsRouter.post("/auth/logout", authenticate, async (req, res) => {
-  const token = req.headers.authorization?.slice(7).trim();
+authAndSchoolsRouter.post("/auth/logout", async (req, res) => {
+  const token = extractSessionToken(req);
   if (token) await deleteSessionByToken(token);
+  clearSessionCookie(req, res);
   res.json({ ok: true });
 });
 authAndSchoolsRouter.get("/auth/me", authenticate, async (req, res) => {
@@ -18250,7 +18407,7 @@ authAndSchoolsRouter.get("/auth/me", authenticate, async (req, res) => {
   res.json({ user: req.user, school, preferences: prefs, modules });
 });
 authAndSchoolsRouter.get("/auth/sessions", authenticate, async (req, res) => {
-  const currentHash = hashToken(req.headers.authorization?.slice(7).trim() || "");
+  const currentHash = hashToken(extractSessionToken(req) || "");
   const sessions2 = await db.prepare(
     `SELECT id, ip_address, user_agent, expires_at, created_at, token_hash
        FROM sessions WHERE user_id = ? ORDER BY id DESC LIMIT 30`
@@ -23790,15 +23947,18 @@ async function authenticateDeveloper(req, res, next) {
 function isSafeWebhookUrl(rawUrl) {
   return isSafeOptionalWebhookUrl(rawUrl);
 }
-var keyMinuteBuckets = /* @__PURE__ */ new Map();
+var subscriptionMinuteBuckets = /* @__PURE__ */ new Map();
+function extractRawApiKey(req) {
+  const xApiKey = typeof req.headers["x-api-key"] === "string" ? req.headers["x-api-key"].trim() : "";
+  const authHeader = typeof req.headers.authorization === "string" ? req.headers.authorization : "";
+  const bearerKey = authHeader.startsWith("Bearer krr_live_") || authHeader.startsWith("Bearer krr_test_") ? authHeader.slice(7).trim() : "";
+  return xApiKey || bearerKey;
+}
 function authenticateDeveloperApiKey(requiredScope) {
   return async (req, res, next) => {
     try {
       const startedAt = Date.now();
-      const xApiKey = typeof req.headers["x-api-key"] === "string" ? req.headers["x-api-key"].trim() : "";
-      const authHeader = typeof req.headers.authorization === "string" ? req.headers.authorization : "";
-      const bearerKey = authHeader.startsWith("Bearer krr_live_") || authHeader.startsWith("Bearer krr_test_") ? authHeader.slice(7).trim() : "";
-      const rawKey = xApiKey || bearerKey;
+      const rawKey = extractRawApiKey(req);
       if (!rawKey || !rawKey.startsWith("krr_live_") && !rawKey.startsWith("krr_test_")) {
         res.status(401).json({
           error: "Valid API key required via X-API-Key header or Authorization: Bearer krr_live_.../krr_test_... header."
@@ -23810,6 +23970,7 @@ function authenticateDeveloperApiKey(requiredScope) {
                   k.allowed_ips, k.status AS key_status, k.expires_at AS key_expires_at, k.environment,
                   s.status AS sub_status, s.expires_at, s.monthly_request_quota, s.rate_limit_per_minute,
                   s.requests_used_month, s.quota_reset_at,
+                  s.allow_ip_allowlist, s.allow_openapi_access, s.allow_multi_school, s.priority_support,
                   d.status AS dev_status
            FROM developer_api_keys k
            JOIN developer_api_subscriptions s ON s.id = k.subscription_id
@@ -23828,7 +23989,18 @@ function authenticateDeveloperApiKey(requiredScope) {
         res.status(402).json({ error: "API subscription has expired or is inactive. Please renew your developer plan." });
         return;
       }
-      if (row.allowed_ips.trim()) {
+      const allowIpAllowlist = Number(row.allow_ip_allowlist ?? 0) === 1;
+      const allowOpenApiAccess = Number(row.allow_openapi_access ?? 0) === 1;
+      const allowMultiSchool = Number(row.allow_multi_school ?? 0) === 1;
+      const prioritySupport = Number(row.priority_support ?? 0) === 1;
+      if (!allowMultiSchool && !row.school_id) {
+        res.status(403).json({
+          code: "MULTI_SCHOOL_NOT_INCLUDED_IN_PLAN",
+          error: "Your current API plan only permits single-school tenant keys. Pin this key to a school or upgrade to a multi-school plan."
+        });
+        return;
+      }
+      if (row.allowed_ips.trim() && allowIpAllowlist) {
         const allowedList = row.allowed_ips.split(",").map((s) => s.trim()).filter(Boolean);
         const reqIp = (req.ip || "").replace(/^::ffff:/, "");
         if (allowedList.length > 0 && !allowedList.includes(reqIp) && !allowedList.includes(req.ip || "")) {
@@ -23842,7 +24014,7 @@ function authenticateDeveloperApiKey(requiredScope) {
         await db.prepare(`UPDATE developer_api_subscriptions SET requests_used_month = 0, quota_reset_at = ? WHERE id = ?`).run(nextReset, row.subscription_id);
         usedMonth = 0;
       }
-      const monthlyQuota = Number(row.monthly_request_quota || 25e3);
+      const monthlyQuota = Math.max(1, Number(row.monthly_request_quota || 25e3));
       if (usedMonth >= monthlyQuota) {
         res.setHeader("X-Quota-Limit", String(monthlyQuota));
         res.setHeader("X-Quota-Remaining", "0");
@@ -23851,23 +24023,32 @@ function authenticateDeveloperApiKey(requiredScope) {
           monthlyQuota,
           requestsUsedMonth: usedMonth
         });
-        res.status(429).json({ error: "Monthly API request quota exceeded for your current plan." });
+        res.status(429).json({
+          code: "MONTHLY_QUOTA_EXCEEDED",
+          error: `Monthly API request quota exceeded (${usedMonth.toLocaleString()}/${monthlyQuota.toLocaleString()}). Upgrade your plan or wait for quota reset.`
+        });
         return;
       }
-      const rateCap = Math.max(10, Number(row.rate_limit_per_minute || 60));
+      const rateCap = Math.max(1, Number(row.rate_limit_per_minute || 60));
       const now = Date.now();
-      const bucket = keyMinuteBuckets.get(row.key_id);
+      const bucket = subscriptionMinuteBuckets.get(row.subscription_id);
       let currentMinCount = 1;
+      let resetAtMs = now + 6e4;
       if (!bucket || bucket.resetAt <= now) {
-        keyMinuteBuckets.set(row.key_id, { count: 1, resetAt: now + 6e4 });
+        subscriptionMinuteBuckets.set(row.subscription_id, { count: 1, resetAt: resetAtMs });
       } else if (bucket.count >= rateCap) {
         res.setHeader("X-RateLimit-Limit", String(rateCap));
         res.setHeader("X-RateLimit-Remaining", "0");
-        res.status(429).json({ error: "Per-minute API rate limit exceeded. Slow down requests or upgrade plan." });
+        res.setHeader("X-RateLimit-Reset", String(Math.ceil(bucket.resetAt / 1e3)));
+        res.status(429).json({
+          code: "RATE_LIMIT_EXCEEDED",
+          error: `Per-minute API rate limit exceeded (${rateCap} requests/min on your plan). Slow down requests or upgrade plan.`
+        });
         return;
       } else {
         bucket.count += 1;
         currentMinCount = bucket.count;
+        resetAtMs = bucket.resetAt;
       }
       const scopes = parseJsonSafe(row.scopes_json, []);
       if (!scopes.includes(requiredScope)) {
@@ -23876,8 +24057,28 @@ function authenticateDeveloperApiKey(requiredScope) {
         });
         return;
       }
+      const reserve = await db.prepare(
+        `UPDATE developer_api_subscriptions
+           SET requests_used_month = requests_used_month + 1
+           WHERE id = ? AND requests_used_month < ?`
+      ).run(row.subscription_id, monthlyQuota);
+      if (reserve.changes === 0) {
+        res.setHeader("X-Quota-Limit", String(monthlyQuota));
+        res.setHeader("X-Quota-Remaining", "0");
+        void dispatchWebhookEvent(row.developer_id, "api_quota.exceeded", {
+          subscriptionId: row.subscription_id,
+          monthlyQuota,
+          requestsUsedMonth: monthlyQuota
+        });
+        res.status(429).json({
+          code: "MONTHLY_QUOTA_EXCEEDED",
+          error: `Monthly API request quota exceeded (${monthlyQuota.toLocaleString()} limit on your plan).`
+        });
+        return;
+      }
       res.setHeader("X-RateLimit-Limit", String(rateCap));
       res.setHeader("X-RateLimit-Remaining", String(Math.max(0, rateCap - currentMinCount)));
+      res.setHeader("X-RateLimit-Reset", String(Math.ceil(resetAtMs / 1e3)));
       res.setHeader("X-Quota-Limit", String(monthlyQuota));
       res.setHeader("X-Quota-Remaining", String(Math.max(0, monthlyQuota - (usedMonth + 1))));
       req.apiKeyCtx = {
@@ -23888,13 +24089,16 @@ function authenticateDeveloperApiKey(requiredScope) {
         scopes,
         rateLimitPerMinute: rateCap,
         monthlyQuota,
-        requestsUsedMonth: usedMonth + 1
+        requestsUsedMonth: usedMonth + 1,
+        allowIpAllowlist,
+        allowOpenApiAccess,
+        allowMultiSchool,
+        prioritySupport
       };
       res.on("finish", () => {
         void (async () => {
           try {
             const latency = Math.max(1, Date.now() - startedAt);
-            await db.prepare(`UPDATE developer_api_subscriptions SET requests_used_month = requests_used_month + 1 WHERE id = ?`).run(row.subscription_id);
             await db.prepare(`UPDATE developer_api_keys SET total_requests = total_requests + 1, last_used_at = datetime('now') WHERE id = ?`).run(row.key_id);
             await db.prepare(
               `INSERT INTO developer_api_usage_logs (api_key_id, developer_id, endpoint, method, status_code, latency_ms, ip_address)
@@ -23948,6 +24152,10 @@ developerApiRouter.get("/public/developer-api/catalog", async (req, res) => {
       ...p,
       allowed_scopes: parseJsonSafe(String(p.allowed_scopes_json || "[]"), []),
       features: parseJsonSafe(String(p.features_json || "[]"), []),
+      allow_ip_allowlist: Boolean(p.allow_ip_allowlist),
+      allow_openapi_access: Boolean(p.allow_openapi_access),
+      allow_multi_school: Boolean(p.allow_multi_school),
+      priority_support: Boolean(p.priority_support),
       is_featured: Boolean(p.is_featured),
       is_active: Boolean(p.is_active)
     })),
@@ -24004,6 +24212,35 @@ developerApiRouter.get("/public/developer-api/catalog", async (req, res) => {
   });
 });
 developerApiRouter.get("/v1/openapi.json", async (req, res) => {
+  const rawKey = extractRawApiKey(req);
+  if (rawKey) {
+    if (!rawKey.startsWith("krr_live_") && !rawKey.startsWith("krr_test_")) {
+      res.status(401).json({ error: "Invalid API key format." });
+      return;
+    }
+    const keyRow = await db.prepare(
+      `SELECT k.status AS key_status, s.status AS sub_status, s.expires_at, s.allow_openapi_access, d.status AS dev_status
+         FROM developer_api_keys k
+         JOIN developer_api_subscriptions s ON s.id = k.subscription_id
+         JOIN developer_accounts d ON d.id = k.developer_id
+         WHERE k.key_hash = ?`
+    ).get(hashToken(rawKey));
+    if (!keyRow || keyRow.key_status !== "ACTIVE" || keyRow.dev_status !== "ACTIVE") {
+      res.status(401).json({ error: "API key is invalid, revoked, or account suspended." });
+      return;
+    }
+    if (keyRow.sub_status !== "ACTIVE" || new Date(keyRow.expires_at).getTime() < Date.now()) {
+      res.status(402).json({ error: "API subscription has expired or is inactive." });
+      return;
+    }
+    if (Number(keyRow.allow_openapi_access ?? 0) !== 1) {
+      res.status(403).json({
+        code: "OPENAPI_NOT_INCLUDED_IN_PLAN",
+        error: "OpenAPI 3.1 authenticated schema access is not included in your current API plan. Upgrade to Enterprise Partner Suite."
+      });
+      return;
+    }
+  }
   const settings = await getPlatformSettings();
   const baseUrl = settings.canonical_base_url?.replace(/\/$/, "") || process.env.APP_URL?.replace(/\/$/, "") || `${req.protocol}://${req.get("host")}`;
   res.json({
@@ -24610,10 +24847,39 @@ developerApiRouter.post("/developer/keys", authenticateDeveloper, async (req, re
     res.status(400).json({ error: "Select at least one scope permitted by your API subscription." });
     return;
   }
+  const cleanAllowedIps = String(allowedIps || "").trim();
+  if (cleanAllowedIps && Number(sub.allow_ip_allowlist ?? 0) !== 1) {
+    res.status(403).json({
+      code: "IP_ALLOWLIST_NOT_INCLUDED_IN_PLAN",
+      error: "IP allowlisting is not included in your current API plan. Upgrade to Growth EdTech API or Enterprise Partner Suite."
+    });
+    return;
+  }
+  const allowMultiSchool = Number(sub.allow_multi_school ?? 0) === 1;
+  let pinnedSchoolId = sub.school_id ? Number(sub.school_id) : null;
+  if (!pinnedSchoolId && schoolId !== void 0 && schoolId !== null && String(schoolId).trim() !== "") {
+    const parsedSchoolId = Number(schoolId);
+    if (!Number.isInteger(parsedSchoolId) || parsedSchoolId <= 0) {
+      res.status(400).json({ error: "Selected schoolId must be a valid positive integer." });
+      return;
+    }
+    const targetSchool = await db.prepare(`SELECT id FROM schools WHERE id = ? AND is_active = 1`).get(parsedSchoolId);
+    if (!targetSchool) {
+      res.status(404).json({ error: "Selected school not found or inactive." });
+      return;
+    }
+    pinnedSchoolId = targetSchool.id;
+  }
+  if (!allowMultiSchool && !pinnedSchoolId) {
+    res.status(403).json({
+      code: "MULTI_SCHOOL_NOT_INCLUDED_IN_PLAN",
+      error: "Multi-school tenant access is not included in your current API plan. Select a single schoolId for this key or upgrade to Enterprise Partner Suite."
+    });
+    return;
+  }
   const keyEnv = environment === "test" ? "test" : "live";
   const { rawKey, keyPrefix, keyHash } = generateRawApiKey(keyEnv);
   const webhookSecret = cleanWebhook ? `whsec_${crypto16.randomBytes(16).toString("hex")}` : "";
-  const pinnedSchoolId = sub.school_id ? Number(sub.school_id) : schoolId ? Number(schoolId) : null;
   const ins = await db.prepare(
     `INSERT INTO developer_api_keys (
         developer_id, subscription_id, application_id, school_id, key_name, key_prefix, key_hash,
@@ -24630,7 +24896,7 @@ developerApiRouter.post("/developer/keys", authenticateDeveloper, async (req, re
     keyEnv,
     cleanExpiresAt,
     JSON.stringify(grantedScopes),
-    String(allowedIps || "").trim(),
+    cleanAllowedIps,
     cleanWebhook,
     webhookSecret ? hashToken(webhookSecret) : ""
   );
@@ -24742,6 +25008,10 @@ developerApiRouter.get(
         ...p,
         allowed_scopes: parseJsonSafe(String(p.allowed_scopes_json || "[]"), []),
         features: parseJsonSafe(String(p.features_json || "[]"), []),
+        allow_ip_allowlist: Boolean(p.allow_ip_allowlist),
+        allow_openapi_access: Boolean(p.allow_openapi_access),
+        allow_multi_school: Boolean(p.allow_multi_school),
+        priority_support: Boolean(p.priority_support),
         is_featured: Boolean(p.is_featured),
         is_active: Boolean(p.is_active)
       })),
@@ -24773,40 +25043,60 @@ developerApiRouter.post(
       rate_limit_per_minute,
       max_api_keys,
       allowed_scopes,
+      allow_ip_allowlist,
+      allow_openapi_access,
+      allow_multi_school,
+      priority_support,
       features,
       is_featured,
-      is_active
+      is_active,
+      sort_order
     } = req.body ?? {};
     if (!code || !name_en) {
       res.status(400).json({ error: "Plan code and English name are required." });
       return;
     }
     const cleanCode = String(code).trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
-    const ins = await db.prepare(
-      `INSERT INTO developer_api_plans (
-          code, name_en, name_fr, description_en, description_fr, billing_period, duration_days,
-          price, currency, monthly_request_quota, rate_limit_per_minute, max_api_keys,
-          allowed_scopes_json, features_json, is_featured, is_active
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      cleanCode,
-      String(name_en).trim(),
-      String(name_fr || name_en).trim(),
-      String(description_en || "").trim(),
-      String(description_fr || "").trim(),
-      ["MONTHLY", "ANNUAL", "LIFETIME"].includes(String(billing_period)) ? String(billing_period) : "MONTHLY",
-      Math.max(1, Number(duration_days || 30)),
-      Math.max(0, Number(price || 0)),
-      String(currency || "XAF").toUpperCase(),
-      Math.max(100, Number(monthly_request_quota || 25e3)),
-      Math.max(10, Number(rate_limit_per_minute || 60)),
-      Math.max(1, Number(max_api_keys || 2)),
-      JSON.stringify(Array.isArray(allowed_scopes) && allowed_scopes.length ? allowed_scopes : ["usage:read", "schools:read", "verify:read"]),
-      JSON.stringify(Array.isArray(features) ? features : []),
-      is_featured ? 1 : 0,
-      is_active === false ? 0 : 1
-    );
-    res.status(201).json({ id: Number(ins.lastInsertRowid), code: cleanCode });
+    try {
+      const ins = await db.prepare(
+        `INSERT INTO developer_api_plans (
+            code, name_en, name_fr, description_en, description_fr, billing_period, duration_days,
+            price, currency, monthly_request_quota, rate_limit_per_minute, max_api_keys,
+            allowed_scopes_json, allow_ip_allowlist, allow_openapi_access, allow_multi_school, priority_support,
+            features_json, is_featured, is_active, sort_order
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        cleanCode,
+        String(name_en).trim(),
+        String(name_fr || name_en).trim(),
+        String(description_en || "").trim(),
+        String(description_fr || "").trim(),
+        ["MONTHLY", "ANNUAL", "LIFETIME"].includes(String(billing_period)) ? String(billing_period) : "MONTHLY",
+        Math.max(1, Number(duration_days || 30)),
+        Math.max(0, Number(price || 0)),
+        String(currency || "XAF").toUpperCase(),
+        Math.max(100, Number(monthly_request_quota || 25e3)),
+        Math.max(1, Number(rate_limit_per_minute || 60)),
+        Math.max(1, Number(max_api_keys || 2)),
+        JSON.stringify(Array.isArray(allowed_scopes) && allowed_scopes.length ? allowed_scopes : ["usage:read", "schools:read", "verify:read"]),
+        allow_ip_allowlist ? 1 : 0,
+        allow_openapi_access ? 1 : 0,
+        allow_multi_school ? 1 : 0,
+        priority_support ? 1 : 0,
+        JSON.stringify(Array.isArray(features) ? features : []),
+        is_featured ? 1 : 0,
+        is_active === false ? 0 : 1,
+        Number.isFinite(Number(sort_order)) ? Number(sort_order) : 10
+      );
+      res.status(201).json({ id: Number(ins.lastInsertRowid), code: cleanCode });
+    } catch (err) {
+      const e = err;
+      if (e?.code === "23505" || /unique|duplicate key/i.test(String(e?.message || ""))) {
+        res.status(409).json({ error: `A Developer API plan with code "${cleanCode}" already exists.` });
+        return;
+      }
+      throw err;
+    }
   }
 );
 developerApiRouter.patch(
@@ -24821,11 +25111,14 @@ developerApiRouter.patch(
       return;
     }
     const body = req.body ?? {};
+    const nextBillingPeriod = body.billing_period && ["MONTHLY", "ANNUAL", "LIFETIME"].includes(String(body.billing_period)) ? String(body.billing_period) : null;
     await db.prepare(
       `UPDATE developer_api_plans SET
           name_en = COALESCE(?, name_en),
           name_fr = COALESCE(?, name_fr),
           description_en = COALESCE(?, description_en),
+          description_fr = COALESCE(?, description_fr),
+          billing_period = COALESCE(?, billing_period),
           price = COALESCE(?, price),
           currency = COALESCE(?, currency),
           duration_days = COALESCE(?, duration_days),
@@ -24833,28 +25126,81 @@ developerApiRouter.patch(
           rate_limit_per_minute = COALESCE(?, rate_limit_per_minute),
           max_api_keys = COALESCE(?, max_api_keys),
           allowed_scopes_json = COALESCE(?, allowed_scopes_json),
+          allow_ip_allowlist = COALESCE(?, allow_ip_allowlist),
+          allow_openapi_access = COALESCE(?, allow_openapi_access),
+          allow_multi_school = COALESCE(?, allow_multi_school),
+          priority_support = COALESCE(?, priority_support),
           features_json = COALESCE(?, features_json),
           is_featured = COALESCE(?, is_featured),
           is_active = COALESCE(?, is_active),
+          sort_order = COALESCE(?, sort_order),
           updated_at = datetime('now')
          WHERE id = ?`
     ).run(
-      body.name_en ?? null,
-      body.name_fr ?? null,
-      body.description_en ?? null,
-      body.price !== void 0 ? Number(body.price) : null,
-      body.currency ?? null,
-      body.duration_days !== void 0 ? Number(body.duration_days) : null,
-      body.monthly_request_quota !== void 0 ? Number(body.monthly_request_quota) : null,
-      body.rate_limit_per_minute !== void 0 ? Number(body.rate_limit_per_minute) : null,
-      body.max_api_keys !== void 0 ? Number(body.max_api_keys) : null,
+      body.name_en !== void 0 ? String(body.name_en).trim() : null,
+      body.name_fr !== void 0 ? String(body.name_fr).trim() : null,
+      body.description_en !== void 0 ? String(body.description_en).trim() : null,
+      body.description_fr !== void 0 ? String(body.description_fr).trim() : null,
+      nextBillingPeriod,
+      body.price !== void 0 ? Math.max(0, Number(body.price)) : null,
+      body.currency !== void 0 ? String(body.currency).trim().toUpperCase().slice(0, 6) : null,
+      body.duration_days !== void 0 ? Math.max(1, Number(body.duration_days)) : null,
+      body.monthly_request_quota !== void 0 ? Math.max(100, Number(body.monthly_request_quota)) : null,
+      body.rate_limit_per_minute !== void 0 ? Math.max(1, Number(body.rate_limit_per_minute)) : null,
+      body.max_api_keys !== void 0 ? Math.max(1, Number(body.max_api_keys)) : null,
       Array.isArray(body.allowed_scopes) ? JSON.stringify(body.allowed_scopes) : null,
+      body.allow_ip_allowlist !== void 0 ? body.allow_ip_allowlist ? 1 : 0 : null,
+      body.allow_openapi_access !== void 0 ? body.allow_openapi_access ? 1 : 0 : null,
+      body.allow_multi_school !== void 0 ? body.allow_multi_school ? 1 : 0 : null,
+      body.priority_support !== void 0 ? body.priority_support ? 1 : 0 : null,
       Array.isArray(body.features) ? JSON.stringify(body.features) : null,
       body.is_featured !== void 0 ? body.is_featured ? 1 : 0 : null,
       body.is_active !== void 0 ? body.is_active ? 1 : 0 : null,
+      body.sort_order !== void 0 && Number.isFinite(Number(body.sort_order)) ? Number(body.sort_order) : null,
       planId
     );
-    res.json({ ok: true });
+    const updatedPlan = await db.prepare(`SELECT * FROM developer_api_plans WHERE id = ?`).get(planId);
+    let syncedSubscriptions = 0;
+    if (body.syncActiveSubscriptions !== false) {
+      const syncRes = await db.prepare(
+        `UPDATE developer_api_subscriptions
+           SET monthly_request_quota = ?,
+               rate_limit_per_minute = ?,
+               max_api_keys = ?,
+               allowed_scopes_json = ?,
+               allow_ip_allowlist = ?,
+               allow_openapi_access = ?,
+               allow_multi_school = ?,
+               priority_support = ?
+           WHERE plan_id = ? AND status = 'ACTIVE'`
+      ).run(
+        Number(updatedPlan.monthly_request_quota),
+        Number(updatedPlan.rate_limit_per_minute),
+        Number(updatedPlan.max_api_keys),
+        String(updatedPlan.allowed_scopes_json),
+        Number(updatedPlan.allow_ip_allowlist ?? 0),
+        Number(updatedPlan.allow_openapi_access ?? 0),
+        Number(updatedPlan.allow_multi_school ?? 0),
+        Number(updatedPlan.priority_support ?? 0),
+        planId
+      );
+      syncedSubscriptions = syncRes.changes;
+    }
+    res.json({
+      ok: true,
+      syncedSubscriptions,
+      plan: {
+        ...updatedPlan,
+        allowed_scopes: parseJsonSafe(String(updatedPlan.allowed_scopes_json || "[]"), []),
+        features: parseJsonSafe(String(updatedPlan.features_json || "[]"), []),
+        allow_ip_allowlist: Boolean(updatedPlan.allow_ip_allowlist),
+        allow_openapi_access: Boolean(updatedPlan.allow_openapi_access),
+        allow_multi_school: Boolean(updatedPlan.allow_multi_school),
+        priority_support: Boolean(updatedPlan.priority_support),
+        is_featured: Boolean(updatedPlan.is_featured),
+        is_active: Boolean(updatedPlan.is_active)
+      }
+    });
   }
 );
 developerApiRouter.get(
@@ -24899,7 +25245,8 @@ developerApiRouter.post(
     const order = await db.prepare(
       `SELECT o.*, d.full_name AS dev_name, d.email AS dev_email,
                 p.name_en AS plan_name, p.duration_days, p.monthly_request_quota,
-                p.rate_limit_per_minute, p.max_api_keys, p.allowed_scopes_json
+                p.rate_limit_per_minute, p.max_api_keys, p.allowed_scopes_json,
+                p.allow_ip_allowlist, p.allow_openapi_access, p.allow_multi_school, p.priority_support
          FROM developer_api_orders o
          JOIN developer_accounts d ON d.id = o.developer_id
          JOIN developer_api_plans p ON p.id = o.plan_id
@@ -24947,8 +25294,9 @@ developerApiRouter.post(
         `INSERT INTO developer_api_subscriptions (
             developer_id, plan_id, order_id, school_id, status, starts_at, expires_at,
             monthly_request_quota, rate_limit_per_minute, max_api_keys, allowed_scopes_json,
+            allow_ip_allowlist, allow_openapi_access, allow_multi_school, priority_support,
             requests_used_month, quota_reset_at
-          ) VALUES (?, ?, ?, ?, 'ACTIVE', datetime('now'), ?, ?, ?, ?, ?, 0, ?)`
+          ) VALUES (?, ?, ?, ?, 'ACTIVE', datetime('now'), ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`
       ).run(
         Number(order.developer_id),
         Number(order.plan_id),
@@ -24959,6 +25307,10 @@ developerApiRouter.post(
         Number(order.rate_limit_per_minute || 60),
         Number(order.max_api_keys || 2),
         String(order.allowed_scopes_json || '["usage:read","schools:read","verify:read"]'),
+        Number(order.allow_ip_allowlist ?? 0),
+        Number(order.allow_openapi_access ?? 0),
+        Number(order.allow_multi_school ?? 0),
+        Number(order.priority_support ?? 0),
         quotaResetAt
       );
       const subId = Number(subRes.lastInsertRowid);
@@ -25040,6 +25392,7 @@ developerApiRouter.get("/v1/account/usage", authenticateDeveloperApiKey("usage:r
   const sub = await db.prepare(
     `SELECT s.id, s.status, s.starts_at, s.expires_at, s.monthly_request_quota,
               s.rate_limit_per_minute, s.max_api_keys, s.requests_used_month, s.quota_reset_at,
+              s.allow_ip_allowlist, s.allow_openapi_access, s.allow_multi_school, s.priority_support,
               p.code AS plan_code, p.name_en AS plan_name
        FROM developer_api_subscriptions s
        JOIN developer_api_plans p ON p.id = s.plan_id
@@ -25049,6 +25402,12 @@ developerApiRouter.get("/v1/account/usage", authenticateDeveloperApiKey("usage:r
     keyId: ctx.keyId,
     scopes: ctx.scopes,
     pinnedSchoolId: ctx.schoolId,
+    entitlements: {
+      allowIpAllowlist: ctx.allowIpAllowlist,
+      allowOpenApiAccess: ctx.allowOpenApiAccess,
+      allowMultiSchool: ctx.allowMultiSchool,
+      prioritySupport: ctx.prioritySupport
+    },
     subscription: sub,
     quotaRemaining: Math.max(0, ctx.monthlyQuota - ctx.requestsUsedMonth)
   });
@@ -32342,16 +32701,43 @@ saasControlRouter.patch("/saas/plans/:id", authenticate, requireRoles("platform_
     b.sort_order !== void 0 ? Number(b.sort_order) : existing.sort_order,
     id
   );
+  const updatedPlan = await db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(id);
+  let syncedSubscriptions = 0;
+  if (b.syncActiveSubscriptions !== false) {
+    const syncRes = await db.prepare(
+      `UPDATE school_subscriptions
+         SET max_students = ?, max_staff = ?, storage_limit_mb = ?,
+             allowed_modules_json = ?, expired_mode = ?, updated_at = datetime('now')
+         WHERE plan_id = ? AND status IN ('ACTIVE', 'TRIAL', 'GRACE_PERIOD')`
+    ).run(
+      updatedPlan.max_students,
+      updatedPlan.max_staff,
+      updatedPlan.storage_limit_mb,
+      updatedPlan.allowed_modules_json,
+      updatedPlan.expired_mode,
+      id
+    );
+    syncedSubscriptions = syncRes.changes;
+    if (syncedSubscriptions > 0) {
+      const affectedSchools = await db.prepare(
+        `SELECT DISTINCT school_id FROM school_subscriptions
+           WHERE plan_id = ? AND status IN ('ACTIVE', 'TRIAL', 'GRACE_PERIOD')`
+      ).all(id);
+      for (const s of affectedSchools) {
+        await syncModuleSettingsFromPlan(Number(s.school_id), updatedPlan.allowed_modules_json);
+      }
+    }
+  }
   await logAudit({
     schoolId: null,
     actorUserId: req.user.id,
     entityType: "saas_plan",
     entityId: id,
     action: "SAAS_PLAN_UPDATED",
-    details: { code: existing.code },
+    details: { code: existing.code, syncedSubscriptions },
     ipAddress: req.ip
   });
-  res.json({ plan: await db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(id) });
+  res.json({ plan: updatedPlan, syncedSubscriptions });
 });
 saasControlRouter.delete("/saas/plans/:id", authenticate, requireRoles("platform_super_admin"), async (req, res) => {
   const id = Number(req.params.id);
@@ -34847,9 +35233,8 @@ function isSubscriptionBypassPath(method, reqPath) {
   if (p === "/schools" && method.toUpperCase() === "GET") return true;
   return SUBSCRIPTION_BYPASS_PREFIXES.some((prefix) => p === prefix || p.startsWith(`${prefix}/`));
 }
-async function isActiveSuperAdminBearer(authHeader) {
-  if (!authHeader || !authHeader.startsWith("Bearer ")) return false;
-  const token = authHeader.slice(7).trim();
+async function isActiveSuperAdminBearer(req) {
+  const token = extractSessionToken(req);
   if (!token) return false;
   try {
     const row = await db.prepare(
@@ -34891,6 +35276,7 @@ function createExpressApp(options) {
     const isAllowed = isAllowedCorsOrigin(origin);
     if (isAllowed && origin) {
       res.setHeader("Access-Control-Allow-Origin", origin);
+      res.setHeader("Access-Control-Allow-Credentials", "true");
       res.setHeader("Vary", "Origin");
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
       res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-School-Id, X-API-Key, X-Requested-With, Accept");
@@ -34914,7 +35300,7 @@ function createExpressApp(options) {
       }
       const cfg = await db.prepare(`SELECT maintenance_mode, maintenance_message FROM infrastructure_settings WHERE id = 1`).get();
       if (Number(cfg?.maintenance_mode ?? 0) === 1) {
-        const isSuper = await isActiveSuperAdminBearer(req.headers.authorization);
+        const isSuper = await isActiveSuperAdminBearer(req);
         if (!isSuper) {
           res.status(503).json({
             maintenanceMode: true,
@@ -35067,8 +35453,8 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
         latencyMs: conn.latencyMs,
         appliedMigrations: Number(migRow?.cnt ?? 0),
         privateStorage: storageWritable ? "OPERATIONAL" : "NOT_WRITABLE",
-        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261225142212-local",
-        builtAt: "2026-12-25T14:22:12.241Z",
+        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261225203541-local",
+        builtAt: "2026-12-25T20:35:41.063Z",
         cloudStorage: {
           strictCloudEnforced: isStrictCloudStorageRequired(),
           supabaseConfigured: isSupabaseConfigured(),

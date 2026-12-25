@@ -373,13 +373,50 @@ export async function initializeDatabaseAdapter(): Promise<KrrDatabaseAdapter> {
       await client.waitReady;
     } catch (err) {
       if (dataDir) {
-        const tmpDir = '/tmp/krr_global_data/pglite';
-        console.warn(
-          `[KRR GLOBAL] Failed to open PGlite at ${dataDir} (${(err as Error).message}); falling back to ${tmpDir}.`
-        );
-        fs.mkdirSync(tmpDir, { recursive: true });
-        client = new PGliteCtor(tmpDir);
-        await client.waitReady;
+        const msg = (err as Error).message;
+        // Close any partially opened handle so we never leak file descriptors on the broken directory
+        try {
+          await client!?.close?.();
+        } catch {
+          // ignore close error on broken init
+        }
+        const stalePid = path.join(dataDir, 'postmaster.pid');
+        if (fs.existsSync(stalePid)) {
+          try {
+            fs.unlinkSync(stalePid);
+          } catch {
+            // ignore
+          }
+        }
+        // Only fall back to /tmp if dataDir is not writable; otherwise warn and reopen cleanly
+        let dataDirWritable = true;
+        try {
+          fs.accessSync(path.dirname(dataDir), fs.constants.W_OK);
+        } catch {
+          dataDirWritable = false;
+        }
+        if (dataDirWritable) {
+          console.warn(
+            `[KRR GLOBAL] Persistent PGlite directory ${dataDir} failed to open (${msg}); moving aside backup and re-initializing persistent directory.`
+          );
+          const brokenBackup = `${dataDir}.corrupt-${Date.now()}`;
+          try {
+            fs.renameSync(dataDir, brokenBackup);
+          } catch {
+            fs.rmSync(dataDir, { recursive: true, force: true });
+          }
+          fs.mkdirSync(dataDir, { recursive: true });
+          client = new PGliteCtor(dataDir);
+          await client.waitReady;
+        } else {
+          const tmpDir = '/tmp/krr_global_data/pglite';
+          console.warn(
+            `[KRR GLOBAL] Read-only PGlite dir ${dataDir} (${msg}); falling back to ${tmpDir}.`
+          );
+          fs.mkdirSync(tmpDir, { recursive: true });
+          client = new PGliteCtor(tmpDir);
+          await client.waitReady;
+        }
       } else {
         throw err;
       }

@@ -11,6 +11,8 @@ backups/
 bun.lock
 bun.lockb
 data/*.db*
+data/pglite/
+data/pglite*/
 private_storage/*
 !private_storage/.gitkeep
 php-core/vendor/

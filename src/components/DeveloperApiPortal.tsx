@@ -109,6 +109,8 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
   const [newKeyName, setNewKeyName] = useState('');
   const [newKeyEnv, setNewKeyEnv] = useState<'live' | 'test'>('live');
   const [newKeyAppId, setNewKeyAppId] = useState('');
+  const [newKeySchoolId, setNewKeySchoolId] = useState('');
+  const [publicSchools, setPublicSchools] = useState<Array<{ id: number; name: string; slug: string }>>([]);
   const [newKeyExpiresAt, setNewKeyExpiresAt] = useState('');
   const [newKeyScopes, setNewKeyScopes] = useState<string[]>([]);
   const [newKeyAllowedIps, setNewKeyAllowedIps] = useState('');
@@ -269,6 +271,16 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
 
   useEffect(() => {
     loadCatalog();
+    fetch(resolveApiUrl('/api/public/schools'))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.schools)) {
+          setPublicSchools(data.schools as Array<{ id: number; name: string; slug: string }>);
+        }
+      })
+      .catch(() => {
+        // ignore offline catalog host
+      });
   }, []);
 
   async function handleCopy(label: string, value: string) {
@@ -405,6 +417,7 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
           keyName: newKeyName,
           environment: newKeyEnv,
           applicationId: newKeyAppId ? Number(newKeyAppId) : undefined,
+          schoolId: newKeySchoolId ? Number(newKeySchoolId) : undefined,
           expiresAt: newKeyExpiresAt ? `${newKeyExpiresAt}T23:59:59.000Z` : undefined,
           scopes: newKeyScopes,
           allowedIps: newKeyAllowedIps,
@@ -423,6 +436,7 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
       });
       setPlaygroundApiKey(rawApiKey);
       setNewKeyName('');
+      setNewKeySchoolId('');
       setNewKeyExpiresAt('');
       setNewKeyAllowedIps('');
       setNewKeyWebhookUrl('');
@@ -1479,7 +1493,7 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
                   <p className="mt-1 font-mono text-xl font-bold tabular-nums">
                     {activeSub ? `${activeSub.rate_limit_per_minute} req/min` : '—'}
                   </p>
-                  <span className="text-[11px] text-slate-500">Per-key sliding window</span>
+                  <span className="text-[11px] text-slate-500">Shared across subscription keys</span>
                 </div>
                 <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
                   <span className="text-xs text-slate-500">Active API Keys</span>
@@ -1601,25 +1615,56 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold mb-1">Allowed IPs (optional)</label>
+                      <label className="block font-semibold mb-1">
+                        Allowed IPs {activeSub.allow_ip_allowlist ? '(optional)' : '(Pro/Enterprise)'}
+                      </label>
                       <input
-                        placeholder="e.g. 41.202.1.5"
+                        disabled={!activeSub.allow_ip_allowlist}
+                        placeholder={
+                          activeSub.allow_ip_allowlist
+                            ? 'e.g. 41.202.1.5'
+                            : 'Upgrade plan for IP allowlisting'
+                        }
                         value={newKeyAllowedIps}
                         onChange={(e) => setNewKeyAllowedIps(e.target.value)}
-                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono disabled:opacity-50"
                       />
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block font-semibold mb-1">Key-Level Callback URL (optional)</label>
-                    <input
-                      type="url"
-                      placeholder="https://api.yourapp.com/krr-webhook"
-                      value={newKeyWebhookUrl}
-                      onChange={(e) => setNewKeyWebhookUrl(e.target.value)}
-                      className="w-full sm:w-1/2 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
-                    />
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold mb-1">
+                        Target School {activeSub.allow_multi_school ? '(optional — Multi-school enabled)' : '* (Required on this plan)'}
+                      </label>
+                      <select
+                        required={!activeSub.allow_multi_school && !activeSub.school_id}
+                        value={newKeySchoolId}
+                        onChange={(e) => setNewKeySchoolId(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      >
+                        <option value="">
+                          {activeSub.allow_multi_school
+                            ? 'All active partner schools (multi-school)'
+                            : 'Select a school...'}
+                        </option>
+                        {publicSchools.map((sc) => (
+                          <option key={sc.id} value={sc.id}>
+                            {sc.name} ({sc.slug})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-semibold mb-1">Key-Level Callback URL (optional)</label>
+                      <input
+                        type="url"
+                        placeholder="https://api.yourapp.com/krr-webhook"
+                        value={newKeyWebhookUrl}
+                        onChange={(e) => setNewKeyWebhookUrl(e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                      />
+                    </div>
                   </div>
 
                   <div>

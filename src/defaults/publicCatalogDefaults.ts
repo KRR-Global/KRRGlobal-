@@ -502,6 +502,10 @@ export function getDefaultDeveloperApiCatalog(origin: string): DeveloperApiCatal
         is_featured: false,
         is_active: true,
         sort_order: 1,
+        allow_ip_allowlist: false,
+        allow_openapi_access: false,
+        allow_multi_school: false,
+        priority_support: false,
       },
       {
         id: 2,
@@ -527,6 +531,10 @@ export function getDefaultDeveloperApiCatalog(origin: string): DeveloperApiCatal
         is_featured: true,
         is_active: true,
         sort_order: 2,
+        allow_ip_allowlist: true,
+        allow_openapi_access: false,
+        allow_multi_school: false,
+        priority_support: false,
       },
       {
         id: 3,
@@ -552,6 +560,10 @@ export function getDefaultDeveloperApiCatalog(origin: string): DeveloperApiCatal
         is_featured: false,
         is_active: true,
         sort_order: 3,
+        allow_ip_allowlist: true,
+        allow_openapi_access: true,
+        allow_multi_school: true,
+        priority_support: true,
       },
     ],
     endpoints: [
