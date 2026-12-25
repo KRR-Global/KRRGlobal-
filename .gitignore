@@ -8,6 +8,8 @@ backups/
 *.log
 .env*
 !.env.example
+bun.lock
+bun.lockb
 data/*.db*
 private_storage/*
 !private_storage/.gitkeep
