@@ -88,6 +88,7 @@ interface InfraOverviewResponse {
   storage: {
     supabaseConfigured: boolean;
     cloudinaryConfigured: boolean;
+    strictCloudEnforced?: boolean;
     buckets: string[];
     stats: Array<{ storage_provider: string; storage_bucket: string; file_count: number; total_bytes: number }>;
   };
@@ -408,15 +409,24 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
   async function handleInitSupabaseBuckets() {
     setBusy(true);
     try {
-      const res = await apiJson<{ ok: boolean; created: string[]; existing: string[]; error?: string }>(
-        '/api/infrastructure/storage/init-buckets',
-        { method: 'POST' }
-      );
+      const res = await apiJson<{
+        ok: boolean;
+        createdOrVerified?: string[];
+        created?: string[];
+        existing?: string[];
+        error?: string;
+      }>('/api/infrastructure/storage/init-buckets', { method: 'POST' });
       await handleStorageProbe();
+      const createdCount = Array.isArray(res.created) ? res.created.length : 0;
+      const existingCount = Array.isArray(res.existing)
+        ? res.existing.length
+        : Array.isArray(res.createdOrVerified)
+          ? res.createdOrVerified.length
+          : 0;
       onNotify(
         res.ok ? 'success' : 'error',
         res.ok
-          ? `Supabase buckets ready: ${res.created.length} created, ${res.existing.length} already active.`
+          ? `Supabase buckets ready: ${createdCount} created, ${existingCount} already active.`
           : res.error || 'Bucket initialization failed.'
       );
     } catch (err) {
@@ -881,10 +891,19 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
                     }
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                   >
-                    <option value="AUTO">AUTO (Supabase Cloud + Local Fallback)</option>
+                    <option value="AUTO">AUTO (Supabase Cloud + Cloudinary Images)</option>
                     <option value="SUPABASE">SUPABASE (Strict Cloud Buckets)</option>
-                    <option value="LOCAL_PRIVATE">LOCAL_PRIVATE (Disk Storage)</option>
+                    <option value="LOCAL_PRIVATE" disabled={Boolean(overview?.storage.strictCloudEnforced)}>
+                      {overview?.storage.strictCloudEnforced
+                        ? 'LOCAL_PRIVATE (Disabled in Production)'
+                        : 'LOCAL_PRIVATE (Local Preview Only)'}
+                    </option>
                   </select>
+                  {overview?.storage.strictCloudEnforced && (
+                    <p className="mt-1 text-[11px] text-emerald-700 dark:text-emerald-400">
+                      Strict live cloud mode active: all uploads, branding assets, receipts, and backups require live Supabase Storage and/or Cloudinary. No local disk fallback is permitted.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">Signed URL Expiry (seconds)</label>

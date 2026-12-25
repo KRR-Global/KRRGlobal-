@@ -6,7 +6,21 @@ import {defineConfig} from 'vite';
 import {VitePWA} from 'vite-plugin-pwa';
 
 export default defineConfig(() => {
+  const commitSha = String(
+    process.env.VERCEL_GIT_COMMIT_SHA ||
+      process.env.COMMIT_REF ||
+      process.env.GITHUB_SHA ||
+      ''
+  ).trim();
+  const shortSha = commitSha.slice(0, 12);
+  const stamp = new Date().toISOString().replace(/[-:TZ.]/g, '').slice(0, 14);
+  const buildId = shortSha ? `${stamp}-${shortSha}` : `${stamp}-local`;
+  const builtAt = new Date().toISOString();
+
   return {
+    define: {
+      __APP_BUILD_ID__: JSON.stringify(buildId),
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -70,6 +84,7 @@ export default defineConfig(() => {
             /^\/robots\.txt$/,
             /^\/sitemap\.xml$/,
             /^\/ads\.txt$/,
+            /^\/build-info\.json$/,
             /^\/sw\.js$/,
             /^\/registerSW\.js$/,
             /^\/workbox-.*\.js$/,
@@ -126,8 +141,23 @@ export default defineConfig(() => {
           }
         },
       },
+      {
+        name: 'emit-build-info',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) return;
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          if (fs.existsSync(distDir)) {
+            fs.writeFileSync(
+              path.join(distDir, 'build-info.json'),
+              JSON.stringify({ buildId, builtAt, commitSha: shortSha || null }, null, 2)
+            );
+          }
+        },
+      },
     ],
     build: {
+      emptyOutDir: true,
       chunkSizeWarningLimit: 1800,
     },
     resolve: {

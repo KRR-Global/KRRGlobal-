@@ -6,6 +6,7 @@ import { ALL_TABLES_IN_FK_ORDER } from '../db/schema.ts';
 import {
   ensureSupabaseBucket,
   getSupabaseAdminClient,
+  isStrictCloudStorageRequired,
   isSupabaseConfigured,
 } from './storageService.ts';
 
@@ -75,6 +76,7 @@ export async function createVerifiedSnapshotBackup(params: {
   const checksumSha256 = crypto.createHash('sha256').update(jsonBuffer).digest('hex');
   const objectKey = `snapshots/${backupId}.json`;
 
+  const strictCloud = isStrictCloudStorageRequired();
   let storageProvider: 'SUPABASE' | 'LOCAL_PRIVATE' = 'LOCAL_PRIVATE';
   let status = 'VERIFIED';
 
@@ -105,22 +107,28 @@ export async function createVerifiedSnapshotBackup(params: {
       throw new Error('Backup checksum mismatch on Supabase verification read-back.');
     }
     storageProvider = 'SUPABASE';
+  } else if (strictCloud) {
+    throw new Error(
+      'Supabase Storage credentials (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY) are required to create verified cloud backups in production.'
+    );
   }
 
-  // Always write local verified copy when writable directory exists
-  try {
-    if (!fs.existsSync(BACKUPS_DIR)) {
-      fs.mkdirSync(BACKUPS_DIR, { recursive: true });
-    }
-    const localFile = path.join(BACKUPS_DIR, `${backupId}.json`);
-    fs.writeFileSync(localFile, jsonBuffer);
-    const readBackHash = crypto.createHash('sha256').update(fs.readFileSync(localFile)).digest('hex');
-    if (readBackHash !== checksumSha256) {
-      throw new Error('Local backup checksum verification failed.');
-    }
-  } catch (err) {
-    if (storageProvider === 'LOCAL_PRIVATE') {
-      throw err;
+  // Write local verified copy only outside strict cloud production mode
+  if (!strictCloud) {
+    try {
+      if (!fs.existsSync(BACKUPS_DIR)) {
+        fs.mkdirSync(BACKUPS_DIR, { recursive: true });
+      }
+      const localFile = path.join(BACKUPS_DIR, `${backupId}.json`);
+      fs.writeFileSync(localFile, jsonBuffer);
+      const readBackHash = crypto.createHash('sha256').update(fs.readFileSync(localFile)).digest('hex');
+      if (readBackHash !== checksumSha256) {
+        throw new Error('Local backup checksum verification failed.');
+      }
+    } catch (err) {
+      if (storageProvider === 'LOCAL_PRIVATE') {
+        throw err;
+      }
     }
   }
 
@@ -171,14 +179,22 @@ export async function readBackupSnapshotBuffer(backupId: string): Promise<{
     throw new Error('Backup record not found.');
   }
 
-  if (record.storage_provider === 'SUPABASE' && isSupabaseConfigured()) {
+  if (record.storage_provider === 'SUPABASE') {
+    if (!isSupabaseConfigured()) {
+      throw new Error('Supabase Storage credentials missing to download backup snapshot.');
+    }
     const supabase = getSupabaseAdminClient()!;
     const { data, error } = await supabase.storage
       .from(record.storage_bucket)
       .download(record.object_key);
-    if (!error && data) {
-      return { record, buffer: Buffer.from(await data.arrayBuffer()) };
+    if (error || !data) {
+      throw new Error(`Failed to download backup snapshot from Supabase: ${error?.message || 'empty payload'}`);
     }
+    return { record, buffer: Buffer.from(await data.arrayBuffer()) };
+  }
+
+  if (isStrictCloudStorageRequired()) {
+    throw new Error('Legacy local disk backups are unavailable in strict cloud production mode.');
   }
 
   const localPath = path.join(BACKUPS_DIR, `${path.basename(backupId)}.json`);

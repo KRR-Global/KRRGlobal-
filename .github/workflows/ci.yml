@@ -6,9 +6,16 @@ on:
   pull_request:
     branches: [ main, master ]
 
+concurrency:
+  group: krr-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      PGLITE_MEMORY: '1'
+      NODE_ENV: 'test'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,16 +28,20 @@ jobs:
           else
             npm install --no-audit --no-fund
           fi
-      - run: npm run lint
-      - name: Build Vercel serverless API bundles
-        run: npm run build:api
-      - run: npm run build
+      - name: TypeScript check
+        run: npm run lint
+      - name: Clean build API bundles & frontend (Vercel, Netlify, PWA)
+        run: npm run build
+      - name: Verify fresh build outputs exist
+        run: |
+          for f in api/index.mjs api/cron/reminders.mjs netlify/functions/api.mjs dist/index.html dist/sw.js dist/build-info.json; do
+            test -s "$f" || (echo "Missing or empty build artifact: $f" && exit 1)
+          done
+          cat dist/build-info.json
       - name: Run automated acceptance tests
-        run: npx tsx tests/acceptance.ts
-      - name: Build WordPress Theme & Plugin ZIP packages
-        run: npm run package:wordpress
-      - name: Build multi-host deployment bundles
-        run: npm run package:deployments
+        run: npm run test
+      - name: Package WordPress & multi-host deployment bundles
+        run: npm run package:deployments -- --skip-build
       - name: Setup PHP 8.2 for syntax checks
         uses: shivammathur/setup-php@v2
         with:

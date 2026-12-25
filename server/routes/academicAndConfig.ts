@@ -1155,7 +1155,7 @@ academicAndConfigRouter.get('/public/branding-assets/:id', async (req, res) => {
       legacyDir: BRANDING_DIR,
     });
     res.setHeader('Content-Type', asset.mime_type);
-    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.setHeader('Cache-Control', 'public, max-age=60, must-revalidate');
     if (asset.mime_type === 'image/svg+xml') {
       res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     }
@@ -1189,6 +1189,7 @@ academicAndConfigRouter.get('/public/schools/:slug/branding/:assetType', async (
       legacyDir: BRANDING_DIR,
     });
     res.setHeader('Content-Type', asset.mime_type);
+    res.setHeader('Cache-Control', 'public, max-age=60, must-revalidate');
     if (asset.mime_type === 'image/svg+xml') {
       res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     }
@@ -1921,8 +1922,9 @@ academicAndConfigRouter.put(
       cookieConsentEnabled,
     } = req.body ?? {};
 
-    const cleanPubId = String(adsensePublisherId || '').trim();
-    if (cleanPubId && !/^ca-pub-\d{10,20}$/.test(cleanPubId)) {
+    const rawPubId = String(adsensePublisherId || '').trim();
+    const cleanPubId = /^pub-\d{10,20}$/i.test(rawPubId) ? `ca-${rawPubId.toLowerCase()}` : rawPubId;
+    if (cleanPubId && !/^ca-pub-\d{10,20}$/i.test(cleanPubId)) {
       res.status(400).json({ error: 'Google AdSense Publisher ID must follow the format ca-pub-XXXXXXXXXXXXXXXX.' });
       return;
     }

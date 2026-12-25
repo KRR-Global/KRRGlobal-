@@ -7327,6 +7327,11 @@ import { v2 as cloudinary } from "cloudinary";
 import crypto5 from "crypto";
 import fs2 from "fs";
 import path3 from "path";
+function isStrictCloudStorageRequired() {
+  if (process.env.FORCE_STRICT_CLOUD_STORAGE === "1") return true;
+  if (process.env.FORCE_STRICT_CLOUD_STORAGE === "0") return false;
+  return isProductionDatabaseRequired();
+}
 function isSupabaseConfigured() {
   return Boolean(
     process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
@@ -7467,6 +7472,12 @@ async function uploadCloudObject(params) {
   let storageProvider = "LOCAL_PRIVATE";
   let cloudinaryPublicId = "";
   let cloudinaryUrl = "";
+  const strictCloud = isStrictCloudStorageRequired();
+  if (strictCloud && cfg.active_storage_provider === "LOCAL_PRIVATE") {
+    throw new Error(
+      "LOCAL_PRIVATE disk storage is disabled in production. Switch Active Storage Provider to SUPABASE or AUTO and ensure Supabase Storage / Cloudinary environment variables are configured."
+    );
+  }
   const isRasterImage = [".jpg", ".jpeg", ".png", ".webp"].includes(safeExt);
   const canUseCloudinary = Boolean(params.isImageMedia) && isRasterImage && cfg.cloudinary_enabled === 1 && isCloudinaryConfigured() && cfg.active_storage_provider !== "LOCAL_PRIVATE";
   if (canUseCloudinary && configureCloudinary()) {
@@ -7494,6 +7505,15 @@ async function uploadCloudObject(params) {
         throw new Error(`Supabase upload failed (${params.bucket}/${objectKey}): ${uploadErr.message}`);
       }
       storageProvider = "SUPABASE";
+    } else if (cfg.active_storage_provider === "SUPABASE" || strictCloud) {
+      const missing = [];
+      if (!isSupabaseConfigured()) missing.push("SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY");
+      if (Boolean(params.isImageMedia) && isRasterImage && !isCloudinaryConfigured()) {
+        missing.push("CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET");
+      }
+      throw new Error(
+        `Live cloud storage upload required in production \u2014 refusing ephemeral local disk fallback. Missing configuration: ${missing.length > 0 ? missing.join(" and ") : "Supabase Storage credentials"}.`
+      );
     } else {
       const localBucketDir = getLocalBucketDir(params.bucket);
       const localTarget = path3.resolve(localBucketDir, objectKey.replace(/\//g, "__"));
@@ -7504,7 +7524,7 @@ async function uploadCloudObject(params) {
       storageProvider = "LOCAL_PRIVATE";
     }
   }
-  if (params.legacyMirrorDir && params.legacyStoredFilename) {
+  if (!strictCloud && params.legacyMirrorDir && params.legacyStoredFilename) {
     try {
       const legacyPath = resolveSafePrivatePath(params.legacyMirrorDir, params.legacyStoredFilename);
       fs2.writeFileSync(legacyPath, params.buffer);
@@ -7611,7 +7631,7 @@ async function readLegacyOrCloudBuffer(params) {
         originalFilename: cloudObj.original_filename
       };
     } catch (err) {
-      if (fs2.existsSync(legacyPath)) {
+      if (!isStrictCloudStorageRequired() && cloudObj.storage_provider === "LOCAL_PRIVATE" && fs2.existsSync(legacyPath)) {
         return { buffer: fs2.readFileSync(legacyPath), mimeType: cloudObj.mime_type, originalFilename: cloudObj.original_filename };
       }
       throw err;
@@ -7664,16 +7684,30 @@ async function createSignedDownloadUrl(obj, expiresInSeconds) {
   };
 }
 async function deleteCloudObject(obj) {
+  const strictCloud = isStrictCloudStorageRequired();
   if (obj.storage_provider === "SUPABASE") {
     const supabase = getSupabaseAdminClient();
-    if (supabase) {
-      await supabase.storage.from(obj.storage_bucket).remove([obj.object_key]);
+    if (!supabase) {
+      if (strictCloud) {
+        throw new Error("Supabase credentials missing to delete cloud object.");
+      }
+    } else {
+      const { error: rmErr } = await supabase.storage.from(obj.storage_bucket).remove([obj.object_key]);
+      if (rmErr) {
+        throw new Error(`Supabase delete failed (${obj.storage_bucket}/${obj.object_key}): ${rmErr.message}`);
+      }
     }
-  } else if (obj.storage_provider === "CLOUDINARY" && configureCloudinary() && obj.cloudinary_public_id) {
-    await cloudinary.uploader.destroy(obj.cloudinary_public_id, {
-      type: obj.access_level === "PUBLIC" ? "upload" : "authenticated",
-      invalidate: true
-    });
+  } else if (obj.storage_provider === "CLOUDINARY") {
+    if (!configureCloudinary()) {
+      if (strictCloud) {
+        throw new Error("Cloudinary credentials missing to delete cloud media object.");
+      }
+    } else if (obj.cloudinary_public_id) {
+      await cloudinary.uploader.destroy(obj.cloudinary_public_id, {
+        type: obj.access_level === "PUBLIC" ? "upload" : "authenticated",
+        invalidate: true
+      });
+    }
   } else {
     const localBucketDir = getLocalBucketDir(obj.storage_bucket);
     const localPath = path3.resolve(localBucketDir, obj.object_key.replace(/\//g, "__"));
@@ -7734,26 +7768,42 @@ async function initializeAllSupabaseBuckets() {
     return {
       ok: false,
       createdOrVerified: [],
+      created: [],
+      existing: [],
       error: "Supabase environment variables are not configured."
     };
   }
   const cfg = await getStorageConfig();
-  const done = [];
+  const createdOrVerified = [];
+  const created = [];
+  const existing = [];
   try {
+    const { data: listed, error: listErr } = await client.storage.listBuckets();
+    if (listErr) {
+      throw new Error(`Supabase listBuckets failed: ${listErr.message}`);
+    }
+    const existingNames = new Set((listed || []).map((b) => b.name));
     for (const bucket of CLOUD_STORAGE_BUCKETS) {
       const isPublic = cfg.bucket_privacy[bucket] === "PUBLIC";
+      const alreadyThere = existingNames.has(bucket);
       await ensureSupabaseBucket(client, bucket, isPublic);
-      done.push(bucket);
+      createdOrVerified.push(bucket);
+      if (alreadyThere) {
+        existing.push(bucket);
+      } else {
+        created.push(bucket);
+      }
     }
-    return { ok: true, createdOrVerified: done };
+    return { ok: true, createdOrVerified, created, existing };
   } catch (err) {
-    return { ok: false, createdOrVerified: done, error: err.message };
+    return { ok: false, createdOrVerified, created, existing, error: err.message };
   }
 }
 var CLOUD_STORAGE_BUCKETS, DEFAULT_BUCKET_PRIVACY, cachedSupabase, verifiedBuckets;
 var init_storageService = __esm({
   "server/services/storageService.ts"() {
     init_db();
+    init_adapter();
     init_security();
     CLOUD_STORAGE_BUCKETS = [
       "student-documents",
@@ -13750,7 +13800,7 @@ academicAndConfigRouter.get("/public/branding-assets/:id", async (req, res) => {
       legacyDir: BRANDING_DIR
     });
     res.setHeader("Content-Type", asset.mime_type);
-    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.setHeader("Cache-Control", "public, max-age=60, must-revalidate");
     if (asset.mime_type === "image/svg+xml") {
       res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     }
@@ -13777,6 +13827,7 @@ academicAndConfigRouter.get("/public/schools/:slug/branding/:assetType", async (
       legacyDir: BRANDING_DIR
     });
     res.setHeader("Content-Type", asset.mime_type);
+    res.setHeader("Cache-Control", "public, max-age=60, must-revalidate");
     if (asset.mime_type === "image/svg+xml") {
       res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     }
@@ -14449,8 +14500,9 @@ academicAndConfigRouter.put(
       adsTxtContent,
       cookieConsentEnabled
     } = req.body ?? {};
-    const cleanPubId = String(adsensePublisherId || "").trim();
-    if (cleanPubId && !/^ca-pub-\d{10,20}$/.test(cleanPubId)) {
+    const rawPubId = String(adsensePublisherId || "").trim();
+    const cleanPubId = /^pub-\d{10,20}$/i.test(rawPubId) ? `ca-${rawPubId.toLowerCase()}` : rawPubId;
+    if (cleanPubId && !/^ca-pub-\d{10,20}$/i.test(cleanPubId)) {
       res.status(400).json({ error: "Google AdSense Publisher ID must follow the format ca-pub-XXXXXXXXXXXXXXXX." });
       return;
     }
@@ -25388,6 +25440,7 @@ async function createVerifiedSnapshotBackup(params) {
   const jsonBuffer = Buffer.from(JSON.stringify(payload, null, 2), "utf8");
   const checksumSha256 = crypto17.createHash("sha256").update(jsonBuffer).digest("hex");
   const objectKey = `snapshots/${backupId}.json`;
+  const strictCloud = isStrictCloudStorageRequired();
   let storageProvider = "LOCAL_PRIVATE";
   let status = "VERIFIED";
   if (isSupabaseConfigured()) {
@@ -25412,20 +25465,26 @@ async function createVerifiedSnapshotBackup(params) {
       throw new Error("Backup checksum mismatch on Supabase verification read-back.");
     }
     storageProvider = "SUPABASE";
+  } else if (strictCloud) {
+    throw new Error(
+      "Supabase Storage credentials (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY) are required to create verified cloud backups in production."
+    );
   }
-  try {
-    if (!fs3.existsSync(BACKUPS_DIR)) {
-      fs3.mkdirSync(BACKUPS_DIR, { recursive: true });
-    }
-    const localFile = path7.join(BACKUPS_DIR, `${backupId}.json`);
-    fs3.writeFileSync(localFile, jsonBuffer);
-    const readBackHash = crypto17.createHash("sha256").update(fs3.readFileSync(localFile)).digest("hex");
-    if (readBackHash !== checksumSha256) {
-      throw new Error("Local backup checksum verification failed.");
-    }
-  } catch (err) {
-    if (storageProvider === "LOCAL_PRIVATE") {
-      throw err;
+  if (!strictCloud) {
+    try {
+      if (!fs3.existsSync(BACKUPS_DIR)) {
+        fs3.mkdirSync(BACKUPS_DIR, { recursive: true });
+      }
+      const localFile = path7.join(BACKUPS_DIR, `${backupId}.json`);
+      fs3.writeFileSync(localFile, jsonBuffer);
+      const readBackHash = crypto17.createHash("sha256").update(fs3.readFileSync(localFile)).digest("hex");
+      if (readBackHash !== checksumSha256) {
+        throw new Error("Local backup checksum verification failed.");
+      }
+    } catch (err) {
+      if (storageProvider === "LOCAL_PRIVATE") {
+        throw err;
+      }
     }
   }
   const res = await db.prepare(
@@ -25460,12 +25519,19 @@ async function readBackupSnapshotBuffer(backupId) {
   if (!record) {
     throw new Error("Backup record not found.");
   }
-  if (record.storage_provider === "SUPABASE" && isSupabaseConfigured()) {
+  if (record.storage_provider === "SUPABASE") {
+    if (!isSupabaseConfigured()) {
+      throw new Error("Supabase Storage credentials missing to download backup snapshot.");
+    }
     const supabase = getSupabaseAdminClient();
     const { data, error } = await supabase.storage.from(record.storage_bucket).download(record.object_key);
-    if (!error && data) {
-      return { record, buffer: Buffer.from(await data.arrayBuffer()) };
+    if (error || !data) {
+      throw new Error(`Failed to download backup snapshot from Supabase: ${error?.message || "empty payload"}`);
     }
+    return { record, buffer: Buffer.from(await data.arrayBuffer()) };
+  }
+  if (isStrictCloudStorageRequired()) {
+    throw new Error("Legacy local disk backups are unavailable in strict cloud production mode.");
   }
   const localPath = path7.join(BACKUPS_DIR, `${path7.basename(backupId)}.json`);
   if (fs3.existsSync(localPath)) {
@@ -25749,6 +25815,9 @@ function safeParseJson2(raw, fallback) {
     return fallback;
   }
 }
+async function ensureInfrastructureSettingsRow() {
+  await db.prepare(`INSERT OR IGNORE INTO infrastructure_settings (id) VALUES (1)`).run();
+}
 function maskInfraSettings(row) {
   const r = row || {};
   const hasStoredPass = Boolean(String(r.smtp_pass_encrypted || "").trim());
@@ -25797,6 +25866,7 @@ infrastructureAndFilesRouter.get(
     const dbConn = await testDatabaseConnection();
     const schemaMigrations = await getSchemaMigrationsLedger();
     const recentMigrations = listRecentMigrationReports(5);
+    await ensureInfrastructureSettingsRow();
     const settingsRow = await db.prepare(`SELECT * FROM infrastructure_settings WHERE id = 1`).get();
     const settings = maskInfraSettings(settingsRow);
     const storageStats = await db.prepare(
@@ -25835,6 +25905,7 @@ infrastructureAndFilesRouter.get(
       storage: {
         supabaseConfigured: isSupabaseConfigured(),
         cloudinaryConfigured: isCloudinaryConfigured(),
+        strictCloudEnforced: isStrictCloudStorageRequired(),
         buckets: CLOUD_STORAGE_BUCKETS,
         stats: storageStats
       },
@@ -25880,6 +25951,7 @@ infrastructureAndFilesRouter.get(
   authenticate,
   requireRoles("platform_super_admin"),
   async (_req, res) => {
+    await ensureInfrastructureSettingsRow();
     const row = await db.prepare(`SELECT * FROM infrastructure_settings WHERE id = 1`).get();
     res.json({ settings: maskInfraSettings(row) });
   }
@@ -25889,6 +25961,7 @@ infrastructureAndFilesRouter.put(
   authenticate,
   requireRoles("platform_super_admin"),
   async (req, res) => {
+    await ensureInfrastructureSettingsRow();
     const prevRow = await db.prepare(`SELECT * FROM infrastructure_settings WHERE id = 1`).get();
     const body = req.body ?? {};
     let nextPassEncrypted = String(prevRow?.smtp_pass_encrypted || "");
@@ -25897,26 +25970,32 @@ infrastructureAndFilesRouter.put(
     } else if (typeof body.smtp_pass_override === "string" && body.smtp_pass_override.trim() !== "" && body.smtp_pass_override.trim() !== "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022") {
       nextPassEncrypted = encryptInfraSecret(body.smtp_pass_override.trim());
     }
+    if (body.active_storage_provider === "LOCAL_PRIVATE" && isStrictCloudStorageRequired()) {
+      res.status(400).json({
+        error: "LOCAL_PRIVATE disk storage cannot be enabled in production. Use SUPABASE or AUTO backed by live Supabase Storage and Cloudinary."
+      });
+      return;
+    }
     const activeStorage = ["AUTO", "SUPABASE", "LOCAL_PRIVATE"].includes(body.active_storage_provider) ? body.active_storage_provider : String(prevRow?.active_storage_provider || "AUTO");
-    const minPwLen = Math.max(6, Math.min(64, Number(body.auth_min_password_length ?? prevRow?.auth_min_password_length ?? 8)));
-    const resetExpiry = Math.max(5, Math.min(1440, Number(body.auth_reset_expiry_minutes ?? prevRow?.auth_reset_expiry_minutes ?? 60)));
-    const sessionHours = Math.max(1, Math.min(720, Number(body.auth_session_expiry_hours ?? prevRow?.auth_session_expiry_hours ?? 168)));
-    const maxFailed = Math.max(3, Math.min(50, Number(body.auth_max_failed_attempts ?? prevRow?.auth_max_failed_attempts ?? 8)));
-    const lockoutMins = Math.max(1, Math.min(1440, Number(body.auth_lockout_minutes ?? prevRow?.auth_lockout_minutes ?? 15)));
-    const signedUrlExpiry = Math.max(60, Math.min(86400, Number(body.signed_url_expiry_seconds ?? prevRow?.signed_url_expiry_seconds ?? 300)));
-    const maxUploadMb = Math.max(1, Math.min(50, Number(body.max_upload_size_mb ?? prevRow?.max_upload_size_mb ?? 15)));
-    const retentionDays = Math.max(30, Math.min(36500, Number(body.retention_days ?? prevRow?.retention_days ?? 1825)));
-    const apiRateLimit = Math.max(
+    const clampInt = (raw, fallback, min, max) => {
+      const n = Number(raw);
+      return Math.max(min, Math.min(max, Number.isFinite(n) ? Math.round(n) : fallback));
+    };
+    const minPwLen = clampInt(body.auth_min_password_length ?? prevRow?.auth_min_password_length, 8, 6, 64);
+    const resetExpiry = clampInt(body.auth_reset_expiry_minutes ?? prevRow?.auth_reset_expiry_minutes, 60, 5, 1440);
+    const sessionHours = clampInt(body.auth_session_expiry_hours ?? prevRow?.auth_session_expiry_hours, 168, 1, 720);
+    const maxFailed = clampInt(body.auth_max_failed_attempts ?? prevRow?.auth_max_failed_attempts, 8, 3, 50);
+    const lockoutMins = clampInt(body.auth_lockout_minutes ?? prevRow?.auth_lockout_minutes, 15, 1, 1440);
+    const signedUrlExpiry = clampInt(body.signed_url_expiry_seconds ?? prevRow?.signed_url_expiry_seconds, 300, 60, 86400);
+    const maxUploadMb = clampInt(body.max_upload_size_mb ?? prevRow?.max_upload_size_mb, 15, 1, 50);
+    const retentionDays = clampInt(body.retention_days ?? prevRow?.retention_days, 1825, 30, 36500);
+    const apiRateLimit = clampInt(
+      body.api_rate_limit_per_minute ?? body.rate_limit_max_requests ?? prevRow?.rate_limit_max_requests,
+      120,
       10,
-      Math.min(
-        1e4,
-        Number(body.api_rate_limit_per_minute ?? body.rate_limit_max_requests ?? prevRow?.rate_limit_max_requests ?? 120)
-      )
+      1e4
     );
-    const backupRetentionCount = Math.max(
-      1,
-      Math.min(365, Number(body.backup_retention_count ?? prevRow?.backup_retention_count ?? 14))
-    );
+    const backupRetentionCount = clampInt(body.backup_retention_count ?? prevRow?.backup_retention_count, 14, 1, 365);
     let nextPrimaryDomain = String(prevRow?.primary_domain_url || "");
     if (body.primary_domain_url !== void 0) {
       const rawPrimary = String(body.primary_domain_url || "").trim();
@@ -25955,7 +26034,7 @@ infrastructureAndFilesRouter.put(
       }
       nextContactRecipient = rawEmail;
     }
-    await db.prepare(
+    const upd = await db.prepare(
       `UPDATE infrastructure_settings SET
           active_storage_provider = ?,
           cloudinary_enabled = ?,
@@ -26004,23 +26083,26 @@ infrastructureAndFilesRouter.put(
       sessionHours,
       maxFailed,
       lockoutMins,
-      body.smtp_host_override !== void 0 ? String(body.smtp_host_override).trim() : String(prevRow?.smtp_host_override || ""),
-      body.smtp_port_override !== void 0 ? Math.max(1, Math.min(65535, Number(body.smtp_port_override) || 587)) : Number(prevRow?.smtp_port_override ?? 587),
+      body.smtp_host_override !== void 0 ? String(body.smtp_host_override ?? "").trim() : String(prevRow?.smtp_host_override || ""),
+      body.smtp_port_override !== void 0 ? clampInt(body.smtp_port_override, 587, 1, 65535) : clampInt(prevRow?.smtp_port_override, 587, 1, 65535),
       body.smtp_secure_override !== void 0 ? body.smtp_secure_override ? 1 : 0 : Number(prevRow?.smtp_secure_override ?? 0),
-      body.smtp_user_override !== void 0 ? String(body.smtp_user_override).trim() : String(prevRow?.smtp_user_override || ""),
+      body.smtp_user_override !== void 0 ? String(body.smtp_user_override ?? "").trim() : String(prevRow?.smtp_user_override || ""),
       nextPassEncrypted,
-      body.smtp_from_override !== void 0 ? String(body.smtp_from_override).trim() : String(prevRow?.smtp_from_override || ""),
-      body.smtp_sender_name !== void 0 ? String(body.smtp_sender_name).trim() || "KRR GLOBAL" : String(prevRow?.smtp_sender_name || "KRR GLOBAL"),
+      body.smtp_from_override !== void 0 ? String(body.smtp_from_override ?? "").trim() : String(prevRow?.smtp_from_override || ""),
+      body.smtp_sender_name !== void 0 ? String(body.smtp_sender_name ?? "").trim() || "KRR GLOBAL" : String(prevRow?.smtp_sender_name || "KRR GLOBAL"),
       nextPrimaryDomain,
       nextAllowedOriginsJson,
       nextApiBaseUrl,
       nextContactRecipient,
       apiRateLimit,
       body.maintenance_mode !== void 0 ? body.maintenance_mode ? 1 : 0 : Number(prevRow?.maintenance_mode ?? 0),
-      body.maintenance_message !== void 0 ? String(body.maintenance_message).trim() : String(prevRow?.maintenance_message || ""),
+      body.maintenance_message !== void 0 ? String(body.maintenance_message ?? "").trim() : String(prevRow?.maintenance_message || ""),
       backupRetentionCount,
       req.user.id
     );
+    if (upd.changes === 0) {
+      throw new Error("Failed to persist infrastructure settings to PostgreSQL (row id=1 was not updated).");
+    }
     await refreshDomainConfigCache();
     const nextRow = await db.prepare(`SELECT * FROM infrastructure_settings WHERE id = 1`).get();
     await logInfrastructureAudit({
@@ -32020,25 +32102,29 @@ saasControlRouter.get("/saas/settings", authenticate, requireRoles("platform_sup
 });
 saasControlRouter.put("/saas/settings", authenticate, requireRoles("platform_super_admin"), async (req, res) => {
   const b = req.body ?? {};
-  const cleanPubId = b.adsense_publisher_id !== void 0 ? String(b.adsense_publisher_id).trim() : void 0;
-  if (cleanPubId && !/^ca-pub-\d{10,20}$/.test(cleanPubId)) {
+  const rawPubId = b.adsense_publisher_id !== void 0 && b.adsense_publisher_id !== null ? String(b.adsense_publisher_id).trim() : void 0;
+  const cleanPubId = rawPubId && /^pub-\d{10,20}$/i.test(rawPubId) ? `ca-${rawPubId.toLowerCase()}` : rawPubId;
+  if (cleanPubId && !/^ca-pub-\d{10,20}$/i.test(cleanPubId)) {
     res.status(400).json({ error: "AdSense Publisher ID must follow the format ca-pub-XXXXXXXXXXXXXXXX." });
     return;
   }
   const current = await getPlatformSettings();
-  const str = (key, fallback) => b[key] !== void 0 ? String(b[key]) : fallback !== void 0 ? fallback : String(current[key] ?? "");
-  const boolInt = (key) => b[key] !== void 0 ? b[key] ? 1 : 0 : Number(current[key] ?? 0);
-  const num = (key, min = 0) => b[key] !== void 0 ? Math.max(min, Number(b[key]) || 0) : Number(current[key] ?? 0);
+  const str = (key, fallback) => b[key] !== void 0 && b[key] !== null ? String(b[key]) : fallback !== void 0 ? fallback : String(current[key] ?? "");
+  const boolInt = (key) => b[key] !== void 0 && b[key] !== null ? b[key] ? 1 : 0 : Number(current[key] ?? 0);
+  const num = (key, min = 0) => {
+    const val = b[key] !== void 0 && b[key] !== null ? Number(b[key]) : Number(current[key] ?? 0);
+    return Math.max(min, Number.isFinite(val) ? val : min);
+  };
   const jsonStr = (bodyKey, colKey) => {
-    if (b[bodyKey] !== void 0) {
+    if (b[bodyKey] !== void 0 && b[bodyKey] !== null) {
       return typeof b[bodyKey] === "string" ? b[bodyKey] : JSON.stringify(b[bodyKey]);
     }
-    if (b[colKey] !== void 0) {
+    if (b[colKey] !== void 0 && b[colKey] !== null) {
       return typeof b[colKey] === "string" ? String(b[colKey]) : JSON.stringify(b[colKey]);
     }
     return String(current[colKey] ?? "[]");
   };
-  await db.prepare(
+  const upd = await db.prepare(
     `UPDATE saas_platform_settings SET
       platform_name = ?, platform_tagline_en = ?, platform_tagline_fr = ?, company_legal_name = ?,
       support_email = ?, support_phone = ?, company_address = ?, registration_enabled = ?,
@@ -32145,6 +32231,9 @@ saasControlRouter.put("/saas/settings", authenticate, requireRoles("platform_sup
     jsonStr("registration_settings", "registration_settings_json"),
     jsonStr("email_templates", "email_templates_json")
   );
+  if (upd.changes === 0) {
+    throw new Error("Failed to persist platform SaaS settings to PostgreSQL (row id=1 was not updated).");
+  }
   await logAudit({
     schoolId: null,
     actorUserId: req.user.id,
@@ -32220,8 +32309,14 @@ saasControlRouter.post("/saas/plans", authenticate, requireRoles("platform_super
       ipAddress: req.ip
     });
     res.status(201).json({ plan: created });
-  } catch {
-    res.status(409).json({ error: `A subscription plan with code "${code}" already exists.` });
+  } catch (err) {
+    const e = err;
+    const isUnique = e?.code === "23505" || /unique|duplicate key/i.test(String(e?.message || ""));
+    if (isUnique) {
+      res.status(409).json({ error: `A subscription plan with code "${code}" already exists.` });
+      return;
+    }
+    throw err;
   }
 });
 saasControlRouter.patch("/saas/plans/:id", authenticate, requireRoles("platform_super_admin"), async (req, res) => {
@@ -32720,7 +32815,8 @@ saasControlRouter.post(
   requireRoles("platform_super_admin"),
   async (req, res) => {
     const { schoolId } = req.body ?? {};
-    await db.prepare(
+    await getPlatformSettings();
+    const upd = await db.prepare(
       `UPDATE saas_platform_settings
          SET platform_initialized = 1,
              platform_initialized_at = datetime('now'),
@@ -32728,6 +32824,9 @@ saasControlRouter.post(
              updated_at = datetime('now')
          WHERE id = 1`
     ).run(req.user.id);
+    if (upd.changes === 0) {
+      throw new Error("Failed to persist platform initialization state to PostgreSQL.");
+    }
     if (schoolId) {
       await db.prepare(`UPDATE schools SET institution_initialized = 1 WHERE id = ?`).run(Number(schoolId));
     }
@@ -34724,6 +34823,7 @@ wordpressBridgeRouter.get(
 init_security();
 init_domainConfigService();
 init_rbacService();
+init_storageService();
 dotenv.config();
 var initPromise = null;
 async function ensureAppInitialized() {

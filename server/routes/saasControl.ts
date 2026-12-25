@@ -890,30 +890,43 @@ saasControlRouter.get('/saas/settings', authenticate, requireRoles('platform_sup
 
 saasControlRouter.put('/saas/settings', authenticate, requireRoles('platform_super_admin'), async (req, res) => {
   const b = req.body ?? {};
-  const cleanPubId = b.adsense_publisher_id !== undefined ? String(b.adsense_publisher_id).trim() : undefined;
-  if (cleanPubId && !/^ca-pub-\d{10,20}$/.test(cleanPubId)) {
+  const rawPubId =
+    b.adsense_publisher_id !== undefined && b.adsense_publisher_id !== null
+      ? String(b.adsense_publisher_id).trim()
+      : undefined;
+  const cleanPubId =
+    rawPubId && /^pub-\d{10,20}$/i.test(rawPubId)
+      ? `ca-${rawPubId.toLowerCase()}`
+      : rawPubId;
+  if (cleanPubId && !/^ca-pub-\d{10,20}$/i.test(cleanPubId)) {
     res.status(400).json({ error: 'AdSense Publisher ID must follow the format ca-pub-XXXXXXXXXXXXXXXX.' });
     return;
   }
 
   const current = await getPlatformSettings();
   const str = (key: keyof typeof current, fallback?: string) =>
-    b[key] !== undefined ? String(b[key]) : fallback !== undefined ? fallback : String(current[key] ?? '');
+    b[key] !== undefined && b[key] !== null
+      ? String(b[key])
+      : fallback !== undefined
+        ? fallback
+        : String(current[key] ?? '');
   const boolInt = (key: keyof typeof current) =>
-    b[key] !== undefined ? (b[key] ? 1 : 0) : Number(current[key] ?? 0);
-  const num = (key: keyof typeof current, min = 0) =>
-    b[key] !== undefined ? Math.max(min, Number(b[key]) || 0) : Number(current[key] ?? 0);
+    b[key] !== undefined && b[key] !== null ? (b[key] ? 1 : 0) : Number(current[key] ?? 0);
+  const num = (key: keyof typeof current, min = 0) => {
+    const val = b[key] !== undefined && b[key] !== null ? Number(b[key]) : Number(current[key] ?? 0);
+    return Math.max(min, Number.isFinite(val) ? val : min);
+  };
   const jsonStr = (bodyKey: string, colKey: keyof typeof current) => {
-    if (b[bodyKey] !== undefined) {
+    if (b[bodyKey] !== undefined && b[bodyKey] !== null) {
       return typeof b[bodyKey] === 'string' ? b[bodyKey] : JSON.stringify(b[bodyKey]);
     }
-    if (b[colKey] !== undefined) {
+    if (b[colKey] !== undefined && b[colKey] !== null) {
       return typeof b[colKey] === 'string' ? String(b[colKey]) : JSON.stringify(b[colKey]);
     }
     return String(current[colKey] ?? '[]');
   };
 
-  await db.prepare(
+  const upd = await db.prepare(
     `UPDATE saas_platform_settings SET
       platform_name = ?, platform_tagline_en = ?, platform_tagline_fr = ?, company_legal_name = ?,
       support_email = ?, support_phone = ?, company_address = ?, registration_enabled = ?,
@@ -1021,6 +1034,10 @@ saasControlRouter.put('/saas/settings', authenticate, requireRoles('platform_sup
     jsonStr('email_templates', 'email_templates_json')
   );
 
+  if (upd.changes === 0) {
+    throw new Error('Failed to persist platform SaaS settings to PostgreSQL (row id=1 was not updated).');
+  }
+
   await logAudit({
     schoolId: null,
     actorUserId: req.user!.id,
@@ -1111,8 +1128,15 @@ saasControlRouter.post('/saas/plans', authenticate, requireRoles('platform_super
       ipAddress: req.ip,
     });
     res.status(201).json({ plan: created });
-  } catch {
-    res.status(409).json({ error: `A subscription plan with code "${code}" already exists.` });
+  } catch (err) {
+    const e = err as { code?: string; message?: string };
+    const isUnique =
+      e?.code === '23505' || /unique|duplicate key/i.test(String(e?.message || ''));
+    if (isUnique) {
+      res.status(409).json({ error: `A subscription plan with code "${code}" already exists.` });
+      return;
+    }
+    throw err;
   }
 });
 
@@ -1755,7 +1779,8 @@ saasControlRouter.post(
   requireRoles('platform_super_admin'),
   async (req, res) => {
     const { schoolId } = req.body ?? {};
-    await db
+    await getPlatformSettings();
+    const upd = await db
       .prepare(
         `UPDATE saas_platform_settings
          SET platform_initialized = 1,
@@ -1765,6 +1790,9 @@ saasControlRouter.post(
          WHERE id = 1`
       )
       .run(req.user!.id);
+    if (upd.changes === 0) {
+      throw new Error('Failed to persist platform initialization state to PostgreSQL.');
+    }
 
     if (schoolId) {
       await db

@@ -821,6 +821,9 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
       onNotify('error', 'Google AdSense Publisher ID must follow the format ca-pub-XXXXXXXXXXXXXXXX.');
       return;
     }
+    const normalizedPubId = /^pub-\d{10,20}$/i.test(trimmedPubId)
+      ? `ca-${trimmedPubId.toLowerCase()}`
+      : trimmedPubId;
     setSaving(true);
     try {
       const accepted_currencies = currenciesInput
@@ -836,6 +839,7 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
         method: 'PUT',
         body: JSON.stringify({
           ...settingsPayload,
+          adsense_publisher_id: normalizedPubId,
           accepted_currencies: accepted_currencies.length > 0 ? accepted_currencies : ['XAF'],
           expiry_reminder_days: parsedOffsets.length > 0 ? parsedOffsets : [14, 7, 3, 1, 0, -3],
         }),

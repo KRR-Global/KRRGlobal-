@@ -11,7 +11,7 @@ export function isPlaceholderMomoNumber(value?: string | null): boolean {
 }
 
 export function isValidAdSensePublisherId(value?: string | null): boolean {
-  return /^ca-pub-\d{10,20}$/i.test(String(value || '').trim());
+  return /^(?:ca-)?pub-\d{10,20}$/i.test(String(value || '').trim());
 }
 
 export function isDefaultSupportEmail(value?: string | null): boolean {

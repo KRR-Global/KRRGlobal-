@@ -4,7 +4,14 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { db, STORAGE_BASE_DIR } from '../db.ts';
+import { isProductionDatabaseRequired } from '../db/adapter.ts';
 import { resolveSafePrivatePath } from '../security.ts';
+
+export function isStrictCloudStorageRequired(): boolean {
+  if (process.env.FORCE_STRICT_CLOUD_STORAGE === '1') return true;
+  if (process.env.FORCE_STRICT_CLOUD_STORAGE === '0') return false;
+  return isProductionDatabaseRequired();
+}
 
 export const CLOUD_STORAGE_BUCKETS = [
   'student-documents',
@@ -272,6 +279,13 @@ export async function uploadCloudObject(params: {
   let cloudinaryPublicId = '';
   let cloudinaryUrl = '';
 
+  const strictCloud = isStrictCloudStorageRequired();
+  if (strictCloud && cfg.active_storage_provider === 'LOCAL_PRIVATE') {
+    throw new Error(
+      'LOCAL_PRIVATE disk storage is disabled in production. Switch Active Storage Provider to SUPABASE or AUTO and ensure Supabase Storage / Cloudinary environment variables are configured.'
+    );
+  }
+
   const isRasterImage = ['.jpg', '.jpeg', '.png', '.webp'].includes(safeExt);
   const canUseCloudinary =
     Boolean(params.isImageMedia) &&
@@ -308,8 +322,19 @@ export async function uploadCloudObject(params: {
         throw new Error(`Supabase upload failed (${params.bucket}/${objectKey}): ${uploadErr.message}`);
       }
       storageProvider = 'SUPABASE';
+    } else if (cfg.active_storage_provider === 'SUPABASE' || strictCloud) {
+      const missing: string[] = [];
+      if (!isSupabaseConfigured()) missing.push('SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY');
+      if (Boolean(params.isImageMedia) && isRasterImage && !isCloudinaryConfigured()) {
+        missing.push('CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET');
+      }
+      throw new Error(
+        `Live cloud storage upload required in production — refusing ephemeral local disk fallback. Missing configuration: ${
+          missing.length > 0 ? missing.join(' and ') : 'Supabase Storage credentials'
+        }.`
+      );
     } else {
-      // Local private fallback
+      // Local private fallback (only permitted in non-production preview/test environments)
       const localBucketDir = getLocalBucketDir(params.bucket);
       const localTarget = path.resolve(localBucketDir, objectKey.replace(/\//g, '__'));
       if (!localTarget.startsWith(localBucketDir + path.sep)) {
@@ -320,8 +345,8 @@ export async function uploadCloudObject(params: {
     }
   }
 
-  // Optional legacy directory mirror for backward compatibility with local disk readers
-  if (params.legacyMirrorDir && params.legacyStoredFilename) {
+  // Optional legacy directory mirror only outside strict cloud production mode
+  if (!strictCloud && params.legacyMirrorDir && params.legacyStoredFilename) {
     try {
       const legacyPath = resolveSafePrivatePath(params.legacyMirrorDir, params.legacyStoredFilename);
       fs.writeFileSync(legacyPath, params.buffer);
@@ -459,7 +484,11 @@ export async function readLegacyOrCloudBuffer(params: {
         originalFilename: cloudObj.original_filename,
       };
     } catch (err) {
-      if (fs.existsSync(legacyPath)) {
+      if (
+        !isStrictCloudStorageRequired() &&
+        cloudObj.storage_provider === 'LOCAL_PRIVATE' &&
+        fs.existsSync(legacyPath)
+      ) {
         return { buffer: fs.readFileSync(legacyPath), mimeType: cloudObj.mime_type, originalFilename: cloudObj.original_filename };
       }
       throw err;
@@ -529,16 +558,30 @@ export async function createSignedDownloadUrl(
 }
 
 export async function deleteCloudObject(obj: StoredCloudObject): Promise<void> {
+  const strictCloud = isStrictCloudStorageRequired();
   if (obj.storage_provider === 'SUPABASE') {
     const supabase = getSupabaseAdminClient();
-    if (supabase) {
-      await supabase.storage.from(obj.storage_bucket).remove([obj.object_key]);
+    if (!supabase) {
+      if (strictCloud) {
+        throw new Error('Supabase credentials missing to delete cloud object.');
+      }
+    } else {
+      const { error: rmErr } = await supabase.storage.from(obj.storage_bucket).remove([obj.object_key]);
+      if (rmErr) {
+        throw new Error(`Supabase delete failed (${obj.storage_bucket}/${obj.object_key}): ${rmErr.message}`);
+      }
     }
-  } else if (obj.storage_provider === 'CLOUDINARY' && configureCloudinary() && obj.cloudinary_public_id) {
-    await cloudinary.uploader.destroy(obj.cloudinary_public_id, {
-      type: obj.access_level === 'PUBLIC' ? 'upload' : 'authenticated',
-      invalidate: true,
-    });
+  } else if (obj.storage_provider === 'CLOUDINARY') {
+    if (!configureCloudinary()) {
+      if (strictCloud) {
+        throw new Error('Cloudinary credentials missing to delete cloud media object.');
+      }
+    } else if (obj.cloudinary_public_id) {
+      await cloudinary.uploader.destroy(obj.cloudinary_public_id, {
+        type: obj.access_level === 'PUBLIC' ? 'upload' : 'authenticated',
+        invalidate: true,
+      });
+    }
   } else {
     const localBucketDir = getLocalBucketDir(obj.storage_bucket);
     const localPath = path.resolve(localBucketDir, obj.object_key.replace(/\//g, '__'));
@@ -630,6 +673,8 @@ export async function testCloudStorageConnectivity(): Promise<{
 export async function initializeAllSupabaseBuckets(): Promise<{
   ok: boolean;
   createdOrVerified: string[];
+  created: string[];
+  existing: string[];
   error?: string;
 }> {
   const client = getSupabaseAdminClient();
@@ -637,19 +682,34 @@ export async function initializeAllSupabaseBuckets(): Promise<{
     return {
       ok: false,
       createdOrVerified: [],
+      created: [],
+      existing: [],
       error: 'Supabase environment variables are not configured.',
     };
   }
   const cfg = await getStorageConfig();
-  const done: string[] = [];
+  const createdOrVerified: string[] = [];
+  const created: string[] = [];
+  const existing: string[] = [];
   try {
+    const { data: listed, error: listErr } = await client.storage.listBuckets();
+    if (listErr) {
+      throw new Error(`Supabase listBuckets failed: ${listErr.message}`);
+    }
+    const existingNames = new Set((listed || []).map((b) => b.name));
     for (const bucket of CLOUD_STORAGE_BUCKETS) {
       const isPublic = cfg.bucket_privacy[bucket] === 'PUBLIC';
+      const alreadyThere = existingNames.has(bucket);
       await ensureSupabaseBucket(client, bucket, isPublic);
-      done.push(bucket);
+      createdOrVerified.push(bucket);
+      if (alreadyThere) {
+        existing.push(bucket);
+      } else {
+        created.push(bucket);
+      }
     }
-    return { ok: true, createdOrVerified: done };
+    return { ok: true, createdOrVerified, created, existing };
   } catch (err) {
-    return { ok: false, createdOrVerified: done, error: (err as Error).message };
+    return { ok: false, createdOrVerified, created, existing, error: (err as Error).message };
   }
 }

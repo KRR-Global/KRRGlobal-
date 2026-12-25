@@ -52,6 +52,7 @@ import {
   getStorageConfig,
   initializeAllSupabaseBuckets,
   isCloudinaryConfigured,
+  isStrictCloudStorageRequired,
   isSupabaseConfigured,
   readCloudObjectBuffer,
   testCloudStorageConnectivity,
@@ -330,6 +331,10 @@ function safeParseJson<T>(raw: unknown, fallback: T): T {
   }
 }
 
+async function ensureInfrastructureSettingsRow(): Promise<void> {
+  await db.prepare(`INSERT OR IGNORE INTO infrastructure_settings (id) VALUES (1)`).run();
+}
+
 function maskInfraSettings(row: Record<string, unknown> | undefined) {
   const r = row || {};
   const hasStoredPass = Boolean(String(r.smtp_pass_encrypted || '').trim());
@@ -380,6 +385,7 @@ infrastructureAndFilesRouter.get(
     const schemaMigrations = await getSchemaMigrationsLedger();
     const recentMigrations = listRecentMigrationReports(5);
 
+    await ensureInfrastructureSettingsRow();
     const settingsRow = (await db
       .prepare(`SELECT * FROM infrastructure_settings WHERE id = 1`)
       .get()) as Record<string, unknown> | undefined;
@@ -440,6 +446,7 @@ infrastructureAndFilesRouter.get(
       storage: {
         supabaseConfigured: isSupabaseConfigured(),
         cloudinaryConfigured: isCloudinaryConfigured(),
+        strictCloudEnforced: isStrictCloudStorageRequired(),
         buckets: CLOUD_STORAGE_BUCKETS,
         stats: storageStats,
       },
@@ -486,6 +493,7 @@ infrastructureAndFilesRouter.get(
   authenticate,
   requireRoles('platform_super_admin'),
   async (_req, res) => {
+    await ensureInfrastructureSettingsRow();
     const row = (await db
       .prepare(`SELECT * FROM infrastructure_settings WHERE id = 1`)
       .get()) as Record<string, unknown> | undefined;
@@ -498,6 +506,7 @@ infrastructureAndFilesRouter.put(
   authenticate,
   requireRoles('platform_super_admin'),
   async (req, res) => {
+    await ensureInfrastructureSettingsRow();
     const prevRow = (await db
       .prepare(`SELECT * FROM infrastructure_settings WHERE id = 1`)
       .get()) as Record<string, unknown> | undefined;
@@ -514,29 +523,37 @@ infrastructureAndFilesRouter.put(
       nextPassEncrypted = encryptInfraSecret(body.smtp_pass_override.trim());
     }
 
+    if (body.active_storage_provider === 'LOCAL_PRIVATE' && isStrictCloudStorageRequired()) {
+      res.status(400).json({
+        error:
+          'LOCAL_PRIVATE disk storage cannot be enabled in production. Use SUPABASE or AUTO backed by live Supabase Storage and Cloudinary.',
+      });
+      return;
+    }
+
     const activeStorage = ['AUTO', 'SUPABASE', 'LOCAL_PRIVATE'].includes(body.active_storage_provider)
       ? body.active_storage_provider
       : String(prevRow?.active_storage_provider || 'AUTO');
 
-    const minPwLen = Math.max(6, Math.min(64, Number(body.auth_min_password_length ?? prevRow?.auth_min_password_length ?? 8)));
-    const resetExpiry = Math.max(5, Math.min(1440, Number(body.auth_reset_expiry_minutes ?? prevRow?.auth_reset_expiry_minutes ?? 60)));
-    const sessionHours = Math.max(1, Math.min(720, Number(body.auth_session_expiry_hours ?? prevRow?.auth_session_expiry_hours ?? 168)));
-    const maxFailed = Math.max(3, Math.min(50, Number(body.auth_max_failed_attempts ?? prevRow?.auth_max_failed_attempts ?? 8)));
-    const lockoutMins = Math.max(1, Math.min(1440, Number(body.auth_lockout_minutes ?? prevRow?.auth_lockout_minutes ?? 15)));
-    const signedUrlExpiry = Math.max(60, Math.min(86400, Number(body.signed_url_expiry_seconds ?? prevRow?.signed_url_expiry_seconds ?? 300)));
-    const maxUploadMb = Math.max(1, Math.min(50, Number(body.max_upload_size_mb ?? prevRow?.max_upload_size_mb ?? 15)));
-    const retentionDays = Math.max(30, Math.min(36500, Number(body.retention_days ?? prevRow?.retention_days ?? 1825)));
-    const apiRateLimit = Math.max(
+    const clampInt = (raw: unknown, fallback: number, min: number, max: number) => {
+      const n = Number(raw);
+      return Math.max(min, Math.min(max, Number.isFinite(n) ? Math.round(n) : fallback));
+    };
+    const minPwLen = clampInt(body.auth_min_password_length ?? prevRow?.auth_min_password_length, 8, 6, 64);
+    const resetExpiry = clampInt(body.auth_reset_expiry_minutes ?? prevRow?.auth_reset_expiry_minutes, 60, 5, 1440);
+    const sessionHours = clampInt(body.auth_session_expiry_hours ?? prevRow?.auth_session_expiry_hours, 168, 1, 720);
+    const maxFailed = clampInt(body.auth_max_failed_attempts ?? prevRow?.auth_max_failed_attempts, 8, 3, 50);
+    const lockoutMins = clampInt(body.auth_lockout_minutes ?? prevRow?.auth_lockout_minutes, 15, 1, 1440);
+    const signedUrlExpiry = clampInt(body.signed_url_expiry_seconds ?? prevRow?.signed_url_expiry_seconds, 300, 60, 86400);
+    const maxUploadMb = clampInt(body.max_upload_size_mb ?? prevRow?.max_upload_size_mb, 15, 1, 50);
+    const retentionDays = clampInt(body.retention_days ?? prevRow?.retention_days, 1825, 30, 36500);
+    const apiRateLimit = clampInt(
+      body.api_rate_limit_per_minute ?? body.rate_limit_max_requests ?? prevRow?.rate_limit_max_requests,
+      120,
       10,
-      Math.min(
-        10000,
-        Number(body.api_rate_limit_per_minute ?? body.rate_limit_max_requests ?? prevRow?.rate_limit_max_requests ?? 120)
-      )
+      10000
     );
-    const backupRetentionCount = Math.max(
-      1,
-      Math.min(365, Number(body.backup_retention_count ?? prevRow?.backup_retention_count ?? 14))
-    );
+    const backupRetentionCount = clampInt(body.backup_retention_count ?? prevRow?.backup_retention_count, 14, 1, 365);
 
     let nextPrimaryDomain = String(prevRow?.primary_domain_url || '');
     if (body.primary_domain_url !== undefined) {
@@ -583,7 +600,7 @@ infrastructureAndFilesRouter.put(
       nextContactRecipient = rawEmail;
     }
 
-    await db
+    const upd = await db
       .prepare(
         `UPDATE infrastructure_settings SET
           active_storage_provider = ?,
@@ -645,25 +662,25 @@ infrastructureAndFilesRouter.put(
         maxFailed,
         lockoutMins,
         body.smtp_host_override !== undefined
-          ? String(body.smtp_host_override).trim()
+          ? String(body.smtp_host_override ?? '').trim()
           : String(prevRow?.smtp_host_override || ''),
         body.smtp_port_override !== undefined
-          ? Math.max(1, Math.min(65535, Number(body.smtp_port_override) || 587))
-          : Number(prevRow?.smtp_port_override ?? 587),
+          ? clampInt(body.smtp_port_override, 587, 1, 65535)
+          : clampInt(prevRow?.smtp_port_override, 587, 1, 65535),
         body.smtp_secure_override !== undefined
           ? body.smtp_secure_override
             ? 1
             : 0
           : Number(prevRow?.smtp_secure_override ?? 0),
         body.smtp_user_override !== undefined
-          ? String(body.smtp_user_override).trim()
+          ? String(body.smtp_user_override ?? '').trim()
           : String(prevRow?.smtp_user_override || ''),
         nextPassEncrypted,
         body.smtp_from_override !== undefined
-          ? String(body.smtp_from_override).trim()
+          ? String(body.smtp_from_override ?? '').trim()
           : String(prevRow?.smtp_from_override || ''),
         body.smtp_sender_name !== undefined
-          ? String(body.smtp_sender_name).trim() || 'KRR GLOBAL'
+          ? String(body.smtp_sender_name ?? '').trim() || 'KRR GLOBAL'
           : String(prevRow?.smtp_sender_name || 'KRR GLOBAL'),
         nextPrimaryDomain,
         nextAllowedOriginsJson,
@@ -672,11 +689,15 @@ infrastructureAndFilesRouter.put(
         apiRateLimit,
         body.maintenance_mode !== undefined ? (body.maintenance_mode ? 1 : 0) : Number(prevRow?.maintenance_mode ?? 0),
         body.maintenance_message !== undefined
-          ? String(body.maintenance_message).trim()
+          ? String(body.maintenance_message ?? '').trim()
           : String(prevRow?.maintenance_message || ''),
         backupRetentionCount,
         req.user!.id
       );
+
+    if (upd.changes === 0) {
+      throw new Error('Failed to persist infrastructure settings to PostgreSQL (row id=1 was not updated).');
+    }
 
     await refreshDomainConfigCache();
 

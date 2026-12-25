@@ -28,11 +28,16 @@ import { wordpressBridgeRouter } from './routes/wordpressBridge.ts';
 import { hashToken, isAllowedSuperAdminEmailAsync } from './security.ts';
 import {
   getPublicBaseUrl,
-  getResolvedDomainConfig,
   isAllowedCorsOrigin,
+  refreshDomainConfigCache,
 } from './services/domainConfigService.ts';
 import { resolveUserRbacContext } from './services/rbacService.ts';
 import { getEffectiveSchoolSubscription, getPlatformSettings } from './services/saasService.ts';
+import {
+  isCloudinaryConfigured,
+  isStrictCloudStorageRequired,
+  isSupabaseConfigured,
+} from './services/storageService.ts';
 
 dotenv.config();
 
@@ -140,6 +145,8 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
   // Dynamic DB-backed origin allowlist configurable by Super Admin in Infrastructure Control Centre
   app.use('/api', (req, res, next) => {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
     const origin = req.headers.origin;
     const isAllowed = isAllowedCorsOrigin(origin);
     if (isAllowed && origin) {
@@ -243,6 +250,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
       ];
 
       res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=60, must-revalidate');
       res.send(
         `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`
       );
@@ -258,6 +266,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
       const baseUrl = await getPublicBaseUrl(req, saasCfg.canonical_base_url);
       const noindex = String(saasCfg.robots_directive || '').toLowerCase().includes('noindex');
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=60, must-revalidate');
       res.send(
         noindex
           ? `User-agent: *\nDisallow: /\n`
@@ -301,7 +310,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
       }
 
       res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-      res.setHeader('Cache-Control', 'public, max-age=300');
+      res.setHeader('Cache-Control', 'public, max-age=60, must-revalidate');
       res.send(Array.from(lines).join('\n') + '\n');
     } catch (err) {
       next(err);
@@ -344,6 +353,18 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
         latencyMs: conn.latencyMs,
         appliedMigrations: Number(migRow?.cnt ?? 0),
         privateStorage: storageWritable ? 'OPERATIONAL' : 'NOT_WRITABLE',
+        buildId:
+          process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ||
+          process.env.COMMIT_REF?.slice(0, 12) ||
+          process.env.GITHUB_SHA?.slice(0, 12) ||
+          process.env.KRR_SERVER_BUILD_ID ||
+          'dev',
+        builtAt: process.env.KRR_SERVER_BUILT_AT || null,
+        cloudStorage: {
+          strictCloudEnforced: isStrictCloudStorageRequired(),
+          supabaseConfigured: isSupabaseConfigured(),
+          cloudinaryConfigured: isCloudinaryConfigured(),
+        },
       });
     } catch (err) {
       res.status(503).json({ ok: false, database: 'CONNECTION_FAILED', error: (err as Error).message });
@@ -353,8 +374,9 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
   // Public runtime API domain config (no secrets) so frontends adopt Super Admin configured live domains dynamically
   app.get('/api/public/domain-config', async (_req, res) => {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
     try {
-      const cfg = await getResolvedDomainConfig();
+      const cfg = await refreshDomainConfigCache();
       res.json({
         primaryDomainUrl: cfg.primaryDomainUrl,
         apiBaseUrl: cfg.apiBaseUrl,
