@@ -723,7 +723,28 @@ export function attachErrorHandler(app: express.Express): void {
       res.status(400).json({ error: msg });
       return;
     }
-    const status = typeof e?.status === 'number' && e.status >= 400 && e.status < 600 ? e.status : 500;
+    const pgCode = String(e?.code || '');
+    let status = typeof e?.status === 'number' && e.status >= 400 && e.status < 600 ? e.status : 500;
+    let clientMessage =
+      status >= 500 ? 'An unexpected server error occurred. Please try again.' : e?.message || 'Request failed.';
+
+    if (status === 500 && pgCode === '23505') {
+      status = 409;
+      clientMessage = 'A record with the same unique value already exists.';
+    } else if (status === 500 && pgCode === '22P02') {
+      status = 400;
+      clientMessage = 'One or more submitted fields have an invalid format or number. Please check your inputs and try again.';
+    } else if (status === 500 && pgCode === '22003') {
+      status = 400;
+      clientMessage = 'A submitted numeric value is out of the supported range.';
+    } else if (status === 500 && pgCode === '23502') {
+      status = 400;
+      clientMessage = 'A required field is missing. Please fill out all required fields and try again.';
+    } else if (status === 500 && pgCode === '23503') {
+      status = 400;
+      clientMessage = 'The selected related record does not exist. Please refresh and try again.';
+    }
+
     console.error(`[API Error] ${req.method} ${req.path}:`, err);
 
     if (status >= 500) {
@@ -739,8 +760,6 @@ export function attachErrorHandler(app: express.Express): void {
       });
     }
 
-    res.status(status).json({
-      error: status >= 500 ? 'An unexpected server error occurred. Please try again.' : e?.message || 'Request failed.',
-    });
+    res.status(status).json({ error: clientMessage });
   });
 }

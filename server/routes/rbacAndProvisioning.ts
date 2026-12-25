@@ -1029,7 +1029,7 @@ rbacAndProvisioningRouter.post(
           .prepare(
             `INSERT OR IGNORE INTO staff_profiles (
               school_id, user_id, department_id, staff_code, job_title, employment_type, employment_status, hire_date
-            ) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', date('now'))`
+            ) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', CURRENT_DATE)`
           )
           .run(
             sid,

@@ -1865,7 +1865,7 @@ academicAndConfigRouter.put(
       scheduledAt ? String(scheduledAt) : null,
       showInNav === false ? 0 : 1,
       showInFooter === false ? 0 : 1,
-      Number(sortOrder ?? 10),
+      Number.isFinite(Number(sortOrder)) && sortOrder !== '' && sortOrder !== null ? Math.round(Number(sortOrder)) : 10,
       req.user!.id
     );
 
@@ -1951,8 +1951,10 @@ academicAndConfigRouter.put(
       cleanPubId,
       autoAdsEnabled ? 1 : 0,
       adsEnabled ? 1 : 0,
-      JSON.stringify(adUnits ?? {}),
-      JSON.stringify(placements ?? { header: false, sidebar: true, in_content: false, footer: false }),
+      adUnits && typeof adUnits === 'object' && !Array.isArray(adUnits) ? JSON.stringify(adUnits) : '{}',
+      placements && typeof placements === 'object' && !Array.isArray(placements)
+        ? JSON.stringify(placements)
+        : '{"header":false,"sidebar":true,"in_content":false,"footer":false}',
       showDesktop === false ? 0 : 1,
       showMobile === false ? 0 : 1,
       String(adsTxtContent || '').trim(),

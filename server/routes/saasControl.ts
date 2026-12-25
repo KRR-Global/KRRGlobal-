@@ -912,16 +912,28 @@ saasControlRouter.put('/saas/settings', authenticate, requireRoles('platform_sup
         : String(current[key] ?? '');
   const boolInt = (key: keyof typeof current) =>
     b[key] !== undefined && b[key] !== null ? (b[key] ? 1 : 0) : Number(current[key] ?? 0);
-  const num = (key: keyof typeof current, min = 0) => {
-    const val = b[key] !== undefined && b[key] !== null ? Number(b[key]) : Number(current[key] ?? 0);
-    return Math.max(min, Number.isFinite(val) ? val : min);
+  const intNum = (key: keyof typeof current, min = 0) => {
+    const raw = b[key];
+    const val = raw !== undefined && raw !== null && raw !== '' ? Number(raw) : Number(current[key] ?? 0);
+    return Math.max(min, Number.isFinite(val) ? Math.round(val) : min);
   };
   const jsonStr = (bodyKey: string, colKey: keyof typeof current) => {
+    const parseOrStringify = (value: unknown, fallback: string) => {
+      if (typeof value === 'string') {
+        try {
+          JSON.parse(value);
+          return value;
+        } catch {
+          return fallback;
+        }
+      }
+      return JSON.stringify(value);
+    };
     if (b[bodyKey] !== undefined && b[bodyKey] !== null) {
-      return typeof b[bodyKey] === 'string' ? b[bodyKey] : JSON.stringify(b[bodyKey]);
+      return parseOrStringify(b[bodyKey], String(current[colKey] ?? '[]'));
     }
     if (b[colKey] !== undefined && b[colKey] !== null) {
-      return typeof b[colKey] === 'string' ? String(b[colKey]) : JSON.stringify(b[colKey]);
+      return parseOrStringify(b[colKey], String(current[colKey] ?? '[]'));
     }
     return String(current[colKey] ?? '[]');
   };
@@ -962,9 +974,9 @@ saasControlRouter.put('/saas/settings', authenticate, requireRoles('platform_sup
     str('company_address'),
     boolInt('registration_enabled'),
     str('default_currency').toUpperCase().slice(0, 6),
-    num('default_duration_days', 1),
+    intNum('default_duration_days', 1),
     boolInt('auto_expire_enabled'),
-    num('default_grace_days', 0),
+    intNum('default_grace_days', 0),
     str('trial_policy_note'),
     str('upgrade_policy_note'),
     boolInt('mtn_momo_enabled'),
@@ -1080,7 +1092,23 @@ saasControlRouter.post('/saas/plans', authenticate, requireRoles('platform_super
   const period = ['MONTHLY', 'TERMLY', 'ANNUAL', 'CUSTOM'].includes(String(b.billing_period || 'ANNUAL').toUpperCase())
     ? String(b.billing_period || 'ANNUAL').toUpperCase()
     : 'ANNUAL';
-  const durationDays = Math.max(1, Number(b.duration_days ?? (period === 'MONTHLY' ? 30 : period === 'TERMLY' ? 120 : 365)));
+  const safeInt = (raw: unknown, fallback: number, min: number) => {
+    if (raw === undefined || raw === null || raw === '') return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(min, Math.round(n)) : fallback;
+  };
+  const safeNum = (raw: unknown, fallback: number, min: number) => {
+    if (raw === undefined || raw === null || raw === '') return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(min, n) : fallback;
+  };
+  const durationDays = safeInt(b.duration_days, period === 'MONTHLY' ? 30 : period === 'TERMLY' ? 120 : 365, 1);
+  const allowedModulesJson =
+    b.allowed_modules && typeof b.allowed_modules === 'object' && !Array.isArray(b.allowed_modules)
+      ? JSON.stringify(b.allowed_modules)
+      : typeof b.allowed_modules_json === 'string' && b.allowed_modules_json.trim()
+        ? b.allowed_modules_json
+        : '{}';
 
   try {
     const ins = await db
@@ -1100,22 +1128,22 @@ saasControlRouter.post('/saas/plans', authenticate, requireRoles('platform_super
         String(b.description_fr || b.descriptionFr || '').trim(),
         period,
         durationDays,
-        Math.max(0, Number(b.price ?? 0)),
+        safeNum(b.price, 0, 0),
         String(b.currency || 'XAF').toUpperCase().slice(0, 6),
-        Math.max(1, Number(b.max_students ?? 500)),
-        Math.max(1, Number(b.max_staff ?? 50)),
-        Math.max(64, Number(b.storage_limit_mb ?? 2048)),
-        typeof b.allowed_modules === 'object' ? JSON.stringify(b.allowed_modules) : String(b.allowed_modules_json || '{}'),
-        Array.isArray(b.features) ? JSON.stringify(b.features) : String(b.features_json || '[]'),
+        safeInt(b.max_students, 500, 1),
+        safeInt(b.max_staff, 50, 1),
+        safeInt(b.storage_limit_mb, 2048, 64),
+        allowedModulesJson,
+        Array.isArray(b.features) ? JSON.stringify(b.features) : typeof b.features_json === 'string' && b.features_json.trim() ? b.features_json : '[]',
         b.trial_enabled ? 1 : 0,
-        Math.max(0, Number(b.trial_days ?? 0)),
-        Math.max(0, Number(b.grace_period_days ?? 7)),
+        safeInt(b.trial_days, 0, 0),
+        safeInt(b.grace_period_days, 7, 0),
         b.expired_mode === 'SUSPENDED' ? 'SUSPENDED' : 'READ_ONLY',
         b.allow_upgrade === false || b.allow_upgrade === 0 ? 0 : 1,
         b.allow_downgrade === false || b.allow_downgrade === 0 ? 0 : 1,
         b.is_featured ? 1 : 0,
         b.is_active === false || b.is_active === 0 ? 0 : 1,
-        Number(b.sort_order ?? 10)
+        safeInt(b.sort_order, 10, 0)
       );
     const created = await db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(ins.lastInsertRowid);
     await logAudit({
@@ -1154,6 +1182,17 @@ saasControlRouter.patch('/saas/plans/:id', authenticate, requireRoles('platform_
       ? String(b.billing_period).toUpperCase()
       : existing.billing_period;
 
+  const safeInt = (raw: unknown, fallback: number, min: number) => {
+    if (raw === undefined || raw === null || raw === '') return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(min, Math.round(n)) : fallback;
+  };
+  const safeNum = (raw: unknown, fallback: number, min: number) => {
+    if (raw === undefined || raw === null || raw === '') return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(min, n) : fallback;
+  };
+
   await db.prepare(
     `UPDATE saas_subscription_plans SET
       name_en = ?, name_fr = ?, description_en = ?, description_fr = ?,
@@ -1170,31 +1209,31 @@ saasControlRouter.patch('/saas/plans/:id', authenticate, requireRoles('platform_
     b.description_en !== undefined ? String(b.description_en).trim() : existing.description_en,
     b.description_fr !== undefined ? String(b.description_fr).trim() : existing.description_fr,
     period,
-    b.duration_days !== undefined ? Math.max(1, Number(b.duration_days)) : existing.duration_days,
-    b.price !== undefined ? Math.max(0, Number(b.price)) : existing.price,
+    safeInt(b.duration_days, existing.duration_days, 1),
+    safeNum(b.price, existing.price, 0),
     b.currency !== undefined ? String(b.currency).toUpperCase().slice(0, 6) : existing.currency,
-    b.max_students !== undefined ? Math.max(1, Number(b.max_students)) : existing.max_students,
-    b.max_staff !== undefined ? Math.max(1, Number(b.max_staff)) : existing.max_staff,
-    b.storage_limit_mb !== undefined ? Math.max(64, Number(b.storage_limit_mb)) : existing.storage_limit_mb,
-    b.allowed_modules !== undefined
+    safeInt(b.max_students, existing.max_students, 1),
+    safeInt(b.max_staff, existing.max_staff, 1),
+    safeInt(b.storage_limit_mb, existing.storage_limit_mb, 64),
+    b.allowed_modules && typeof b.allowed_modules === 'object' && !Array.isArray(b.allowed_modules)
       ? JSON.stringify(b.allowed_modules)
-      : b.allowed_modules_json !== undefined
-        ? String(b.allowed_modules_json)
+      : typeof b.allowed_modules_json === 'string' && b.allowed_modules_json.trim()
+        ? b.allowed_modules_json
         : existing.allowed_modules_json,
-    b.features !== undefined
+    Array.isArray(b.features)
       ? JSON.stringify(b.features)
-      : b.features_json !== undefined
-        ? String(b.features_json)
+      : typeof b.features_json === 'string' && b.features_json.trim()
+        ? b.features_json
         : existing.features_json,
     b.trial_enabled !== undefined ? (b.trial_enabled ? 1 : 0) : existing.trial_enabled,
-    b.trial_days !== undefined ? Math.max(0, Number(b.trial_days)) : existing.trial_days,
-    b.grace_period_days !== undefined ? Math.max(0, Number(b.grace_period_days)) : existing.grace_period_days,
+    safeInt(b.trial_days, existing.trial_days, 0),
+    safeInt(b.grace_period_days, existing.grace_period_days, 0),
     b.expired_mode !== undefined ? (b.expired_mode === 'SUSPENDED' ? 'SUSPENDED' : 'READ_ONLY') : existing.expired_mode,
     b.allow_upgrade !== undefined ? (b.allow_upgrade ? 1 : 0) : existing.allow_upgrade,
     b.allow_downgrade !== undefined ? (b.allow_downgrade ? 1 : 0) : existing.allow_downgrade,
     b.is_featured !== undefined ? (b.is_featured ? 1 : 0) : existing.is_featured,
     b.is_active !== undefined ? (b.is_active ? 1 : 0) : existing.is_active,
-    b.sort_order !== undefined ? Number(b.sort_order) : existing.sort_order,
+    safeInt(b.sort_order, existing.sort_order, 0),
     id
   );
 
@@ -1604,7 +1643,11 @@ saasControlRouter.post(
       return;
     }
 
-    const daysToAdd = extendDays ? Math.max(1, Number(extendDays)) : targetPlan.duration_days;
+    const parsedExtend = Number(extendDays);
+    const daysToAdd =
+      extendDays !== undefined && extendDays !== null && extendDays !== '' && Number.isFinite(parsedExtend)
+        ? Math.max(1, Math.round(parsedExtend))
+        : targetPlan.duration_days;
     const baseDate =
       action === 'EXTEND' && currentSub?.ends_at && Date.parse(currentSub.ends_at) > Date.now()
         ? new Date(currentSub.ends_at)

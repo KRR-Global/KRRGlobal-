@@ -1547,12 +1547,12 @@ developerApiRouter.post(
           String(description_en || '').trim(),
           String(description_fr || '').trim(),
           ['MONTHLY', 'ANNUAL', 'LIFETIME'].includes(String(billing_period)) ? String(billing_period) : 'MONTHLY',
-          Math.max(1, Number(duration_days || 30)),
-          Math.max(0, Number(price || 0)),
+          Math.max(1, Number.isFinite(Number(duration_days)) ? Math.round(Number(duration_days)) : 30),
+          Math.max(0, Number.isFinite(Number(price)) ? Number(price) : 0),
           String(currency || 'XAF').toUpperCase(),
-          Math.max(100, Number(monthly_request_quota || 25000)),
-          Math.max(1, Number(rate_limit_per_minute || 60)),
-          Math.max(1, Number(max_api_keys || 2)),
+          Math.max(100, Number.isFinite(Number(monthly_request_quota)) ? Math.round(Number(monthly_request_quota)) : 25000),
+          Math.max(1, Number.isFinite(Number(rate_limit_per_minute)) ? Math.round(Number(rate_limit_per_minute)) : 60),
+          Math.max(1, Number.isFinite(Number(max_api_keys)) ? Math.round(Number(max_api_keys)) : 2),
           JSON.stringify(Array.isArray(allowed_scopes) && allowed_scopes.length ? allowed_scopes : ['usage:read', 'schools:read', 'verify:read']),
           allow_ip_allowlist ? 1 : 0,
           allow_openapi_access ? 1 : 0,
@@ -1561,7 +1561,7 @@ developerApiRouter.post(
           JSON.stringify(Array.isArray(features) ? features : []),
           is_featured ? 1 : 0,
           is_active === false ? 0 : 1,
-          Number.isFinite(Number(sort_order)) ? Number(sort_order) : 10
+          Number.isFinite(Number(sort_order)) ? Math.round(Number(sort_order)) : 10
         );
 
       res.status(201).json({ id: Number(ins.lastInsertRowid), code: cleanCode });
@@ -1626,12 +1626,22 @@ developerApiRouter.patch(
         body.description_en !== undefined ? String(body.description_en).trim() : null,
         body.description_fr !== undefined ? String(body.description_fr).trim() : null,
         nextBillingPeriod,
-        body.price !== undefined ? Math.max(0, Number(body.price)) : null,
+        body.price !== undefined && body.price !== '' && Number.isFinite(Number(body.price))
+          ? Math.max(0, Number(body.price))
+          : null,
         body.currency !== undefined ? String(body.currency).trim().toUpperCase().slice(0, 6) : null,
-        body.duration_days !== undefined ? Math.max(1, Number(body.duration_days)) : null,
-        body.monthly_request_quota !== undefined ? Math.max(100, Number(body.monthly_request_quota)) : null,
-        body.rate_limit_per_minute !== undefined ? Math.max(1, Number(body.rate_limit_per_minute)) : null,
-        body.max_api_keys !== undefined ? Math.max(1, Number(body.max_api_keys)) : null,
+        body.duration_days !== undefined && body.duration_days !== '' && Number.isFinite(Number(body.duration_days))
+          ? Math.max(1, Math.round(Number(body.duration_days)))
+          : null,
+        body.monthly_request_quota !== undefined && body.monthly_request_quota !== '' && Number.isFinite(Number(body.monthly_request_quota))
+          ? Math.max(100, Math.round(Number(body.monthly_request_quota)))
+          : null,
+        body.rate_limit_per_minute !== undefined && body.rate_limit_per_minute !== '' && Number.isFinite(Number(body.rate_limit_per_minute))
+          ? Math.max(1, Math.round(Number(body.rate_limit_per_minute)))
+          : null,
+        body.max_api_keys !== undefined && body.max_api_keys !== '' && Number.isFinite(Number(body.max_api_keys))
+          ? Math.max(1, Math.round(Number(body.max_api_keys)))
+          : null,
         Array.isArray(body.allowed_scopes) ? JSON.stringify(body.allowed_scopes) : null,
         body.allow_ip_allowlist !== undefined ? (body.allow_ip_allowlist ? 1 : 0) : null,
         body.allow_openapi_access !== undefined ? (body.allow_openapi_access ? 1 : 0) : null,
@@ -1640,7 +1650,9 @@ developerApiRouter.patch(
         Array.isArray(body.features) ? JSON.stringify(body.features) : null,
         body.is_featured !== undefined ? (body.is_featured ? 1 : 0) : null,
         body.is_active !== undefined ? (body.is_active ? 1 : 0) : null,
-        body.sort_order !== undefined && Number.isFinite(Number(body.sort_order)) ? Number(body.sort_order) : null,
+        body.sort_order !== undefined && body.sort_order !== '' && Number.isFinite(Number(body.sort_order))
+          ? Math.round(Number(body.sort_order))
+          : null,
         planId
       );
 

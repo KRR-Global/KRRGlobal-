@@ -118,6 +118,19 @@ export function translateSqliteToPostgres(sqlInput: string): string {
         }
       }
 
+      // Check for trailing `date(` right before `'now'` literal
+      const nextDateSeg = segments[idx + 1];
+      if (nextDateSeg && nextDateSeg.isLiteral && /\bdate\s*\(\s*$/i.test(txt) && nextDateSeg.text === "'now'") {
+        const afterNextDate = segments[idx + 2];
+        if (afterNextDate && !afterNextDate.isLiteral && /^\s*\)/.test(afterNextDate.text)) {
+          txt = txt.replace(/\bdate\s*\(\s*$/i, 'CURRENT_DATE');
+          afterNextDate.text = afterNextDate.text.replace(/^\s*\)/, '');
+          idx += 1;
+          combined += txt;
+          continue;
+        }
+      }
+
       combined += txt;
     } else {
       combined += seg.text;
