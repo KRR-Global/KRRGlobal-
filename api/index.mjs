@@ -8872,18 +8872,54 @@ async function initializeDatabase() {
   console.info(`[KRR GLOBAL] Database initialized (full-bootstrap) in ${Date.now() - startedAt}ms.`);
 }
 async function logAudit(params) {
-  await db.prepare(
-    `INSERT INTO payment_audit_logs (school_id, actor_user_id, entity_type, entity_id, action, details_json, ip_address)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    params.schoolId,
-    params.actorUserId,
-    params.entityType,
-    String(params.entityId),
-    params.action,
-    JSON.stringify(params.details ?? {}),
-    params.ipAddress ?? ""
-  );
+  try {
+    await db.prepare(
+      `INSERT INTO payment_audit_logs (school_id, actor_user_id, entity_type, entity_id, action, details_json, ip_address)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      params.schoolId,
+      params.actorUserId,
+      params.entityType,
+      String(params.entityId),
+      params.action,
+      JSON.stringify(params.details ?? {}),
+      params.ipAddress ?? ""
+    );
+  } catch (err) {
+    const code = String(err?.code || "");
+    if (code === "42804" || code === "22P02") {
+      try {
+        const colRows = await db.prepare(
+          `SELECT column_name, data_type
+             FROM information_schema.columns
+             WHERE table_schema = current_schema() AND table_name = 'payment_audit_logs'`
+        ).all();
+        const dt = new Map(colRows.map((c) => [c.column_name, (c.data_type || "").toLowerCase()]));
+        const entityIdIsInt = dt.get("entity_id") === "integer" || dt.get("entity_id") === "bigint";
+        const detailsIsJsonb = dt.get("details_json") === "jsonb";
+        const detailsIsJson = dt.get("details_json") === "json";
+        const entityIdVal = entityIdIsInt ? Number.isFinite(Number(params.entityId)) ? Number(params.entityId) : null : String(params.entityId);
+        const detailsExpr = detailsIsJsonb ? "?::jsonb" : detailsIsJson ? "?::json" : "?::text";
+        const entityExpr = entityIdIsInt ? "?::integer" : "?::text";
+        await db.prepare(
+          `INSERT INTO payment_audit_logs (school_id, actor_user_id, entity_type, entity_id, action, details_json, ip_address)
+             VALUES (?, ?, ?, ${entityExpr}, ?, ${detailsExpr}, ?)`
+        ).run(
+          params.schoolId,
+          params.actorUserId,
+          params.entityType,
+          entityIdVal,
+          params.action,
+          JSON.stringify(params.details ?? {}),
+          params.ipAddress ?? ""
+        );
+      } catch (retryErr) {
+        console.warn(`[KRR GLOBAL] Non-fatal payment_audit_logs write warning: ${retryErr.message}`);
+      }
+    } else {
+      throw err;
+    }
+  }
   try {
     await db.prepare(
       `INSERT INTO audit_logs (school_id, actor_user_id, module_key, action, entity_type, entity_id, after_json, ip_address)
@@ -35322,6 +35358,141 @@ import multer8 from "multer";
 import path11 from "path";
 init_storageService();
 var saasControlRouter = wrapRouterAsync(Router13());
+var SAAS_SETTINGS_MISSING_COL_DDL = {
+  pwa_settings_json: `text NOT NULL DEFAULT '{}'`,
+  editorial_guides_json: `text NOT NULL DEFAULT '[]'`,
+  auth_portal_settings_json: `text NOT NULL DEFAULT '{}'`,
+  registration_settings_json: `text NOT NULL DEFAULT '{}'`,
+  email_templates_json: `text NOT NULL DEFAULT '{}'`,
+  platform_initialized: `integer NOT NULL DEFAULT 0`,
+  platform_initialized_at: `text`,
+  platform_initialized_by: `integer`,
+  expiry_reminder_days_json: `text NOT NULL DEFAULT '[14,7,3,1,0,-3]'`,
+  expiry_email_subject_en: `text NOT NULL DEFAULT ''`,
+  expiry_email_subject_fr: `text NOT NULL DEFAULT ''`,
+  expiry_email_tpl_en: `text NOT NULL DEFAULT ''`,
+  expiry_email_tpl_fr: `text NOT NULL DEFAULT ''`
+};
+var SAAS_BOOL_COLUMNS = /* @__PURE__ */ new Set([
+  "registration_enabled",
+  "auto_expire_enabled",
+  "mtn_momo_enabled",
+  "orange_money_enabled",
+  "require_proof_upload",
+  "require_transaction_ref",
+  "require_admin_approval",
+  "cookie_consent_enabled",
+  "sitemap_enabled",
+  "adsense_enabled",
+  "platform_initialized"
+]);
+function coercePgParam(value, dataType, udtName) {
+  const dt = (dataType || "").toLowerCase();
+  const udt = (udtName || "").toLowerCase();
+  if (dt === "boolean" || udt === "bool") {
+    const b = value === true || value === 1 || value === "1" || String(value).toLowerCase() === "true";
+    return { expr: "?::boolean", param: b };
+  }
+  if (dt === "integer" || dt === "smallint" || udt === "int4" || udt === "int2") {
+    if (value === null || value === void 0 || value === "") return { expr: "?::integer", param: null };
+    if (typeof value === "boolean") return { expr: "?::integer", param: value ? 1 : 0 };
+    const n = Number(value);
+    return { expr: "?::integer", param: Number.isFinite(n) ? Math.round(n) : null };
+  }
+  if (dt === "bigint" || udt === "int8") {
+    if (value === null || value === void 0 || value === "") return { expr: "?::bigint", param: null };
+    if (typeof value === "boolean") return { expr: "?::bigint", param: value ? 1 : 0 };
+    const n = Number(value);
+    return { expr: "?::bigint", param: Number.isFinite(n) ? Math.round(n) : null };
+  }
+  if (dt === "timestamp with time zone" || udt === "timestamptz") {
+    if (value === null || value === void 0 || value === "") return { expr: "?::timestamptz", param: null };
+    const d = value instanceof Date ? value : new Date(String(value));
+    return { expr: "?::timestamptz", param: Number.isNaN(d.getTime()) ? (/* @__PURE__ */ new Date()).toISOString() : d.toISOString() };
+  }
+  if (dt === "timestamp without time zone" || udt === "timestamp") {
+    if (value === null || value === void 0 || value === "") return { expr: "?::timestamp", param: null };
+    const d = value instanceof Date ? value : new Date(String(value));
+    const iso = Number.isNaN(d.getTime()) ? (/* @__PURE__ */ new Date()).toISOString() : d.toISOString();
+    return { expr: "?::timestamp", param: iso.slice(0, 19).replace("T", " ") };
+  }
+  if (dt === "jsonb" || udt === "jsonb") {
+    const rawStr = typeof value === "string" ? value : value === null || value === void 0 ? "{}" : JSON.stringify(value);
+    try {
+      JSON.parse(rawStr);
+      return { expr: "?::jsonb", param: rawStr };
+    } catch {
+      return { expr: "?::jsonb", param: JSON.stringify(rawStr) };
+    }
+  }
+  if (dt === "json" || udt === "json") {
+    const rawStr = typeof value === "string" ? value : value === null || value === void 0 ? "{}" : JSON.stringify(value);
+    try {
+      JSON.parse(rawStr);
+      return { expr: "?::json", param: rawStr };
+    } catch {
+      return { expr: "?::json", param: JSON.stringify(rawStr) };
+    }
+  }
+  if (value === null || value === void 0) return { expr: "?::text", param: null };
+  if (value instanceof Date) return { expr: "?::text", param: value.toISOString() };
+  if (typeof value === "boolean") return { expr: "?::text", param: value ? "1" : "0" };
+  return { expr: "?::text", param: String(value) };
+}
+async function updateSaasPlatformSettingsRow(updates) {
+  const entries = Object.entries(updates).filter(([col]) => /^[a-z_][a-z0-9_]*$/.test(col));
+  if (entries.length === 0) return { changes: 0 };
+  const runDirect = async () => {
+    const setSql = entries.map(([col]) => `"${col}" = ?`).join(", ");
+    const params = entries.map(([, val]) => val);
+    return db.prepare(`UPDATE saas_platform_settings SET ${setSql} WHERE id = 1`).run(...params);
+  };
+  try {
+    const res = await runDirect();
+    if (res.changes > 0) return res;
+    await db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
+    return runDirect();
+  } catch (err) {
+    const code = String(err?.code || "");
+    if (code !== "42804" && code !== "42703" && code !== "22P02" && code !== "22007") {
+      throw err;
+    }
+    console.warn(
+      `[KRR GLOBAL] Retrying saas_platform_settings update with live PostgreSQL column coercion (code=${code}): ${err?.message}`
+    );
+    if (code === "42703") {
+      for (const [col] of entries) {
+        const ddl = SAAS_SETTINGS_MISSING_COL_DDL[col];
+        if (!ddl) continue;
+        try {
+          await db.exec(`ALTER TABLE "saas_platform_settings" ADD COLUMN IF NOT EXISTS "${col}" ${ddl};`);
+        } catch {
+        }
+      }
+    }
+    const colRows = await db.prepare(
+      `SELECT column_name, data_type, udt_name
+         FROM information_schema.columns
+         WHERE table_schema = current_schema() AND table_name = 'saas_platform_settings'`
+    ).all();
+    const metaMap = new Map(colRows.map((r) => [String(r.column_name), { dataType: r.data_type, udtName: r.udt_name }]));
+    const setClauses = [];
+    const params = [];
+    for (const [col, val] of entries) {
+      const meta = metaMap.get(col);
+      if (!meta) continue;
+      const coerced = coercePgParam(val, meta.dataType, meta.udtName);
+      setClauses.push(`"${col}" = ${coerced.expr}`);
+      params.push(coerced.param);
+    }
+    if (setClauses.length === 0) throw err;
+    const runCoerced = async () => db.prepare(`UPDATE saas_platform_settings SET ${setClauses.join(", ")} WHERE id = 1`).run(...params);
+    const res = await runCoerced();
+    if (res.changes > 0) return res;
+    await db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
+    return runCoerced();
+  }
+}
 var uploadProof2 = multer8({
   storage: multer8.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024 }
@@ -36019,27 +36190,35 @@ saasControlRouter.get("/saas/overview", authenticate, requireRoles("platform_sup
     totalSaasRevenue
   });
 });
+function formatSaasSettingsResponse(raw) {
+  const normalizedFlags = {};
+  const rawRec = raw;
+  for (const col of SAAS_BOOL_COLUMNS) {
+    const v = rawRec[col];
+    normalizedFlags[col] = v === true || Number(v) === 1 || String(v).toLowerCase() === "true" ? 1 : 0;
+  }
+  return {
+    ...raw,
+    ...normalizedFlags,
+    accepted_currencies: parseJsonSafe(raw.accepted_currencies_json, ["XAF"]),
+    required_fields: parseJsonSafe(raw.required_fields_json, []),
+    required_docs: parseJsonSafe(raw.required_docs_json, []),
+    features: parseJsonSafe(raw.features_json, []),
+    benefits: parseJsonSafe(raw.benefits_json, []),
+    onboarding_steps: parseJsonSafe(raw.onboarding_steps_json, []),
+    faqs: parseJsonSafe(raw.faqs_json, []),
+    visible_sections: parseJsonSafe(raw.visible_sections_json, {}),
+    expiry_reminder_days: parseJsonSafe(raw.expiry_reminder_days_json, [14, 7, 3, 1, 0, -3]),
+    platform_initialized: normalizedFlags.platform_initialized === 1,
+    auth_portal_settings: getAuthPortalSettingsFromRow(raw),
+    registration_settings: getRegistrationPolicyFromRow(raw),
+    pwa_settings: getPwaSettingsFromRow(raw),
+    editorial_guides: getEditorialGuidesFromRow(raw, false)
+  };
+}
 saasControlRouter.get("/saas/settings", authenticate, requireRoles("platform_super_admin"), async (_req, res) => {
   const raw = await getPlatformSettings();
-  res.json({
-    settings: {
-      ...raw,
-      accepted_currencies: parseJsonSafe(raw.accepted_currencies_json, ["XAF"]),
-      required_fields: parseJsonSafe(raw.required_fields_json, []),
-      required_docs: parseJsonSafe(raw.required_docs_json, []),
-      features: parseJsonSafe(raw.features_json, []),
-      benefits: parseJsonSafe(raw.benefits_json, []),
-      onboarding_steps: parseJsonSafe(raw.onboarding_steps_json, []),
-      faqs: parseJsonSafe(raw.faqs_json, []),
-      visible_sections: parseJsonSafe(raw.visible_sections_json, {}),
-      expiry_reminder_days: parseJsonSafe(raw.expiry_reminder_days_json, [14, 7, 3, 1, 0, -3]),
-      platform_initialized: Boolean(raw.platform_initialized),
-      auth_portal_settings: getAuthPortalSettingsFromRow(raw),
-      registration_settings: getRegistrationPolicyFromRow(raw),
-      pwa_settings: getPwaSettingsFromRow(raw),
-      editorial_guides: getEditorialGuidesFromRow(raw, false)
-    }
-  });
+  res.json({ settings: formatSaasSettingsResponse(raw) });
 });
 saasControlRouter.put("/saas/settings", authenticate, requireRoles("platform_super_admin"), async (req, res) => {
   const b = req.body ?? {};
@@ -36051,7 +36230,10 @@ saasControlRouter.put("/saas/settings", authenticate, requireRoles("platform_sup
   }
   const current = await getPlatformSettings();
   const str = (key, fallback) => b[key] !== void 0 && b[key] !== null ? String(b[key]) : fallback !== void 0 ? fallback : String(current[key] ?? "");
-  const boolInt = (key) => b[key] !== void 0 && b[key] !== null ? b[key] ? 1 : 0 : Number(current[key] ?? 0);
+  const boolInt = (key) => {
+    const raw = b[key] !== void 0 && b[key] !== null ? b[key] : current[key];
+    return raw === true || Number(raw) === 1 || String(raw).toLowerCase() === "true" ? 1 : 0;
+  };
   const intNum = (key, min = 0) => {
     const raw = b[key];
     const val = raw !== void 0 && raw !== null && raw !== "" ? Number(raw) : Number(current[key] ?? 0);
@@ -36077,120 +36259,101 @@ saasControlRouter.put("/saas/settings", authenticate, requireRoles("platform_sup
     }
     return String(current[colKey] ?? "[]");
   };
-  const upd = await db.prepare(
-    `UPDATE saas_platform_settings SET
-      platform_name = ?, platform_tagline_en = ?, platform_tagline_fr = ?, company_legal_name = ?,
-      support_email = ?, support_phone = ?, company_address = ?, registration_enabled = ?,
-      default_currency = ?, default_duration_days = ?,
-      auto_expire_enabled = ?, default_grace_days = ?, trial_policy_note = ?, upgrade_policy_note = ?,
-      mtn_momo_enabled = ?, mtn_momo_number = ?, mtn_momo_account_name = ?, mtn_momo_instructions = ?,
-      orange_money_enabled = ?, orange_money_number = ?, orange_money_account_name = ?, orange_money_instructions = ?,
-      accepted_currencies_json = ?, require_proof_upload = ?, require_transaction_ref = ?, payment_alert_email = ?,
-      required_fields_json = ?, required_docs_json = ?, require_admin_approval = ?,
-      email_app_submitted_tpl = ?, email_more_info_tpl = ?, email_rejected_tpl = ?, email_activated_tpl = ?,
-      hero_headline_en = ?, hero_headline_fr = ?, hero_subheadline_en = ?, hero_subheadline_fr = ?,
-      overview_title_en = ?, overview_title_fr = ?, overview_body_en = ?, overview_body_fr = ?,
-      features_json = ?, benefits_json = ?, onboarding_steps_json = ?,
-      payment_explanation_en = ?, payment_explanation_fr = ?, faqs_json = ?, visible_sections_json = ?,
-      about_content_en = ?, about_content_fr = ?, privacy_policy_en = ?, privacy_policy_fr = ?,
-      terms_content_en = ?, terms_content_fr = ?, payment_policy_en = ?, payment_policy_fr = ?,
-      cookie_notice_en = ?, cookie_notice_fr = ?, cookie_consent_enabled = ?,
-      seo_title = ?, seo_meta_description = ?, seo_keywords = ?, canonical_base_url = ?,
-      og_title = ?, og_description = ?, og_image_url = ?, robots_directive = ?, sitemap_enabled = ?,
-      adsense_publisher_id = ?, adsense_enabled = ?, footer_copyright = ?,
-      expiry_reminder_days_json = ?, expiry_email_subject_en = ?, expiry_email_subject_fr = ?,
-      expiry_email_tpl_en = ?, expiry_email_tpl_fr = ?,
-      auth_portal_settings_json = ?, registration_settings_json = ?, email_templates_json = ?,
-      pwa_settings_json = ?, editorial_guides_json = ?,
-      platform_initialized = ?, platform_initialized_at = ?, platform_initialized_by = ?,
-      updated_at = datetime('now')
-     WHERE id = 1`
-  ).run(
-    str("platform_name"),
-    str("platform_tagline_en"),
-    str("platform_tagline_fr"),
-    str("company_legal_name"),
-    str("support_email"),
-    str("support_phone"),
-    str("company_address"),
-    boolInt("registration_enabled"),
-    str("default_currency").toUpperCase().slice(0, 6),
-    intNum("default_duration_days", 1),
-    boolInt("auto_expire_enabled"),
-    intNum("default_grace_days", 0),
-    str("trial_policy_note"),
-    str("upgrade_policy_note"),
-    boolInt("mtn_momo_enabled"),
-    str("mtn_momo_number"),
-    str("mtn_momo_account_name"),
-    str("mtn_momo_instructions"),
-    boolInt("orange_money_enabled"),
-    str("orange_money_number"),
-    str("orange_money_account_name"),
-    str("orange_money_instructions"),
-    jsonStr("accepted_currencies", "accepted_currencies_json"),
-    boolInt("require_proof_upload"),
-    boolInt("require_transaction_ref"),
-    str("payment_alert_email"),
-    jsonStr("required_fields", "required_fields_json"),
-    jsonStr("required_docs", "required_docs_json"),
-    boolInt("require_admin_approval"),
-    str("email_app_submitted_tpl"),
-    str("email_more_info_tpl"),
-    str("email_rejected_tpl"),
-    str("email_activated_tpl"),
-    str("hero_headline_en"),
-    str("hero_headline_fr"),
-    str("hero_subheadline_en"),
-    str("hero_subheadline_fr"),
-    str("overview_title_en"),
-    str("overview_title_fr"),
-    str("overview_body_en"),
-    str("overview_body_fr"),
-    jsonStr("features", "features_json"),
-    jsonStr("benefits", "benefits_json"),
-    jsonStr("onboarding_steps", "onboarding_steps_json"),
-    str("payment_explanation_en"),
-    str("payment_explanation_fr"),
-    jsonStr("faqs", "faqs_json"),
-    jsonStr("visible_sections", "visible_sections_json"),
-    str("about_content_en"),
-    str("about_content_fr"),
-    str("privacy_policy_en"),
-    str("privacy_policy_fr"),
-    str("terms_content_en"),
-    str("terms_content_fr"),
-    str("payment_policy_en"),
-    str("payment_policy_fr"),
-    str("cookie_notice_en"),
-    str("cookie_notice_fr"),
-    boolInt("cookie_consent_enabled"),
-    str("seo_title"),
-    str("seo_meta_description"),
-    str("seo_keywords"),
-    str("canonical_base_url"),
-    str("og_title"),
-    str("og_description"),
-    str("og_image_url"),
-    str("robots_directive"),
-    boolInt("sitemap_enabled"),
-    cleanPubId !== void 0 ? cleanPubId : current.adsense_publisher_id,
-    boolInt("adsense_enabled"),
-    str("footer_copyright"),
-    jsonStr("expiry_reminder_days", "expiry_reminder_days_json"),
-    str("expiry_email_subject_en"),
-    str("expiry_email_subject_fr"),
-    str("expiry_email_tpl_en"),
-    str("expiry_email_tpl_fr"),
-    jsonStr("auth_portal_settings", "auth_portal_settings_json"),
-    jsonStr("registration_settings", "registration_settings_json"),
-    jsonStr("email_templates", "email_templates_json"),
-    jsonStr("pwa_settings", "pwa_settings_json"),
-    jsonStr("editorial_guides", "editorial_guides_json"),
-    boolInt("platform_initialized"),
-    boolInt("platform_initialized") === 1 && !current.platform_initialized ? (/* @__PURE__ */ new Date()).toISOString() : current.platform_initialized_at,
-    boolInt("platform_initialized") === 1 && !current.platform_initialized ? req.user.id : current.platform_initialized_by
-  );
+  const nowUtc = (/* @__PURE__ */ new Date()).toISOString().slice(0, 19).replace("T", " ");
+  const nextInitialized = boolInt("platform_initialized");
+  const currentInitFlag = current.platform_initialized === true || Number(current.platform_initialized ?? 0) === 1;
+  const rawInitAt = current.platform_initialized_at;
+  const existingInitAt = rawInitAt === null || rawInitAt === void 0 || rawInitAt === "" ? null : rawInitAt instanceof Date ? rawInitAt.toISOString() : String(rawInitAt);
+  const rawInitBy = Number(current.platform_initialized_by);
+  const existingInitBy = Number.isInteger(rawInitBy) && rawInitBy > 0 ? rawInitBy : null;
+  const actorUserId = Number.isInteger(Number(req.user?.id)) && Number(req.user?.id) > 0 ? Number(req.user.id) : null;
+  const upd = await updateSaasPlatformSettingsRow({
+    platform_name: str("platform_name"),
+    platform_tagline_en: str("platform_tagline_en"),
+    platform_tagline_fr: str("platform_tagline_fr"),
+    company_legal_name: str("company_legal_name"),
+    support_email: str("support_email"),
+    support_phone: str("support_phone"),
+    company_address: str("company_address"),
+    registration_enabled: boolInt("registration_enabled"),
+    default_currency: str("default_currency").toUpperCase().slice(0, 6),
+    default_duration_days: intNum("default_duration_days", 1),
+    auto_expire_enabled: boolInt("auto_expire_enabled"),
+    default_grace_days: intNum("default_grace_days", 0),
+    trial_policy_note: str("trial_policy_note"),
+    upgrade_policy_note: str("upgrade_policy_note"),
+    mtn_momo_enabled: boolInt("mtn_momo_enabled"),
+    mtn_momo_number: str("mtn_momo_number"),
+    mtn_momo_account_name: str("mtn_momo_account_name"),
+    mtn_momo_instructions: str("mtn_momo_instructions"),
+    orange_money_enabled: boolInt("orange_money_enabled"),
+    orange_money_number: str("orange_money_number"),
+    orange_money_account_name: str("orange_money_account_name"),
+    orange_money_instructions: str("orange_money_instructions"),
+    accepted_currencies_json: jsonStr("accepted_currencies", "accepted_currencies_json"),
+    require_proof_upload: boolInt("require_proof_upload"),
+    require_transaction_ref: boolInt("require_transaction_ref"),
+    payment_alert_email: str("payment_alert_email"),
+    required_fields_json: jsonStr("required_fields", "required_fields_json"),
+    required_docs_json: jsonStr("required_docs", "required_docs_json"),
+    require_admin_approval: boolInt("require_admin_approval"),
+    email_app_submitted_tpl: str("email_app_submitted_tpl"),
+    email_more_info_tpl: str("email_more_info_tpl"),
+    email_rejected_tpl: str("email_rejected_tpl"),
+    email_activated_tpl: str("email_activated_tpl"),
+    hero_headline_en: str("hero_headline_en"),
+    hero_headline_fr: str("hero_headline_fr"),
+    hero_subheadline_en: str("hero_subheadline_en"),
+    hero_subheadline_fr: str("hero_subheadline_fr"),
+    overview_title_en: str("overview_title_en"),
+    overview_title_fr: str("overview_title_fr"),
+    overview_body_en: str("overview_body_en"),
+    overview_body_fr: str("overview_body_fr"),
+    features_json: jsonStr("features", "features_json"),
+    benefits_json: jsonStr("benefits", "benefits_json"),
+    onboarding_steps_json: jsonStr("onboarding_steps", "onboarding_steps_json"),
+    payment_explanation_en: str("payment_explanation_en"),
+    payment_explanation_fr: str("payment_explanation_fr"),
+    faqs_json: jsonStr("faqs", "faqs_json"),
+    visible_sections_json: jsonStr("visible_sections", "visible_sections_json"),
+    about_content_en: str("about_content_en"),
+    about_content_fr: str("about_content_fr"),
+    privacy_policy_en: str("privacy_policy_en"),
+    privacy_policy_fr: str("privacy_policy_fr"),
+    terms_content_en: str("terms_content_en"),
+    terms_content_fr: str("terms_content_fr"),
+    payment_policy_en: str("payment_policy_en"),
+    payment_policy_fr: str("payment_policy_fr"),
+    cookie_notice_en: str("cookie_notice_en"),
+    cookie_notice_fr: str("cookie_notice_fr"),
+    cookie_consent_enabled: boolInt("cookie_consent_enabled"),
+    seo_title: str("seo_title"),
+    seo_meta_description: str("seo_meta_description"),
+    seo_keywords: str("seo_keywords"),
+    canonical_base_url: str("canonical_base_url"),
+    og_title: str("og_title"),
+    og_description: str("og_description"),
+    og_image_url: str("og_image_url"),
+    robots_directive: str("robots_directive"),
+    sitemap_enabled: boolInt("sitemap_enabled"),
+    adsense_publisher_id: cleanPubId !== void 0 ? cleanPubId : current.adsense_publisher_id,
+    adsense_enabled: boolInt("adsense_enabled"),
+    footer_copyright: str("footer_copyright"),
+    expiry_reminder_days_json: jsonStr("expiry_reminder_days", "expiry_reminder_days_json"),
+    expiry_email_subject_en: str("expiry_email_subject_en"),
+    expiry_email_subject_fr: str("expiry_email_subject_fr"),
+    expiry_email_tpl_en: str("expiry_email_tpl_en"),
+    expiry_email_tpl_fr: str("expiry_email_tpl_fr"),
+    auth_portal_settings_json: jsonStr("auth_portal_settings", "auth_portal_settings_json"),
+    registration_settings_json: jsonStr("registration_settings", "registration_settings_json"),
+    email_templates_json: jsonStr("email_templates", "email_templates_json"),
+    pwa_settings_json: jsonStr("pwa_settings", "pwa_settings_json"),
+    editorial_guides_json: jsonStr("editorial_guides", "editorial_guides_json"),
+    platform_initialized: nextInitialized,
+    platform_initialized_at: nextInitialized === 1 && !currentInitFlag ? nowUtc : existingInitAt,
+    platform_initialized_by: nextInitialized === 1 && !currentInitFlag ? actorUserId : existingInitBy,
+    updated_at: nowUtc
+  });
   if (upd.changes === 0) {
     throw new Error("Failed to persist platform SaaS settings to PostgreSQL (row id=1 was not updated).");
   }
@@ -36203,7 +36366,7 @@ saasControlRouter.put("/saas/settings", authenticate, requireRoles("platform_sup
     details: { updatedKeys: Object.keys(b) },
     ipAddress: req.ip
   });
-  res.json({ settings: await getPlatformSettings() });
+  res.json({ settings: formatSaasSettingsResponse(await getPlatformSettings()) });
 });
 saasControlRouter.get("/saas/plans", authenticate, requireRoles("platform_super_admin"), async (_req, res) => {
   const plans = await db.prepare(
@@ -36829,43 +36992,17 @@ saasControlRouter.post(
     const validSchoolId = rawSchoolId !== null && Number.isInteger(rawSchoolId) && rawSchoolId > 0 ? rawSchoolId : null;
     const actorUserId = Number.isInteger(Number(req.user?.id)) && Number(req.user?.id) > 0 ? Number(req.user.id) : null;
     const nowUtc = (/* @__PURE__ */ new Date()).toISOString().slice(0, 19).replace("T", " ");
-    const runSettingsUpdate = async () => {
-      await getPlatformSettings();
-      if (nextInitialized === 1) {
-        return db.prepare(
-          `UPDATE saas_platform_settings
-             SET platform_initialized = 1,
-                 platform_initialized_at = ?,
-                 platform_initialized_by = ?,
-                 updated_at = ?
-             WHERE id = 1`
-        ).run(nowUtc, actorUserId, nowUtc);
+    const upd = await updateSaasPlatformSettingsRow(
+      nextInitialized === 1 ? {
+        platform_initialized: 1,
+        platform_initialized_at: nowUtc,
+        platform_initialized_by: actorUserId,
+        updated_at: nowUtc
+      } : {
+        platform_initialized: 0,
+        updated_at: nowUtc
       }
-      return db.prepare(
-        `UPDATE saas_platform_settings
-           SET platform_initialized = 0,
-               updated_at = ?
-           WHERE id = 1`
-      ).run(nowUtc);
-    };
-    let upd;
-    try {
-      upd = await runSettingsUpdate();
-    } catch (err) {
-      const code = String(err?.code || "");
-      if (code === "42703") {
-        await db.exec(`ALTER TABLE "saas_platform_settings" ADD COLUMN IF NOT EXISTS "platform_initialized" integer NOT NULL DEFAULT 0;`);
-        await db.exec(`ALTER TABLE "saas_platform_settings" ADD COLUMN IF NOT EXISTS "platform_initialized_at" text;`);
-        await db.exec(`ALTER TABLE "saas_platform_settings" ADD COLUMN IF NOT EXISTS "platform_initialized_by" integer;`);
-        upd = await runSettingsUpdate();
-      } else {
-        throw err;
-      }
-    }
-    if (upd.changes === 0) {
-      await db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
-      upd = await runSettingsUpdate();
-    }
+    );
     if (upd.changes === 0) {
       throw new Error("Failed to persist platform initialization state to PostgreSQL.");
     }
@@ -42991,8 +43128,8 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
         latencyMs: conn.latencyMs,
         appliedMigrations: Number(migRow?.cnt ?? 0),
         privateStorage: storageWritable ? "OPERATIONAL" : "NOT_WRITABLE",
-        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261229105318-local",
-        builtAt: "2026-12-29T10:53:18.806Z",
+        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261229111056-local",
+        builtAt: "2026-12-29T11:10:56.241Z",
         cloudStorage: {
           strictCloudEnforced: isStrictCloudStorageRequired(),
           supabaseConfigured: isSupabaseConfigured(),
@@ -43308,7 +43445,9 @@ function attachErrorHandler(app2) {
     } else if (status === 500 && (pgCode === "42703" || pgCode === "42P01")) {
       clientMessage = `Database schema update required (${pgCode}). Redeploy or run database bootstrap and retry.`;
     } else if (status === 500 && (pgCode === "42P18" || pgCode === "42804" || pgCode === "22007")) {
-      clientMessage = `Database parameter/type mismatch (${pgCode}). Please refresh and retry.`;
+      const colHintMatch = String(e?.message || "").match(/column "([a-zA-Z0-9_]+)"/i);
+      const colHint = colHintMatch ? ` on "${colHintMatch[1]}"` : "";
+      clientMessage = `Database parameter/type mismatch (${pgCode}${colHint}). Please refresh and retry.`;
     }
     console.error(`[API Error] ${req.method} ${req.path}:`, err);
     if (status >= 500) {

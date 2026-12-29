@@ -967,20 +967,60 @@ export async function logAudit(params: {
   details?: Record<string, unknown>;
   ipAddress?: string;
 }): Promise<void> {
-  await db
-    .prepare(
-      `INSERT INTO payment_audit_logs (school_id, actor_user_id, entity_type, entity_id, action, details_json, ip_address)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    )
-    .run(
-      params.schoolId,
-      params.actorUserId,
-      params.entityType,
-      String(params.entityId),
-      params.action,
-      JSON.stringify(params.details ?? {}),
-      params.ipAddress ?? ''
-    );
+  try {
+    await db
+      .prepare(
+        `INSERT INTO payment_audit_logs (school_id, actor_user_id, entity_type, entity_id, action, details_json, ip_address)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        params.schoolId,
+        params.actorUserId,
+        params.entityType,
+        String(params.entityId),
+        params.action,
+        JSON.stringify(params.details ?? {}),
+        params.ipAddress ?? ''
+      );
+  } catch (err) {
+    const code = String((err as { code?: string })?.code || '');
+    if (code === '42804' || code === '22P02') {
+      try {
+        const colRows = (await db
+          .prepare(
+            `SELECT column_name, data_type
+             FROM information_schema.columns
+             WHERE table_schema = current_schema() AND table_name = 'payment_audit_logs'`
+          )
+          .all()) as Array<{ column_name: string; data_type: string }>;
+        const dt = new Map(colRows.map((c) => [c.column_name, (c.data_type || '').toLowerCase()]));
+        const entityIdIsInt = dt.get('entity_id') === 'integer' || dt.get('entity_id') === 'bigint';
+        const detailsIsJsonb = dt.get('details_json') === 'jsonb';
+        const detailsIsJson = dt.get('details_json') === 'json';
+        const entityIdVal = entityIdIsInt ? (Number.isFinite(Number(params.entityId)) ? Number(params.entityId) : null) : String(params.entityId);
+        const detailsExpr = detailsIsJsonb ? '?::jsonb' : detailsIsJson ? '?::json' : '?::text';
+        const entityExpr = entityIdIsInt ? '?::integer' : '?::text';
+        await db
+          .prepare(
+            `INSERT INTO payment_audit_logs (school_id, actor_user_id, entity_type, entity_id, action, details_json, ip_address)
+             VALUES (?, ?, ?, ${entityExpr}, ?, ${detailsExpr}, ?)`
+          )
+          .run(
+            params.schoolId,
+            params.actorUserId,
+            params.entityType,
+            entityIdVal,
+            params.action,
+            JSON.stringify(params.details ?? {}),
+            params.ipAddress ?? ''
+          );
+      } catch (retryErr) {
+        console.warn(`[KRR GLOBAL] Non-fatal payment_audit_logs write warning: ${(retryErr as Error).message}`);
+      }
+    } else {
+      throw err;
+    }
+  }
   try {
     await db
       .prepare(

@@ -815,7 +815,9 @@ export function attachErrorHandler(app: express.Express): void {
     } else if (status === 500 && (pgCode === '42703' || pgCode === '42P01')) {
       clientMessage = `Database schema update required (${pgCode}). Redeploy or run database bootstrap and retry.`;
     } else if (status === 500 && (pgCode === '42P18' || pgCode === '42804' || pgCode === '22007')) {
-      clientMessage = `Database parameter/type mismatch (${pgCode}). Please refresh and retry.`;
+      const colHintMatch = String(e?.message || '').match(/column "([a-zA-Z0-9_]+)"/i);
+      const colHint = colHintMatch ? ` on "${colHintMatch[1]}"` : '';
+      clientMessage = `Database parameter/type mismatch (${pgCode}${colHint}). Please refresh and retry.`;
     }
 
     console.error(`[API Error] ${req.method} ${req.path}:`, err);
