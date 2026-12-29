@@ -3,9 +3,12 @@ import {
   CheckCircle2,
   Download,
   FileCheck2,
+  GraduationCap,
   KeyRound,
   Plus,
+  RefreshCw,
   RotateCcw,
+  Search,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -28,9 +31,43 @@ interface TeacherManagementPanelProps {
   classes: AcademicClass[];
   subjects: Array<{ id: number; name: string; code: string; coefficient: number }>;
   onNotify: (type: 'success' | 'error', msg: string) => void;
+  initialSubView?: SubView;
+  canManageTeachers?: boolean;
+  canReviewMarks?: boolean;
 }
 
-type SubView = 'directory' | 'marks_review' | 'report_cards';
+type SubView = 'directory' | 'student_assignments' | 'marks_review' | 'report_cards';
+
+interface TeacherAllocationItem {
+  id: number;
+  class_id: number;
+  subject_id: number;
+  academic_year_id: number;
+  term: string;
+  class_name: string;
+  class_section: string;
+  subject_name: string;
+  subject_code: string;
+  coefficient: number;
+  academic_year_name: string;
+}
+
+interface AssignableStudentRow {
+  id: number;
+  student_reg_no: string;
+  full_name: string;
+  gender: string;
+  class_id: number;
+  academic_year_id: number;
+  status: string;
+  class_name: string;
+  class_section: string;
+  parent_name: string | null;
+  parent_phone: string | null;
+  inTeacherClass: boolean;
+  enrolledAllocationIds: number[];
+  isAssignedToTeacher: boolean;
+}
 
 export function TeacherManagementPanel({
   lang,
@@ -38,8 +75,13 @@ export function TeacherManagementPanel({
   classes,
   subjects,
   onNotify,
+  initialSubView,
+  canManageTeachers = true,
+  canReviewMarks = true,
 }: TeacherManagementPanelProps) {
-  const [subView, setSubView] = useState<SubView>('directory');
+  const [subView, setSubView] = useState<SubView>(initialSubView ?? (canManageTeachers ? 'directory' : 'marks_review'));
+  const [serverCanReview, setServerCanReview] = useState<boolean>(canReviewMarks);
+  const effectiveCanReview = canReviewMarks && serverCanReview;
   const [teachers, setTeachers] = useState<ManagedTeacher[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [loading, setLoading] = useState(true);
@@ -111,17 +153,38 @@ export function TeacherManagementPanel({
   >([]);
   const [previewRc, setPreviewRc] = useState<ReportCardResponse | null>(null);
 
+  // Student-to-Teacher assignment state
+  const [selectedStudentTeacherId, setSelectedStudentTeacherId] = useState('');
+  const [studentRosterLoading, setStudentRosterLoading] = useState(false);
+  const [studentRosterTeacher, setStudentRosterTeacher] = useState<{
+    id: number;
+    full_name: string;
+    email: string;
+    teacher_id_number: string;
+  } | null>(null);
+  const [studentRosterAllocs, setStudentRosterAllocs] = useState<TeacherAllocationItem[]>([]);
+  const [studentRoster, setStudentRoster] = useState<AssignableStudentRow[]>([]);
+  const [selectedAllocIds, setSelectedAllocIds] = useState<number[]>([]);
+  const [selectedStudentIds, setSelectedStudentIds] = useState<number[]>([]);
+  const [studentSearch, setStudentSearch] = useState('');
+  const [studentFilter, setStudentFilter] = useState<'all' | 'assigned' | 'unassigned' | 'in_class'>('all');
+  const [studentClassFilter, setStudentClassFilter] = useState('');
+  const [moveToClassOnAssign, setMoveToClassOnAssign] = useState(false);
+  const [assigningBusy, setAssigningBusy] = useState(false);
+
   const currentYearId = String(academicYears.find((y) => y.is_current)?.id || academicYears[0]?.id || '');
 
   async function loadAll() {
     setLoading(true);
     try {
-      const [tRes, dRes] = await Promise.all([
-        apiJson<{ teachers: ManagedTeacher[] }>('/api/school/teachers'),
-        apiJson<{ departments: Department[] }>('/api/school/departments'),
-      ]);
-      setTeachers(tRes.teachers || []);
-      setDepartments(dRes.departments || []);
+      if (canManageTeachers) {
+        const [tRes, dRes] = await Promise.all([
+          apiJson<{ teachers: ManagedTeacher[] }>('/api/school/teachers'),
+          apiJson<{ departments: Department[] }>('/api/school/departments'),
+        ]);
+        setTeachers(tRes.teachers || []);
+        setDepartments(dRes.departments || []);
+      }
       if (!rcClassId && classes.length > 0) {
         setRcClassId(String(classes[0].id));
       }
@@ -143,13 +206,75 @@ export function TeacherManagementPanel({
         progress: MarksSubmissionProgressItem[];
         entries: AdminMarkEntryRow[];
         logs: MarksSubmissionLog[];
+        canReview?: boolean;
       }>(`/api/school/marks-submissions?${qs.toString()}`);
       setProgress(res.progress || []);
       setEntries(res.entries || []);
       setLogs(res.logs || []);
+      if (typeof res.canReview === 'boolean') {
+        setServerCanReview(res.canReview);
+      }
     } catch (err) {
       onNotify('error', (err as Error).message);
     }
+  }
+
+  function exportMarksReviewCsv() {
+    if (entries.length === 0) {
+      onNotify('error', 'No marks entries to export for the current filters.');
+      return;
+    }
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const header = [
+      'Student',
+      'Reg No',
+      'Class',
+      'Subject Code',
+      'Term',
+      'Teacher',
+      'CA',
+      'Class Test',
+      'Assignment',
+      'Practical',
+      'Exam',
+      'Total',
+      'Max',
+      'Percentage',
+      'Grade',
+      'Status',
+    ];
+    const lines = [
+      header.map(esc).join(','),
+      ...entries.map((row) =>
+        [
+          row.student_name,
+          row.student_reg_no,
+          row.class_name,
+          row.subject_code,
+          row.term,
+          row.teacher_name || 'Staff',
+          Number(row.ca_score || 0).toFixed(1),
+          Number(row.class_test_score || 0).toFixed(1),
+          Number(row.assignment_score || 0).toFixed(1),
+          Number(row.practical_score || 0).toFixed(1),
+          Number(row.exam_score || 0).toFixed(1),
+          Number(row.total_score || 0).toFixed(2),
+          row.max_score,
+          Number(row.percentage || 0).toFixed(1),
+          row.grade_letter,
+          row.submission_status,
+        ]
+          .map(esc)
+          .join(',')
+      ),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `marks-submissions-${(filterTerm || 'all-terms').replace(/\s+/g, '-').toLowerCase()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
   async function loadClassReportCards(cid = rcClassId, tm = rcTerm) {
@@ -164,6 +289,84 @@ export function TeacherManagementPanel({
     }
   }
 
+  async function loadTeacherStudents(teacherId: number | string) {
+    const tid = Number(teacherId);
+    if (!tid) {
+      setStudentRosterTeacher(null);
+      setStudentRosterAllocs([]);
+      setStudentRoster([]);
+      setSelectedAllocIds([]);
+      setSelectedStudentIds([]);
+      return;
+    }
+    setStudentRosterLoading(true);
+    try {
+      const res = await apiJson<{
+        teacher: { id: number; full_name: string; email: string; teacher_id_number: string };
+        allocations: TeacherAllocationItem[];
+        students: AssignableStudentRow[];
+      }>(`/api/school/teachers/${tid}/students`);
+      setStudentRosterTeacher(res.teacher);
+      setStudentRosterAllocs(res.allocations || []);
+      setStudentRoster(res.students || []);
+      setSelectedAllocIds((res.allocations || []).map((a) => Number(a.id)));
+      setSelectedStudentIds([]);
+      setMoveToClassOnAssign(false);
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setStudentRosterLoading(false);
+    }
+  }
+
+  async function handleStudentAssignmentAction(
+    action: 'ASSIGN' | 'UNASSIGN' | 'SYNC_CLASS_STUDENTS',
+    studentIds?: number[]
+  ) {
+    const tid = Number(selectedStudentTeacherId);
+    if (!tid) return;
+    if (studentRosterAllocs.length === 0) {
+      onNotify('error', 'Assign at least one class and subject to this teacher first.');
+      return;
+    }
+    const targetAllocs = selectedAllocIds.length > 0 ? selectedAllocIds : studentRosterAllocs.map((a) => Number(a.id));
+    if (action !== 'SYNC_CLASS_STUDENTS' && (!studentIds || studentIds.length === 0)) {
+      onNotify('error', 'Select at least one registered student.');
+      return;
+    }
+    setAssigningBusy(true);
+    try {
+      const res = await apiJson<{ ok: boolean; updatedCount: number; movedStudentsCount: number; teacherName: string }>(
+        `/api/school/teachers/${tid}/students`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            action,
+            assignmentIds: targetAllocs,
+            studentIds: studentIds || [],
+            moveToClass: action === 'ASSIGN' ? moveToClassOnAssign : false,
+          }),
+        }
+      );
+      if (action === 'SYNC_CLASS_STUDENTS') {
+        onNotify(
+          'success',
+          `Synced ${res.updatedCount} student-subject enrolment(s) for ${res.teacherName}'s assigned classes.`
+        );
+      } else if (action === 'UNASSIGN') {
+        onNotify('success', `Unassigned ${res.updatedCount} subject enrolment(s) from ${res.teacherName}.`);
+      } else {
+        const moveNote = res.movedStudentsCount > 0 ? ` (${res.movedStudentsCount} moved into target class)` : '';
+        onNotify('success', `Assigned ${res.updatedCount} subject enrolment(s) to ${res.teacherName}${moveNote}.`);
+      }
+      await Promise.all([loadTeacherStudents(tid), loadAll()]);
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setAssigningBusy(false);
+    }
+  }
+
   useEffect(() => {
     loadAll();
   }, []);
@@ -173,8 +376,17 @@ export function TeacherManagementPanel({
       loadMarksSubmissions();
     } else if (subView === 'report_cards' && rcClassId) {
       loadClassReportCards();
+    } else if (subView === 'student_assignments') {
+      const fallbackId =
+        selectedStudentTeacherId ||
+        String((teachers.find((t) => t.assignments.length > 0) || teachers[0])?.id || '');
+      if (fallbackId && fallbackId !== selectedStudentTeacherId) {
+        setSelectedStudentTeacherId(fallbackId);
+      } else if (fallbackId) {
+        loadTeacherStudents(fallbackId);
+      }
     }
-  }, [subView, filterTeacherId, filterClassId, filterStatus, filterTerm, rcClassId, rcTerm]);
+  }, [subView, filterTeacherId, filterClassId, filterStatus, filterTerm, rcClassId, rcTerm, selectedStudentTeacherId, teachers.length]);
 
   async function handleCreateTeacher(e: FormEvent) {
     e.preventDefault();
@@ -328,25 +540,49 @@ export function TeacherManagementPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl font-bold tracking-tight">
-            {lang === 'fr' ? 'Gestion des Enseignants & Notes' : 'Teacher Management, Marks Review & Report Cards'}
+            {canManageTeachers
+              ? lang === 'fr'
+                ? 'Gestion des Enseignants & Notes'
+                : 'Teacher Management, Marks Review & Report Cards'
+              : lang === 'fr'
+              ? 'Notes Soumises & Bulletins'
+              : 'Submitted Marks & Digital Report Cards'}
           </h2>
           <p className="text-slate-500 mt-0.5">
-            Provision school teachers, assign classes/subjects/terms, audit marks submissions, and publish official digital report cards.
+            {canManageTeachers
+              ? 'Provision school teachers, assign classes/subjects/terms, audit marks submissions, and publish official digital report cards.'
+              : 'Inspect marks submitted by teachers, export official mark sheets, and view digital report cards.'}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setSubView('directory')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-semibold border whitespace-nowrap ${
-              subView === 'directory'
-                ? 'bg-[#0F2942] text-white border-[#0F2942] dark:bg-amber-600 dark:border-amber-600'
-                : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            Teachers & Allocations
-          </button>
+          {canManageTeachers && (
+            <>
+              <button
+                type="button"
+                onClick={() => setSubView('directory')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-semibold border whitespace-nowrap ${
+                  subView === 'directory'
+                    ? 'bg-[#0F2942] text-white border-[#0F2942] dark:bg-amber-600 dark:border-amber-600'
+                    : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                Teachers & Allocations
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubView('student_assignments')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-semibold border whitespace-nowrap ${
+                  subView === 'student_assignments'
+                    ? 'bg-[#0F2942] text-white border-[#0F2942] dark:bg-amber-600 dark:border-amber-600'
+                    : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900'
+                }`}
+              >
+                <GraduationCap className="w-3.5 h-3.5" />
+                Student Assignments
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => setSubView('marks_review')}
@@ -357,7 +593,7 @@ export function TeacherManagementPanel({
             }`}
           >
             <FileCheck2 className="w-3.5 h-3.5" />
-            Marks Progress & Approval
+            {effectiveCanReview ? 'Marks Progress & Approval' : 'Submitted Marks Sheet'}
           </button>
           <button
             type="button"
@@ -375,7 +611,7 @@ export function TeacherManagementPanel({
       </div>
 
       {/* SUBVIEW 1: TEACHER PROVISIONING & DIRECTORY */}
-      {subView === 'directory' && (
+      {subView === 'directory' && canManageTeachers && (
         <div className="space-y-5">
           <div className="flex items-center justify-between">
             <p className="text-slate-500">
@@ -630,7 +866,16 @@ export function TeacherManagementPanel({
                             )}
                           </td>
                           <td className="py-2.5 pr-3 text-right font-mono tabular-nums">
-                            {tc.workload.assignedClasses} cls · {tc.workload.assignedSubjects} subj
+                            {tc.workload.assignedClasses} cls · {tc.workload.assignedSubjects} subj ·{' '}
+                            <span
+                              title={
+                                tc.workload.enrolledStudents !== undefined && tc.workload.enrolledStudents !== tc.workload.uniqueStudents
+                                  ? `${tc.workload.enrolledStudents} explicitly enrolled in subjects`
+                                  : undefined
+                              }
+                            >
+                              {tc.workload.uniqueStudents ?? 0} stu
+                            </span>
                           </td>
                           <td className="py-2.5 pr-3 text-right font-mono tabular-nums">
                             <span className="text-amber-600">{tc.workload.draftCount}D</span>
@@ -692,6 +937,16 @@ export function TeacherManagementPanel({
                               className="underline font-semibold text-sky-700 dark:text-sky-400"
                             >
                               Assign
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedStudentTeacherId(String(tc.id));
+                                setSubView('student_assignments');
+                              }}
+                              className="underline font-semibold text-emerald-700 dark:text-emerald-400"
+                            >
+                              Students
                             </button>
                             <button
                               type="button"
@@ -944,215 +1199,614 @@ export function TeacherManagementPanel({
         </div>
       )}
 
+      {/* SUBVIEW 1B: ASSIGN REGISTERED STUDENTS TO TEACHERS */}
+      {subView === 'student_assignments' && (() => {
+        const selectedAllocs = studentRosterAllocs.filter((a) => selectedAllocIds.includes(Number(a.id)));
+        const distinctSelectedClassIds = Array.from(new Set(selectedAllocs.map((a) => Number(a.class_id))));
+        const singleSelectedClassId = distinctSelectedClassIds.length === 1 ? distinctSelectedClassIds[0] : null;
+        const singleSelectedClassName =
+          singleSelectedClassId != null
+            ? selectedAllocs.find((a) => Number(a.class_id) === singleSelectedClassId)?.class_name || ''
+            : '';
+
+        const q = studentSearch.trim().toLowerCase();
+        const filteredStudents = studentRoster.filter((st) => {
+          if (studentClassFilter && String(st.class_id) !== studentClassFilter) return false;
+          if (studentFilter === 'assigned' && !st.isAssignedToTeacher) return false;
+          if (studentFilter === 'unassigned' && st.isAssignedToTeacher) return false;
+          if (studentFilter === 'in_class' && !(st.inTeacherClass && !st.isAssignedToTeacher)) return false;
+          if (q) {
+            const hay = `${st.student_reg_no} ${st.full_name} ${st.class_name || ''} ${st.parent_name || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        const assignedCount = studentRoster.filter((st) => st.isAssignedToTeacher).length;
+        const inClassUnsyncedCount = studentRoster.filter((st) => st.inTeacherClass && !st.isAssignedToTeacher).length;
+        const allFilteredSelected =
+          filteredStudents.length > 0 && filteredStudents.every((st) => selectedStudentIds.includes(st.id));
+
+        const toggleSelectAllFiltered = () => {
+          if (allFilteredSelected) {
+            const removeSet = new Set(filteredStudents.map((s) => s.id));
+            setSelectedStudentIds((prev) => prev.filter((id) => !removeSet.has(id)));
+          } else {
+            const merged = new Set([...selectedStudentIds, ...filteredStudents.map((s) => s.id)]);
+            setSelectedStudentIds(Array.from(merged));
+          }
+        };
+
+        const allocById = new Map<number, TeacherAllocationItem>();
+        for (const a of studentRosterAllocs) {
+          allocById.set(Number(a.id), a);
+        }
+
+        return (
+          <div className="space-y-5">
+            <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-base font-bold">
+                    Assign Registered Students to Teachers
+                  </h3>
+                  <p className="text-slate-500 mt-0.5">
+                    Select a teacher and target class-subject allocations, sync students already in their classes, or assign any registered student individually or in bulk.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={selectedStudentTeacherId}
+                    onChange={(e) => setSelectedStudentTeacherId(e.target.value)}
+                    className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-semibold min-w-[240px]"
+                  >
+                    <option value="">Select a teacher...</option>
+                    {teachers.map((tc) => (
+                      <option key={tc.id} value={tc.id}>
+                        {tc.teacher_id_number || `TCH-${tc.id}`} · {tc.full_name} ({tc.workload.uniqueStudents ?? 0} stu)
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={assigningBusy || !selectedStudentTeacherId || studentRosterAllocs.length === 0}
+                    onClick={() => handleStudentAssignmentAction('SYNC_CLASS_STUDENTS')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold whitespace-nowrap disabled:opacity-50"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    Sync Students in Assigned Classes
+                  </button>
+                </div>
+              </div>
+
+              {!selectedStudentTeacherId ? (
+                <p className="text-slate-500">Select a teacher above to manage their student roster.</p>
+              ) : studentRosterLoading ? (
+                <p className="text-slate-500">Loading registered students and teacher allocations...</p>
+              ) : studentRosterAllocs.length === 0 ? (
+                <div className="rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-4 text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-3">
+                  <span>
+                    <strong>{studentRosterTeacher?.full_name || 'This teacher'}</strong> has no class-subject allocations yet. Assign at least one class and subject first.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSubView('directory')}
+                    className="underline font-semibold"
+                  >
+                    Go to Teachers & Allocations
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {/* Target allocations selector */}
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-4 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-700 dark:text-slate-200">
+                        Target Class & Subject Allocations for {studentRosterTeacher?.full_name}
+                      </span>
+                      <div className="flex flex-wrap gap-3 font-mono text-[11px] text-slate-500">
+                        <span>{studentRoster.length} registered</span>
+                        <span className="text-emerald-700 dark:text-emerald-400 font-semibold">{assignedCount} assigned</span>
+                        {inClassUnsyncedCount > 0 && (
+                          <span className="text-amber-700 dark:text-amber-400 font-semibold">
+                            {inClassUnsyncedCount} in class (needs sync)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {studentRosterAllocs.map((a) => {
+                        const checked = selectedAllocIds.includes(Number(a.id));
+                        return (
+                          <label
+                            key={a.id}
+                            className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border cursor-pointer select-none ${
+                              checked
+                                ? 'border-[#0F2942] bg-[#0F2942]/5 text-[#0F2942] dark:border-amber-500 dark:bg-amber-950/40 dark:text-amber-200 font-semibold'
+                                : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                const idNum = Number(a.id);
+                                setSelectedAllocIds((prev) =>
+                                  e.target.checked ? Array.from(new Set([...prev, idNum])) : prev.filter((x) => x !== idNum)
+                                );
+                              }}
+                            />
+                            <span>
+                              {a.class_name} · {a.subject_code || a.subject_name} ({a.term || 'ALL'})
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Filters */}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="relative flex-1 min-w-[220px]">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        placeholder="Search student name, reg no, class, or parent..."
+                        value={studentSearch}
+                        onChange={(e) => setStudentSearch(e.target.value)}
+                        className="w-full pl-8 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      />
+                    </div>
+                    <select
+                      value={studentFilter}
+                      onChange={(e) => setStudentFilter(e.target.value as 'all' | 'assigned' | 'unassigned' | 'in_class')}
+                      className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    >
+                      <option value="all">All Registered ({studentRoster.length})</option>
+                      <option value="assigned">Assigned ({assignedCount})</option>
+                      <option value="in_class">In Class · Needs Sync ({inClassUnsyncedCount})</option>
+                      <option value="unassigned">Not Assigned ({studentRoster.length - assignedCount})</option>
+                    </select>
+                    <select
+                      value={studentClassFilter}
+                      onChange={(e) => setStudentClassFilter(e.target.value)}
+                      className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    >
+                      <option value="">All Classes</option>
+                      {classes.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Bulk Action Bar */}
+                  {selectedStudentIds.length > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/30 px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-4">
+                        <span className="font-semibold text-sky-900 dark:text-sky-200">
+                          {selectedStudentIds.length} student(s) selected
+                        </span>
+                        <label
+                          className={`inline-flex items-center gap-2 ${
+                            singleSelectedClassId ? 'cursor-pointer text-slate-700 dark:text-slate-200' : 'opacity-50 cursor-not-allowed text-slate-500'
+                          }`}
+                          title={
+                            singleSelectedClassId
+                              ? `Update home class of selected students to ${singleSelectedClassName}`
+                              : 'Select allocations from a single class to enable moving home class'
+                          }
+                        >
+                          <input
+                            type="checkbox"
+                            disabled={!singleSelectedClassId}
+                            checked={Boolean(singleSelectedClassId && moveToClassOnAssign)}
+                            onChange={(e) => setMoveToClassOnAssign(e.target.checked)}
+                          />
+                          <span>
+                            Also move selected students into {singleSelectedClassId ? singleSelectedClassName : 'target class'}
+                          </span>
+                        </label>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={assigningBusy || selectedAllocIds.length === 0}
+                          onClick={() => handleStudentAssignmentAction('ASSIGN', selectedStudentIds)}
+                          className="px-3.5 py-1.5 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold disabled:opacity-50"
+                        >
+                          Assign Selected ({selectedStudentIds.length})
+                        </button>
+                        <button
+                          type="button"
+                          disabled={assigningBusy || selectedAllocIds.length === 0}
+                          onClick={() => handleStudentAssignmentAction('UNASSIGN', selectedStudentIds)}
+                          className="px-3.5 py-1.5 rounded-lg border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300 bg-white dark:bg-slate-900 font-semibold disabled:opacity-50"
+                        >
+                          Unassign Selected ({selectedStudentIds.length})
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Registered Students Table */}
+                  {filteredStudents.length === 0 ? (
+                    <p className="text-slate-500 py-4">No registered students match the current filter.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left">
+                        <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                          <tr>
+                            <th className="py-2 pr-3 w-8">
+                              <input
+                                type="checkbox"
+                                checked={allFilteredSelected}
+                                onChange={toggleSelectAllFiltered}
+                                aria-label="Select all filtered students"
+                              />
+                            </th>
+                            <th className="py-2 pr-3">Reg No</th>
+                            <th className="py-2 pr-3">Student</th>
+                            <th className="py-2 pr-3">Current Class</th>
+                            <th className="py-2 pr-3">Assigned Subjects</th>
+                            <th className="py-2 pr-3">Status</th>
+                            <th className="py-2 text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                          {filteredStudents.map((st) => {
+                            const isChecked = selectedStudentIds.includes(st.id);
+                            const matchedLabels = st.enrolledAllocationIds
+                              .map((aid) => allocById.get(Number(aid)))
+                              .filter((x): x is TeacherAllocationItem => Boolean(x))
+                              .map((a) => `${a.class_name} · ${a.subject_code || a.subject_name}`);
+
+                            return (
+                              <tr key={st.id}>
+                                <td className="py-2.5 pr-3">
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={(e) =>
+                                      setSelectedStudentIds((prev) =>
+                                        e.target.checked
+                                          ? Array.from(new Set([...prev, st.id]))
+                                          : prev.filter((id) => id !== st.id)
+                                      )
+                                    }
+                                    aria-label={`Select ${st.full_name}`}
+                                  />
+                                </td>
+                                <td className="py-2.5 pr-3 font-mono font-semibold text-slate-600 dark:text-slate-300">
+                                  {st.student_reg_no}
+                                </td>
+                                <td className="py-2.5 pr-3">
+                                  <p className="font-semibold">{st.full_name}</p>
+                                  {(st.parent_name || st.parent_phone) && (
+                                    <p className="text-[11px] text-slate-500">
+                                      {st.parent_name || 'Guardian'}
+                                      {st.parent_phone ? ` · ${st.parent_phone}` : ''}
+                                    </p>
+                                  )}
+                                </td>
+                                <td className="py-2.5 pr-3">
+                                  <span className="font-semibold">{st.class_name || 'Unassigned'}</span>
+                                  {st.inTeacherClass && (
+                                    <span className="ml-1.5 text-[11px] text-sky-700 dark:text-sky-400">
+                                      (teacher class)
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 pr-3 max-w-xs">
+                                  {matchedLabels.length === 0 ? (
+                                    <span className="text-slate-400">—</span>
+                                  ) : (
+                                    <div className="space-y-0.5">
+                                      {matchedLabels.map((lbl, idx) => (
+                                        <p key={idx} className="truncate font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                                          {lbl}
+                                        </p>
+                                      ))}
+                                    </div>
+                                  )}
+                                </td>
+                                <td className="py-2.5 pr-3 font-mono font-semibold">
+                                  {st.isAssignedToTeacher ? (
+                                    <span className="text-emerald-700 dark:text-emerald-400">ASSIGNED</span>
+                                  ) : st.inTeacherClass ? (
+                                    <span className="text-amber-700 dark:text-amber-400">IN CLASS</span>
+                                  ) : (
+                                    <span className="text-slate-500">UNASSIGNED</span>
+                                  )}
+                                </td>
+                                <td className="py-2.5 text-right space-x-2 whitespace-nowrap">
+                                  {st.isAssignedToTeacher ? (
+                                    <>
+                                      {selectedAllocIds.some((aid) => !st.enrolledAllocationIds.includes(aid)) && (
+                                        <button
+                                          type="button"
+                                          disabled={assigningBusy}
+                                          onClick={() => handleStudentAssignmentAction('ASSIGN', [st.id])}
+                                          className="underline font-semibold text-sky-700 dark:text-sky-400 disabled:opacity-50"
+                                        >
+                                          Add Missing
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        disabled={assigningBusy || selectedAllocIds.length === 0}
+                                        onClick={() => handleStudentAssignmentAction('UNASSIGN', [st.id])}
+                                        className="underline font-semibold text-rose-600 disabled:opacity-50"
+                                      >
+                                        Unassign
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      disabled={assigningBusy || selectedAllocIds.length === 0}
+                                      onClick={() => handleStudentAssignmentAction('ASSIGN', [st.id])}
+                                      className="underline font-semibold text-emerald-700 dark:text-emerald-400 disabled:opacity-50"
+                                    >
+                                      {st.inTeacherClass ? 'Sync' : 'Assign'}
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          </div>
+        );
+      })()}
+
       {/* SUBVIEW 2: MARKS SUBMISSION PROGRESS & APPROVAL */}
-      {subView === 'marks_review' && (
-        <div className="space-y-6">
-          {/* Submission Progress Tracker */}
-          <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
-            <h3 className="font-display text-base font-bold">Teacher Marks Submission Progress by Class & Subject</h3>
-            {progress.length === 0 ? (
-              <p className="text-slate-500">No teacher assignments configured yet.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                    <tr>
-                      <th className="py-2 pr-3">Teacher</th>
-                      <th className="py-2 pr-3">Class · Subject</th>
-                      <th className="py-2 pr-3">Deadline</th>
-                      <th className="py-2 pr-3 text-right">Enrolled</th>
-                      <th className="py-2 pr-3 text-right">Submitted</th>
-                      <th className="py-2 pr-3 text-right">Approved</th>
-                      <th className="py-2 pr-3 text-right">Published</th>
-                      <th className="py-2 text-right">Batch Review</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {progress.map((p, idx) => (
-                      <tr key={idx}>
-                        <td className="py-2.5 pr-3">
-                          <span className="font-semibold">{p.teacher_name}</span>
-                          {p.teacher_id_number && <span className="ml-1.5 font-mono text-[11px] text-slate-500">({p.teacher_id_number})</span>}
-                        </td>
-                        <td className="py-2.5 pr-3">
-                          <strong>{p.class_name}</strong> · {p.subject_code} {p.subject_name}
-                        </td>
-                        <td className="py-2.5 pr-3 font-mono text-slate-500">{p.marks_deadline || 'Open'}</td>
-                        <td className="py-2.5 pr-3 text-right font-mono tabular-nums">{p.class_students}</td>
-                        <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-indigo-600">{p.submitted_count}</td>
-                        <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-sky-600">{p.approved_count}</td>
-                        <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-emerald-600">{p.published_count}</td>
-                        <td className="py-2.5 text-right space-x-2 whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleReviewBatch('APPROVE', {
-                                classId: p.class_id,
-                                subjectId: p.subject_id,
-                                academicYearId: p.academic_year_id,
-                                term: filterTerm || 'Term 1',
-                              })
-                            }
-                            className="underline font-semibold text-sky-700 dark:text-sky-400"
-                          >
-                            Approve
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleReviewBatch('PUBLISH', {
-                                classId: p.class_id,
-                                subjectId: p.subject_id,
-                                academicYearId: p.academic_year_id,
-                                term: filterTerm || 'Term 1',
-                              })
-                            }
-                            className="underline font-semibold text-emerald-700 dark:text-emerald-400"
-                          >
-                            Publish
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+      {subView === 'marks_review' && (() => {
+        const teacherFilterOptions =
+          teachers.length > 0
+            ? teachers.map((tc) => ({ id: tc.id, name: tc.full_name }))
+            : Array.from(
+                new Map(
+                  progress
+                    .filter((p) => p.teacher_user_id && p.teacher_name)
+                    .map((p) => [p.teacher_user_id, { id: p.teacher_user_id, name: p.teacher_name }])
+                ).values()
+              );
+
+        return (
+          <div className="space-y-6">
+            {!effectiveCanReview && (
+              <div className="rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 text-amber-900 dark:text-amber-200">
+                Read-only copy (Secretary / Registry view). You can inspect submitted marks, review submission routing logs, and export CSV mark sheets. Approval, returning marks, and publishing require marks review authority.
               </div>
             )}
-          </section>
 
-          {/* Individual Marks Entries & Correction Note */}
-          <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="font-display text-base font-bold">Submitted & Draft Marks Audit Queue</h3>
-              <div className="flex flex-wrap gap-2">
-                <select
-                  value={filterTeacherId}
-                  onChange={(e) => setFilterTeacherId(e.target.value)}
-                  className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                >
-                  <option value="">All Teachers</option>
-                  {teachers.map((tc) => (
-                    <option key={tc.id} value={tc.id}>
-                      {tc.full_name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={filterClassId}
-                  onChange={(e) => setFilterClassId(e.target.value)}
-                  className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                >
-                  <option value="">All Classes</option>
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={filterTerm}
-                  onChange={(e) => setFilterTerm(e.target.value)}
-                  className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                >
-                  <option value="">All Terms</option>
-                  <option value="Term 1">Term 1</option>
-                  <option value="Term 2">Term 2</option>
-                  <option value="Term 3">Term 3</option>
-                </select>
-                <select
-                  value={filterStatus}
-                  onChange={(e) => setFilterStatus(e.target.value)}
-                  className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                >
-                  <option value="">All Statuses</option>
-                  <option value="SUBMITTED">SUBMITTED</option>
-                  <option value="DRAFT">DRAFT</option>
-                  <option value="APPROVED">APPROVED</option>
-                  <option value="RETURNED_FOR_CORRECTION">RETURNED FOR CORRECTION</option>
-                  <option value="PUBLISHED">PUBLISHED</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                placeholder="Correction note or approval comment (required if returning marks to teacher)..."
-                value={reviewNote}
-                onChange={(e) => setReviewNote(e.target.value)}
-                className="flex-1 min-w-[260px] px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-              />
-            </div>
-
-            {entries.length === 0 ? (
-              <p className="text-slate-500">No marks entries match the selected filters.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left">
-                  <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                    <tr>
-                      <th className="py-2 pr-3">Student</th>
-                      <th className="py-2 pr-3">Class · Subject · Term</th>
-                      <th className="py-2 pr-3 text-right">CA / Test / Asg / Prac / Exam</th>
-                      <th className="py-2 pr-3 text-right">Total</th>
-                      <th className="py-2 pr-3 text-right">%</th>
-                      <th className="py-2 pr-3">Status</th>
-                      <th className="py-2 text-right">Review</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {entries.map((row) => (
-                      <tr key={row.id}>
-                        <td className="py-2 pr-3">
-                          <p className="font-semibold">{row.student_name}</p>
-                          <p className="font-mono text-[11px] text-slate-500">{row.student_reg_no}</p>
-                        </td>
-                        <td className="py-2 pr-3">
-                          <p className="font-semibold">
-                            {row.class_name} · {row.subject_code}
-                          </p>
-                          <p className="text-[11px] text-slate-500">
-                            {row.term} · By {row.teacher_name || 'Staff'}
-                          </p>
-                        </td>
-                        <td className="py-2 pr-3 text-right font-mono tabular-nums">
-                          {row.ca_score.toFixed(1)} / {row.class_test_score.toFixed(1)} / {row.assignment_score.toFixed(1)} /{' '}
-                          {row.practical_score.toFixed(1)} / {row.exam_score.toFixed(1)}
-                        </td>
-                        <td className="py-2 pr-3 text-right font-mono font-bold tabular-nums">
-                          {row.total_score.toFixed(2)}/{row.max_score} ({row.grade_letter})
-                        </td>
-                        <td className="py-2 pr-3 text-right font-mono tabular-nums">{Number(row.percentage || 0).toFixed(1)}%</td>
-                        <td className="py-2 pr-3 font-mono font-semibold">{row.submission_status.replace(/_/g, ' ')}</td>
-                        <td className="py-2 text-right space-x-2 whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => handleReviewBatch('APPROVE', { resultIds: [row.id] })}
-                            className="inline-flex items-center gap-0.5 underline font-semibold text-sky-700 dark:text-sky-400"
-                          >
-                            <CheckCircle2 className="w-3 h-3" /> Approve
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleReviewBatch('RETURN_FOR_CORRECTION', { resultIds: [row.id] })}
-                            className="inline-flex items-center gap-0.5 underline font-semibold text-rose-600"
-                          >
-                            <RotateCcw className="w-3 h-3" /> Return
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleReviewBatch('PUBLISH', { resultIds: [row.id] })}
-                            className="underline font-semibold text-emerald-700 dark:text-emerald-400"
-                          >
-                            Publish
-                          </button>
-                        </td>
+            {/* Submission Progress Tracker */}
+            <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+              <h3 className="font-display text-base font-bold">Teacher Marks Submission Progress by Class & Subject</h3>
+              {progress.length === 0 ? (
+                <p className="text-slate-500">No teacher assignments configured yet.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                    <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                      <tr>
+                        <th className="py-2 pr-3">Teacher</th>
+                        <th className="py-2 pr-3">Class · Subject</th>
+                        <th className="py-2 pr-3">Deadline</th>
+                        <th className="py-2 pr-3 text-right">Enrolled</th>
+                        <th className="py-2 pr-3 text-right">Submitted</th>
+                        <th className="py-2 pr-3 text-right">Approved</th>
+                        <th className="py-2 pr-3 text-right">Published</th>
+                        {effectiveCanReview && <th className="py-2 text-right">Batch Review</th>}
                       </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {progress.map((p, idx) => (
+                        <tr key={idx}>
+                          <td className="py-2.5 pr-3">
+                            <span className="font-semibold">{p.teacher_name}</span>
+                            {p.teacher_id_number && <span className="ml-1.5 font-mono text-[11px] text-slate-500">({p.teacher_id_number})</span>}
+                          </td>
+                          <td className="py-2.5 pr-3">
+                            <strong>{p.class_name}</strong> · {p.subject_code} {p.subject_name}
+                          </td>
+                          <td className="py-2.5 pr-3 font-mono text-slate-500">{p.marks_deadline || 'Open'}</td>
+                          <td className="py-2.5 pr-3 text-right font-mono tabular-nums">{p.class_students}</td>
+                          <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-indigo-600">{p.submitted_count}</td>
+                          <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-sky-600">{p.approved_count}</td>
+                          <td className="py-2.5 pr-3 text-right font-mono tabular-nums text-emerald-600">{p.published_count}</td>
+                          {effectiveCanReview && (
+                            <td className="py-2.5 text-right space-x-2 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleReviewBatch('APPROVE', {
+                                    classId: p.class_id,
+                                    subjectId: p.subject_id,
+                                    academicYearId: p.academic_year_id,
+                                    term: filterTerm || 'Term 1',
+                                  })
+                                }
+                                className="underline font-semibold text-sky-700 dark:text-sky-400"
+                              >
+                                Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleReviewBatch('PUBLISH', {
+                                    classId: p.class_id,
+                                    subjectId: p.subject_id,
+                                    academicYearId: p.academic_year_id,
+                                    term: filterTerm || 'Term 1',
+                                  })
+                                }
+                                className="underline font-semibold text-emerald-700 dark:text-emerald-400"
+                              >
+                                Publish
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Individual Marks Entries & Correction Note */}
+            <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="font-display text-base font-bold">Submitted & Draft Marks Audit Queue</h3>
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    value={filterTeacherId}
+                    onChange={(e) => setFilterTeacherId(e.target.value)}
+                    className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  >
+                    <option value="">All Teachers</option>
+                    {teacherFilterOptions.map((tc) => (
+                      <option key={tc.id} value={tc.id}>
+                        {tc.name}
+                      </option>
                     ))}
-                  </tbody>
-                </table>
+                  </select>
+                  <select
+                    value={filterClassId}
+                    onChange={(e) => setFilterClassId(e.target.value)}
+                    className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  >
+                    <option value="">All Classes</option>
+                    {classes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={filterTerm}
+                    onChange={(e) => setFilterTerm(e.target.value)}
+                    className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  >
+                    <option value="">All Terms</option>
+                    <option value="Term 1">Term 1</option>
+                    <option value="Term 2">Term 2</option>
+                    <option value="Term 3">Term 3</option>
+                  </select>
+                  <select
+                    value={filterStatus}
+                    onChange={(e) => setFilterStatus(e.target.value)}
+                    className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  >
+                    <option value="">All Statuses</option>
+                    <option value="SUBMITTED">SUBMITTED</option>
+                    <option value="DRAFT">DRAFT</option>
+                    <option value="APPROVED">APPROVED</option>
+                    <option value="RETURNED_FOR_CORRECTION">RETURNED FOR CORRECTION</option>
+                    <option value="PUBLISHED">PUBLISHED</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={exportMarksReviewCsv}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Export CSV
+                  </button>
+                </div>
               </div>
-            )}
-          </section>
+
+              {effectiveCanReview && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    placeholder="Correction note or approval comment (required if returning marks to teacher)..."
+                    value={reviewNote}
+                    onChange={(e) => setReviewNote(e.target.value)}
+                    className="flex-1 min-w-[260px] px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                </div>
+              )}
+
+              {entries.length === 0 ? (
+                <p className="text-slate-500">No marks entries match the selected filters.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                    <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                      <tr>
+                        <th className="py-2 pr-3">Student</th>
+                        <th className="py-2 pr-3">Class · Subject · Term</th>
+                        <th className="py-2 pr-3 text-right">CA / Test / Asg / Prac / Exam</th>
+                        <th className="py-2 pr-3 text-right">Total</th>
+                        <th className="py-2 pr-3 text-right">%</th>
+                        <th className="py-2 pr-3">Status</th>
+                        {effectiveCanReview && <th className="py-2 text-right">Review</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {entries.map((row) => (
+                        <tr key={row.id}>
+                          <td className="py-2 pr-3">
+                            <p className="font-semibold">{row.student_name}</p>
+                            <p className="font-mono text-[11px] text-slate-500">{row.student_reg_no}</p>
+                          </td>
+                          <td className="py-2 pr-3">
+                            <p className="font-semibold">
+                              {row.class_name} · {row.subject_code}
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              {row.term} · By {row.teacher_name || 'Staff'}
+                            </p>
+                          </td>
+                          <td className="py-2 pr-3 text-right font-mono tabular-nums">
+                            {row.ca_score.toFixed(1)} / {row.class_test_score.toFixed(1)} / {row.assignment_score.toFixed(1)} /{' '}
+                            {row.practical_score.toFixed(1)} / {row.exam_score.toFixed(1)}
+                          </td>
+                          <td className="py-2 pr-3 text-right font-mono font-bold tabular-nums">
+                            {row.total_score.toFixed(2)}/{row.max_score} ({row.grade_letter})
+                          </td>
+                          <td className="py-2 pr-3 text-right font-mono tabular-nums">{Number(row.percentage || 0).toFixed(1)}%</td>
+                          <td className="py-2 pr-3 font-mono font-semibold">{row.submission_status.replace(/_/g, ' ')}</td>
+                          {effectiveCanReview && (
+                            <td className="py-2 text-right space-x-2 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => handleReviewBatch('APPROVE', { resultIds: [row.id] })}
+                                className="inline-flex items-center gap-0.5 underline font-semibold text-sky-700 dark:text-sky-400"
+                              >
+                                <CheckCircle2 className="w-3 h-3" /> Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleReviewBatch('RETURN_FOR_CORRECTION', { resultIds: [row.id] })}
+                                className="inline-flex items-center gap-0.5 underline font-semibold text-rose-600"
+                              >
+                                <RotateCcw className="w-3 h-3" /> Return
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleReviewBatch('PUBLISH', { resultIds: [row.id] })}
+                                className="underline font-semibold text-emerald-700 dark:text-emerald-400"
+                              >
+                                Publish
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
 
           {/* Submission Log */}
           {logs.length > 0 && (
@@ -1173,8 +1827,9 @@ export function TeacherManagementPanel({
               </div>
             </section>
           )}
-        </div>
-      )}
+            </div>
+        );
+      })()}
 
       {/* SUBVIEW 3: CLASS DIGITAL REPORT CARDS */}
       {subView === 'report_cards' && (

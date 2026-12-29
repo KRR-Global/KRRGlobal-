@@ -37574,6 +37574,131 @@ function handleQuotaError(res, err) {
   }
   return false;
 }
+var MARKS_RECIPIENT_ROLE_CODES = [
+  "vice_principal",
+  "school_secretary",
+  "exam_officer",
+  "academic_coordinator",
+  "principal",
+  "school_owner",
+  "head_of_department"
+];
+function classifyMarksRecipientRole(roleCode) {
+  const c = String(roleCode || "").toLowerCase();
+  if (c === "vice_principal") return { category: "VP", label: "Vice Principal" };
+  if (c === "school_secretary") return { category: "SECRETARY", label: "School Secretary" };
+  if (c === "exam_officer") return { category: "EXAM_OFFICER", label: "Exam Officer" };
+  if (c === "academic_coordinator") return { category: "COORDINATOR", label: "Academic Coordinator" };
+  if (c === "principal") return { category: "PRINCIPAL", label: "Principal" };
+  if (c === "school_owner") return { category: "PRINCIPAL", label: "School Owner" };
+  if (c === "head_of_department") return { category: "COORDINATOR", label: "Head of Department" };
+  return { category: "OTHER", label: c.replace(/_/g, " ") || "Administration" };
+}
+async function listSchoolMarksRecipients(schoolId) {
+  const rows = await db.prepare(
+    `SELECT DISTINCT u.id, u.full_name, u.email, u.role,
+              COALESCE(sp.job_title, '') AS job_title,
+              COALESCE(d.name_en, '') AS department_name,
+              COALESCE(rr.code, '') AS assigned_role_code,
+              COALESCE(rr.name_en, '') AS assigned_role_name
+       FROM users u
+       LEFT JOIN staff_profiles sp ON sp.user_id = u.id
+       LEFT JOIN departments d ON d.id = sp.department_id
+       LEFT JOIN user_role_assignments ura
+         ON ura.user_id = u.id AND ura.school_id = u.school_id
+       LEFT JOIN rbac_roles rr ON rr.id = ura.role_id
+       WHERE u.school_id = ? AND u.is_active = 1
+         AND (
+           u.role IN ('vice_principal', 'school_secretary', 'exam_officer', 'academic_coordinator', 'principal', 'school_owner', 'head_of_department')
+           OR rr.code IN ('vice_principal', 'school_secretary', 'exam_officer', 'academic_coordinator', 'principal', 'school_owner', 'head_of_department')
+         )
+       ORDER BY u.full_name ASC`
+  ).all(schoolId);
+  const byId = /* @__PURE__ */ new Map();
+  const priority = {
+    VP: 1,
+    SECRETARY: 2,
+    EXAM_OFFICER: 3,
+    COORDINATOR: 4,
+    PRINCIPAL: 5,
+    OTHER: 6
+  };
+  for (const r of rows) {
+    const uid = Number(r.id);
+    const effectiveCode = MARKS_RECIPIENT_ROLE_CODES.includes(r.assigned_role_code) ? r.assigned_role_code : r.role;
+    const info = classifyMarksRecipientRole(effectiveCode);
+    const existing = byId.get(uid);
+    if (!existing || priority[info.category] < priority[existing.category]) {
+      byId.set(uid, {
+        id: uid,
+        full_name: r.full_name,
+        email: r.email,
+        role: effectiveCode,
+        role_label: r.assigned_role_name || info.label,
+        category: info.category,
+        job_title: r.job_title,
+        department_name: r.department_name
+      });
+    }
+  }
+  return Array.from(byId.values()).sort((a, b) => {
+    const pDiff = priority[a.category] - priority[b.category];
+    if (pDiff !== 0) return pDiff;
+    return a.full_name.localeCompare(b.full_name);
+  });
+}
+async function dispatchMarksSubmissionNotices(opts) {
+  const available = await listSchoolMarksRecipients(opts.schoolId);
+  const cleanReqIds = Array.isArray(opts.requestedRecipientIds) ? Array.from(new Set(opts.requestedRecipientIds.map(Number).filter((n) => Number.isFinite(n) && n > 0))) : [];
+  let chosen = [];
+  if (cleanReqIds.length > 0) {
+    chosen = available.filter((r) => cleanReqIds.includes(r.id));
+  } else {
+    chosen = available.filter((r) => ["VP", "SECRETARY", "EXAM_OFFICER", "PRINCIPAL"].includes(r.category));
+    if (chosen.length === 0) chosen = available;
+  }
+  const clsRow = await db.prepare(`SELECT name FROM classes WHERE id = ? AND school_id = ?`).get(opts.classId, opts.schoolId);
+  const subRow = await db.prepare(`SELECT name, code FROM subjects WHERE id = ? AND school_id = ?`).get(opts.subjectId, opts.schoolId);
+  const teacherMeta = await db.prepare(`SELECT staff_code FROM staff_profiles WHERE user_id = ? AND school_id = ?`).get(opts.senderUserId, opts.schoolId);
+  const className = clsRow?.name || `Class #${opts.classId}`;
+  const subjectLabel = subRow ? `${subRow.code ? `${subRow.code} \u2014 ` : ""}${subRow.name}` : `Subject #${opts.subjectId}`;
+  const cleanCover = String(opts.coverNote || "").trim();
+  const recipientSummary = chosen.map((r) => `${r.full_name} (${r.role_label})`).join(", ");
+  const routingNote = [
+    chosen.length > 0 ? `Submitted to: ${recipientSummary}` : "Submitted to: School Administration",
+    cleanCover || ""
+  ].filter(Boolean).join(" \u2014 ");
+  if (chosen.length > 0) {
+    const msgSubject = `Marks Submission: ${className} \xB7 ${subjectLabel} (${opts.term})`;
+    const statsLines = [
+      `Teacher: ${opts.senderName}${teacherMeta?.staff_code ? ` (${teacherMeta.staff_code})` : ""}`,
+      `Class: ${className}`,
+      `Subject: ${subjectLabel}`,
+      `Term: ${opts.term}`,
+      `Student Entries Submitted: ${opts.entriesCount}`
+    ];
+    if (opts.averageScore !== null && opts.averageScore !== void 0 && Number.isFinite(opts.averageScore)) {
+      statsLines.push(`Class Average: ${opts.averageScore.toFixed(2)} / ${opts.maxScore || 20}`);
+    }
+    if (opts.passRate !== null && opts.passRate !== void 0 && Number.isFinite(opts.passRate)) {
+      statsLines.push(`Pass Rate (\u226550%): ${opts.passRate.toFixed(1)}%`);
+    }
+    if (cleanCover) {
+      statsLines.push(`Note from Teacher: ${cleanCover}`);
+    }
+    statsLines.push('Open "Teachers & Marks Review" / "Submitted Marks & Roster" to inspect this submission.');
+    const insMsg = db.prepare(
+      `INSERT INTO portal_messages (school_id, sender_user_id, recipient_user_id, subject, body, is_read)
+       VALUES (?, ?, ?, ?, ?, 0)`
+    );
+    const bodyText = statsLines.join("\n");
+    for (const r of chosen) {
+      if (r.id === opts.senderUserId && chosen.length > 1) continue;
+      await insMsg.run(opts.schoolId, opts.senderUserId, r.id, msgSubject, bodyText);
+    }
+  }
+  return { recipients: chosen, routingNote };
+}
 teacherPortalRouter.get(
   "/school/teachers",
   authenticate,
@@ -37620,9 +37745,41 @@ teacherPortalRouter.get(
          WHERE school_id = ?
          GROUP BY recorded_by`
     ).all(sid);
+    const classStudentsRows = await db.prepare(
+      `SELECT ta.teacher_user_id, st.id AS student_id
+         FROM teacher_assignments ta
+         JOIN students st ON st.school_id = ta.school_id AND st.class_id = ta.class_id AND st.status = 'ACTIVE'
+         WHERE ta.school_id = ? AND COALESCE(ta.is_active, 1) = 1`
+    ).all(sid);
+    const enrolledStudentsRows = await db.prepare(
+      `SELECT ta.teacher_user_id, sse.student_id
+         FROM teacher_assignments ta
+         JOIN student_subject_enrolments sse
+           ON sse.school_id = ta.school_id
+           AND sse.subject_id = ta.subject_id
+           AND sse.academic_year_id = ta.academic_year_id
+           AND sse.status = 'ACTIVE'
+         JOIN students st ON st.id = sse.student_id AND st.school_id = ta.school_id AND st.status = 'ACTIVE'
+         WHERE ta.school_id = ? AND COALESCE(ta.is_active, 1) = 1
+           AND (st.class_id = ta.class_id OR sse.class_id = ta.class_id)`
+    ).all(sid);
     const marksByTeacher = /* @__PURE__ */ new Map();
     for (const r of marksSummaryRows) {
       marksByTeacher.set(Number(r.teacher_user_id), r);
+    }
+    const uniqueByTeacher = /* @__PURE__ */ new Map();
+    for (const r of classStudentsRows) {
+      const tid = Number(r.teacher_user_id);
+      if (!uniqueByTeacher.has(tid)) uniqueByTeacher.set(tid, /* @__PURE__ */ new Set());
+      uniqueByTeacher.get(tid).add(Number(r.student_id));
+    }
+    const enrolledByTeacher = /* @__PURE__ */ new Map();
+    for (const r of enrolledStudentsRows) {
+      const tid = Number(r.teacher_user_id);
+      if (!enrolledByTeacher.has(tid)) enrolledByTeacher.set(tid, /* @__PURE__ */ new Set());
+      enrolledByTeacher.get(tid).add(Number(r.student_id));
+      if (!uniqueByTeacher.has(tid)) uniqueByTeacher.set(tid, /* @__PURE__ */ new Set());
+      uniqueByTeacher.get(tid).add(Number(r.student_id));
     }
     const enriched = teachers.map((t) => {
       const tid = Number(t.id);
@@ -37639,6 +37796,8 @@ teacherPortalRouter.get(
           assignedSubjects: distinctSubjects.size,
           assignmentPairs: tAssignments.length,
           expectedStudents: tAssignments.reduce((acc, a) => acc + Number(a.class_student_count || 0), 0),
+          uniqueStudents: uniqueByTeacher.get(tid)?.size || 0,
+          enrolledStudents: enrolledByTeacher.get(tid)?.size || 0,
           draftCount: Number(m?.draft_count || 0),
           submittedCount: Number(m?.submitted_count || 0),
           approvedCount: Number(m?.approved_count || 0),
@@ -38067,12 +38226,279 @@ teacherPortalRouter.put(
   }
 );
 teacherPortalRouter.get(
+  "/school/teachers/:id/students",
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(["staff:manage", "academics:manage"]),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId;
+    const teacherUserId = Number(req.params.id);
+    if (!Number.isFinite(teacherUserId) || teacherUserId <= 0) {
+      res.status(400).json({ error: "Invalid teacher ID." });
+      return;
+    }
+    const teacher = await db.prepare(
+      `SELECT u.id, u.full_name, u.email, sp.staff_code
+         FROM users u
+         LEFT JOIN staff_profiles sp ON sp.user_id = u.id
+         WHERE u.id = ? AND u.school_id = ? AND u.role = 'teacher'
+         LIMIT 1`
+    ).get(teacherUserId, sid);
+    if (!teacher) {
+      res.status(404).json({ error: "Teacher account not found in this school." });
+      return;
+    }
+    const allocations = await db.prepare(
+      `SELECT ta.id, ta.class_id, ta.subject_id, ta.academic_year_id, ta.term,
+                c.name AS class_name, c.section AS class_section,
+                s.name AS subject_name, s.code AS subject_code, s.coefficient,
+                ay.name AS academic_year_name
+         FROM teacher_assignments ta
+         JOIN classes c ON c.id = ta.class_id
+         JOIN subjects s ON s.id = ta.subject_id
+         JOIN academic_years ay ON ay.id = ta.academic_year_id
+         WHERE ta.school_id = ? AND ta.teacher_user_id = ? AND COALESCE(ta.is_active, 1) = 1
+         ORDER BY ay.is_current DESC, c.level_order ASC, s.name ASC`
+    ).all(sid, teacherUserId);
+    const students2 = await db.prepare(
+      `SELECT st.id, st.student_reg_no, st.full_name, st.gender, st.class_id, st.academic_year_id, st.status,
+                c.name AS class_name, c.section AS class_section,
+                p.full_name AS parent_name, p.phone AS parent_phone
+         FROM students st
+         LEFT JOIN classes c ON c.id = st.class_id
+         LEFT JOIN parents p ON p.id = st.parent_id
+         WHERE st.school_id = ? AND st.status = 'ACTIVE'
+         ORDER BY c.level_order ASC, st.full_name ASC`
+    ).all(sid);
+    const enrolments = await db.prepare(
+      `SELECT sse.student_id, sse.subject_id, sse.academic_year_id, sse.class_id, sse.status
+         FROM student_subject_enrolments sse
+         WHERE sse.school_id = ? AND sse.status = 'ACTIVE'`
+    ).all(sid);
+    const allocClassSet = new Set(allocations.map((a) => Number(a.class_id)));
+    const enrolsByStudent = /* @__PURE__ */ new Map();
+    for (const e of enrolments) {
+      const stId = Number(e.student_id);
+      if (!enrolsByStudent.has(stId)) enrolsByStudent.set(stId, []);
+      enrolsByStudent.get(stId).push(e);
+    }
+    const enrichedStudents = students2.map((st) => {
+      const stEnrols = enrolsByStudent.get(Number(st.id)) || [];
+      const enrolledAllocationIds = [];
+      for (const a of allocations) {
+        const hasEnrol = stEnrols.some(
+          (e) => Number(e.subject_id) === Number(a.subject_id) && Number(e.academic_year_id) === Number(a.academic_year_id) && (Number(st.class_id) === Number(a.class_id) || Number(e.class_id || 0) === Number(a.class_id))
+        );
+        if (hasEnrol) enrolledAllocationIds.push(Number(a.id));
+      }
+      const inTeacherClass = allocClassSet.has(Number(st.class_id));
+      return {
+        ...st,
+        inTeacherClass,
+        enrolledAllocationIds,
+        isAssignedToTeacher: enrolledAllocationIds.length > 0
+      };
+    });
+    res.json({
+      teacher: {
+        id: teacher.id,
+        full_name: teacher.full_name,
+        email: teacher.email,
+        teacher_id_number: String(teacher.staff_code || `TCH-${teacher.id}`)
+      },
+      allocations,
+      students: enrichedStudents
+    });
+  }
+);
+teacherPortalRouter.post(
+  "/school/teachers/:id/students",
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(["staff:manage", "academics:manage"]),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId;
+    try {
+      await assertTenantQuota(sid, { kind: "mutation" });
+    } catch (err) {
+      if (handleQuotaError(res, err)) return;
+      throw err;
+    }
+    const teacherUserId = Number(req.params.id);
+    const teacher = await db.prepare(`SELECT id, full_name FROM users WHERE id = ? AND school_id = ? AND role = 'teacher' LIMIT 1`).get(teacherUserId, sid);
+    if (!teacher) {
+      res.status(404).json({ error: "Teacher account not found in this school." });
+      return;
+    }
+    const action = String(req.body?.action || "ASSIGN").toUpperCase();
+    if (!["ASSIGN", "UNASSIGN", "SYNC_CLASS_STUDENTS"].includes(action)) {
+      res.status(400).json({ error: "action must be ASSIGN, UNASSIGN, or SYNC_CLASS_STUDENTS." });
+      return;
+    }
+    const moveToClass = Boolean(req.body?.moveToClass);
+    const rawAllocIds = Array.isArray(req.body?.assignmentIds) ? req.body.assignmentIds.map(Number).filter((n) => Number.isFinite(n) && n > 0) : [];
+    const rawStudentIds = Array.isArray(req.body?.studentIds) ? req.body.studentIds.map(Number).filter((n) => Number.isFinite(n) && n > 0) : [];
+    const allTeacherAllocs = await db.prepare(
+      `SELECT ta.id, ta.class_id, ta.subject_id, ta.academic_year_id,
+                s.name AS subject_name, s.code AS subject_code, s.coefficient
+         FROM teacher_assignments ta
+         JOIN subjects s ON s.id = ta.subject_id
+         WHERE ta.school_id = ? AND ta.teacher_user_id = ? AND COALESCE(ta.is_active, 1) = 1`
+    ).all(sid, teacherUserId);
+    if (allTeacherAllocs.length === 0) {
+      res.status(400).json({ error: "Assign at least one class and subject to this teacher first." });
+      return;
+    }
+    const selectedAllocs = rawAllocIds.length > 0 ? allTeacherAllocs.filter((a) => rawAllocIds.includes(Number(a.id))) : allTeacherAllocs;
+    if (selectedAllocs.length === 0) {
+      res.status(400).json({ error: "No matching active class-subject allocations found for this teacher." });
+      return;
+    }
+    let updatedCount = 0;
+    let movedStudentsCount = 0;
+    if (action === "SYNC_CLASS_STUDENTS") {
+      for (const a of selectedAllocs) {
+        const classStudents = await db.prepare(`SELECT id FROM students WHERE school_id = ? AND class_id = ? AND status = 'ACTIVE'`).all(sid, a.class_id);
+        const csa = await db.prepare(
+          `SELECT id, curriculum_version_id, coefficient, ca_weight_pct, practical_weight_pct, exam_weight_pct, has_practical, is_compulsory
+             FROM class_subject_assignments
+             WHERE school_id = ? AND academic_year_id = ? AND subject_id = ? AND (class_id = ? OR class_id IS NULL)
+             ORDER BY CASE WHEN class_id = ? THEN 0 ELSE 1 END LIMIT 1`
+        ).get(sid, a.academic_year_id, a.subject_id, a.class_id, a.class_id);
+        for (const st of classStudents) {
+          await db.prepare(
+            `INSERT INTO student_subject_enrolments (
+                school_id, student_id, academic_year_id, class_id, subject_id,
+                assignment_id, curriculum_version_id, enrolment_type,
+                subject_name_snapshot, subject_code_snapshot, coefficient_snapshot,
+                ca_weight_pct, practical_weight_pct, exam_weight_pct, has_practical, status
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE')
+              ON CONFLICT(school_id, student_id, academic_year_id, subject_id) DO UPDATE SET
+                class_id = excluded.class_id,
+                status = 'ACTIVE'`
+          ).run(
+            sid,
+            st.id,
+            a.academic_year_id,
+            a.class_id,
+            a.subject_id,
+            csa?.id ?? null,
+            csa?.curriculum_version_id ?? null,
+            Number(csa?.is_compulsory ?? 1) === 1 ? "COMPULSORY" : "ELECTIVE",
+            a.subject_name || "",
+            a.subject_code || "",
+            Number(csa?.coefficient ?? a.coefficient ?? 1),
+            Number(csa?.ca_weight_pct ?? 30),
+            Number(csa?.practical_weight_pct ?? 0),
+            Number(csa?.exam_weight_pct ?? 70),
+            Number(csa?.has_practical ?? 0)
+          );
+          updatedCount += 1;
+        }
+      }
+    } else {
+      if (rawStudentIds.length === 0) {
+        res.status(400).json({ error: "Select at least one registered student." });
+        return;
+      }
+      const stPlaceholders = rawStudentIds.map(() => "?").join(",");
+      const validStudents = await db.prepare(`SELECT id, class_id FROM students WHERE school_id = ? AND status = 'ACTIVE' AND id IN (${stPlaceholders})`).all(sid, ...rawStudentIds);
+      if (validStudents.length === 0) {
+        res.status(404).json({ error: "No active registered students found in this school for the selected IDs." });
+        return;
+      }
+      if (action === "UNASSIGN") {
+        for (const a of selectedAllocs) {
+          for (const st of validStudents) {
+            const upd = await db.prepare(
+              `UPDATE student_subject_enrolments
+                 SET status = 'INACTIVE'
+                 WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND subject_id = ? AND status = 'ACTIVE'`
+            ).run(sid, st.id, a.academic_year_id, a.subject_id);
+            updatedCount += Number(upd.changes || 0);
+          }
+        }
+      } else {
+        const distinctTargetClassIds = Array.from(new Set(selectedAllocs.map((a) => Number(a.class_id))));
+        const singleTargetClassId = distinctTargetClassIds.length === 1 ? distinctTargetClassIds[0] : null;
+        for (const st of validStudents) {
+          if (moveToClass && singleTargetClassId && Number(st.class_id) !== singleTargetClassId) {
+            await db.prepare(`UPDATE students SET class_id = ? WHERE id = ? AND school_id = ?`).run(singleTargetClassId, st.id, sid);
+            movedStudentsCount += 1;
+          }
+        }
+        for (const a of selectedAllocs) {
+          const csa = await db.prepare(
+            `SELECT id, curriculum_version_id, coefficient, ca_weight_pct, practical_weight_pct, exam_weight_pct, has_practical, is_compulsory
+               FROM class_subject_assignments
+               WHERE school_id = ? AND academic_year_id = ? AND subject_id = ? AND (class_id = ? OR class_id IS NULL)
+               ORDER BY CASE WHEN class_id = ? THEN 0 ELSE 1 END LIMIT 1`
+          ).get(sid, a.academic_year_id, a.subject_id, a.class_id, a.class_id);
+          for (const st of validStudents) {
+            await db.prepare(
+              `INSERT INTO student_subject_enrolments (
+                  school_id, student_id, academic_year_id, class_id, subject_id,
+                  assignment_id, curriculum_version_id, enrolment_type,
+                  subject_name_snapshot, subject_code_snapshot, coefficient_snapshot,
+                  ca_weight_pct, practical_weight_pct, exam_weight_pct, has_practical, status
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE')
+                ON CONFLICT(school_id, student_id, academic_year_id, subject_id) DO UPDATE SET
+                  class_id = excluded.class_id,
+                  status = 'ACTIVE'`
+            ).run(
+              sid,
+              st.id,
+              a.academic_year_id,
+              a.class_id,
+              a.subject_id,
+              csa?.id ?? null,
+              csa?.curriculum_version_id ?? null,
+              Number(csa?.is_compulsory ?? 1) === 1 ? "COMPULSORY" : "ELECTIVE",
+              a.subject_name || "",
+              a.subject_code || "",
+              Number(csa?.coefficient ?? a.coefficient ?? 1),
+              Number(csa?.ca_weight_pct ?? 30),
+              Number(csa?.practical_weight_pct ?? 0),
+              Number(csa?.exam_weight_pct ?? 70),
+              Number(csa?.has_practical ?? 0)
+            );
+            updatedCount += 1;
+          }
+        }
+      }
+    }
+    await logAudit({
+      schoolId: sid,
+      actorUserId: req.user.id,
+      entityType: "teacher_student_assignments",
+      entityId: teacherUserId,
+      action: action === "UNASSIGN" ? "TEACHER_STUDENTS_UNASSIGNED" : action === "SYNC_CLASS_STUDENTS" ? "TEACHER_CLASS_STUDENTS_SYNCED" : "TEACHER_STUDENTS_ASSIGNED",
+      details: {
+        action,
+        assignmentIds: selectedAllocs.map((a) => a.id),
+        studentCount: rawStudentIds.length,
+        updatedCount,
+        movedStudentsCount
+      },
+      ipAddress: req.ip
+    });
+    res.json({
+      ok: true,
+      action,
+      updatedCount,
+      movedStudentsCount,
+      teacherName: teacher.full_name
+    });
+  }
+);
+teacherPortalRouter.get(
   "/school/marks-submissions",
   authenticate,
   requireSchoolContext,
-  requirePermission("marks:review"),
+  requireAnyPermission(["marks:review", "secretary:view", "secretary:manage", "report_cards:export"]),
   async (req, res) => {
     const sid = req.effectiveSchoolId;
+    const canReviewMarks = ["platform_super_admin", "school_owner", "principal"].includes(req.user.role) || Boolean(req.user.permissions?.includes("*") || req.user.permissions?.includes("marks:review"));
     const classId = req.query.classId ? Number(req.query.classId) : null;
     const subjectId = req.query.subjectId ? Number(req.query.subjectId) : null;
     const teacherUserId = req.query.teacherUserId ? Number(req.query.teacherUserId) : null;
@@ -38123,7 +38549,7 @@ teacherPortalRouter.get(
                 ta.subject_id, s.name AS subject_name, s.code AS subject_code,
                 ta.academic_year_id, ay.name AS academic_year_name,
                 ta.term AS assigned_term, ta.marks_deadline,
-                (SELECT COUNT(*) FROM students st WHERE st.school_id = ta.school_id AND st.class_id = ta.class_id AND st.status = 'ACTIVE') AS class_students,
+                (SELECT COUNT(DISTINCT st.id) FROM students st WHERE st.school_id = ta.school_id AND st.status = 'ACTIVE' AND (st.class_id = ta.class_id OR EXISTS (SELECT 1 FROM student_subject_enrolments sse WHERE sse.school_id = ta.school_id AND sse.student_id = st.id AND sse.subject_id = ta.subject_id AND sse.academic_year_id = ta.academic_year_id AND sse.class_id = ta.class_id AND sse.status = 'ACTIVE'))) AS class_students,
                 (SELECT COUNT(*) FROM academic_results ar WHERE ar.school_id = ta.school_id AND ar.class_id = ta.class_id AND ar.subject_id = ta.subject_id AND ar.academic_year_id = ta.academic_year_id) AS entered_count,
                 (SELECT COUNT(*) FROM academic_results ar WHERE ar.school_id = ta.school_id AND ar.class_id = ta.class_id AND ar.subject_id = ta.subject_id AND ar.academic_year_id = ta.academic_year_id AND ar.submission_status = 'SUBMITTED') AS submitted_count,
                 (SELECT COUNT(*) FROM academic_results ar WHERE ar.school_id = ta.school_id AND ar.class_id = ta.class_id AND ar.subject_id = ta.subject_id AND ar.academic_year_id = ta.academic_year_id AND ar.submission_status = 'APPROVED') AS approved_count,
@@ -38151,7 +38577,7 @@ teacherPortalRouter.get(
          ORDER BY msl.created_at DESC, msl.id DESC
          LIMIT 60`
     ).all(sid);
-    res.json({ entries, progress, logs });
+    res.json({ entries, progress, logs, canReview: canReviewMarks });
   }
 );
 teacherPortalRouter.post(
@@ -38284,6 +38710,22 @@ teacherPortalRouter.post(
       details: { updatedRows, note: cleanNote },
       ipAddress: req.ip
     });
+    if (updatedRows > 0 && firstMeta && firstMeta.teacher_user_id && firstMeta.teacher_user_id !== req.user.id) {
+      const clsRow = await db.prepare(`SELECT name FROM classes WHERE id = ? AND school_id = ?`).get(firstMeta.class_id, sid);
+      const subRow = await db.prepare(`SELECT name, code FROM subjects WHERE id = ? AND school_id = ?`).get(firstMeta.subject_id, sid);
+      const actorInfo = classifyMarksRecipientRole(req.user.role);
+      const msgSubject = `Marks ${targetStatus.replace(/_/g, " ")}: ${clsRow?.name || "Class"} \xB7 ${subRow?.code || subRow?.name || "Subject"} (${firstMeta.term})`;
+      const msgBody = [
+        `Reviewed by: ${req.user.full_name} (${actorInfo.label})`,
+        `Decision: ${targetStatus.replace(/_/g, " ")}`,
+        `Entries Updated: ${updatedRows}`,
+        cleanNote ? `Reviewer Note: ${cleanNote}` : ""
+      ].filter(Boolean).join("\n");
+      await db.prepare(
+        `INSERT INTO portal_messages (school_id, sender_user_id, recipient_user_id, subject, body, is_read)
+           VALUES (?, ?, ?, ?, ?, 0)`
+      ).run(sid, req.user.id, firstMeta.teacher_user_id, msgSubject, msgBody);
+    }
     res.json({ ok: true, updated: updatedRows, status: targetStatus });
   }
 );
@@ -38315,7 +38757,7 @@ teacherPortalRouter.get(
                 ay.name AS academic_year_name, ay.is_current AS is_current_year,
                 tt.code AS trade_code, tt.name_en AS trade_name,
                 es.code AS stream_code, es.name_en AS stream_name,
-                (SELECT COUNT(*) FROM students st WHERE st.school_id = ta.school_id AND st.class_id = ta.class_id AND st.status = 'ACTIVE') AS student_count,
+                (SELECT COUNT(DISTINCT st.id) FROM students st WHERE st.school_id = ta.school_id AND st.status = 'ACTIVE' AND (st.class_id = ta.class_id OR EXISTS (SELECT 1 FROM student_subject_enrolments sse WHERE sse.school_id = ta.school_id AND sse.student_id = st.id AND sse.subject_id = ta.subject_id AND sse.academic_year_id = ta.academic_year_id AND sse.class_id = ta.class_id AND sse.status = 'ACTIVE'))) AS student_count,
                 (SELECT COUNT(*) FROM academic_results ar WHERE ar.school_id = ta.school_id AND ar.class_id = ta.class_id AND ar.subject_id = ta.subject_id AND ar.academic_year_id = ta.academic_year_id AND COALESCE(ar.submission_status, 'DRAFT') = 'DRAFT') AS draft_count,
                 (SELECT COUNT(*) FROM academic_results ar WHERE ar.school_id = ta.school_id AND ar.class_id = ta.class_id AND ar.subject_id = ta.subject_id AND ar.academic_year_id = ta.academic_year_id AND ar.submission_status = 'SUBMITTED') AS submitted_count,
                 (SELECT COUNT(*) FROM academic_results ar WHERE ar.school_id = ta.school_id AND ar.class_id = ta.class_id AND ar.subject_id = ta.subject_id AND ar.academic_year_id = ta.academic_year_id AND ar.submission_status = 'APPROVED') AS approved_count,
@@ -38347,21 +38789,52 @@ teacherPortalRouter.get(
            ORDER BY c.level_order ASC`
       ).all(sid, ...assignedClassIds);
       const studentRows = await db.prepare(
-        `SELECT st.id, st.student_reg_no, st.full_name, st.gender, st.class_id, st.academic_year_id,
+        `SELECT DISTINCT st.id, st.student_reg_no, st.full_name, st.gender,
+                  COALESCE(
+                    CASE WHEN st.class_id IN (${placeholders}) THEN st.class_id ELSE NULL END,
+                    sse_match.class_id,
+                    st.class_id
+                  ) AS class_id,
+                  st.class_id AS home_class_id,
+                  st.academic_year_id,
                   st.status, st.education_system, st.pathway_type,
                   tt.code AS trade_code, es.code AS stream_code,
                   p.full_name AS parent_name, p.phone AS parent_phone
            FROM students st
+           LEFT JOIN (
+             SELECT sse.student_id, sse.class_id
+             FROM student_subject_enrolments sse
+             JOIN teacher_assignments ta
+               ON ta.school_id = sse.school_id
+               AND ta.teacher_user_id = ?
+               AND ta.class_id = sse.class_id
+               AND ta.subject_id = sse.subject_id
+               AND ta.academic_year_id = sse.academic_year_id
+               AND COALESCE(ta.is_active, 1) = 1
+             WHERE sse.school_id = ? AND sse.status = 'ACTIVE'
+           ) sse_match ON sse_match.student_id = st.id
            LEFT JOIN parents p ON p.id = st.parent_id
            LEFT JOIN technical_trades tt ON tt.id = st.trade_id
            LEFT JOIN education_streams es ON es.id = st.stream_id
-           WHERE st.school_id = ? AND st.class_id IN (${placeholders}) AND st.status = 'ACTIVE'
+           WHERE st.school_id = ? AND st.status = 'ACTIVE'
+             AND (st.class_id IN (${placeholders}) OR sse_match.class_id IS NOT NULL)
            ORDER BY st.full_name ASC`
-      ).all(sid, ...assignedClassIds);
-      classes2 = classRows.map((c) => ({
-        ...c,
-        students: studentRows.filter((s) => Number(s.class_id) === Number(c.id))
-      }));
+      ).all(...assignedClassIds, teacherUserId, sid, sid, ...assignedClassIds);
+      classes2 = classRows.map((c) => {
+        const seen = /* @__PURE__ */ new Set();
+        const roster = studentRows.filter((s) => {
+          const matches = Number(s.class_id) === Number(c.id) || Number(s.home_class_id) === Number(c.id);
+          if (!matches) return false;
+          const sidNum = Number(s.id);
+          if (seen.has(sidNum)) return false;
+          seen.add(sidNum);
+          return true;
+        });
+        return {
+          ...c,
+          students: roster
+        };
+      });
     }
     const academicYears = await db.prepare(`SELECT * FROM academic_years WHERE school_id = ? ORDER BY is_current DESC, start_date DESC`).all(sid);
     const announcements2 = await db.prepare(`SELECT * FROM announcements WHERE school_id = ? ORDER BY created_at DESC LIMIT 12`).all(sid);
@@ -38462,9 +38935,9 @@ teacherPortalRouter.get(
            AND sse.subject_id = ?
            AND sse.academic_year_id = ?
            AND sse.status = 'ACTIVE'
-         WHERE st.school_id = ? AND st.class_id = ? AND st.status = 'ACTIVE'
+         WHERE st.school_id = ? AND st.status = 'ACTIVE' AND (st.class_id = ? OR (sse.status = 'ACTIVE' AND sse.class_id = ?))
          ORDER BY st.full_name ASC`
-    ).all(subjectId, ayId, sid, classId);
+    ).all(subjectId, ayId, sid, classId, classId);
     const existingResults = await db.prepare(
       `SELECT * FROM academic_results
          WHERE school_id = ? AND class_id = ? AND subject_id = ? AND academic_year_id = ? AND term = ?`
@@ -38551,6 +39024,17 @@ teacherPortalRouter.get(
     });
   }
 );
+teacherPortalRouter.get(
+  "/teacher/marks/recipients",
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(["marks:enter", "marks:review"]),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId;
+    const recipients = await listSchoolMarksRecipients(sid);
+    res.json({ recipients });
+  }
+);
 teacherPortalRouter.post(
   "/teacher/marks",
   authenticate,
@@ -38564,7 +39048,7 @@ teacherPortalRouter.post(
       if (handleQuotaError(res, err)) return;
       throw err;
     }
-    const { classId, subjectId, academicYearId, term, submitNow, entries } = req.body ?? {};
+    const { classId, subjectId, academicYearId, term, submitNow, entries, recipientUserIds, submissionNote } = req.body ?? {};
     const cid = Number(classId);
     const subId = Number(subjectId);
     const termStr = String(term || "Term 1").trim();
@@ -38614,8 +39098,17 @@ teacherPortalRouter.post(
           const studentId = Number(item.studentId);
           if (!studentId) continue;
           const student = await db.prepare(`SELECT id, class_id, academic_year_id FROM students WHERE id = ? AND school_id = ?`).get(studentId, sid);
-          if (!student || Number(student.class_id) !== cid) {
-            throw new Error(`Student #${studentId} does not belong to the selected class.`);
+          if (!student) {
+            throw new Error(`Student #${studentId} was not found in this school.`);
+          }
+          if (Number(student.class_id) !== cid) {
+            const crossEnrol = await db.prepare(
+              `SELECT id FROM student_subject_enrolments
+                 WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND subject_id = ? AND class_id = ? AND status = 'ACTIVE' LIMIT 1`
+            ).get(sid, studentId, ayId, subId, cid);
+            if (!crossEnrol) {
+              throw new Error(`Student #${studentId} is not assigned to this class and subject.`);
+            }
           }
           const existing = await db.prepare(
             `SELECT * FROM academic_results
@@ -38775,12 +39268,12 @@ teacherPortalRouter.post(
             submissionStatus: targetStatus
           });
         }
-        if (savedResults.length > 0) {
+        if (savedResults.length > 0 && !submitNow) {
           await db.prepare(
             `INSERT INTO marks_submission_logs (
                 school_id, teacher_user_id, academic_year_id, class_id, subject_id, term,
                 action, entries_count, status_snapshot, note, actor_user_id
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+              ) VALUES (?, ?, ?, ?, ?, ?, 'SAVED_DRAFT', ?, 'DRAFT', ?, ?)`
           ).run(
             sid,
             req.user.id,
@@ -38788,10 +39281,8 @@ teacherPortalRouter.post(
             cid,
             subId,
             termStr,
-            submitNow ? "SUBMITTED" : "SAVED_DRAFT",
             savedResults.length,
-            targetStatus,
-            submitNow ? "Marks saved and submitted for administration review" : "Saved assessment draft",
+            String(submissionNote || "Saved assessment draft").trim(),
             req.user.id
           );
         }
@@ -38800,11 +39291,52 @@ teacherPortalRouter.post(
       res.status(400).json({ error: err.message });
       return;
     }
+    let recipients = [];
+    if (submitNow && savedResults.length > 0) {
+      const avgScore = savedResults.reduce((acc, r) => acc + r.totalScore, 0) / savedResults.length;
+      const passRate = savedResults.filter((r) => r.percentage >= 50).length / savedResults.length * 100;
+      const dispatch = await dispatchMarksSubmissionNotices({
+        schoolId: sid,
+        senderUserId: req.user.id,
+        senderName: req.user.full_name,
+        classId: cid,
+        subjectId: subId,
+        term: termStr,
+        entriesCount: savedResults.length,
+        averageScore: avgScore,
+        maxScore: savedResults[0]?.maxScore || 20,
+        passRate,
+        requestedRecipientIds: Array.isArray(recipientUserIds) ? recipientUserIds : void 0,
+        coverNote: String(submissionNote || "").trim()
+      });
+      recipients = dispatch.recipients;
+      await db.prepare(
+        `INSERT INTO marks_submission_logs (
+            school_id, teacher_user_id, academic_year_id, class_id, subject_id, term,
+            action, entries_count, status_snapshot, note, actor_user_id
+          ) VALUES (?, ?, ?, ?, ?, ?, 'SUBMITTED', ?, 'SUBMITTED', ?, ?)`
+      ).run(sid, req.user.id, ayId, cid, subId, termStr, savedResults.length, dispatch.routingNote, req.user.id);
+      await logAudit({
+        schoolId: sid,
+        actorUserId: req.user.id,
+        entityType: "marks_submission",
+        entityId: `${cid}:${subId}:${termStr}`,
+        action: "MARKS_SUBMITTED",
+        details: {
+          savedCount: savedResults.length,
+          recipientIds: recipients.map((r) => r.id),
+          recipientNames: recipients.map((r) => `${r.full_name} (${r.role_label})`),
+          note: String(submissionNote || "").trim()
+        },
+        ipAddress: req.ip
+      });
+    }
     res.status(201).json({
       ok: true,
       savedCount: savedResults.length,
       submissionStatus: targetStatus,
-      results: savedResults
+      results: savedResults,
+      recipients
     });
   }
 );
@@ -38821,7 +39353,7 @@ teacherPortalRouter.post(
       if (handleQuotaError(res, err)) return;
       throw err;
     }
-    const { classId, subjectId, academicYearId, term, note } = req.body ?? {};
+    const { classId, subjectId, academicYearId, term, note, recipientUserIds } = req.body ?? {};
     const cid = Number(classId);
     const subId = Number(subjectId);
     const termStr = String(term || "Term 1").trim();
@@ -38862,30 +39394,59 @@ teacherPortalRouter.post(
              ${ayId ? "AND academic_year_id = ?" : ""}
              AND submission_status IN ('DRAFT', 'RETURNED_FOR_CORRECTION')`
       ).run(...ayId ? [sid, cid, subId, termStr, ayId] : [sid, cid, subId, termStr]);
-      if (submitted > 0) {
-        await db.prepare(
-          `INSERT INTO marks_submission_logs (
-              school_id, teacher_user_id, academic_year_id, class_id, subject_id, term,
-              action, entries_count, status_snapshot, note, actor_user_id
-            ) VALUES (?, ?, ?, ?, ?, ?, 'SUBMITTED', ?, 'SUBMITTED', ?, ?)`
-        ).run(
-          sid,
-          req.user.id,
-          ayId || null,
-          cid,
-          subId,
-          termStr,
-          submitted,
-          String(note || "Submitted term marks batch for school administration review").trim(),
-          req.user.id
-        );
-      }
     });
     if (submitted === 0) {
       res.status(400).json({ error: "No draft or returned marks found to submit for this class, subject, and term." });
       return;
     }
-    res.json({ ok: true, submitted, submissionStatus: "SUBMITTED" });
+    const stats = await db.prepare(
+      `SELECT AVG(total_score) AS avg_score, MAX(max_score) AS max_score,
+                SUM(CASE WHEN percentage >= 50 THEN 1 ELSE 0 END) AS pass_cnt,
+                COUNT(*) AS total_cnt
+         FROM academic_results
+         WHERE school_id = ? AND class_id = ? AND subject_id = ? AND term = ?
+           ${ayId ? "AND academic_year_id = ?" : ""}
+           AND submission_status = 'SUBMITTED'`
+    ).get(
+      ...ayId ? [sid, cid, subId, termStr, ayId] : [sid, cid, subId, termStr]
+    );
+    const totalCnt = Number(stats?.total_cnt || 0);
+    const passRate = totalCnt > 0 ? Number(stats?.pass_cnt || 0) / totalCnt * 100 : null;
+    const dispatch = await dispatchMarksSubmissionNotices({
+      schoolId: sid,
+      senderUserId: req.user.id,
+      senderName: req.user.full_name,
+      classId: cid,
+      subjectId: subId,
+      term: termStr,
+      entriesCount: submitted,
+      averageScore: stats?.avg_score !== null && stats?.avg_score !== void 0 ? Number(stats.avg_score) : null,
+      maxScore: Number(stats?.max_score || 20),
+      passRate,
+      requestedRecipientIds: Array.isArray(recipientUserIds) ? recipientUserIds : void 0,
+      coverNote: String(note || "").trim()
+    });
+    await db.prepare(
+      `INSERT INTO marks_submission_logs (
+          school_id, teacher_user_id, academic_year_id, class_id, subject_id, term,
+          action, entries_count, status_snapshot, note, actor_user_id
+        ) VALUES (?, ?, ?, ?, ?, ?, 'SUBMITTED', ?, 'SUBMITTED', ?, ?)`
+    ).run(sid, req.user.id, ayId || null, cid, subId, termStr, submitted, dispatch.routingNote, req.user.id);
+    await logAudit({
+      schoolId: sid,
+      actorUserId: req.user.id,
+      entityType: "marks_submission",
+      entityId: `${cid}:${subId}:${termStr}`,
+      action: "MARKS_SUBMITTED",
+      details: {
+        submitted,
+        recipientIds: dispatch.recipients.map((r) => r.id),
+        recipientNames: dispatch.recipients.map((r) => `${r.full_name} (${r.role_label})`),
+        note: String(note || "").trim()
+      },
+      ipAddress: req.ip
+    });
+    res.json({ ok: true, submitted, submissionStatus: "SUBMITTED", recipients: dispatch.recipients });
   }
 );
 teacherPortalRouter.get(
@@ -43131,8 +43692,8 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
         latencyMs: conn.latencyMs,
         appliedMigrations: Number(migRow?.cnt ?? 0),
         privateStorage: storageWritable ? "OPERATIONAL" : "NOT_WRITABLE",
-        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261229111056-local",
-        builtAt: "2026-12-29T11:10:56.241Z",
+        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261229122825-local",
+        builtAt: "2026-12-29T12:28:25.240Z",
         cloudStorage: {
           strictCloudEnforced: isStrictCloudStorageRequired(),
           supabaseConfigured: isSupabaseConfigured(),

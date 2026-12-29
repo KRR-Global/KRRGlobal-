@@ -264,6 +264,8 @@ export function RoleDutyPortal({
     hasPerm(user, 'report_cards:configure');
   const canStudents = hasPerm(user, 'students:view') || hasPerm(user, 'students:manage') || canExportReportCards;
   const canMarksReview = hasPerm(user, 'marks:review') || hasPerm(user, 'marks:enter');
+  const canReviewMarksStrict = hasPerm(user, 'marks:review');
+  const canManageTeachers = hasPerm(user, 'staff:manage') || hasPerm(user, 'academics:manage');
   const canCurriculum = hasPerm(user, 'academics:manage');
   const canScanner = canAdmissions || canMarksReview || hasPerm(user, 'academics:manage');
   const canOperations =
@@ -275,6 +277,7 @@ export function RoleDutyPortal({
   const canInventory = hasPerm(user, 'inventory:view') || hasPerm(user, 'inventory:manage');
   const canSecurity = hasPerm(user, 'security:view') || hasPerm(user, 'security:manage');
   const canSecretary = hasPerm(user, 'secretary:view') || hasPerm(user, 'secretary:manage');
+  const canMarksView = canMarksReview || canSecretary || canExportReportCards;
   const canApprovals = hasPerm(user, 'approvals:manage') || hasPerm(user, 'tasks:manage') || canOverview;
   const canWelfare = hasPerm(user, 'welfare:view') || hasPerm(user, 'welfare:manage') || canStudents;
   const canMessaging = hasPerm(user, 'messaging:use') || canSecretary || canOverview;
@@ -488,7 +491,7 @@ export function RoleDutyPortal({
     { id: 'admissions_ocr', label: 'Admissions Review', icon: Award, show: canAdmissions },
     { id: 'students_directory', label: 'Students & Report Cards', icon: Users, show: canStudents },
     { id: 'welfare_lifecycle', label: 'Welfare & Lifecycle', icon: HeartHandshake, show: canWelfare },
-    { id: 'teachers_marks', label: 'Teachers & Marks Review', icon: FileCheck2, show: canMarksReview },
+    { id: 'teachers_marks', label: canMarksReview ? 'Teachers & Marks Review' : 'Submitted Marks & Roster', icon: FileCheck2, show: canMarksView },
     { id: 'academic_structure', label: 'Academic Systems', icon: BookOpen, show: canCurriculum },
     { id: 'curriculum_trades', label: 'Trades, Streams & Subjects', icon: Wrench, show: canCurriculum },
     { id: 'report_card_config', label: 'Report Card Configuration', icon: FileDown, show: canReportCardConfig },
@@ -1262,13 +1265,16 @@ export function RoleDutyPortal({
           />
         )}
 
-        {tab === 'teachers_marks' && canMarksReview && (
+        {tab === 'teachers_marks' && canMarksView && (
           <TeacherManagementPanel
             lang={lang}
             academicYears={acadConfig.academicYears}
             classes={acadConfig.classes}
             subjects={acadConfig.subjects}
             onNotify={notify}
+            initialSubView={canManageTeachers ? 'directory' : 'marks_review'}
+            canManageTeachers={canManageTeachers}
+            canReviewMarks={canReviewMarksStrict}
           />
         )}
 

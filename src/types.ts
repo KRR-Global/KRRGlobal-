@@ -1401,6 +1401,8 @@ export interface ManagedTeacher {
     assignedSubjects: number;
     assignmentPairs: number;
     expectedStudents: number;
+    uniqueStudents?: number;
+    enrolledStudents?: number;
     draftCount: number;
     submittedCount: number;
     approvedCount: number;
@@ -1429,6 +1431,17 @@ export interface MarksSubmissionLog {
   note: string;
   actor_name?: string | null;
   created_at: string;
+}
+
+export interface MarksSubmissionRecipient {
+  id: number;
+  full_name: string;
+  email: string;
+  role: string;
+  role_label: string;
+  category: 'VP' | 'SECRETARY' | 'EXAM_OFFICER' | 'COORDINATOR' | 'PRINCIPAL' | 'OTHER';
+  job_title: string;
+  department_name: string;
 }
 
 export interface MarksSubmissionProgressItem {

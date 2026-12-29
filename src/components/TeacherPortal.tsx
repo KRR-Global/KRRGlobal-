@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Download,
   FileSpreadsheet,
   Globe,
   History,
@@ -25,6 +26,7 @@ import { apiJson } from '../api';
 import { Lang, t } from '../i18n';
 import type {
   AssessmentType,
+  MarksSubmissionRecipient,
   PortalMessage,
   ReportCardResponse,
   School,
@@ -137,6 +139,13 @@ export function TeacherPortal({
   const [assessmentDate, setAssessmentDate] = useState<string>(new Date().toISOString().slice(0, 10));
   const [marksRows, setMarksRows] = useState<TeacherMarkGridRow[]>([]);
   const [marksBusy, setMarksBusy] = useState(false);
+  const [marksDirty, setMarksDirty] = useState(false);
+  const [submitModalOpen, setSubmitModalOpen] = useState(false);
+  const [submitMode, setSubmitMode] = useState<'save_and_submit' | 'submit_drafts'>('save_and_submit');
+  const [recipients, setRecipients] = useState<MarksSubmissionRecipient[]>([]);
+  const [selectedRecipientIds, setSelectedRecipientIds] = useState<number[]>([]);
+  const [submissionNote, setSubmissionNote] = useState('');
+  const [recipientsLoading, setRecipientsLoading] = useState(false);
 
   // Messaging state
   const [messages, setMessages] = useState<PortalMessage[]>([]);
@@ -216,6 +225,7 @@ export function TeacherPortal({
         defaultWeights: { maxScore: number };
       }>(`/api/teacher/marks?${qs.toString()}`);
       setMarksRows(res.rows || []);
+      setMarksDirty(false);
       if (res.defaultWeights?.maxScore) {
         setMaxObtainable(String(res.defaultWeights.maxScore));
       }
@@ -225,6 +235,89 @@ export function TeacherPortal({
     } finally {
       setMarksBusy(false);
     }
+  }
+
+  async function openSubmitModal(mode: 'save_and_submit' | 'submit_drafts') {
+    if (!marksClassId || !marksSubjectId || marksRows.length === 0) return;
+    setSubmitMode(mode);
+    setSubmitModalOpen(true);
+    setSubmissionNote('');
+    setRecipientsLoading(true);
+    try {
+      const res = await apiJson<{ recipients: MarksSubmissionRecipient[] }>('/api/teacher/marks/recipients');
+      const list = res.recipients || [];
+      setRecipients(list);
+      // Pre-select Vice Principal, School Secretary, Exam Officer, and Principal by default
+      const defaults = list
+        .filter((r) => ['VP', 'SECRETARY', 'EXAM_OFFICER', 'PRINCIPAL'].includes(r.category))
+        .map((r) => r.id);
+      setSelectedRecipientIds(defaults.length > 0 ? defaults : list.map((r) => r.id));
+    } catch (err) {
+      setBannerError((err as Error).message);
+    } finally {
+      setRecipientsLoading(false);
+    }
+  }
+
+  function applyRecipientPreset(preset: 'vp' | 'secretary' | 'exam' | 'principal' | 'all') {
+    if (preset === 'all') {
+      setSelectedRecipientIds(recipients.map((r) => r.id));
+      return;
+    }
+    const targetCat =
+      preset === 'vp'
+        ? 'VP'
+        : preset === 'secretary'
+          ? 'SECRETARY'
+          : preset === 'exam'
+            ? 'EXAM_OFFICER'
+            : 'PRINCIPAL';
+    const matches = recipients.filter((r) => r.category === targetCat).map((r) => r.id);
+    setSelectedRecipientIds((prev) => {
+      const allIncluded = matches.length > 0 && matches.every((id) => prev.includes(id));
+      if (allIncluded) return prev.filter((id) => !matches.includes(id));
+      return Array.from(new Set([...prev, ...matches]));
+    });
+  }
+
+  function exportMarksCsv() {
+    if (marksRows.length === 0) return;
+    const clsName = assignedClassOptions.find((c) => String(c.id) === marksClassId)?.name || 'class';
+    const subInfo = assignedSubjectOptions.find((s) => String(s.id) === marksSubjectId);
+    const subName = subInfo ? `${subInfo.code || subInfo.name}` : 'subject';
+    const esc = (v: string | number) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const headers = ['Reg No', 'Student Name', 'CA', 'Class Test', 'Assignment', 'Practical', 'Exam', 'Total', 'Max', 'Percent', 'Grade', 'Remarks', 'Status'];
+    const lines = [
+      headers.map(esc).join(','),
+      ...marksRows.map((r) =>
+        [
+          r.studentRegNo,
+          r.studentName,
+          r.caScore,
+          r.classTestScore,
+          r.assignmentScore,
+          r.practicalScore,
+          r.examScore,
+          r.totalScore.toFixed(2),
+          r.maxScore,
+          `${r.percentage.toFixed(1)}%`,
+          r.gradeLetter || '',
+          r.remarks || '',
+          r.resultId ? r.submissionStatus : 'NOT_SAVED',
+        ]
+          .map(esc)
+          .join(',')
+      ),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `marks_${clsName}_${subName}_${selectedTerm}`.replace(/[^a-zA-Z0-9_-]+/g, '_') + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   }
 
   useEffect(() => {
@@ -245,10 +338,24 @@ export function TeacherPortal({
 
   function updateMarkRow(studentId: number, patch: Partial<TeacherMarkGridRow>) {
     const maxVal = Math.max(1, Number(maxObtainable || 20));
+    const clamp = (v: unknown) => {
+      const n = Number(v);
+      if (!Number.isFinite(n)) return 0;
+      return Math.min(maxVal, Math.max(0, n));
+    };
+    setMarksDirty(true);
     setMarksRows((prev) =>
       prev.map((row) => {
         if (row.studentId !== studentId) return row;
-        const next = { ...row, ...patch };
+        const next: TeacherMarkGridRow = {
+          ...row,
+          ...patch,
+          ...(patch.caScore !== undefined ? { caScore: clamp(patch.caScore) } : {}),
+          ...(patch.classTestScore !== undefined ? { classTestScore: clamp(patch.classTestScore) } : {}),
+          ...(patch.assignmentScore !== undefined ? { assignmentScore: clamp(patch.assignmentScore) } : {}),
+          ...(patch.practicalScore !== undefined ? { practicalScore: clamp(patch.practicalScore) } : {}),
+          ...(patch.examScore !== undefined ? { examScore: clamp(patch.examScore) } : {}),
+        };
         const ca = Number(next.caScore || 0);
         const ct = Number(next.classTestScore || 0);
         const asg = Number(next.assignmentScore || 0);
@@ -276,7 +383,7 @@ export function TeacherPortal({
     );
   }
 
-  async function saveMarksBatch(submitNow: boolean) {
+  async function saveMarksBatch(submitNow: boolean, recipientIds?: number[], coverNote?: string) {
     if (!marksClassId || !marksSubjectId || marksRows.length === 0) return;
     setMarksBusy(true);
     setBannerError('');
@@ -293,7 +400,11 @@ export function TeacherPortal({
       }
 
       const maxVal = Math.max(1, Number(maxObtainable || 20));
-      const res = await apiJson<{ savedCount: number; submissionStatus: string }>('/api/teacher/marks', {
+      const res = await apiJson<{
+        savedCount: number;
+        submissionStatus: string;
+        recipients?: MarksSubmissionRecipient[];
+      }>('/api/teacher/marks', {
         method: 'POST',
         body: JSON.stringify({
           classId: Number(marksClassId),
@@ -301,6 +412,8 @@ export function TeacherPortal({
           academicYearId: selectedYearId ? Number(selectedYearId) : undefined,
           term: selectedTerm,
           submitNow,
+          recipientUserIds: submitNow ? recipientIds : undefined,
+          submissionNote: coverNote || undefined,
           entries: editableRows.map((r) => ({
             studentId: r.studentId,
             assessmentType,
@@ -315,11 +428,18 @@ export function TeacherPortal({
           })),
         }),
       });
-      setBannerSuccess(
-        submitNow
-          ? `${res.savedCount} student mark entries submitted to School Administration for review.`
-          : `${res.savedCount} student mark entries saved as DRAFT.`
-      );
+      if (submitNow) {
+        const who =
+          res.recipients && res.recipients.length > 0
+            ? res.recipients.map((r) => `${r.full_name} (${r.role_label})`).join(', ')
+            : 'School Administration';
+        setBannerSuccess(`${res.savedCount} student mark entries saved and submitted to: ${who}.`);
+        setSubmitModalOpen(false);
+        setSubmissionNote('');
+      } else {
+        setBannerSuccess(`${res.savedCount} student mark entries saved as DRAFT. Ready to submit when verified.`);
+      }
+      setMarksDirty(false);
       await loadMarksSheet();
       await loadDashboard();
     } catch (err) {
@@ -329,22 +449,31 @@ export function TeacherPortal({
     }
   }
 
-  async function submitPendingDrafts() {
+  async function submitPendingDrafts(recipientIds?: number[], coverNote?: string) {
     if (!marksClassId || !marksSubjectId) return;
     setMarksBusy(true);
     setBannerError('');
     setBannerSuccess('');
     try {
-      const res = await apiJson<{ submitted: number }>('/api/teacher/marks/submit', {
+      const res = await apiJson<{ submitted: number; recipients?: MarksSubmissionRecipient[] }>('/api/teacher/marks/submit', {
         method: 'POST',
         body: JSON.stringify({
           classId: Number(marksClassId),
           subjectId: Number(marksSubjectId),
           academicYearId: selectedYearId ? Number(selectedYearId) : undefined,
           term: selectedTerm,
+          recipientUserIds: recipientIds,
+          note: coverNote || undefined,
         }),
       });
-      setBannerSuccess(`${res.submitted} draft marks submitted for review.`);
+      const who =
+        res.recipients && res.recipients.length > 0
+          ? res.recipients.map((r) => `${r.full_name} (${r.role_label})`).join(', ')
+          : 'School Administration';
+      setBannerSuccess(`${res.submitted} draft marks submitted to: ${who}.`);
+      setSubmitModalOpen(false);
+      setSubmissionNote('');
+      setMarksDirty(false);
       await loadMarksSheet();
       await loadDashboard();
     } catch (err) {
@@ -1345,159 +1474,391 @@ export function TeacherPortal({
                     <p className="text-slate-500 py-4">
                       {marksBusy ? 'Loading class marks grid...' : 'Select an assigned class and subject with active students to enter marks.'}
                     </p>
-                  ) : (
-                    <>
-                      <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
-                        <table className="w-full text-left text-xs">
-                          <thead className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-500">
-                            <tr>
-                              <th className="py-2.5 px-3">Student</th>
-                              <th className="py-2.5 px-2 text-right">CA /{maxObtainable}</th>
-                              <th className="py-2.5 px-2 text-right">Class Test</th>
-                              <th className="py-2.5 px-2 text-right">Assignment</th>
-                              <th className="py-2.5 px-2 text-right">Practical</th>
-                              <th className="py-2.5 px-2 text-right">Exam</th>
-                              <th className="py-2.5 px-2 text-right">Total</th>
-                              <th className="py-2.5 px-2 text-right">%</th>
-                              <th className="py-2.5 px-2 text-center">Grade</th>
-                              <th className="py-2.5 px-2">Teacher Comment</th>
-                              <th className="py-2.5 px-3">Status</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                            {marksRows.map((row) => {
-                              const locked = ['APPROVED', 'PUBLISHED'].includes(row.submissionStatus);
-                              return (
-                                <tr key={row.studentId} className={locked ? 'bg-slate-50/60 dark:bg-slate-950/40' : ''}>
-                                  <td className="py-2 px-3">
-                                    <p className="font-semibold">{row.studentName}</p>
-                                    <p className="font-mono text-[11px] text-slate-500">{row.studentRegNo}</p>
-                                  </td>
-                                  <td className="py-2 px-2">
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      max={Number(maxObtainable || 20)}
-                                      step="0.5"
-                                      disabled={locked}
-                                      value={row.caScore}
-                                      onChange={(e) => updateMarkRow(row.studentId, { caScore: Number(e.target.value) })}
-                                      className="w-16 px-2 py-1 text-right font-mono tabular-nums rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
-                                    />
-                                  </td>
-                                  <td className="py-2 px-2">
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      max={Number(maxObtainable || 20)}
-                                      step="0.5"
-                                      disabled={locked}
-                                      value={row.classTestScore}
-                                      onChange={(e) => updateMarkRow(row.studentId, { classTestScore: Number(e.target.value) })}
-                                      className="w-16 px-2 py-1 text-right font-mono tabular-nums rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
-                                    />
-                                  </td>
-                                  <td className="py-2 px-2">
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      max={Number(maxObtainable || 20)}
-                                      step="0.5"
-                                      disabled={locked}
-                                      value={row.assignmentScore}
-                                      onChange={(e) => updateMarkRow(row.studentId, { assignmentScore: Number(e.target.value) })}
-                                      className="w-16 px-2 py-1 text-right font-mono tabular-nums rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
-                                    />
-                                  </td>
-                                  <td className="py-2 px-2">
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      max={Number(maxObtainable || 20)}
-                                      step="0.5"
-                                      disabled={locked}
-                                      value={row.practicalScore}
-                                      onChange={(e) => updateMarkRow(row.studentId, { practicalScore: Number(e.target.value) })}
-                                      className="w-16 px-2 py-1 text-right font-mono tabular-nums rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
-                                    />
-                                  </td>
-                                  <td className="py-2 px-2">
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      max={Number(maxObtainable || 20)}
-                                      step="0.5"
-                                      disabled={locked}
-                                      value={row.examScore}
-                                      onChange={(e) => updateMarkRow(row.studentId, { examScore: Number(e.target.value) })}
-                                      className="w-16 px-2 py-1 text-right font-mono tabular-nums rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
-                                    />
-                                  </td>
-                                  <td className="py-2 px-2 text-right font-mono font-bold tabular-nums">
-                                    {row.totalScore.toFixed(2)}/{row.maxScore}
-                                  </td>
-                                  <td className="py-2 px-2 text-right font-mono tabular-nums">{row.percentage.toFixed(1)}%</td>
-                                  <td className="py-2 px-2 text-center font-mono font-bold">{row.gradeLetter || '—'}</td>
-                                  <td className="py-2 px-2">
-                                    <input
-                                      type="text"
-                                      disabled={locked}
-                                      placeholder="Teacher remark..."
-                                      value={row.remarks}
-                                      onChange={(e) => updateMarkRow(row.studentId, { remarks: e.target.value })}
-                                      className="w-40 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
-                                    />
-                                  </td>
-                                  <td className="py-2 px-3">
-                                    <span className={`font-mono font-semibold text-[11px] ${statusLabelColor(row.submissionStatus)}`}>
-                                      {row.submissionStatus.replace(/_/g, ' ')}
-                                    </span>
-                                    {row.reviewNote && (
-                                      <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-0.5">{row.reviewNote}</p>
-                                    )}
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
+                  ) : (() => {
+                    const maxValNum = Math.max(1, Number(maxObtainable || 20));
+                    const savedCount = marksRows.filter((r) => r.resultId !== null).length;
+                    const draftCount = marksRows.filter((r) => r.resultId !== null && ['DRAFT', 'RETURNED_FOR_CORRECTION'].includes(r.submissionStatus)).length;
+                    const submittedCount = marksRows.filter((r) => r.submissionStatus === 'SUBMITTED').length;
+                    const approvedCount = marksRows.filter((r) => ['APPROVED', 'PUBLISHED'].includes(r.submissionStatus)).length;
+                    const avgScore = marksRows.reduce((s, r) => s + r.totalScore, 0) / marksRows.length;
+                    const passRate = (marksRows.filter((r) => r.percentage >= 50).length / marksRows.length) * 100;
+                    const highest = Math.max(...marksRows.map((r) => r.totalScore));
+                    const lowest = Math.min(...marksRows.map((r) => r.totalScore));
+                    const currentClassLabel = assignedClassOptions.find((c) => String(c.id) === marksClassId)?.name || 'Class';
+                    const currentSubjectObj = assignedSubjectOptions.find((s) => String(s.id) === marksSubjectId);
+                    const currentSubjectLabel = currentSubjectObj
+                      ? `${currentSubjectObj.code ? `${currentSubjectObj.code} — ` : ''}${currentSubjectObj.name}`
+                      : 'Subject';
 
-                      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                        <p className="text-slate-500">
-                          Weights: CA {marksRows[0]?.weights.caWeight}% · Practical {marksRows[0]?.weights.pracWeight}% · Exam{' '}
-                          {marksRows[0]?.weights.examWeight}%
-                        </p>
-                        <div className="flex flex-wrap items-center gap-2">
+                    return (
+                      <>
+                        {/* Live Class Performance & Submission Status Strip */}
+                        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 px-3.5 py-2.5">
+                            <p className="text-[11px] text-slate-500">Students / Saved</p>
+                            <p className="font-mono font-bold text-sm tabular-nums mt-0.5">
+                              {savedCount} / {marksRows.length}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 px-3.5 py-2.5">
+                            <p className="text-[11px] text-slate-500">Class Average</p>
+                            <p className="font-mono font-bold text-sm tabular-nums mt-0.5">
+                              {avgScore.toFixed(2)} / {maxValNum}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 px-3.5 py-2.5">
+                            <p className="text-[11px] text-slate-500">Pass Rate (≥50%)</p>
+                            <p className={`font-mono font-bold text-sm tabular-nums mt-0.5 ${passRate >= 50 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600'}`}>
+                              {passRate.toFixed(1)}%
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 px-3.5 py-2.5">
+                            <p className="text-[11px] text-slate-500">Range (Low – High)</p>
+                            <p className="font-mono font-bold text-sm tabular-nums mt-0.5">
+                              {lowest.toFixed(1)} – {highest.toFixed(1)}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 px-3.5 py-2.5">
+                            <p className="text-[11px] text-slate-500">Workflow</p>
+                            <p className="font-mono font-bold text-xs tabular-nums mt-1">
+                              <span className="text-amber-600">{draftCount}D</span>
+                              {' · '}
+                              <span className="text-indigo-600">{submittedCount}S</span>
+                              {' · '}
+                              <span className="text-emerald-600">{approvedCount}A</span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            {marksDirty ? (
+                              <span className="font-mono text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                                ● Unsaved edits — save draft or submit to VP &amp; Secretary
+                              </span>
+                            ) : (
+                              <span className="font-mono text-[11px] text-slate-500">
+                                Weights: CA {marksRows[0]?.weights.caWeight}% · Practical {marksRows[0]?.weights.pracWeight}% · Exam {marksRows[0]?.weights.examWeight}%
+                              </span>
+                            )}
+                          </div>
                           <button
                             type="button"
-                            disabled={marksBusy}
-                            onClick={() => saveMarksBatch(false)}
-                            className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap disabled:opacity-60"
+                            onClick={exportMarksCsv}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
                           >
-                            Save Draft Marks
-                          </button>
-                          <button
-                            type="button"
-                            disabled={marksBusy}
-                            onClick={submitPendingDrafts}
-                            className="px-4 py-2 rounded-lg border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-950/40 whitespace-nowrap disabled:opacity-60"
-                          >
-                            Submit Existing Drafts
-                          </button>
-                          <button
-                            type="button"
-                            disabled={marksBusy}
-                            onClick={() => saveMarksBatch(true)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold hover:opacity-95 whitespace-nowrap disabled:opacity-60"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            Save & Submit to Admin
+                            <Download className="w-3.5 h-3.5" />
+                            Export CSV Sheet
                           </button>
                         </div>
-                      </div>
-                    </>
-                  )}
+
+                        <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
+                          <table className="w-full text-left text-xs">
+                            <thead className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                              <tr>
+                                <th className="py-2.5 px-3">Student</th>
+                                <th className="py-2.5 px-2 text-right">CA /{maxObtainable}</th>
+                                <th className="py-2.5 px-2 text-right">Class Test</th>
+                                <th className="py-2.5 px-2 text-right">Assignment</th>
+                                <th className="py-2.5 px-2 text-right">Practical</th>
+                                <th className="py-2.5 px-2 text-right">Exam</th>
+                                <th className="py-2.5 px-2 text-right">Total</th>
+                                <th className="py-2.5 px-2 text-right">%</th>
+                                <th className="py-2.5 px-2 text-center">Grade</th>
+                                <th className="py-2.5 px-2">Teacher Comment</th>
+                                <th className="py-2.5 px-3">Status</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                              {marksRows.map((row) => {
+                                const locked = ['APPROVED', 'PUBLISHED'].includes(row.submissionStatus);
+                                return (
+                                  <tr key={row.studentId} className={locked ? 'bg-slate-50/60 dark:bg-slate-950/40' : ''}>
+                                    <td className="py-2 px-3">
+                                      <p className="font-semibold">{row.studentName}</p>
+                                      <p className="font-mono text-[11px] text-slate-500">{row.studentRegNo}</p>
+                                    </td>
+                                    <td className="py-2 px-2">
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        max={maxValNum}
+                                        step="0.5"
+                                        disabled={locked}
+                                        value={row.caScore}
+                                        onChange={(e) => updateMarkRow(row.studentId, { caScore: Number(e.target.value) })}
+                                        className="w-16 px-2 py-1 text-right font-mono tabular-nums rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
+                                      />
+                                    </td>
+                                    <td className="py-2 px-2">
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        max={maxValNum}
+                                        step="0.5"
+                                        disabled={locked}
+                                        value={row.classTestScore}
+                                        onChange={(e) => updateMarkRow(row.studentId, { classTestScore: Number(e.target.value) })}
+                                        className="w-16 px-2 py-1 text-right font-mono tabular-nums rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
+                                      />
+                                    </td>
+                                    <td className="py-2 px-2">
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        max={maxValNum}
+                                        step="0.5"
+                                        disabled={locked}
+                                        value={row.assignmentScore}
+                                        onChange={(e) => updateMarkRow(row.studentId, { assignmentScore: Number(e.target.value) })}
+                                        className="w-16 px-2 py-1 text-right font-mono tabular-nums rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
+                                      />
+                                    </td>
+                                    <td className="py-2 px-2">
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        max={maxValNum}
+                                        step="0.5"
+                                        disabled={locked}
+                                        value={row.practicalScore}
+                                        onChange={(e) => updateMarkRow(row.studentId, { practicalScore: Number(e.target.value) })}
+                                        className="w-16 px-2 py-1 text-right font-mono tabular-nums rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
+                                      />
+                                    </td>
+                                    <td className="py-2 px-2">
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        max={maxValNum}
+                                        step="0.5"
+                                        disabled={locked}
+                                        value={row.examScore}
+                                        onChange={(e) => updateMarkRow(row.studentId, { examScore: Number(e.target.value) })}
+                                        className="w-16 px-2 py-1 text-right font-mono tabular-nums rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
+                                      />
+                                    </td>
+                                    <td className="py-2 px-2 text-right font-mono font-bold tabular-nums">
+                                      {row.totalScore.toFixed(2)}/{row.maxScore}
+                                    </td>
+                                    <td className="py-2 px-2 text-right font-mono tabular-nums">{row.percentage.toFixed(1)}%</td>
+                                    <td className="py-2 px-2 text-center font-mono font-bold">{row.gradeLetter || '—'}</td>
+                                    <td className="py-2 px-2">
+                                      <input
+                                        type="text"
+                                        disabled={locked}
+                                        placeholder="Teacher remark..."
+                                        value={row.remarks}
+                                        onChange={(e) => updateMarkRow(row.studentId, { remarks: e.target.value })}
+                                        className="w-40 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 disabled:opacity-60"
+                                      />
+                                    </td>
+                                    <td className="py-2 px-3">
+                                      {row.resultId === null && !marksDirty ? (
+                                        <span className="font-mono font-semibold text-[11px] text-slate-400">NOT SAVED</span>
+                                      ) : (
+                                        <span className={`font-mono font-semibold text-[11px] ${statusLabelColor(row.submissionStatus)}`}>
+                                          {row.submissionStatus.replace(/_/g, ' ')}
+                                        </span>
+                                      )}
+                                      {row.reviewNote && (
+                                        <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-0.5">{row.reviewNote}</p>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                          <p className="text-slate-500">
+                            {lang === 'fr'
+                              ? 'Enregistrez vos notes en brouillon puis soumettez officiellement au Censeur (VP), au Secrétaire ou au Bureau des Examens.'
+                              : 'Save marks as draft anytime, then officially submit to the Vice Principal (VP), Secretary, Exam Officer, or Principal.'}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={marksBusy}
+                              onClick={() => saveMarksBatch(false)}
+                              className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap disabled:opacity-60"
+                            >
+                              Save Draft Marks
+                            </button>
+                            {draftCount > 0 && !marksDirty && (
+                              <button
+                                type="button"
+                                disabled={marksBusy}
+                                onClick={() => openSubmitModal('submit_drafts')}
+                                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-indigo-300 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 font-semibold hover:bg-indigo-50 dark:hover:bg-indigo-950/40 whitespace-nowrap disabled:opacity-60"
+                              >
+                                <Send className="w-3.5 h-3.5" />
+                                Submit Saved Drafts ({draftCount})
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={marksBusy}
+                              onClick={() => openSubmitModal('save_and_submit')}
+                              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold hover:opacity-95 whitespace-nowrap disabled:opacity-60"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Submit to VP / Secretary…
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Professional Marks Submission Routing Modal */}
+                        {submitModalOpen && (
+                          <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+                            <div className="w-full max-w-xl rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-6 space-y-4 text-xs">
+                              <div className="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+                                <div>
+                                  <h3 className="font-display text-lg font-bold">Official Marks Submission</h3>
+                                  <p className="text-slate-500 mt-0.5">
+                                    {currentClassLabel} · {currentSubjectLabel} · {selectedTerm}
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setSubmitModalOpen(false)}
+                                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                  aria-label="Close submission dialog"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </div>
+
+                              {/* Dossier summary */}
+                              <div className="grid grid-cols-3 gap-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3 font-mono">
+                                <div>
+                                  <span className="block text-[10px] text-slate-500 uppercase">Entries</span>
+                                  <strong className="text-sm">
+                                    {submitMode === 'submit_drafts' ? draftCount : marksRows.filter((r) => !['APPROVED', 'PUBLISHED'].includes(r.submissionStatus)).length} students
+                                  </strong>
+                                </div>
+                                <div>
+                                  <span className="block text-[10px] text-slate-500 uppercase">Average</span>
+                                  <strong className="text-sm">{avgScore.toFixed(2)} / {maxValNum}</strong>
+                                </div>
+                                <div>
+                                  <span className="block text-[10px] text-slate-500 uppercase">Pass Rate</span>
+                                  <strong className="text-sm">{passRate.toFixed(1)}%</strong>
+                                </div>
+                              </div>
+
+                              {/* Recipient presets & list */}
+                              <div className="space-y-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                                    Route Submission To (VP, Secretary, Exam Office, Principal)
+                                  </span>
+                                  <div className="flex flex-wrap gap-1.5">
+                                    <button type="button" onClick={() => applyRecipientPreset('vp')} className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">VP</button>
+                                    <button type="button" onClick={() => applyRecipientPreset('secretary')} className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">Secretary</button>
+                                    <button type="button" onClick={() => applyRecipientPreset('exam')} className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">Exam Officer</button>
+                                    <button type="button" onClick={() => applyRecipientPreset('principal')} className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">Principal</button>
+                                    <button type="button" onClick={() => applyRecipientPreset('all')} className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">All</button>
+                                  </div>
+                                </div>
+
+                                {recipientsLoading ? (
+                                  <p className="text-slate-500 py-3">Loading school officials...</p>
+                                ) : recipients.length === 0 ? (
+                                  <p className="text-amber-700 dark:text-amber-300 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-3">
+                                    No VP, Secretary, or Exam Officer accounts found yet — submission will still be recorded in the School Administration review queue.
+                                  </p>
+                                ) : (
+                                  <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg">
+                                    {recipients.map((rec) => {
+                                      const checked = selectedRecipientIds.includes(rec.id);
+                                      return (
+                                        <label
+                                          key={rec.id}
+                                          className={`flex items-center justify-between gap-3 px-3 py-2.5 cursor-pointer ${
+                                            checked ? 'bg-[#0F2942]/5 dark:bg-amber-950/30' : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                                          }`}
+                                        >
+                                          <div className="flex items-center gap-2.5 min-w-0">
+                                            <input
+                                              type="checkbox"
+                                              checked={checked}
+                                              onChange={(e) =>
+                                                setSelectedRecipientIds((prev) =>
+                                                  e.target.checked
+                                                    ? Array.from(new Set([...prev, rec.id]))
+                                                    : prev.filter((id) => id !== rec.id)
+                                                )
+                                              }
+                                            />
+                                            <div className="min-w-0">
+                                              <p className="font-semibold truncate">{rec.full_name}</p>
+                                              <p className="text-[11px] text-slate-500 truncate">
+                                                {rec.job_title || rec.role_label}
+                                                {rec.department_name ? ` · ${rec.department_name}` : ''}
+                                                {rec.email ? ` · ${rec.email}` : ''}
+                                              </p>
+                                            </div>
+                                          </div>
+                                          <span className="font-mono text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
+                                            {rec.category === 'VP' ? 'VP' : rec.category === 'SECRETARY' ? 'SECRETARY' : rec.category === 'EXAM_OFFICER' ? 'EXAM OFF.' : rec.category === 'PRINCIPAL' ? 'PRINCIPAL' : rec.role_label}
+                                          </span>
+                                        </label>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Optional Cover Note */}
+                              <label className="block space-y-1">
+                                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                                  Submission Cover Note (Optional)
+                                </span>
+                                <textarea
+                                  rows={2}
+                                  value={submissionNote}
+                                  onChange={(e) => setSubmissionNote(e.target.value)}
+                                  placeholder="e.g., All Term 1 CA, practical and exam scripts marked, verified and ready for moderation."
+                                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                                />
+                              </label>
+
+                              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                                <button
+                                  type="button"
+                                  disabled={marksBusy}
+                                  onClick={() => setSubmitModalOpen(false)}
+                                  className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={marksBusy}
+                                  onClick={() =>
+                                    submitMode === 'submit_drafts'
+                                      ? submitPendingDrafts(selectedRecipientIds, submissionNote)
+                                      : saveMarksBatch(true, selectedRecipientIds, submissionNote)
+                                  }
+                                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold disabled:opacity-60"
+                                >
+                                  <Send className="w-3.5 h-3.5" />
+                                  {marksBusy
+                                    ? 'Submitting...'
+                                    : selectedRecipientIds.length > 0
+                                      ? `Confirm & Submit (${selectedRecipientIds.length} Recipient${selectedRecipientIds.length === 1 ? '' : 's'})`
+                                      : 'Confirm & Submit to Admin'}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
                 </section>
               </div>
             )}
