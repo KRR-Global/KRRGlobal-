@@ -24,6 +24,7 @@ import { rbacAndProvisioningRouter } from './routes/rbacAndProvisioning.ts';
 import { reportCardScannerRouter } from './routes/reportCardScanner.ts';
 import { saasControlRouter } from './routes/saasControl.ts';
 import { teacherPortalRouter } from './routes/teacherPortal.ts';
+import { whatsappRouter } from './routes/whatsapp.ts';
 import { wordpressBridgeRouter } from './routes/wordpressBridge.ts';
 import { extractSessionToken, hashToken, isAllowedSuperAdminEmailAsync } from './security.ts';
 import {
@@ -69,6 +70,7 @@ const MAINTENANCE_BYPASS_PREFIXES = [
   '/auth/bootstrap-status',
   '/auth/setup',
   '/infrastructure',
+  '/webhooks',
 ];
 
 const SUBSCRIPTION_BYPASS_PREFIXES = [
@@ -86,6 +88,7 @@ const SUBSCRIPTION_BYPASS_PREFIXES = [
   '/school/subscription',
   '/schools/slug',
   '/verify',
+  '/webhooks',
 ];
 
 function isSubscriptionBypassPath(method: string, reqPath: string): boolean {
@@ -120,7 +123,16 @@ async function isActiveSuperAdminBearer(req: express.Request): Promise<boolean> 
 export function createExpressApp(options?: { attachErrorHandlerImmediately?: boolean }): express.Express {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '5mb' }));
+  app.use(
+    express.json({
+      limit: '5mb',
+      verify: (req, _res, buf) => {
+        if ((req as express.Request).originalUrl?.startsWith('/api/webhooks/whatsapp')) {
+          (req as express.Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf);
+        }
+      },
+    })
+  );
 
   // Ensure DB & Drizzle baseline are initialized on API/SEO routes without blocking static assets
   app.use((req, _res, next) => {
@@ -682,6 +694,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
   app.use('/api', developerApiRouter);
   app.use('/api', wordpressBridgeRouter);
   app.use('/api', infrastructureAndFilesRouter);
+  app.use('/api', whatsappRouter);
 
   // Deployment deliverables inventory endpoint
   app.get('/api/deployment/deliverables', (_req, res) => {

@@ -1,6 +1,11 @@
 import nodemailer from 'nodemailer';
 import { db } from '../db.ts';
 import { decryptInfraSecret, escapeHtml } from '../security.ts';
+import {
+  getResolvedWhatsappConfig,
+  sendMetaCloudMessage,
+  testWhatsappCloudConnection,
+} from './whatsappService.ts';
 
 interface ResolvedSmtpConfig {
   configured: boolean;
@@ -111,28 +116,8 @@ export async function testWhatsAppConnection(): Promise<{
   status: 'OPERATIONAL' | 'AWAITING_CREDENTIALS' | 'CONNECTION_FAILED';
   detail: string;
 }> {
-  if (!isWhatsAppConfigured()) {
-    return {
-      status: 'AWAITING_CREDENTIALS',
-      detail: 'WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_ACCESS_TOKEN is awaiting configuration.',
-    };
-  }
-  try {
-    const ver = process.env.WHATSAPP_API_VERSION || 'v20.0';
-    const resp = await fetch(
-      `https://graph.facebook.com/${ver}/${process.env.WHATSAPP_PHONE_NUMBER_ID}`,
-      {
-        headers: { Authorization: `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN}` },
-      }
-    );
-    if (!resp.ok) {
-      const txt = await resp.text();
-      return { status: 'CONNECTION_FAILED', detail: `HTTP ${resp.status}: ${txt.slice(0, 160)}` };
-    }
-    return { status: 'OPERATIONAL', detail: 'WhatsApp Business Cloud API phone number verified.' };
-  } catch (err) {
-    return { status: 'CONNECTION_FAILED', detail: (err as Error).message };
-  }
+  const res = await testWhatsappCloudConnection();
+  return { status: res.status, detail: res.detail };
 }
 
 export async function sendEmailNotification(params: {
@@ -214,66 +199,48 @@ export async function sendWhatsAppNotification(params: {
   if (!cleanPhone) {
     return { sent: false, status: 'FAILED', detail: 'No valid WhatsApp telephone number.' };
   }
-  if (!isWhatsAppConfigured()) {
+  const cfg = await getResolvedWhatsappConfig();
+  if (!cfg.configured || !cfg.enabled) {
+    const reason = !cfg.configured
+      ? 'WhatsApp Cloud API credentials awaiting configuration.'
+      : 'WhatsApp Cloud API integration is disabled by Super Administrator.';
     await db
       .prepare(
         `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
-         VALUES (?, ?, ?, ?, 'QUEUED_NO_WHATSAPP', 'WhatsApp Cloud API credentials awaiting configuration.')`
+         VALUES (?, ?, ?, ?, 'QUEUED_NO_WHATSAPP', ?)`
       )
-      .run(params.schoolId, cleanPhone, params.templateName, params.category);
+      .run(params.schoolId, cleanPhone, params.templateName, params.category, reason);
 
     return {
       sent: false,
       status: 'QUEUED_NO_WHATSAPP',
-      detail: 'WhatsApp credentials awaiting configuration.',
+      detail: reason,
     };
   }
 
-  try {
-    const ver = process.env.WHATSAPP_API_VERSION || 'v20.0';
-    const resp = await fetch(
-      `https://graph.facebook.com/${ver}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          messaging_product: 'whatsapp',
-          to: cleanPhone.replace(/^\+/, ''),
-          type: 'text',
-          text: { body: params.bodyText },
-        }),
-      }
-    );
-    const jsonText = await resp.text();
-    if (!resp.ok) {
-      await db
-        .prepare(
-          `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
-           VALUES (?, ?, ?, ?, 'FAILED', ?)`
-        )
-        .run(params.schoolId, cleanPhone, params.templateName, params.category, jsonText.slice(0, 400));
-      return { sent: false, status: 'FAILED', detail: jsonText.slice(0, 160) };
-    }
-    await db
-      .prepare(
-        `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
-         VALUES (?, ?, ?, ?, 'SENT', ?)`
-      )
-      .run(params.schoolId, cleanPhone, params.templateName, params.category, jsonText.slice(0, 400));
-    return { sent: true, status: 'SENT', detail: 'Delivered to WhatsApp Cloud API' };
-  } catch (err) {
-    const msg = (err as Error).message;
+  const res = await sendMetaCloudMessage({
+    cfg,
+    toPhoneE164: cleanPhone.startsWith('+') ? cleanPhone : `+${cleanPhone}`,
+    messageType: 'TEXT',
+    bodyText: params.bodyText,
+  });
+
+  if (!res.ok) {
     await db
       .prepare(
         `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
          VALUES (?, ?, ?, ?, 'FAILED', ?)`
       )
-      .run(params.schoolId, cleanPhone, params.templateName, params.category, msg);
-    return { sent: false, status: 'FAILED', detail: msg };
+      .run(params.schoolId, cleanPhone, params.templateName, params.category, res.errorMessage.slice(0, 400));
+    return { sent: false, status: 'FAILED', detail: res.errorMessage.slice(0, 160) };
   }
+  await db
+    .prepare(
+      `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
+       VALUES (?, ?, ?, ?, 'SENT', ?)`
+    )
+    .run(params.schoolId, cleanPhone, params.templateName, params.category, res.rawResponse.slice(0, 400));
+  return { sent: true, status: 'SENT', detail: 'Delivered to WhatsApp Cloud API' };
 }
 
 export async function scheduleInstallmentReminders(params: {

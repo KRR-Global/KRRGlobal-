@@ -14,6 +14,7 @@ import {
   Layers,
   Lock,
   Mail,
+  MessageSquare,
   Pencil,
   Plus,
   RefreshCw,
@@ -48,6 +49,7 @@ import {
   isValidAdSensePublisherId,
 } from '../../utils/contactHelpers';
 import { DeveloperApiAdminPanel } from './DeveloperApiAdminPanel';
+import { SuperAdminWhatsappPanel } from './SuperAdminWhatsappPanel';
 
 interface SaasPlatformPanelProps {
   lang: Lang;
@@ -55,7 +57,7 @@ interface SaasPlatformPanelProps {
   onRefreshSchools: () => Promise<void> | void;
 }
 
-type ControlSubTab = 'applications' | 'schools' | 'plans' | 'inquiries' | 'settings' | 'website_seo' | 'developer_api';
+type ControlSubTab = 'applications' | 'schools' | 'plans' | 'inquiries' | 'settings' | 'website_seo' | 'developer_api' | 'whatsapp_ai';
 
 const ALL_MODULE_KEYS: Array<{ key: string; label: string }> = [
   { key: 'admissions', label: 'Online Admissions & OCR' },
@@ -253,6 +255,7 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
     'settings',
     'website_seo',
     'developer_api',
+    'whatsapp_ai',
   ];
   const [subTab, setSubTab] = useState<ControlSubTab>(() => {
     try {
@@ -1204,6 +1207,7 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
       badge: inquiries.filter((i) => i.status === 'NEW').length,
     },
     { id: 'developer_api', label: 'Developer API Marketplace', icon: Code2 },
+    { id: 'whatsapp_ai', label: 'WhatsApp & AI Assistant', icon: MessageSquare },
     { id: 'settings', label: 'Platform, MoMo & Rules', icon: Settings },
     { id: 'website_seo', label: 'Public Website, Policies & SEO', icon: Globe },
   ];
@@ -4576,6 +4580,7 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
       )}
 
       {subTab === 'developer_api' && <DeveloperApiAdminPanel lang={lang} onNotify={onNotify} />}
+      {subTab === 'whatsapp_ai' && <SuperAdminWhatsappPanel lang={lang} onNotify={onNotify} />}
     </div>
   );
 }

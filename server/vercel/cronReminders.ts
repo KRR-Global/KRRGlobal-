@@ -6,6 +6,7 @@ import {
   processSubscriptionExpiryNotifications,
 } from '../services/notificationService.ts';
 import { processDueWebhookRetries } from '../services/webhookService.ts';
+import { processWhatsappQueueBatch } from '../services/whatsappService.ts';
 
 function isAuthorizedCronRequest(req: IncomingMessage): boolean {
   const secret = String(process.env.CRON_SECRET || '').trim();
@@ -31,6 +32,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     const summary = await processDueReminders();
     const subscriptionReminders = await processSubscriptionExpiryNotifications();
     const webhookRetries = await processDueWebhookRetries();
+    const whatsappQueue = await processWhatsappQueueBatch(25);
     res.statusCode = 200;
     res.end(
       JSON.stringify({
@@ -38,6 +40,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         ...summary,
         subscriptionReminders,
         webhookRetries,
+        whatsappQueue,
         executedAt: new Date().toISOString(),
       })
     );

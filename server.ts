@@ -5,6 +5,7 @@ import { createServer as createViteServer } from 'vite';
 import { attachErrorHandler, createExpressApp, ensureAppInitialized } from './server/app.ts';
 import { db } from './server/db.ts';
 import { processDueReminders } from './server/services/notificationService.ts';
+import { processWhatsappQueueBatch } from './server/services/whatsappService.ts';
 
 async function startServer() {
   const app = createExpressApp({ attachErrorHandlerImmediately: false });
@@ -132,6 +133,9 @@ export function createHotContext() {
       reminderTimer = setInterval(() => {
         processDueReminders().catch((err) => {
           console.error('Reminder scheduler error:', err);
+        });
+        processWhatsappQueueBatch(20).catch((err) => {
+          console.error('WhatsApp queue scheduler error:', err);
         });
       }, 60_000);
     })

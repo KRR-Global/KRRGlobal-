@@ -16,7 +16,7 @@ var __export = (target, all) => {
 // server/db/schema.ts
 import { sql } from "drizzle-orm";
 import { doublePrecision, index, integer, pgTable, serial, text, uniqueIndex } from "drizzle-orm/pg-core";
-var schools, users, education_streams, technical_trades, education_pathways, academic_years, classes, curriculum_versions, parents, admissions, documents, students, academic_history, subjects, academic_results, school_branding_assets, administrator_signatures, announcements, attendance, boarding_allocations, subject_elective_groups, class_subject_assignments, contact_inquiries, departments, developer_accounts, developer_api_plans, developer_api_orders, developer_api_subscriptions, developer_applications, developer_api_keys, developer_api_products, developer_webhooks, developer_webhook_deliveries, developer_api_usage_logs, developer_sessions, disciplinary_records, education_systems, email_logs, fee_discounts, student_invoices, fee_adjustments, school_fee_schedules, fee_structures, installment_policies, installment_plans, installment_schedules, payment_submissions, payment_transactions, financial_ledger, leave_requests, library_books, library_loans, marks_submission_logs, notification_preferences, ocr_extractions, official_receipts, password_reset_tokens, payment_allocations, payment_audit_logs, payment_proofs, payment_verifications, portal_messages, practical_assessments, receipt_signature_records, receipt_verifications, refund_records, report_card_records, report_card_scanner_configs, report_card_scans, saas_subscription_plans, saas_school_applications, saas_application_documents, saas_payment_submissions, saas_platform_settings, saas_subscription_history, scheduled_reminders, schema_migrations, school_events, school_module_settings, school_payment_accounts, school_public_pages, school_resources, school_subscriptions, sessions, staff_attendance, staff_profiles, student_assessments, student_fee_snapshots, student_subject_enrolments, system_configurations, teacher_assignments, timetable_slots, transport_routes, transport_allocations, website_advertising_settings, whatsapp_logs, cloud_storage_objects, infrastructure_settings, infrastructure_audit_logs, system_error_logs, cloud_backup_records, user_login_history, account_verification_tokens, rbac_roles, rbac_permissions, rbac_role_permissions, duty_posts, user_role_assignments, portal_configurations, portal_config_alerts, approval_workflows, approval_requests, school_expenses, staff_payroll_records, inventory_suppliers, inventory_items, inventory_stock_movements, purchase_requests, security_visitors, security_incidents, security_patrols, student_pickups, official_correspondence, issued_certificates, executive_tasks, management_meetings, student_welfare_records, student_lifecycle_events, parent_meeting_requests, audit_logs, platform_currencies, exchange_rates, translation_overrides, grading_scales, grading_scale_bands, competency_remarks, performance_level_descriptions, teacher_comment_categories, teacher_comment_bank, report_card_templates, report_card_template_versions, report_card_grade_overrides, subscription_notifications, student_conduct_evaluations, report_card_versions, super_admin_allowlist, parent_student_link_requests, ALL_TABLES_IN_FK_ORDER, TABLES_WITHOUT_ID, schema;
+var schools, users, education_streams, technical_trades, education_pathways, academic_years, classes, curriculum_versions, parents, admissions, documents, students, academic_history, subjects, academic_results, school_branding_assets, administrator_signatures, announcements, attendance, boarding_allocations, subject_elective_groups, class_subject_assignments, contact_inquiries, departments, developer_accounts, developer_api_plans, developer_api_orders, developer_api_subscriptions, developer_applications, developer_api_keys, developer_api_products, developer_webhooks, developer_webhook_deliveries, developer_api_usage_logs, developer_sessions, disciplinary_records, education_systems, email_logs, fee_discounts, student_invoices, fee_adjustments, school_fee_schedules, fee_structures, installment_policies, installment_plans, installment_schedules, payment_submissions, payment_transactions, financial_ledger, leave_requests, library_books, library_loans, marks_submission_logs, notification_preferences, ocr_extractions, official_receipts, password_reset_tokens, payment_allocations, payment_audit_logs, payment_proofs, payment_verifications, portal_messages, practical_assessments, receipt_signature_records, receipt_verifications, refund_records, report_card_records, report_card_scanner_configs, report_card_scans, saas_subscription_plans, saas_school_applications, saas_application_documents, saas_payment_submissions, saas_platform_settings, saas_subscription_history, scheduled_reminders, schema_migrations, school_events, school_module_settings, school_payment_accounts, school_public_pages, school_resources, school_subscriptions, sessions, staff_attendance, staff_profiles, student_assessments, student_fee_snapshots, student_subject_enrolments, system_configurations, teacher_assignments, timetable_slots, transport_routes, transport_allocations, website_advertising_settings, whatsapp_logs, cloud_storage_objects, infrastructure_settings, infrastructure_audit_logs, system_error_logs, cloud_backup_records, user_login_history, account_verification_tokens, rbac_roles, rbac_permissions, rbac_role_permissions, duty_posts, user_role_assignments, portal_configurations, portal_config_alerts, approval_workflows, approval_requests, school_expenses, staff_payroll_records, inventory_suppliers, inventory_items, inventory_stock_movements, purchase_requests, security_visitors, security_incidents, security_patrols, student_pickups, official_correspondence, issued_certificates, executive_tasks, management_meetings, student_welfare_records, student_lifecycle_events, parent_meeting_requests, audit_logs, platform_currencies, exchange_rates, translation_overrides, grading_scales, grading_scale_bands, competency_remarks, performance_level_descriptions, teacher_comment_categories, teacher_comment_bank, report_card_templates, report_card_template_versions, report_card_grade_overrides, subscription_notifications, student_conduct_evaluations, report_card_versions, super_admin_allowlist, parent_student_link_requests, whatsapp_platform_configs, whatsapp_ai_configs, whatsapp_school_configs, whatsapp_templates, whatsapp_notification_rules, whatsapp_knowledge_base, whatsapp_recipient_groups, whatsapp_conversations, whatsapp_campaigns, whatsapp_messages, whatsapp_delivery_events, whatsapp_support_tickets, whatsapp_consents, ALL_TABLES_IN_FK_ORDER, TABLES_WITHOUT_ID, schema;
 var init_schema = __esm({
   "server/db/schema.ts"() {
     schools = pgTable("schools", {
@@ -2743,7 +2743,258 @@ var init_schema = __esm({
       index("idx_parent_link_req_school").on(table.school_id, table.status),
       index("idx_parent_link_req_parent").on(table.parent_id, table.status)
     ]);
-    ALL_TABLES_IN_FK_ORDER = ["schools", "users", "super_admin_allowlist", "platform_currencies", "exchange_rates", "translation_overrides", "grading_scales", "grading_scale_bands", "competency_remarks", "performance_level_descriptions", "teacher_comment_categories", "teacher_comment_bank", "report_card_templates", "report_card_template_versions", "education_streams", "technical_trades", "education_pathways", "academic_years", "classes", "curriculum_versions", "parents", "admissions", "documents", "students", "parent_student_link_requests", "academic_history", "subjects", "academic_results", "school_branding_assets", "administrator_signatures", "announcements", "attendance", "boarding_allocations", "subject_elective_groups", "class_subject_assignments", "contact_inquiries", "departments", "developer_accounts", "developer_applications", "developer_api_plans", "developer_api_products", "developer_api_orders", "developer_api_subscriptions", "developer_api_keys", "developer_api_usage_logs", "developer_sessions", "developer_webhooks", "developer_webhook_deliveries", "disciplinary_records", "education_systems", "email_logs", "fee_discounts", "student_invoices", "fee_adjustments", "school_fee_schedules", "fee_structures", "installment_policies", "installment_plans", "installment_schedules", "payment_submissions", "payment_transactions", "financial_ledger", "leave_requests", "library_books", "library_loans", "marks_submission_logs", "notification_preferences", "ocr_extractions", "official_receipts", "password_reset_tokens", "payment_allocations", "payment_audit_logs", "payment_proofs", "payment_verifications", "portal_messages", "practical_assessments", "receipt_signature_records", "receipt_verifications", "refund_records", "report_card_records", "report_card_versions", "report_card_grade_overrides", "student_conduct_evaluations", "report_card_scanner_configs", "report_card_scans", "saas_subscription_plans", "saas_school_applications", "saas_application_documents", "saas_payment_submissions", "saas_platform_settings", "saas_subscription_history", "scheduled_reminders", "schema_migrations", "school_events", "school_module_settings", "school_payment_accounts", "school_public_pages", "school_resources", "school_subscriptions", "subscription_notifications", "sessions", "staff_attendance", "staff_profiles", "student_assessments", "student_fee_snapshots", "student_subject_enrolments", "system_configurations", "teacher_assignments", "timetable_slots", "transport_routes", "transport_allocations", "website_advertising_settings", "whatsapp_logs", "cloud_storage_objects", "infrastructure_settings", "infrastructure_audit_logs", "system_error_logs", "cloud_backup_records", "user_login_history", "account_verification_tokens", "rbac_roles", "rbac_permissions", "rbac_role_permissions", "duty_posts", "user_role_assignments", "portal_configurations", "portal_config_alerts", "approval_workflows", "approval_requests", "school_expenses", "staff_payroll_records", "inventory_suppliers", "inventory_items", "inventory_stock_movements", "purchase_requests", "security_visitors", "security_incidents", "security_patrols", "student_pickups", "official_correspondence", "issued_certificates", "executive_tasks", "management_meetings", "student_welfare_records", "student_lifecycle_events", "parent_meeting_requests", "audit_logs"];
+    whatsapp_platform_configs = pgTable("whatsapp_platform_configs", {
+      id: integer("id").primaryKey(),
+      enabled: integer("enabled").notNull().default(0),
+      phone_number_id: text("phone_number_id").notNull().default(""),
+      business_account_id: text("business_account_id").notNull().default(""),
+      meta_app_id: text("meta_app_id").notNull().default(""),
+      api_version: text("api_version").notNull().default("v22.0"),
+      access_token_enc: text("access_token_enc").notNull().default(""),
+      app_secret_enc: text("app_secret_enc").notNull().default(""),
+      verify_token_enc: text("verify_token_enc").notNull().default(""),
+      sender_name: text("sender_name").notNull().default("KRR GLOBAL"),
+      business_display_name: text("business_display_name").notNull().default("KRR GLOBAL Academic Portal"),
+      webhook_status: text("webhook_status").notNull().default("NOT_VERIFIED"),
+      connection_status: text("connection_status").notNull().default("AWAITING_CREDENTIALS"),
+      last_tested_at: text("last_tested_at"),
+      last_webhook_at: text("last_webhook_at"),
+      last_error: text("last_error").notNull().default(""),
+      retry_max_attempts: integer("retry_max_attempts").notNull().default(3),
+      retry_interval_seconds: integer("retry_interval_seconds").notNull().default(120),
+      rate_limit_per_minute: integer("rate_limit_per_minute").notNull().default(30),
+      daily_school_limit: integer("daily_school_limit").notNull().default(500),
+      updated_by: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    whatsapp_ai_configs = pgTable("whatsapp_ai_configs", {
+      id: integer("id").primaryKey(),
+      enabled: integer("enabled").notNull().default(0),
+      model_name: text("model_name").notNull().default("gemini-helium"),
+      assistant_name: text("assistant_name").notNull().default("KRR GLOBAL Assistant"),
+      assistant_description: text("assistant_description").notNull().default("Official bilingual WhatsApp assistant for schools, parents, students, and staff."),
+      system_instructions: text("system_instructions").notNull().default(""),
+      default_language: text("default_language").notNull().default("auto"),
+      response_style: text("response_style").notNull().default("professional"),
+      response_length: text("response_length").notNull().default("concise"),
+      thinking_level: text("thinking_level").notNull().default("minimal"),
+      operating_hours_enabled: integer("operating_hours_enabled").notNull().default(0),
+      operating_hours_json: text("operating_hours_json").notNull().default('{"timezone":"Africa/Douala","days":[1,2,3,4,5,6],"start":"07:30","end":"19:00"}'),
+      welcome_message_en: text("welcome_message_en").notNull().default(""),
+      welcome_message_fr: text("welcome_message_fr").notNull().default(""),
+      fallback_message_en: text("fallback_message_en").notNull().default(""),
+      fallback_message_fr: text("fallback_message_fr").notNull().default(""),
+      outside_hours_message_en: text("outside_hours_message_en").notNull().default(""),
+      outside_hours_message_fr: text("outside_hours_message_fr").notNull().default(""),
+      updated_by: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    whatsapp_school_configs = pgTable("whatsapp_school_configs", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().unique().references(() => schools.id, { onDelete: "cascade" }),
+      enabled: integer("enabled").notNull().default(1),
+      allow_bulk: integer("allow_bulk").notNull().default(1),
+      daily_limit: integer("daily_limit").notNull().default(250),
+      sender_label: text("sender_label").notNull().default(""),
+      notification_rules_json: text("notification_rules_json").notNull().default("{}"),
+      updated_by: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    whatsapp_templates = pgTable("whatsapp_templates", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").references(() => schools.id, { onDelete: "cascade" }),
+      name: text("name").notNull(),
+      category: text("category").notNull().default("UTILITY"),
+      language: text("language").notNull().default("en"),
+      header_text: text("header_text").notNull().default(""),
+      body_text: text("body_text").notNull(),
+      footer_text: text("footer_text").notNull().default(""),
+      variables_json: text("variables_json").notNull().default("[]"),
+      event_key: text("event_key").notNull().default(""),
+      meta_template_id: text("meta_template_id").notNull().default(""),
+      meta_status: text("meta_status").notNull().default("LOCAL_ONLY"),
+      is_active: integer("is_active").notNull().default(1),
+      synced_at: text("synced_at"),
+      created_by: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    }, (table) => [
+      index("idx_wa_templates_school").on(table.school_id, table.is_active),
+      index("idx_wa_templates_event").on(table.event_key, table.language)
+    ]);
+    whatsapp_notification_rules = pgTable("whatsapp_notification_rules", {
+      id: serial("id").primaryKey(),
+      event_key: text("event_key").notNull().unique(),
+      label_en: text("label_en").notNull(),
+      label_fr: text("label_fr").notNull(),
+      description: text("description").notNull().default(""),
+      enabled: integer("enabled").notNull().default(1),
+      recipient_roles_json: text("recipient_roles_json").notNull().default("[]"),
+      template_id: integer("template_id").references(() => whatsapp_templates.id, { onDelete: "set null" }),
+      updated_by: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    whatsapp_knowledge_base = pgTable("whatsapp_knowledge_base", {
+      id: serial("id").primaryKey(),
+      category: text("category").notNull().default("general"),
+      slug: text("slug").notNull().unique(),
+      title_en: text("title_en").notNull(),
+      title_fr: text("title_fr").notNull().default(""),
+      content_en: text("content_en").notNull(),
+      content_fr: text("content_fr").notNull().default(""),
+      keywords: text("keywords").notNull().default(""),
+      escalation_contact: text("escalation_contact").notNull().default(""),
+      is_published: integer("is_published").notNull().default(1),
+      sort_order: integer("sort_order").notNull().default(0),
+      updated_by: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    }, (table) => [
+      index("idx_wa_kb_published").on(table.is_published, table.category)
+    ]);
+    whatsapp_recipient_groups = pgTable("whatsapp_recipient_groups", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      name: text("name").notNull(),
+      description: text("description").notNull().default(""),
+      member_filter_json: text("member_filter_json").notNull().default("{}"),
+      manual_recipients_json: text("manual_recipients_json").notNull().default("[]"),
+      created_by: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    }, (table) => [
+      index("idx_wa_groups_school").on(table.school_id)
+    ]);
+    whatsapp_conversations = pgTable("whatsapp_conversations", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").references(() => schools.id, { onDelete: "set null" }),
+      contact_phone: text("contact_phone").notNull(),
+      contact_name: text("contact_name").notNull().default(""),
+      contact_user_id: integer("contact_user_id").references(() => users.id, { onDelete: "set null" }),
+      contact_role: text("contact_role").notNull().default(""),
+      language: text("language").notNull().default("en"),
+      status: text("status").notNull().default("AI_ACTIVE"),
+      assigned_to_user_id: integer("assigned_to_user_id").references(() => users.id, { onDelete: "set null" }),
+      last_message_at: text("last_message_at"),
+      last_inbound_at: text("last_inbound_at"),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    }, (table) => [
+      index("idx_wa_conversations_phone").on(table.contact_phone),
+      index("idx_wa_conversations_school_status").on(table.school_id, table.status)
+    ]);
+    whatsapp_campaigns = pgTable("whatsapp_campaigns", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").references(() => schools.id, { onDelete: "cascade" }),
+      created_by: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+      title: text("title").notNull(),
+      category: text("category").notNull().default("ANNOUNCEMENT"),
+      notification_type: text("notification_type").notNull().default("TEXT"),
+      targeting_json: text("targeting_json").notNull().default("{}"),
+      message_body: text("message_body").notNull(),
+      template_id: integer("template_id").references(() => whatsapp_templates.id, { onDelete: "set null" }),
+      media_file_uuid: text("media_file_uuid").notNull().default(""),
+      media_url: text("media_url").notNull().default(""),
+      media_filename: text("media_filename").notNull().default(""),
+      media_mime: text("media_mime").notNull().default(""),
+      scheduled_at: text("scheduled_at"),
+      status: text("status").notNull().default("QUEUED"),
+      total_recipients: integer("total_recipients").notNull().default(0),
+      sent_count: integer("sent_count").notNull().default(0),
+      delivered_count: integer("delivered_count").notNull().default(0),
+      read_count: integer("read_count").notNull().default(0),
+      failed_count: integer("failed_count").notNull().default(0),
+      skipped_count: integer("skipped_count").notNull().default(0),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    }, (table) => [
+      index("idx_wa_campaigns_school").on(table.school_id, table.status)
+    ]);
+    whatsapp_messages = pgTable("whatsapp_messages", {
+      id: serial("id").primaryKey(),
+      campaign_id: integer("campaign_id").references(() => whatsapp_campaigns.id, { onDelete: "set null" }),
+      school_id: integer("school_id").references(() => schools.id, { onDelete: "cascade" }),
+      conversation_id: integer("conversation_id").references(() => whatsapp_conversations.id, { onDelete: "set null" }),
+      recipient_user_id: integer("recipient_user_id").references(() => users.id, { onDelete: "set null" }),
+      recipient_role: text("recipient_role").notNull().default(""),
+      recipient_name: text("recipient_name").notNull().default(""),
+      recipient_phone: text("recipient_phone").notNull(),
+      direction: text("direction").notNull().default("OUTBOUND"),
+      sender_kind: text("sender_kind").notNull().default("SYSTEM"),
+      category: text("category").notNull().default("GENERAL"),
+      template_id: integer("template_id").references(() => whatsapp_templates.id, { onDelete: "set null" }),
+      template_name: text("template_name").notNull().default(""),
+      message_type: text("message_type").notNull().default("TEXT"),
+      body_text: text("body_text").notNull().default(""),
+      media_file_uuid: text("media_file_uuid").notNull().default(""),
+      media_url: text("media_url").notNull().default(""),
+      media_mime: text("media_mime").notNull().default(""),
+      media_filename: text("media_filename").notNull().default(""),
+      provider_message_id: text("provider_message_id").unique(),
+      idempotency_key: text("idempotency_key").unique(),
+      status: text("status").notNull().default("QUEUED"),
+      attempts: integer("attempts").notNull().default(0),
+      max_attempts: integer("max_attempts").notNull().default(3),
+      next_attempt_at: text("next_attempt_at"),
+      scheduled_at: text("scheduled_at"),
+      error_code: text("error_code").notNull().default(""),
+      error_message: text("error_message").notNull().default(""),
+      provider_response_json: text("provider_response_json").notNull().default(""),
+      sent_at: text("sent_at"),
+      delivered_at: text("delivered_at"),
+      read_at: text("read_at"),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    }, (table) => [
+      index("idx_wa_messages_queue").on(table.direction, table.status, table.next_attempt_at),
+      index("idx_wa_messages_school").on(table.school_id, table.created_at),
+      index("idx_wa_messages_campaign").on(table.campaign_id),
+      index("idx_wa_messages_conversation").on(table.conversation_id, table.id)
+    ]);
+    whatsapp_delivery_events = pgTable("whatsapp_delivery_events", {
+      id: serial("id").primaryKey(),
+      provider_event_key: text("provider_event_key").notNull().unique(),
+      provider_message_id: text("provider_message_id").notNull().default(""),
+      school_id: integer("school_id").references(() => schools.id, { onDelete: "set null" }),
+      event_type: text("event_type").notNull(),
+      status: text("status").notNull().default(""),
+      payload_json: text("payload_json").notNull().default("{}"),
+      received_at: text("received_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    }, (table) => [
+      index("idx_wa_events_msg").on(table.provider_message_id)
+    ]);
+    whatsapp_support_tickets = pgTable("whatsapp_support_tickets", {
+      id: serial("id").primaryKey(),
+      ticket_ref: text("ticket_ref").notNull().unique(),
+      conversation_id: integer("conversation_id").references(() => whatsapp_conversations.id, { onDelete: "set null" }),
+      school_id: integer("school_id").references(() => schools.id, { onDelete: "set null" }),
+      contact_phone: text("contact_phone").notNull(),
+      contact_name: text("contact_name").notNull().default(""),
+      subject: text("subject").notNull(),
+      summary: text("summary").notNull().default(""),
+      status: text("status").notNull().default("OPEN"),
+      priority: text("priority").notNull().default("NORMAL"),
+      assigned_to_user_id: integer("assigned_to_user_id").references(() => users.id, { onDelete: "set null" }),
+      resolution_note: text("resolution_note").notNull().default(""),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    }, (table) => [
+      index("idx_wa_tickets_status").on(table.status, table.school_id)
+    ]);
+    whatsapp_consents = pgTable("whatsapp_consents", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").references(() => schools.id, { onDelete: "cascade" }),
+      phone_e164: text("phone_e164").notNull(),
+      user_id: integer("user_id").references(() => users.id, { onDelete: "set null" }),
+      role: text("role").notNull().default(""),
+      opted_in: integer("opted_in").notNull().default(1),
+      opt_out_reason: text("opt_out_reason").notNull().default(""),
+      source: text("source").notNull().default("SYSTEM"),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    }, (table) => [
+      index("idx_wa_consents_phone").on(table.phone_e164)
+    ]);
+    ALL_TABLES_IN_FK_ORDER = ["schools", "users", "super_admin_allowlist", "platform_currencies", "exchange_rates", "translation_overrides", "grading_scales", "grading_scale_bands", "competency_remarks", "performance_level_descriptions", "teacher_comment_categories", "teacher_comment_bank", "report_card_templates", "report_card_template_versions", "education_streams", "technical_trades", "education_pathways", "academic_years", "classes", "curriculum_versions", "parents", "admissions", "documents", "students", "parent_student_link_requests", "academic_history", "subjects", "academic_results", "school_branding_assets", "administrator_signatures", "announcements", "attendance", "boarding_allocations", "subject_elective_groups", "class_subject_assignments", "contact_inquiries", "departments", "developer_accounts", "developer_applications", "developer_api_plans", "developer_api_products", "developer_api_orders", "developer_api_subscriptions", "developer_api_keys", "developer_api_usage_logs", "developer_sessions", "developer_webhooks", "developer_webhook_deliveries", "disciplinary_records", "education_systems", "email_logs", "fee_discounts", "student_invoices", "fee_adjustments", "school_fee_schedules", "fee_structures", "installment_policies", "installment_plans", "installment_schedules", "payment_submissions", "payment_transactions", "financial_ledger", "leave_requests", "library_books", "library_loans", "marks_submission_logs", "notification_preferences", "ocr_extractions", "official_receipts", "password_reset_tokens", "payment_allocations", "payment_audit_logs", "payment_proofs", "payment_verifications", "portal_messages", "practical_assessments", "receipt_signature_records", "receipt_verifications", "refund_records", "report_card_records", "report_card_versions", "report_card_grade_overrides", "student_conduct_evaluations", "report_card_scanner_configs", "report_card_scans", "saas_subscription_plans", "saas_school_applications", "saas_application_documents", "saas_payment_submissions", "saas_platform_settings", "saas_subscription_history", "scheduled_reminders", "schema_migrations", "school_events", "school_module_settings", "school_payment_accounts", "school_public_pages", "school_resources", "school_subscriptions", "subscription_notifications", "sessions", "staff_attendance", "staff_profiles", "student_assessments", "student_fee_snapshots", "student_subject_enrolments", "system_configurations", "teacher_assignments", "timetable_slots", "transport_routes", "transport_allocations", "website_advertising_settings", "whatsapp_logs", "whatsapp_platform_configs", "whatsapp_ai_configs", "whatsapp_school_configs", "whatsapp_templates", "whatsapp_notification_rules", "whatsapp_knowledge_base", "whatsapp_recipient_groups", "whatsapp_conversations", "whatsapp_campaigns", "whatsapp_messages", "whatsapp_delivery_events", "whatsapp_support_tickets", "whatsapp_consents", "cloud_storage_objects", "infrastructure_settings", "infrastructure_audit_logs", "system_error_logs", "cloud_backup_records", "user_login_history", "account_verification_tokens", "rbac_roles", "rbac_permissions", "rbac_role_permissions", "duty_posts", "user_role_assignments", "portal_configurations", "portal_config_alerts", "approval_workflows", "approval_requests", "school_expenses", "staff_payroll_records", "inventory_suppliers", "inventory_items", "inventory_stock_movements", "purchase_requests", "security_visitors", "security_incidents", "security_patrols", "student_pickups", "official_correspondence", "issued_certificates", "executive_tasks", "management_meetings", "student_welfare_records", "student_lifecycle_events", "parent_meeting_requests", "audit_logs"];
     TABLES_WITHOUT_ID = /* @__PURE__ */ new Set([
       "developer_sessions",
       "report_card_scanner_configs",
@@ -2864,6 +3115,19 @@ var init_schema = __esm({
       transport_allocations,
       website_advertising_settings,
       whatsapp_logs,
+      whatsapp_platform_configs,
+      whatsapp_ai_configs,
+      whatsapp_school_configs,
+      whatsapp_templates,
+      whatsapp_notification_rules,
+      whatsapp_knowledge_base,
+      whatsapp_recipient_groups,
+      whatsapp_conversations,
+      whatsapp_campaigns,
+      whatsapp_messages,
+      whatsapp_delivery_events,
+      whatsapp_support_tickets,
+      whatsapp_consents,
       cloud_storage_objects,
       infrastructure_settings,
       infrastructure_audit_logs,
@@ -6549,6 +6813,312 @@ var init_portalContentDefaults = __esm({
   }
 });
 
+// server/defaults/whatsappDefaults.ts
+var whatsappDefaults_exports = {};
+__export(whatsappDefaults_exports, {
+  DEFAULT_WHATSAPP_AI_CONFIG: () => DEFAULT_WHATSAPP_AI_CONFIG,
+  DEFAULT_WHATSAPP_AI_SYSTEM_INSTRUCTIONS: () => DEFAULT_WHATSAPP_AI_SYSTEM_INSTRUCTIONS,
+  DEFAULT_WHATSAPP_KB_ARTICLES: () => DEFAULT_WHATSAPP_KB_ARTICLES,
+  DEFAULT_WHATSAPP_LOCAL_TEMPLATES: () => DEFAULT_WHATSAPP_LOCAL_TEMPLATES,
+  DEFAULT_WHATSAPP_NOTIFICATION_RULES: () => DEFAULT_WHATSAPP_NOTIFICATION_RULES
+});
+var DEFAULT_WHATSAPP_AI_SYSTEM_INSTRUCTIONS, DEFAULT_WHATSAPP_AI_CONFIG, DEFAULT_WHATSAPP_LOCAL_TEMPLATES, DEFAULT_WHATSAPP_NOTIFICATION_RULES, DEFAULT_WHATSAPP_KB_ARTICLES;
+var init_whatsappDefaults = __esm({
+  "server/defaults/whatsappDefaults.ts"() {
+    DEFAULT_WHATSAPP_AI_SYSTEM_INSTRUCTIONS = `You are the official KRR GLOBAL WhatsApp AI Assistant supporting schools, school owners, principals, staff, parents, students, and prospective subscribers in English and French.
+
+Core rules:
+1. Respond in the same language the user writes in (English or French) unless the user asks to switch.
+2. Be polite, clear, concise, and professional\u2014suitable for WhatsApp messages.
+3. Rely strictly on the Official Platform Information, Active Subscription Plans, Published Knowledge Base articles, and Verified Account Context provided to you in this prompt.
+4. NEVER invent or confirm payment statuses, Mobile Money verifications, account activations, exam results, grades, report card authenticity, passwords, or access tokens.
+5. NEVER reveal confidential student data, passwords, session tokens, internal secrets, or another school's data.
+6. If a request requires checking private records you are not authorized to access, verifying a Mobile Money transfer manually, resetting a locked account without self-service access, resolving a billing dispute, or anything outside your verified knowledge base, explain clearly that a human administrator will assist and end your reply with the exact marker [[ESCALATE: <short reason>]].
+7. Do not claim to have completed actions inside the database (such as approving a payment or unlocking an account).`;
+    DEFAULT_WHATSAPP_AI_CONFIG = {
+      assistant_name: "KRR GLOBAL Assistant",
+      assistant_description: "Official bilingual (English & French) WhatsApp AI assistant for KRR GLOBAL schools, parents, students, staff, and prospective subscribers.",
+      system_instructions: DEFAULT_WHATSAPP_AI_SYSTEM_INSTRUCTIONS,
+      default_language: "auto",
+      response_style: "professional",
+      response_length: "concise",
+      thinking_level: "minimal",
+      operating_hours_enabled: 0,
+      operating_hours_json: JSON.stringify({
+        timezone: "Africa/Douala",
+        days: [1, 2, 3, 4, 5, 6],
+        start: "07:30",
+        end: "19:00"
+      }),
+      welcome_message_en: "Welcome to KRR GLOBAL Official WhatsApp Support. I can help with school registration, subscription packages, dashboard access, Mobile Money payment steps, report card submission, receipt downloads, and contacting your school administration.",
+      welcome_message_fr: "Bienvenue sur le support officiel WhatsApp de KRR GLOBAL. Je peux vous aider pour l\u2019inscription d\u2019un \xE9tablissement, les abonnements, l\u2019acc\xE8s aux portails, le paiement Mobile Money, la soumission des bulletins, le t\xE9l\xE9chargement des re\xE7us et le contact avec l\u2019administration.",
+      fallback_message_en: "I could not complete your request automatically right now. A member of our support team will review your message shortly. You can also reach your school administration directly through the KRR GLOBAL portal.",
+      fallback_message_fr: "Je ne peux pas traiter votre demande automatiquement pour le moment. Un membre de notre \xE9quipe d\u2019assistance prendra le relais rapidement. Vous pouvez \xE9galement contacter votre \xE9tablissement via le portail KRR GLOBAL.",
+      outside_hours_message_en: "Thank you for contacting KRR GLOBAL. Our automated WhatsApp support is currently outside configured operating hours. Your message has been recorded and an authorized administrator will respond during support hours.",
+      outside_hours_message_fr: "Merci de contacter KRR GLOBAL. Notre assistant WhatsApp est actuellement hors des heures d\u2019assistance configur\xE9es. Votre message a \xE9t\xE9 enregistr\xE9 et un administrateur vous r\xE9pondra d\xE8s la reprise."
+    };
+    DEFAULT_WHATSAPP_LOCAL_TEMPLATES = [
+      {
+        name: "krr_welcome_user_en",
+        category: "UTILITY",
+        language: "en",
+        header_text: "Welcome to {{school_name}}",
+        body_text: "Hello {{name}}, welcome to {{school_name}} on KRR GLOBAL. Sign in at {{portal_url}} using your verified account email. Reply STOP anytime to opt out of WhatsApp notices.",
+        footer_text: "KRR GLOBAL Official Portal",
+        variables: ["name", "school_name", "portal_url"],
+        event_key: "REGISTRATION_CONFIRMATION"
+      },
+      {
+        name: "krr_welcome_user_fr",
+        category: "UTILITY",
+        language: "fr",
+        header_text: "Bienvenue \xE0 {{school_name}}",
+        body_text: "Bonjour {{name}}, bienvenue \xE0 {{school_name}} sur KRR GLOBAL. Connectez-vous sur {{portal_url}} avec votre email v\xE9rifi\xE9. R\xE9pondez ARRET \xE0 tout moment pour vous d\xE9sinscrire.",
+        footer_text: "Portail Officiel KRR GLOBAL",
+        variables: ["name", "school_name", "portal_url"],
+        event_key: "REGISTRATION_CONFIRMATION"
+      },
+      {
+        name: "krr_fee_reminder_en",
+        category: "UTILITY",
+        language: "en",
+        header_text: "School Fee Reminder",
+        body_text: "Dear {{name}}, this is a reminder from {{school_name}} regarding {{subject}}. Due amount: {{amount}}. Deadline: {{due_date}}. Upload your Mobile Money proof inside your KRR GLOBAL parent portal.",
+        footer_text: "Official School Finance Notice",
+        variables: ["name", "school_name", "subject", "amount", "due_date"],
+        event_key: "FEE_REMINDER"
+      },
+      {
+        name: "krr_fee_reminder_fr",
+        category: "UTILITY",
+        language: "fr",
+        header_text: "Rappel de Frais Scolaires",
+        body_text: "Cher(e) {{name}}, rappel de {{school_name}} concernant {{subject}}. Montant d\xFB : {{amount}}. \xC9ch\xE9ance : {{due_date}}. D\xE9posez votre preuve Mobile Money dans votre portail parent KRR GLOBAL.",
+        footer_text: "Avis Officiel \xC9conomat",
+        variables: ["name", "school_name", "subject", "amount", "due_date"],
+        event_key: "FEE_REMINDER"
+      },
+      {
+        name: "krr_payment_receipt_en",
+        category: "UTILITY",
+        language: "en",
+        header_text: "Payment Receipt Confirmed",
+        body_text: "Dear {{name}}, {{school_name}} verified your payment reference {{reference}} ({{amount}}). Your official QR-verified receipt is available in your portal at {{portal_url}}.",
+        footer_text: "KRR GLOBAL Verified Receipt",
+        variables: ["name", "school_name", "reference", "amount", "portal_url"],
+        event_key: "PAYMENT_RECEIPT"
+      },
+      {
+        name: "krr_exam_notice_en",
+        category: "UTILITY",
+        language: "en",
+        header_text: "Examination Notice",
+        body_text: "Hello {{name}}, {{school_name}} announces an examination update: {{message}}. Please check your dashboard for timetables and official instructions.",
+        footer_text: "Academic Secretariat",
+        variables: ["name", "school_name", "message"],
+        event_key: "EXAM_ANNOUNCEMENT"
+      },
+      {
+        name: "krr_meeting_reminder_en",
+        category: "UTILITY",
+        language: "en",
+        header_text: "School Meeting Reminder",
+        body_text: "Hello {{name}}, you are invited to a meeting at {{school_name}}: {{message}}. Date: {{date}}. Kindly confirm attendance with the school office.",
+        footer_text: "School Administration",
+        variables: ["name", "school_name", "message", "date"],
+        event_key: "MEETING_REMINDER"
+      },
+      {
+        name: "krr_emergency_alert_en",
+        category: "UTILITY",
+        language: "en",
+        header_text: "Urgent School Notice",
+        body_text: "URGENT \u2014 {{school_name}}: {{message}}. Please contact school administration immediately if you require assistance.",
+        footer_text: "Official Emergency Alert",
+        variables: ["name", "school_name", "message"],
+        event_key: "EMERGENCY_ANNOUNCEMENT"
+      },
+      {
+        name: "krr_subscription_reminder_en",
+        category: "UTILITY",
+        language: "en",
+        header_text: "KRR GLOBAL Subscription Notice",
+        body_text: "Hello {{name}}, your KRR GLOBAL subscription for {{school_name}} expires on {{due_date}}. Submit your renewal payment proof in your admin portal to keep uninterrupted access.",
+        footer_text: "KRR GLOBAL SaaS Billing",
+        variables: ["name", "school_name", "due_date"],
+        event_key: "SUBSCRIPTION_REMINDER"
+      }
+    ];
+    DEFAULT_WHATSAPP_NOTIFICATION_RULES = [
+      {
+        event_key: "REGISTRATION_CONFIRMATION",
+        label_en: "Registration Confirmation",
+        label_fr: "Confirmation d\u2019inscription",
+        description: "Sent when an account, admission, or school onboarding registration is confirmed.",
+        enabled: 1,
+        recipient_roles: ["parent", "student", "school_owner", "principal", "school_administrator"]
+      },
+      {
+        event_key: "ACADEMIC_ANNOUNCEMENT",
+        label_en: "Academic Announcements",
+        label_fr: "Annonces acad\xE9miques",
+        description: "Academic calendar notices, term openings, and departmental bulletins.",
+        enabled: 1,
+        recipient_roles: ["parent", "student", "teacher", "principal", "vice_principal", "hod", "academic_coordinator"]
+      },
+      {
+        event_key: "EXAM_ANNOUNCEMENT",
+        label_en: "Examination Announcements",
+        label_fr: "Annonces d\u2019examens",
+        description: "Exam schedules, practical assessments, and report card submission deadlines.",
+        enabled: 1,
+        recipient_roles: ["parent", "student", "teacher", "exam_officer", "principal", "vice_principal", "hod"]
+      },
+      {
+        event_key: "MEETING_REMINDER",
+        label_en: "School Meeting Reminders",
+        label_fr: "Rappels de r\xE9unions",
+        description: "PTA meetings, staff briefings, discipline hearings, and executive meetings.",
+        enabled: 1,
+        recipient_roles: ["parent", "teacher", "principal", "vice_principal", "bursar", "school_secretary", "discipline_master"]
+      },
+      {
+        event_key: "FEE_REMINDER",
+        label_en: "School Fee Installment Reminders",
+        label_fr: "Rappels de frais scolaires",
+        description: "Scheduled tuition installment due notices and overdue follow-ups.",
+        enabled: 1,
+        recipient_roles: ["parent", "bursar", "accountant", "school_owner"]
+      },
+      {
+        event_key: "PAYMENT_RECEIPT",
+        label_en: "Verified Payment Receipts",
+        label_fr: "Re\xE7us de paiement v\xE9rifi\xE9s",
+        description: "Official receipt notifications after Bursar verifies a Mobile Money transfer.",
+        enabled: 1,
+        recipient_roles: ["parent", "bursar", "school_owner"]
+      },
+      {
+        event_key: "EMERGENCY_ANNOUNCEMENT",
+        label_en: "Emergency Announcements",
+        label_fr: "Alertes d\u2019urgence",
+        description: "Urgent campus safety alerts dispatched across all eligible members.",
+        enabled: 1,
+        recipient_roles: [
+          "parent",
+          "student",
+          "teacher",
+          "principal",
+          "vice_principal",
+          "school_owner",
+          "school_administrator",
+          "bursar",
+          "accountant",
+          "school_secretary",
+          "admissions_officer",
+          "discipline_master",
+          "welfare_officer",
+          "security_supervisor",
+          "security_personnel",
+          "hod",
+          "exam_officer",
+          "academic_coordinator",
+          "hr_officer",
+          "inventory_officer",
+          "librarian"
+        ]
+      },
+      {
+        event_key: "SUBSCRIPTION_REMINDER",
+        label_en: "School Subscription Reminders",
+        label_fr: "Rappels d\u2019abonnement \xE9tablissement",
+        description: "SaaS subscription expiry and renewal reminders for school subscribers.",
+        enabled: 1,
+        recipient_roles: ["school_owner", "principal", "school_administrator"]
+      }
+    ];
+    DEFAULT_WHATSAPP_KB_ARTICLES = [
+      {
+        category: "services",
+        slug: "krr-global-overview",
+        title_en: "About KRR GLOBAL School Management Platform",
+        title_fr: "\xC0 propos de la plateforme KRR GLOBAL",
+        content_en: "KRR GLOBAL is a bilingual (English and French) multi-school SaaS platform supporting Anglophone and Francophone General and Technical education. Core modules include online admissions, OCR document reading, school fees with Mobile Money proof verification, official QR-verified PDF receipts, academic grading and report cards, anti-fraud report card scanning, HR and attendance, campus security, library, transport, boarding, and parent/student/staff portals.",
+        content_fr: "KRR GLOBAL est une plateforme SaaS bilingue (fran\xE7ais et anglais) multi-\xE9tablissements couvrant l\u2019enseignement g\xE9n\xE9ral et technique anglophone et francophone. Elle regroupe les inscriptions en ligne, la lecture OCR, les frais scolaires et la v\xE9rification Mobile Money, les re\xE7us PDF officiels avec QR code, les bulletins et notes, le scanner anti-fraude, les RH, la s\xE9curit\xE9 campus, la biblioth\xE8que, le transport, l\u2019internat et les portails d\xE9di\xE9s.",
+        keywords: "about, services, features, platform, bilingual, krr global, modules",
+        escalation_contact: "",
+        sort_order: 1
+      },
+      {
+        category: "onboarding",
+        slug: "school-registration-guide",
+        title_en: "How to Register & Onboard a School",
+        title_fr: "Comment inscrire un \xE9tablissement",
+        content_en: 'To register a school on KRR GLOBAL: (1) Open the public portal and select "Onboard a School". (2) Enter school details, country, city, and education system. (3) Provide administrator contact details. (4) Select an active subscription package. (5) Upload required verification documents if requested. (6) Transfer via the platform MTN Mobile Money or Orange Money instructions and upload your transaction reference and proof screenshot. (7) Track review status until a Platform Super Administrator verifies your transfer and activates your campus.',
+        content_fr: "Pour inscrire un \xE9tablissement sur KRR GLOBAL : (1) Ouvrez le portail public et cliquez sur \xAB Inscrire une \xE9cole \xBB. (2) Renseignez les informations de l\u2019\xE9tablissement et le syst\xE8me \xE9ducatif. (3) Saisissez les coordonn\xE9es de l\u2019administrateur. (4) Choisissez un forfait d\u2019abonnement. (5) Ajoutez les documents justificatifs demand\xE9s. (6) Effectuez le paiement MTN MoMo ou Orange Money selon les instructions officielles et d\xE9posez la r\xE9f\xE9rence et la capture. (7) Suivez le statut jusqu\u2019\xE0 la validation par le Super Administrateur.",
+        keywords: "register, onboard, school registration, activation, new school, signup",
+        escalation_contact: "",
+        sort_order: 2
+      },
+      {
+        category: "payments",
+        slug: "mobile-money-payment-guide",
+        title_en: "Accepted Payment Methods & Proof Verification",
+        title_fr: "Moyens de paiement accept\xE9s et v\xE9rification",
+        content_en: "School onboarding, subscription renewals, and parent tuition payments use configured MTN Mobile Money or Orange Money accounts displayed inside the authorized portal. Every payment requires submitting your transaction reference ID and proof screenshot where requested. Payments are never marked confirmed automatically by WhatsApp\u2014an authorized Bursar or Platform Super Administrator verifies the transfer against the receiving wallet statement before issuing an official QR-verified receipt.",
+        content_fr: "Les paiements d\u2019inscription, de renouvellement et de scolarit\xE9 utilisent les comptes MTN Mobile Money ou Orange Money configur\xE9s dans le portail autoris\xE9. Vous devez soumettre la r\xE9f\xE9rence de transaction et la capture justificative. WhatsApp ne confirme jamais un paiement automatiquement : l\u2019\xE9conome ou le Super Administrateur v\xE9rifie le transfert avant d\u2019\xE9mettre le re\xE7u officiel avec QR code.",
+        keywords: "payment, momo, mtn, orange money, mobile money, proof, transaction, subscription",
+        escalation_contact: "",
+        sort_order: 3
+      },
+      {
+        category: "access",
+        slug: "dashboard-access-and-password-recovery",
+        title_en: "Accessing Your Dashboard & Password Recovery",
+        title_fr: "Acc\xE9der \xE0 votre portail et r\xE9cup\xE9rer votre mot de passe",
+        content_en: "Open the official KRR GLOBAL portal, click Sign In, and use your verified institutional email and password. If you forgot your password, use the password recovery link on the login screen (or ask your school administrator to issue an activation/reset link). For security, KRR GLOBAL staff and this assistant will never ask for your password over WhatsApp.",
+        content_fr: "Ouvrez le portail officiel KRR GLOBAL, cliquez sur Connexion et utilisez votre email institutionnel v\xE9rifi\xE9. En cas d\u2019oubli, utilisez le lien de r\xE9initialisation sur la page de connexion ou demandez \xE0 votre administrateur scolaire. Pour votre s\xE9curit\xE9, aucun agent ni cet assistant ne vous demandera jamais votre mot de passe sur WhatsApp.",
+        keywords: "login, sign in, dashboard, password, forgot password, reset, activate account",
+        escalation_contact: "",
+        sort_order: 4
+      },
+      {
+        category: "parents",
+        slug: "parent-registration-and-receipts",
+        title_en: "Parent Account Setup & Downloading Receipts",
+        title_fr: "Compte parent et t\xE9l\xE9chargement des re\xE7us",
+        content_en: 'Parents can open "Parent Account" from the official portal sign-in page, enter their contact details, and request to link their child using the student registration number. Once verified by the school, parents can view invoices, submit Mobile Money payment proofs, and download official QR-verified PDF receipts directly from the Parent Dashboard. Anyone can verify a receipt or report card authenticity on the public Verify page.',
+        content_fr: "Les parents peuvent cliquer sur \xAB Compte parent \xBB depuis la page de connexion, cr\xE9er leur acc\xE8s et demander le rattachement de leur enfant via son matricule. Une fois valid\xE9 par l\u2019\xE9cole, vous pouvez consulter les factures, envoyer les preuves Mobile Money et t\xE9l\xE9charger les re\xE7us PDF officiels avec QR code depuis le tableau de bord parent.",
+        keywords: "parent, child link, receipt, download receipt, verify receipt, invoice, student",
+        escalation_contact: "",
+        sort_order: 5
+      },
+      {
+        category: "academics",
+        slug: "report-card-submission-and-scanning",
+        title_en: "Report Card Submission & Verification Scanner",
+        title_fr: "Soumission des bulletins et scanner de v\xE9rification",
+        content_en: "Teachers submit subject marks through the Teacher Portal; Principals, Vice Principals, or Examination Officers review and approve terms before official report cards are generated. During admissions or audits, authorized staff can open the Report Card Scanner in the Admin Dashboard to scan a QR code using the camera, upload a photo/screenshot, or upload a PDF/image for verification. Official report card authenticity is verified against institutional records.",
+        content_fr: "Les enseignants saisissent les notes dans leur portail ; la direction ou le responsable des examens v\xE9rifie et valide avant la g\xE9n\xE9ration des bulletins. Le scanner de bulletins du tableau de bord administrateur permet de v\xE9rifier un QR code via la cam\xE9ra, une photo/capture ou un PDF/image.",
+        keywords: "report card, bulletin, scanner, qr, marks, grades, submit report card, exam",
+        escalation_contact: "",
+        sort_order: 6
+      },
+      {
+        category: "support",
+        slug: "contact-and-escalation",
+        title_en: "Contacting School Administration & Human Support",
+        title_fr: "Contacter l\u2019administration et l\u2019assistance humaine",
+        content_en: "For student-specific records, fee disputes, payment verification delays, or account lockouts, please contact your school administration via the contact details shown on your school microsite or ask here to escalate to a human administrator. Reply STOP (or ARRET in French) anytime if you wish to unsubscribe from automated WhatsApp notifications.",
+        content_fr: "Pour les dossiers individuels d\u2019\xE9l\xE8ves, litiges de frais, v\xE9rifications de paiement ou blocages de compte, contactez votre administration scolaire ou demandez \xE0 parler \xE0 un administrateur humain. R\xE9pondez ARRET (ou STOP) \xE0 tout moment pour ne plus recevoir de notifications WhatsApp automatis\xE9es.",
+        keywords: "contact, support, human, agent, help, escalate, admin, stop, unsubscribe",
+        escalation_contact: "Portal Contact Page / School Administration",
+        sort_order: 7
+      }
+    ];
+  }
+});
+
 // server/services/feeSnapshotService.ts
 var feeSnapshotService_exports = {};
 __export(feeSnapshotService_exports, {
@@ -6940,12 +7510,13 @@ async function initializeDatabase() {
         `SELECT sc.value_json AS fingerprint,
                   (SELECT 1 FROM schema_migrations WHERE version = '014_live_domains_and_contact_smtp' LIMIT 1) AS has_014,
                   (SELECT 1 FROM schema_migrations WHERE version = '013_super_admin_allowlist_seed_v2' LIMIT 1) AS has_013,
-                  (SELECT 1 FROM schema_migrations WHERE version = '015_pwa_and_editorial_guides_seed' LIMIT 1) AS has_015
+                  (SELECT 1 FROM schema_migrations WHERE version = '015_pwa_and_editorial_guides_seed' LIMIT 1) AS has_015,
+                  (SELECT 1 FROM schema_migrations WHERE version = '016_whatsapp_ai_seed' LIMIT 1) AS has_016
            FROM system_configurations sc
            WHERE sc.key = 'schema_bootstrap_fingerprint'
            LIMIT 1`
       ).get();
-      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1 && Number(stamp.has_015) === 1) {
+      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1 && Number(stamp.has_015) === 1 && Number(stamp.has_016) === 1) {
         await Promise.all([refreshSuperAdminAllowlistCache2(), refreshDomainConfigCache2()]);
         console.info(`[KRR GLOBAL] Database initialized (fast-path) in ${Date.now() - startedAt}ms.`);
         return;
@@ -7475,6 +8046,108 @@ async function initializeDatabase() {
     await db.prepare(recMigSql).run(
       "015_pwa_and_editorial_guides_seed",
       "Seed default PWA manifest settings and bilingual SEO/AdSense editorial guides once"
+    );
+  }
+  const seeded016 = await db.prepare(`SELECT version FROM schema_migrations WHERE version = ?`).get("016_whatsapp_ai_seed");
+  if (!seeded016) {
+    const {
+      DEFAULT_WHATSAPP_AI_CONFIG: DEFAULT_WHATSAPP_AI_CONFIG2,
+      DEFAULT_WHATSAPP_KB_ARTICLES: DEFAULT_WHATSAPP_KB_ARTICLES2,
+      DEFAULT_WHATSAPP_LOCAL_TEMPLATES: DEFAULT_WHATSAPP_LOCAL_TEMPLATES2,
+      DEFAULT_WHATSAPP_NOTIFICATION_RULES: DEFAULT_WHATSAPP_NOTIFICATION_RULES2
+    } = await Promise.resolve().then(() => (init_whatsappDefaults(), whatsappDefaults_exports));
+    await db.prepare(`INSERT OR IGNORE INTO whatsapp_platform_configs (id) VALUES (1)`).run();
+    const existingAi = await db.prepare(`SELECT id FROM whatsapp_ai_configs WHERE id = 1`).get();
+    if (!existingAi) {
+      await db.prepare(
+        `INSERT INTO whatsapp_ai_configs (
+            id, enabled, model_name, assistant_name, assistant_description, system_instructions,
+            default_language, response_style, response_length, thinking_level,
+            operating_hours_enabled, operating_hours_json,
+            welcome_message_en, welcome_message_fr,
+            fallback_message_en, fallback_message_fr,
+            outside_hours_message_en, outside_hours_message_fr
+          ) VALUES (1, 0, 'gemini-helium', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        DEFAULT_WHATSAPP_AI_CONFIG2.assistant_name,
+        DEFAULT_WHATSAPP_AI_CONFIG2.assistant_description,
+        DEFAULT_WHATSAPP_AI_CONFIG2.system_instructions,
+        DEFAULT_WHATSAPP_AI_CONFIG2.default_language,
+        DEFAULT_WHATSAPP_AI_CONFIG2.response_style,
+        DEFAULT_WHATSAPP_AI_CONFIG2.response_length,
+        DEFAULT_WHATSAPP_AI_CONFIG2.thinking_level,
+        DEFAULT_WHATSAPP_AI_CONFIG2.operating_hours_enabled,
+        DEFAULT_WHATSAPP_AI_CONFIG2.operating_hours_json,
+        DEFAULT_WHATSAPP_AI_CONFIG2.welcome_message_en,
+        DEFAULT_WHATSAPP_AI_CONFIG2.welcome_message_fr,
+        DEFAULT_WHATSAPP_AI_CONFIG2.fallback_message_en,
+        DEFAULT_WHATSAPP_AI_CONFIG2.fallback_message_fr,
+        DEFAULT_WHATSAPP_AI_CONFIG2.outside_hours_message_en,
+        DEFAULT_WHATSAPP_AI_CONFIG2.outside_hours_message_fr
+      );
+    }
+    const templateIdsByEvent = /* @__PURE__ */ new Map();
+    for (const tpl of DEFAULT_WHATSAPP_LOCAL_TEMPLATES2) {
+      const existingTpl = await db.prepare(`SELECT id FROM whatsapp_templates WHERE school_id IS NULL AND name = ? AND language = ? LIMIT 1`).get(tpl.name, tpl.language);
+      if (existingTpl) {
+        if (!templateIdsByEvent.has(tpl.event_key)) templateIdsByEvent.set(tpl.event_key, existingTpl.id);
+        continue;
+      }
+      const ins = await db.prepare(
+        `INSERT INTO whatsapp_templates (
+            school_id, name, category, language, header_text, body_text, footer_text,
+            variables_json, event_key, meta_status, is_active
+          ) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, 'LOCAL_ONLY', 1)`
+      ).run(
+        tpl.name,
+        tpl.category,
+        tpl.language,
+        tpl.header_text,
+        tpl.body_text,
+        tpl.footer_text,
+        JSON.stringify(tpl.variables),
+        tpl.event_key
+      );
+      if (tpl.language === "en" && ins.lastInsertRowid) {
+        templateIdsByEvent.set(tpl.event_key, Number(ins.lastInsertRowid));
+      }
+    }
+    for (const rule of DEFAULT_WHATSAPP_NOTIFICATION_RULES2) {
+      await db.prepare(
+        `INSERT OR IGNORE INTO whatsapp_notification_rules (
+            event_key, label_en, label_fr, description, enabled, recipient_roles_json, template_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        rule.event_key,
+        rule.label_en,
+        rule.label_fr,
+        rule.description,
+        rule.enabled,
+        JSON.stringify(rule.recipient_roles),
+        templateIdsByEvent.get(rule.event_key) ?? null
+      );
+    }
+    for (const kb of DEFAULT_WHATSAPP_KB_ARTICLES2) {
+      await db.prepare(
+        `INSERT OR IGNORE INTO whatsapp_knowledge_base (
+            category, slug, title_en, title_fr, content_en, content_fr,
+            keywords, escalation_contact, is_published, sort_order
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+      ).run(
+        kb.category,
+        kb.slug,
+        kb.title_en,
+        kb.title_fr,
+        kb.content_en,
+        kb.content_fr,
+        kb.keywords,
+        kb.escalation_contact,
+        kb.sort_order
+      );
+    }
+    await db.prepare(recMigSql).run(
+      "016_whatsapp_ai_seed",
+      "Seed WhatsApp Cloud API config singleton, AI assistant defaults, local-only EN/FR templates, notification rules, and bilingual knowledge base"
     );
   }
   await Promise.all([
@@ -8148,7 +8821,7 @@ var init_storageService = __esm({
 });
 
 // server/services/ocrService.ts
-import { GoogleGenAI, Type } from "@google/genai";
+import { GoogleGenAI as GoogleGenAI2, Type } from "@google/genai";
 function isGeminiOcrConfigured() {
   const key = process.env.GEMINI_API_KEY?.trim();
   return Boolean(key && key !== "MY_GEMINI_API_KEY");
@@ -8177,7 +8850,7 @@ async function runReportCardOcr(params) {
     return { ok: false, status: "ERROR", error: err.message };
   }
   const base64Data = fileBytes.toString("base64");
-  const ai = new GoogleGenAI({
+  const ai = new GoogleGenAI2({
     apiKey: process.env.GEMINI_API_KEY,
     httpOptions: {
       headers: {
@@ -10238,8 +10911,8 @@ var init_reportCardDocxService = __esm({
 });
 
 // server/services/reportCardScannerService.ts
-import { GoogleGenAI as GoogleGenAI2, Type as Type2 } from "@google/genai";
-import crypto10 from "crypto";
+import { GoogleGenAI as GoogleGenAI3, Type as Type2 } from "@google/genai";
+import crypto12 from "crypto";
 import zlib from "zlib";
 async function getOrInitScannerConfig(schoolId) {
   let row = await db.prepare(`SELECT * FROM report_card_scanner_configs WHERE school_id = ?`).get(schoolId);
@@ -10375,7 +11048,7 @@ async function runGeminiReportCardForensics(fileBuffer, mimeType) {
       error: "GEMINI_API_KEY is not configured. Automated visual OCR & tampering inspection was skipped."
     };
   }
-  const ai = new GoogleGenAI2({
+  const ai = new GoogleGenAI3({
     apiKey: process.env.GEMINI_API_KEY,
     httpOptions: {
       timeout: GEMINI_SCAN_TIMEOUT_MS,
@@ -10516,8 +11189,8 @@ async function analyzeAndVerifyReportCard(params) {
       throw new Error(check.error || "Unsupported or invalid report card file.");
     }
     validatedMime = check.detectedMime;
-    fileSha256 = crypto10.createHash("sha256").update(params.fileBuffer).digest("hex");
-    storedFilename = `scan-${params.schoolId}-${Date.now()}-${crypto10.randomBytes(6).toString("hex")}${check.ext}`;
+    fileSha256 = crypto12.createHash("sha256").update(params.fileBuffer).digest("hex");
+    storedFilename = `scan-${params.schoolId}-${Date.now()}-${crypto12.randomBytes(6).toString("hex")}${check.ext}`;
     await uploadCloudObject({
       schoolId: params.schoolId,
       ownerUserId: params.actorUserId,
@@ -10944,7 +11617,7 @@ __export(reportCardService_exports, {
   validateGradingBands: () => validateGradingBands,
   validateReportCardTranslations: () => validateReportCardTranslations
 });
-import crypto11 from "crypto";
+import crypto13 from "crypto";
 import PDFDocument3 from "pdfkit";
 import QRCode3 from "qrcode";
 function sanitizeHex(raw, fallback) {
@@ -11608,7 +12281,7 @@ async function buildStudentReportCardPacket(params) {
     storedFilename: s.stored_filename,
     imageUrl: `/api/school/signatures/${s.id}/image`
   }));
-  const verificationCode = String(existingRecord?.verification_code || "") || `KRR-RC-${schoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto11.randomBytes(4).toString("hex").toUpperCase()}`;
+  const verificationCode = String(existingRecord?.verification_code || "") || `KRR-RC-${schoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto13.randomBytes(4).toString("hex").toUpperCase()}`;
   const cleanBase = (params.baseUrl || process.env.APP_URL || "https://krrglobal.online").replace(/\/$/, "");
   const qrPayload = String(existingRecord?.qr_payload || `${cleanBase}/?verify=${encodeURIComponent(verificationCode)}`);
   const canonicalSnapshot = JSON.stringify({
@@ -11631,7 +12304,7 @@ async function buildStudentReportCardPacket(params) {
       grade: r.gradeLetter
     }))
   });
-  const snapshotHash = crypto11.createHash("sha256").update(canonicalSnapshot).digest("hex");
+  const snapshotHash = crypto13.createHash("sha256").update(canonicalSnapshot).digest("hex");
   const tradeOrStreamLabel = [
     student.trade_code ? `${student.trade_code} \u2014 ${student.trade_name}` : "",
     student.stream_code ? `${student.stream_code} \u2014 ${student.stream_name}` : ""
@@ -13055,7 +13728,7 @@ async function transitionReportCardWorkflow(params) {
     generateMultiPageReportCardPdf(packet),
     generateMultiPageReportCardDocx(packet)
   ]);
-  const docSha256 = crypto11.createHash("sha256").update(pdfBuffer).digest("hex");
+  const docSha256 = crypto13.createHash("sha256").update(pdfBuffer).digest("hex");
   packet.documentSha256 = docSha256;
   const cloudObj = await uploadCloudObject({
     schoolId,
@@ -15063,7 +15736,7 @@ academicAndConfigRouter.get("/school/website-readiness", authenticate, requireSc
 init_db();
 init_security();
 init_feeSnapshotService();
-import crypto8 from "crypto";
+import crypto10 from "crypto";
 import { Router as Router2 } from "express";
 import multer2 from "multer";
 import path5 from "path";
@@ -15350,6 +16023,1911 @@ async function generateCurriculumPdfBuffer(params) {
 init_db();
 init_security();
 import nodemailer from "nodemailer";
+
+// server/services/whatsappService.ts
+init_db();
+init_security();
+import crypto8 from "crypto";
+
+// server/services/whatsappAiService.ts
+init_db();
+init_whatsappDefaults();
+import crypto7 from "crypto";
+import { GoogleGenAI } from "@google/genai";
+var ALLOWED_WHATSAPP_AI_MODELS = [
+  "gemini-helium",
+  "gemini-4-hydrogen",
+  "gemini-3.5-flash-lite"
+];
+var ALLOWED_THINKING_LEVELS = ["minimal", "low", "medium", "high"];
+function isGeminiApiKeyConfigured() {
+  return Boolean(process.env.GEMINI_API_KEY?.trim());
+}
+function normalizeAiModel(model) {
+  const clean = String(model || "").trim();
+  if (ALLOWED_WHATSAPP_AI_MODELS.includes(clean)) {
+    return clean;
+  }
+  return "gemini-helium";
+}
+function normalizeThinkingLevel(level) {
+  const clean = String(level || "").trim().toLowerCase();
+  if (ALLOWED_THINKING_LEVELS.includes(clean)) {
+    return clean;
+  }
+  return "minimal";
+}
+function parseOperatingHours(raw) {
+  const fallback = {
+    timezone: "Africa/Douala",
+    days: [1, 2, 3, 4, 5, 6],
+    start: "07:30",
+    end: "19:00"
+  };
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw);
+    const days = Array.isArray(parsed.days) ? parsed.days.map((d) => Number(d)).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : fallback.days;
+    const tz = typeof parsed.timezone === "string" && parsed.timezone.trim() ? parsed.timezone.trim() : fallback.timezone;
+    const start = typeof parsed.start === "string" && /^\d{2}:\d{2}$/.test(parsed.start) ? parsed.start : fallback.start;
+    const end = typeof parsed.end === "string" && /^\d{2}:\d{2}$/.test(parsed.end) ? parsed.end : fallback.end;
+    return { timezone: tz, days: days.length > 0 ? days : fallback.days, start, end };
+  } catch {
+    return fallback;
+  }
+}
+function isWithinOperatingHours(cfg, now = /* @__PURE__ */ new Date()) {
+  if (!cfg.operating_hours_enabled) return true;
+  const oh = parseOperatingHours(cfg.operating_hours_json);
+  try {
+    const fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: oh.timezone,
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    });
+    const parts = fmt.formatToParts(now);
+    const weekday = parts.find((p) => p.type === "weekday")?.value || "Mon";
+    const hour = Number(parts.find((p) => p.type === "hour")?.value || "0");
+    const minute = Number(parts.find((p) => p.type === "minute")?.value || "0");
+    const dayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    const dayIdx = dayMap[weekday] ?? now.getUTCDay();
+    if (!oh.days.includes(dayIdx)) return false;
+    const currentMins = (hour === 24 ? 0 : hour) * 60 + minute;
+    const [sh, sm] = oh.start.split(":").map(Number);
+    const [eh, em] = oh.end.split(":").map(Number);
+    const startMins = sh * 60 + sm;
+    const endMins = eh * 60 + em;
+    if (startMins <= endMins) {
+      return currentMins >= startMins && currentMins <= endMins;
+    }
+    return currentMins >= startMins || currentMins <= endMins;
+  } catch {
+    return true;
+  }
+}
+function detectLanguage(text2, defaultLang) {
+  if (defaultLang === "fr") return "fr";
+  if (defaultLang === "en") return "en";
+  const lower = ` ${text2.toLowerCase()} `;
+  const frHints = [
+    " bonjour ",
+    " salut ",
+    " merci ",
+    " comment ",
+    " \xE9cole ",
+    " ecole ",
+    " inscription ",
+    " abonnement ",
+    " paiement ",
+    " re\xE7u ",
+    " recu ",
+    " bulletin ",
+    " parent ",
+    " \xE9l\xE8ve ",
+    " eleve ",
+    " mot de passe ",
+    " frais ",
+    " aide ",
+    " s'il ",
+    " svp ",
+    " pour ",
+    " avec ",
+    " mon ",
+    " ma ",
+    " mes ",
+    " je ",
+    " nous ",
+    " vous ",
+    " est ",
+    " les ",
+    " des ",
+    " une ",
+    " arr\xEAt ",
+    " arret "
+  ];
+  let frScore = 0;
+  for (const h of frHints) {
+    if (lower.includes(h)) frScore += 1;
+  }
+  return frScore >= 2 || /[éèêëàâùûôîïç]/.test(lower) ? "fr" : "en";
+}
+function userRequestsHumanSupport(text2) {
+  const lower = text2.toLowerCase();
+  return /\b(human|agent|representative|support team|escalate|speak to someone|call me|parler à un humain|parler a un humain|conseiller|administrateur humain|assistance humaine|agent humain|réclamation|reclamation)\b/i.test(
+    lower
+  );
+}
+async function getWhatsappAiConfig() {
+  await db.prepare(`INSERT OR IGNORE INTO whatsapp_ai_configs (id) VALUES (1)`).run();
+  const row = await db.prepare(`SELECT * FROM whatsapp_ai_configs WHERE id = 1`).get();
+  return row || {
+    id: 1,
+    enabled: 0,
+    model_name: "gemini-helium",
+    ...DEFAULT_WHATSAPP_AI_CONFIG,
+    updated_at: (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+async function buildGroundedContextPrompt(params) {
+  const lines = [];
+  try {
+    const plat = await db.prepare(
+      `SELECT platform_name, company_legal_name, support_email, support_phone, company_address,
+                default_currency, mtn_momo_enabled, orange_money_enabled, registration_enabled
+         FROM saas_platform_settings WHERE id = 1`
+    ).get();
+    if (plat) {
+      lines.push("=== OFFICIAL PLATFORM INFORMATION ===");
+      lines.push(`Platform Name: ${plat.platform_name || "KRR GLOBAL"}`);
+      if (plat.company_legal_name) lines.push(`Organization: ${plat.company_legal_name}`);
+      if (plat.support_email) lines.push(`Official Support Email: ${plat.support_email}`);
+      if (plat.support_phone) lines.push(`Official Support Phone: ${plat.support_phone}`);
+      if (plat.company_address) lines.push(`Address: ${plat.company_address}`);
+      lines.push(`School Registration Open: ${Number(plat.registration_enabled ?? 1) === 1 ? "Yes" : "No"}`);
+      lines.push(
+        `Configured Payment Channels: ${[
+          Number(plat.mtn_momo_enabled ?? 0) === 1 ? "MTN Mobile Money" : "",
+          Number(plat.orange_money_enabled ?? 0) === 1 ? "Orange Money" : ""
+        ].filter(Boolean).join(", ") || "Check portal payment instructions"}`
+      );
+      if (plat.default_currency) lines.push(`Default Currency: ${plat.default_currency}`);
+    }
+  } catch {
+  }
+  try {
+    const plans = await db.prepare(
+      `SELECT code, name_en, name_fr, price, currency, billing_period, duration_days,
+                max_students, max_staff, trial_enabled, trial_days
+         FROM saas_subscription_plans WHERE is_active = 1 ORDER BY sort_order ASC, id ASC LIMIT 12`
+    ).all();
+    if (plans.length > 0) {
+      lines.push("");
+      lines.push("=== ACTIVE SUBSCRIPTION PACKAGES ===");
+      for (const p of plans) {
+        lines.push(
+          `- ${p.name_en} / ${p.name_fr} (${p.code}): ${p.price} ${p.currency} / ${p.billing_period} (${p.duration_days} days), up to ${p.max_students} students & ${p.max_staff} staff${Number(p.trial_enabled) === 1 ? `, ${p.trial_days}-day trial` : ""}`
+        );
+      }
+    }
+  } catch {
+  }
+  if (params.schoolId) {
+    try {
+      const school = await db.prepare(`SELECT name, slug, city, country, email, phone, is_active FROM schools WHERE id = ?`).get(params.schoolId);
+      if (school) {
+        lines.push("");
+        lines.push("=== AUTHORIZED TENANT SCHOOL CONTEXT ===");
+        lines.push(`School Name: ${school.name}`);
+        if (school.city || school.country) lines.push(`Location: ${[school.city, school.country].filter(Boolean).join(", ")}`);
+        if (school.email) lines.push(`School Office Email: ${school.email}`);
+        if (school.phone) lines.push(`School Office Phone: ${school.phone}`);
+        if (params.contactRole) lines.push(`Verified Sender Role: ${params.contactRole}`);
+        if (params.contactName) lines.push(`Sender Name: ${params.contactName}`);
+        lines.push(
+          "Reminder: Do NOT disclose confidential student grades, individual balances, payment confirmations, or credentials over WhatsApp."
+        );
+      }
+    } catch {
+    }
+  }
+  try {
+    const articles = await db.prepare(
+      `SELECT category, title_en, title_fr, content_en, content_fr, keywords, escalation_contact
+         FROM whatsapp_knowledge_base
+         WHERE is_published = 1
+         ORDER BY sort_order ASC, id ASC
+         LIMIT 40`
+    ).all();
+    const terms = params.userMessage.toLowerCase().split(/[^a-z0-9àâéèêëîïôùûüç]+/).filter((t) => t.length >= 3);
+    const scored = articles.map((a) => {
+      const hay = `${a.category} ${a.title_en} ${a.title_fr} ${a.keywords} ${a.content_en} ${a.content_fr}`.toLowerCase();
+      let score = 0;
+      for (const t of terms) {
+        if (hay.includes(t)) score += 1;
+      }
+      return { a, score };
+    }).sort((x, y) => y.score - x.score).slice(0, 8);
+    if (scored.length > 0) {
+      lines.push("");
+      lines.push("=== PUBLISHED KNOWLEDGE BASE ===");
+      for (const { a } of scored) {
+        lines.push(`[${a.category}] ${a.title_en}${a.title_fr ? ` / ${a.title_fr}` : ""}`);
+        lines.push(`EN: ${a.content_en}`);
+        if (a.content_fr) lines.push(`FR: ${a.content_fr}`);
+        if (a.escalation_contact) lines.push(`Escalation Contact: ${a.escalation_contact}`);
+      }
+    }
+  } catch {
+  }
+  return lines.join("\n");
+}
+function getStyleAndLengthInstruction(cfg, lang) {
+  const lengthHint = cfg.response_length === "brief" ? "Keep replies very brief (2-3 short sentences)." : cfg.response_length === "detailed" ? "Provide thorough, well-structured step-by-step guidance." : "Keep replies concise and readable for WhatsApp (3-6 short lines).";
+  const styleHint = cfg.response_style === "warm" ? "Use a warm, welcoming, helpful tone." : cfg.response_style === "formal" ? "Use a formal institutional tone." : "Use a clear, respectful, professional tone.";
+  const langHint = cfg.default_language === "fr" ? "Respond in French." : cfg.default_language === "en" ? "Respond in English." : `Preferred response language based on the message: ${lang === "fr" ? "French" : "English"}.`;
+  return `${langHint} ${styleHint} ${lengthHint}`;
+}
+function extractEscalationMarker(rawText) {
+  const match = rawText.match(/\[\[ESCALATE:\s*([^\]]*)\]\]/i);
+  if (!match) {
+    return { cleanedText: rawText.trim(), shouldEscalate: false, reason: "" };
+  }
+  const cleanedText = rawText.replace(/\[\[ESCALATE:[^\]]*\]\]/gi, "").trim();
+  return {
+    cleanedText,
+    shouldEscalate: true,
+    reason: String(match[1] || "Needs human administrator review").trim()
+  };
+}
+async function testGeminiAiConnection(modelOverride) {
+  const started = Date.now();
+  const cfg = await getWhatsappAiConfig();
+  const model = normalizeAiModel(modelOverride || cfg.model_name);
+  const apiKey = process.env.GEMINI_API_KEY?.trim() || "";
+  if (!apiKey) {
+    return {
+      ok: false,
+      status: "NOT_CONFIGURED",
+      model,
+      detail: "GEMINI_API_KEY is not configured in server environment variables.",
+      latencyMs: Date.now() - started
+    };
+  }
+  try {
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: { "User-Agent": "aistudio-build" },
+        timeout: 2e4
+      }
+    });
+    const interaction = await ai.interactions.create({
+      model,
+      input: "Reply with exactly: OK",
+      store: false,
+      generation_config: { thinking_level: "minimal" }
+    });
+    const output = (interaction.output_text || "").trim();
+    if (!output) {
+      return {
+        ok: false,
+        status: "CONNECTION_FAILED",
+        model,
+        detail: "Gemini API returned an empty response.",
+        latencyMs: Date.now() - started
+      };
+    }
+    return {
+      ok: true,
+      status: "OPERATIONAL",
+      model,
+      detail: `Connected to ${model} via Gemini Interactions API.`,
+      latencyMs: Date.now() - started
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: "CONNECTION_FAILED",
+      model,
+      detail: err.message || "Gemini API request failed.",
+      latencyMs: Date.now() - started
+    };
+  }
+}
+async function generateWhatsappAiReply(params) {
+  const cfg = await getWhatsappAiConfig();
+  const lang = detectLanguage(params.userMessage, params.languageHint || cfg.default_language);
+  const model = normalizeAiModel(cfg.model_name);
+  const thinkingLevel = normalizeThinkingLevel(cfg.thinking_level);
+  if (!params.isPreview && !isWithinOperatingHours(cfg)) {
+    const msg = lang === "fr" ? cfg.outside_hours_message_fr || DEFAULT_WHATSAPP_AI_CONFIG.outside_hours_message_fr : cfg.outside_hours_message_en || DEFAULT_WHATSAPP_AI_CONFIG.outside_hours_message_en;
+    return {
+      ok: true,
+      reply: msg,
+      language: lang,
+      shouldEscalate: true,
+      escalationReason: "Message received outside configured AI operating hours",
+      model,
+      outsideHours: true
+    };
+  }
+  if (userRequestsHumanSupport(params.userMessage) && !params.isPreview) {
+    return {
+      ok: true,
+      reply: lang === "fr" ? "Votre demande a \xE9t\xE9 transmise \xE0 notre \xE9quipe d\u2019assistance humaine. Un administrateur vous r\xE9pondra d\xE8s que possible dans cette conversation." : "Your request has been escalated to our human support team. An authorized administrator will reply to you here as soon as possible.",
+      language: lang,
+      shouldEscalate: true,
+      escalationReason: "User requested human support",
+      model
+    };
+  }
+  const apiKey = process.env.GEMINI_API_KEY?.trim() || "";
+  if (!apiKey) {
+    const fallback = lang === "fr" ? cfg.fallback_message_fr || DEFAULT_WHATSAPP_AI_CONFIG.fallback_message_fr : cfg.fallback_message_en || DEFAULT_WHATSAPP_AI_CONFIG.fallback_message_en;
+    return {
+      ok: false,
+      reply: fallback,
+      language: lang,
+      shouldEscalate: !params.isPreview,
+      escalationReason: "GEMINI_API_KEY not configured on server",
+      model,
+      error: "GEMINI_API_KEY is not configured in the server environment."
+    };
+  }
+  let historyText = "";
+  if (params.conversationId) {
+    try {
+      const recent = await db.prepare(
+        `SELECT direction, sender_kind, body_text
+           FROM whatsapp_messages
+           WHERE conversation_id = ? AND body_text != ''
+           ORDER BY id DESC LIMIT 8`
+      ).all(params.conversationId);
+      if (recent.length > 0) {
+        historyText = recent.reverse().map((m) => `${m.direction === "INBOUND" ? "User" : m.sender_kind === "HUMAN" ? "Admin" : "Assistant"}: ${m.body_text.slice(0, 600)}`).join("\n");
+      }
+    } catch {
+      historyText = "";
+    }
+  }
+  const groundedContext = await buildGroundedContextPrompt({
+    schoolId: params.schoolId,
+    contactRole: params.contactRole,
+    contactName: params.contactName,
+    userMessage: params.userMessage
+  });
+  const systemInstruction = [
+    cfg.system_instructions?.trim() || DEFAULT_WHATSAPP_AI_CONFIG.system_instructions,
+    `Assistant Name: ${cfg.assistant_name || "KRR GLOBAL Assistant"}.`,
+    getStyleAndLengthInstruction(cfg, lang),
+    "",
+    groundedContext
+  ].join("\n");
+  const inputText = historyText ? `Recent conversation:
+${historyText}
+
+Latest user message:
+${params.userMessage}` : params.userMessage;
+  try {
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: { "User-Agent": "aistudio-build" },
+        timeout: 25e3
+      }
+    });
+    const interaction = await ai.interactions.create({
+      model,
+      input: inputText,
+      system_instruction: systemInstruction,
+      store: false,
+      generation_config: { thinking_level: thinkingLevel }
+    });
+    const rawText = (interaction.output_text || "").trim();
+    if (!rawText) {
+      throw new Error("Gemini returned an empty response.");
+    }
+    const extracted = extractEscalationMarker(rawText);
+    return {
+      ok: true,
+      reply: extracted.cleanedText || (lang === "fr" ? cfg.fallback_message_fr : cfg.fallback_message_en),
+      language: lang,
+      shouldEscalate: extracted.shouldEscalate,
+      escalationReason: extracted.reason,
+      model
+    };
+  } catch (err) {
+    const fallback = lang === "fr" ? cfg.fallback_message_fr || DEFAULT_WHATSAPP_AI_CONFIG.fallback_message_fr : cfg.fallback_message_en || DEFAULT_WHATSAPP_AI_CONFIG.fallback_message_en;
+    return {
+      ok: false,
+      reply: fallback,
+      language: lang,
+      shouldEscalate: !params.isPreview,
+      escalationReason: `AI error: ${err.message.slice(0, 120)}`,
+      model,
+      error: err.message || "AI generation failed."
+    };
+  }
+}
+async function createSupportTicketIfOpenMissing(params) {
+  const existing = await db.prepare(
+    `SELECT ticket_ref FROM whatsapp_support_tickets
+       WHERE conversation_id = ? AND status IN ('OPEN', 'PENDING', 'IN_PROGRESS')
+       ORDER BY id DESC LIMIT 1`
+  ).get(params.conversationId);
+  if (existing) return existing.ticket_ref;
+  const ref = `WA-${crypto7.randomBytes(3).toString("hex").toUpperCase()}-${Date.now().toString().slice(-4)}`;
+  await db.prepare(
+    `INSERT INTO whatsapp_support_tickets (
+        ticket_ref, conversation_id, school_id, contact_phone, contact_name,
+        subject, summary, status, priority
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN', ?)`
+  ).run(
+    ref,
+    params.conversationId,
+    params.schoolId,
+    params.contactPhone,
+    params.contactName || "",
+    params.subject.slice(0, 180),
+    params.summary.slice(0, 1e3),
+    params.priority || "NORMAL"
+  );
+  return ref;
+}
+
+// server/services/whatsappService.ts
+var DEFAULT_META_API_VERSION = "v22.0";
+var OPT_OUT_KEYWORDS = /* @__PURE__ */ new Set(["STOP", "ARRET", "ARR\xCAT", "UNSUBSCRIBE", "STOPALL", "CANCEL", "END", "QUIT"]);
+var OPT_IN_KEYWORDS = /* @__PURE__ */ new Set(["START", "UNSTOP", "REPRENDRE", "SUBSCRIBE", "OUI"]);
+function maskSecret(value) {
+  const clean = String(value || "").trim();
+  if (!clean) return "";
+  if (clean.length <= 6) return "\u2022\u2022\u2022\u2022\u2022\u2022";
+  return `${clean.slice(0, 3)}\u2022\u2022\u2022\u2022${clean.slice(-3)}`;
+}
+function normalizePhoneE164(raw, defaultCountryCode = "237") {
+  if (!raw) return "";
+  let s = String(raw).trim();
+  if (!s) return "";
+  const hasPlus = s.startsWith("+");
+  s = s.replace(/[^\d]/g, "");
+  if (!s) return "";
+  if (s.startsWith("00")) {
+    s = s.slice(2);
+  } else if (!hasPlus && s.length === 9 && defaultCountryCode) {
+    s = `${defaultCountryCode}${s}`;
+  } else if (!hasPlus && s.startsWith("0") && s.length === 10 && defaultCountryCode) {
+    s = `${defaultCountryCode}${s.slice(1)}`;
+  }
+  if (s.length < 8 || s.length > 15) return "";
+  return `+${s}`;
+}
+function toMetaRecipientDigits(phoneE164) {
+  return phoneE164.replace(/^\+/, "").replace(/[^\d]/g, "");
+}
+async function ensureWhatsappConfigRows() {
+  await db.prepare(`INSERT OR IGNORE INTO whatsapp_platform_configs (id) VALUES (1)`).run();
+  await db.prepare(`INSERT OR IGNORE INTO whatsapp_ai_configs (id) VALUES (1)`).run();
+}
+async function getResolvedWhatsappConfig() {
+  await ensureWhatsappConfigRows();
+  const row = await db.prepare(`SELECT * FROM whatsapp_platform_configs WHERE id = 1`).get();
+  const envPhone = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() || "";
+  const envWaba = process.env.WHATSAPP_BUSINESS_ACCOUNT_ID?.trim() || "";
+  const envAppId = process.env.WHATSAPP_APP_ID?.trim() || "";
+  const envToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim() || "";
+  const envSecret = process.env.WHATSAPP_APP_SECRET?.trim() || "";
+  const envVerify = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim() || "";
+  const envVer = process.env.WHATSAPP_API_VERSION?.trim() || "";
+  const dbPhone = String(row?.phone_number_id || "").trim();
+  const dbWaba = String(row?.business_account_id || "").trim();
+  const dbAppId = String(row?.meta_app_id || "").trim();
+  const dbToken = row?.access_token_enc ? decryptInfraSecret(String(row.access_token_enc)) : "";
+  const dbSecret = row?.app_secret_enc ? decryptInfraSecret(String(row.app_secret_enc)) : "";
+  const dbVerify = row?.verify_token_enc ? decryptInfraSecret(String(row.verify_token_enc)) : "";
+  const dbVer = String(row?.api_version || "").trim();
+  const phoneNumberId = dbPhone || envPhone;
+  const businessAccountId = dbWaba || envWaba;
+  const metaAppId = dbAppId || envAppId;
+  const accessToken = dbToken || envToken;
+  const appSecret = dbSecret || envSecret;
+  const verifyToken = dbVerify || envVerify;
+  const apiVersion = /^v\d+\.\d+$/.test(dbVer) ? dbVer : /^v\d+\.\d+$/.test(envVer) ? envVer : DEFAULT_META_API_VERSION;
+  const configured = Boolean(phoneNumberId && accessToken);
+  const usedDb = Boolean(dbPhone || dbToken || dbWaba || dbSecret || dbVerify);
+  const usedEnv = Boolean(!dbPhone && envPhone || !dbToken && envToken);
+  const source = !configured ? "UNCONFIGURED" : usedDb && usedEnv ? "MIXED" : usedDb ? "DB" : "ENV";
+  const enabledFlag = Number(row?.enabled ?? 0) === 1;
+  return {
+    configured,
+    enabled: configured ? enabledFlag : false,
+    source,
+    phoneNumberId,
+    businessAccountId,
+    metaAppId,
+    apiVersion,
+    accessToken,
+    appSecret,
+    verifyToken,
+    senderName: String(row?.sender_name || "KRR GLOBAL").trim() || "KRR GLOBAL",
+    businessDisplayName: String(row?.business_display_name || "KRR GLOBAL Academic Portal").trim(),
+    webhookStatus: String(row?.webhook_status || "NOT_VERIFIED"),
+    connectionStatus: configured ? String(row?.connection_status || "CONFIGURED") : "AWAITING_CREDENTIALS",
+    lastTestedAt: row?.last_tested_at ? String(row.last_tested_at) : null,
+    lastWebhookAt: row?.last_webhook_at ? String(row.last_webhook_at) : null,
+    lastError: String(row?.last_error || ""),
+    retryMaxAttempts: Math.max(1, Math.min(10, Number(row?.retry_max_attempts ?? 3))),
+    retryIntervalSeconds: Math.max(15, Math.min(3600, Number(row?.retry_interval_seconds ?? 120))),
+    rateLimitPerMinute: Math.max(1, Math.min(600, Number(row?.rate_limit_per_minute ?? 30))),
+    dailySchoolLimit: Math.max(1, Math.min(5e4, Number(row?.daily_school_limit ?? 500))),
+    updatedAt: row?.updated_at ? String(row.updated_at) : null
+  };
+}
+async function getPublicSafeWhatsappPlatformConfig() {
+  const cfg = await getResolvedWhatsappConfig();
+  const row = await db.prepare(`SELECT enabled FROM whatsapp_platform_configs WHERE id = 1`).get();
+  return {
+    configured: cfg.configured,
+    enabled: Number(row?.enabled ?? 0) === 1,
+    source: cfg.source,
+    phone_number_id: cfg.phoneNumberId,
+    business_account_id: cfg.businessAccountId,
+    meta_app_id: cfg.metaAppId,
+    api_version: cfg.apiVersion,
+    access_token_configured: Boolean(cfg.accessToken),
+    access_token_masked: maskSecret(cfg.accessToken),
+    app_secret_configured: Boolean(cfg.appSecret),
+    app_secret_masked: maskSecret(cfg.appSecret),
+    verify_token_configured: Boolean(cfg.verifyToken),
+    verify_token_masked: maskSecret(cfg.verifyToken),
+    sender_name: cfg.senderName,
+    business_display_name: cfg.businessDisplayName,
+    webhook_status: cfg.webhookStatus,
+    connection_status: cfg.connectionStatus,
+    last_tested_at: cfg.lastTestedAt,
+    last_webhook_at: cfg.lastWebhookAt,
+    last_error: cfg.lastError,
+    retry_max_attempts: cfg.retryMaxAttempts,
+    retry_interval_seconds: cfg.retryIntervalSeconds,
+    rate_limit_per_minute: cfg.rateLimitPerMinute,
+    daily_school_limit: cfg.dailySchoolLimit,
+    updated_at: cfg.updatedAt
+  };
+}
+async function saveWhatsappPlatformConfig(payload, actorUserId) {
+  await ensureWhatsappConfigRows();
+  const prev = await db.prepare(`SELECT * FROM whatsapp_platform_configs WHERE id = 1`).get();
+  const keepOrEncrypt = (incoming, existingEnc, clearFlag) => {
+    if (clearFlag === true) return "";
+    if (typeof incoming !== "string") return String(existingEnc || "");
+    const trimmed = incoming.trim();
+    if (!trimmed || trimmed.includes("\u2022\u2022\u2022\u2022")) return String(existingEnc || "");
+    return encryptInfraSecret(trimmed);
+  };
+  const apiVersionRaw = String(payload.api_version ?? prev?.api_version ?? DEFAULT_META_API_VERSION).trim();
+  const apiVersion = /^v\d+\.\d+$/.test(apiVersionRaw) ? apiVersionRaw : DEFAULT_META_API_VERSION;
+  const clamp = (raw, fallback, min, max) => {
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+  };
+  const nextPhoneId = payload.phone_number_id !== void 0 ? String(payload.phone_number_id || "").trim() : String(prev?.phone_number_id || "");
+  const nextTokenEnc = keepOrEncrypt(payload.access_token, prev?.access_token_enc, payload.clear_access_token);
+  const nextSecretEnc = keepOrEncrypt(payload.app_secret, prev?.app_secret_enc, payload.clear_app_secret);
+  const nextVerifyEnc = keepOrEncrypt(payload.verify_token, prev?.verify_token_enc, payload.clear_verify_token);
+  const hasCreds = Boolean(
+    (nextPhoneId || process.env.WHATSAPP_PHONE_NUMBER_ID?.trim()) && (nextTokenEnc || process.env.WHATSAPP_ACCESS_TOKEN?.trim())
+  );
+  await db.prepare(
+    `UPDATE whatsapp_platform_configs SET
+        enabled = ?,
+        phone_number_id = ?,
+        business_account_id = ?,
+        meta_app_id = ?,
+        api_version = ?,
+        access_token_enc = ?,
+        app_secret_enc = ?,
+        verify_token_enc = ?,
+        sender_name = ?,
+        business_display_name = ?,
+        connection_status = ?,
+        retry_max_attempts = ?,
+        retry_interval_seconds = ?,
+        rate_limit_per_minute = ?,
+        daily_school_limit = ?,
+        updated_by = ?,
+        updated_at = ?
+       WHERE id = 1`
+  ).run(
+    payload.enabled !== void 0 ? payload.enabled ? 1 : 0 : Number(prev?.enabled ?? 0),
+    nextPhoneId,
+    payload.business_account_id !== void 0 ? String(payload.business_account_id || "").trim() : String(prev?.business_account_id || ""),
+    payload.meta_app_id !== void 0 ? String(payload.meta_app_id || "").trim() : String(prev?.meta_app_id || ""),
+    apiVersion,
+    nextTokenEnc,
+    nextSecretEnc,
+    nextVerifyEnc,
+    payload.sender_name !== void 0 ? String(payload.sender_name || "KRR GLOBAL").trim().slice(0, 100) || "KRR GLOBAL" : String(prev?.sender_name || "KRR GLOBAL"),
+    payload.business_display_name !== void 0 ? String(payload.business_display_name || "").trim().slice(0, 120) : String(prev?.business_display_name || "KRR GLOBAL Academic Portal"),
+    hasCreds ? String(prev?.connection_status || "") === "OPERATIONAL" ? "OPERATIONAL" : "CONFIGURED" : "AWAITING_CREDENTIALS",
+    clamp(payload.retry_max_attempts, Number(prev?.retry_max_attempts ?? 3), 1, 10),
+    clamp(payload.retry_interval_seconds, Number(prev?.retry_interval_seconds ?? 120), 15, 3600),
+    clamp(payload.rate_limit_per_minute, Number(prev?.rate_limit_per_minute ?? 30), 1, 600),
+    clamp(payload.daily_school_limit, Number(prev?.daily_school_limit ?? 500), 1, 5e4),
+    actorUserId,
+    (/* @__PURE__ */ new Date()).toISOString()
+  );
+  return getPublicSafeWhatsappPlatformConfig();
+}
+async function testWhatsappCloudConnection() {
+  const cfg = await getResolvedWhatsappConfig();
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  if (!cfg.configured) {
+    await db.prepare(
+      `UPDATE whatsapp_platform_configs
+         SET connection_status = 'AWAITING_CREDENTIALS', last_tested_at = ?, last_error = ?
+         WHERE id = 1`
+    ).run(nowIso, "WhatsApp Phone Number ID or Access Token is not configured.");
+    return {
+      status: "AWAITING_CREDENTIALS",
+      detail: "WhatsApp Phone Number ID or Access Token is awaiting configuration.",
+      apiVersion: cfg.apiVersion
+    };
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12e3);
+    let resp;
+    try {
+      resp = await fetch(
+        `https://graph.facebook.com/${cfg.apiVersion}/${encodeURIComponent(cfg.phoneNumberId)}?fields=id,display_phone_number,verified_name,quality_rating`,
+        {
+          headers: { Authorization: `Bearer ${cfg.accessToken}` },
+          signal: controller.signal
+        }
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+    const bodyText = await resp.text();
+    if (!resp.ok) {
+      const errDetail = `Meta Graph API HTTP ${resp.status}: ${bodyText.slice(0, 220)}`;
+      await db.prepare(
+        `UPDATE whatsapp_platform_configs
+           SET connection_status = 'CONNECTION_FAILED', last_tested_at = ?, last_error = ?
+           WHERE id = 1`
+      ).run(nowIso, errDetail);
+      return { status: "CONNECTION_FAILED", detail: errDetail, apiVersion: cfg.apiVersion };
+    }
+    let parsed = {};
+    try {
+      parsed = JSON.parse(bodyText);
+    } catch {
+    }
+    const detail = `Verified phone ${String(parsed.display_phone_number || cfg.phoneNumberId)} (${String(
+      parsed.verified_name || cfg.businessDisplayName
+    )}) via Meta Graph API ${cfg.apiVersion}.`;
+    await db.prepare(
+      `UPDATE whatsapp_platform_configs
+         SET connection_status = 'OPERATIONAL', last_tested_at = ?, last_error = ''
+         WHERE id = 1`
+    ).run(nowIso);
+    return {
+      status: "OPERATIONAL",
+      detail,
+      verifiedName: parsed.verified_name ? String(parsed.verified_name) : void 0,
+      displayPhoneNumber: parsed.display_phone_number ? String(parsed.display_phone_number) : void 0,
+      apiVersion: cfg.apiVersion
+    };
+  } catch (err) {
+    const errDetail = err.message || "Meta Graph API connection failed.";
+    await db.prepare(
+      `UPDATE whatsapp_platform_configs
+         SET connection_status = 'CONNECTION_FAILED', last_tested_at = ?, last_error = ?
+         WHERE id = 1`
+    ).run(nowIso, errDetail.slice(0, 260));
+    return { status: "CONNECTION_FAILED", detail: errDetail, apiVersion: cfg.apiVersion };
+  }
+}
+async function syncMetaTemplates() {
+  const cfg = await getResolvedWhatsappConfig();
+  if (!cfg.configured || !cfg.businessAccountId) {
+    return {
+      ok: false,
+      synced: 0,
+      detail: "WhatsApp Access Token and Business Account ID (WABA ID) are required to sync templates from Meta."
+    };
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15e3);
+    let resp;
+    try {
+      resp = await fetch(
+        `https://graph.facebook.com/${cfg.apiVersion}/${encodeURIComponent(cfg.businessAccountId)}/message_templates?limit=100`,
+        {
+          headers: { Authorization: `Bearer ${cfg.accessToken}` },
+          signal: controller.signal
+        }
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+    const txt = await resp.text();
+    if (!resp.ok) {
+      return { ok: false, synced: 0, detail: `Meta API HTTP ${resp.status}: ${txt.slice(0, 220)}` };
+    }
+    const json = JSON.parse(txt);
+    const items = Array.isArray(json.data) ? json.data : [];
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    let synced = 0;
+    for (const item of items) {
+      const lang = String(item.language || "en").slice(0, 10);
+      const header = item.components?.find((c) => c.type === "HEADER")?.text || "";
+      const body = item.components?.find((c) => c.type === "BODY")?.text || "";
+      const footer = item.components?.find((c) => c.type === "FOOTER")?.text || "";
+      const statusRaw = String(item.status || "PENDING").toUpperCase();
+      const metaStatus = ["APPROVED", "PENDING", "REJECTED"].includes(statusRaw) ? statusRaw : "PENDING";
+      const existing = await db.prepare(`SELECT id FROM whatsapp_templates WHERE school_id IS NULL AND name = ? AND language = ? LIMIT 1`).get(item.name, lang);
+      if (existing) {
+        await db.prepare(
+          `UPDATE whatsapp_templates
+             SET meta_template_id = ?, meta_status = ?, category = ?, header_text = ?, body_text = ?, footer_text = ?,
+                 synced_at = ?, updated_at = ?
+             WHERE id = ?`
+        ).run(item.id, metaStatus, item.category || "UTILITY", header, body || "(Meta template)", footer, nowIso, nowIso, existing.id);
+      } else {
+        await db.prepare(
+          `INSERT INTO whatsapp_templates (
+              school_id, name, category, language, header_text, body_text, footer_text,
+              variables_json, meta_template_id, meta_status, is_active, synced_at
+            ) VALUES (NULL, ?, ?, ?, ?, ?, ?, '[]', ?, ?, 1, ?)`
+        ).run(item.name, item.category || "UTILITY", lang, header, body || "(Meta template)", footer, item.id, metaStatus, nowIso);
+      }
+      synced += 1;
+    }
+    return {
+      ok: true,
+      synced,
+      detail: `Synced ${synced} template(s) from Meta WhatsApp Business Account.`
+    };
+  } catch (err) {
+    return { ok: false, synced: 0, detail: err.message || "Template sync failed." };
+  }
+}
+function renderWhatsappTemplate(text2, vars) {
+  let out = String(text2 || "");
+  for (const [key, val] of Object.entries(vars)) {
+    const safeVal = val === void 0 || val === null ? "" : String(val);
+    out = out.split(`{{${key}}}`).join(safeVal);
+    out = out.split(`{${key}}`).join(safeVal);
+  }
+  return out;
+}
+async function getSchoolWhatsappConfig(schoolId) {
+  const row = await db.prepare(`SELECT * FROM whatsapp_school_configs WHERE school_id = ?`).get(schoolId);
+  const platformCfg = await getResolvedWhatsappConfig();
+  return {
+    school_id: schoolId,
+    enabled: row ? Number(row.enabled) === 1 : true,
+    allow_bulk: row ? Number(row.allow_bulk) === 1 : true,
+    daily_limit: row ? Number(row.daily_limit) : Math.min(250, platformCfg.dailySchoolLimit),
+    sender_label: row ? String(row.sender_label || "") : "",
+    notification_rules: (() => {
+      try {
+        return row?.notification_rules_json ? JSON.parse(String(row.notification_rules_json)) : {};
+      } catch {
+        return {};
+      }
+    })(),
+    updated_at: row?.updated_at ? String(row.updated_at) : null
+  };
+}
+async function sendMetaCloudMessage(params) {
+  const toDigits = toMetaRecipientDigits(params.toPhoneE164);
+  if (!toDigits) {
+    return {
+      ok: false,
+      providerMessageId: null,
+      errorCode: "INVALID_PHONE",
+      errorMessage: "Recipient phone number is invalid for WhatsApp E.164 format.",
+      rawResponse: "",
+      httpStatus: 0
+    };
+  }
+  let payload;
+  const mType = String(params.messageType || "TEXT").toUpperCase();
+  if (mType === "TEMPLATE" && params.templateName) {
+    const components = [];
+    if (params.templateParameters && params.templateParameters.length > 0) {
+      components.push({
+        type: "body",
+        parameters: params.templateParameters.map((p) => ({ type: "text", text: String(p).slice(0, 1024) }))
+      });
+    }
+    payload = {
+      messaging_product: "whatsapp",
+      to: toDigits,
+      type: "template",
+      template: {
+        name: params.templateName,
+        language: { code: params.templateLanguage || "en" },
+        ...components.length > 0 ? { components } : {}
+      }
+    };
+  } else if ((mType === "DOCUMENT" || params.mediaUrl && params.mediaMime === "application/pdf") && params.mediaUrl) {
+    payload = {
+      messaging_product: "whatsapp",
+      to: toDigits,
+      type: "document",
+      document: {
+        link: params.mediaUrl,
+        caption: params.bodyText.slice(0, 1024),
+        filename: params.mediaFilename || "document.pdf"
+      }
+    };
+  } else if ((mType === "IMAGE" || params.mediaUrl && String(params.mediaMime || "").startsWith("image/")) && params.mediaUrl) {
+    payload = {
+      messaging_product: "whatsapp",
+      to: toDigits,
+      type: "image",
+      image: {
+        link: params.mediaUrl,
+        caption: params.bodyText.slice(0, 1024)
+      }
+    };
+  } else {
+    payload = {
+      messaging_product: "whatsapp",
+      to: toDigits,
+      type: "text",
+      text: {
+        preview_url: false,
+        body: params.bodyText.slice(0, 4096)
+      }
+    };
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15e3);
+    let resp;
+    try {
+      resp = await fetch(
+        `https://graph.facebook.com/${params.cfg.apiVersion}/${encodeURIComponent(params.cfg.phoneNumberId)}/messages`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${params.cfg.accessToken}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        }
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+    const rawText = await resp.text();
+    let parsed = {};
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+    }
+    if (!resp.ok) {
+      const errObj = parsed.error || {};
+      return {
+        ok: false,
+        providerMessageId: null,
+        errorCode: String(errObj.code || resp.status),
+        errorMessage: String(errObj.message || rawText.slice(0, 260)),
+        rawResponse: rawText.slice(0, 1e3),
+        httpStatus: resp.status
+      };
+    }
+    const msgs = Array.isArray(parsed.messages) ? parsed.messages : [];
+    const providerId = msgs[0]?.id ? String(msgs[0].id) : null;
+    return {
+      ok: true,
+      providerMessageId: providerId,
+      errorCode: "",
+      errorMessage: "",
+      rawResponse: rawText.slice(0, 1e3),
+      httpStatus: resp.status
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      providerMessageId: null,
+      errorCode: "NETWORK_ERROR",
+      errorMessage: err.message || "Network failure contacting Meta Graph API.",
+      rawResponse: "",
+      httpStatus: 0
+    };
+  }
+}
+async function isPhoneOptedOut(phoneE164, schoolId) {
+  try {
+    const rows = await db.prepare(
+      `SELECT school_id, opted_in, opt_out_reason
+         FROM whatsapp_consents
+         WHERE phone_e164 = ? AND (school_id IS NULL OR school_id = ?)
+         ORDER BY CASE WHEN school_id IS NULL THEN 1 ELSE 0 END ASC`
+    ).all(phoneE164, schoolId ?? 0);
+    const optOut = rows.find((r) => Number(r.opted_in) === 0);
+    if (optOut) {
+      return { optedOut: true, reason: optOut.opt_out_reason || "Recipient opted out of WhatsApp messages" };
+    }
+  } catch {
+  }
+  return { optedOut: false, reason: "" };
+}
+async function setWhatsappConsent(params) {
+  const phoneE164 = normalizePhoneE164(params.phone);
+  if (!phoneE164) throw new Error("Invalid phone number for WhatsApp consent record.");
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const existing = params.schoolId === null ? await db.prepare(`SELECT id, role FROM whatsapp_consents WHERE phone_e164 = ? AND school_id IS NULL LIMIT 1`).get(phoneE164) : await db.prepare(`SELECT id, role FROM whatsapp_consents WHERE phone_e164 = ? AND school_id = ? LIMIT 1`).get(phoneE164, params.schoolId);
+  if (existing) {
+    await db.prepare(
+      `UPDATE whatsapp_consents
+         SET opted_in = ?, opt_out_reason = ?, source = ?, user_id = COALESCE(?, user_id),
+             role = ?, updated_at = ?
+         WHERE id = ?`
+    ).run(
+      params.optedIn ? 1 : 0,
+      params.reason || "",
+      params.source || "ADMIN",
+      params.userId ?? null,
+      params.role || existing.role || "",
+      nowIso,
+      existing.id
+    );
+  } else {
+    await db.prepare(
+      `INSERT INTO whatsapp_consents (school_id, phone_e164, user_id, role, opted_in, opt_out_reason, source, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      params.schoolId,
+      phoneE164,
+      params.userId ?? null,
+      params.role || "",
+      params.optedIn ? 1 : 0,
+      params.reason || "",
+      params.source || "ADMIN",
+      nowIso
+    );
+  }
+  if (params.schoolId) {
+    await db.prepare(
+      `UPDATE parents SET whatsapp_opt_in = ?
+         WHERE school_id = ? AND (whatsapp_number = ? OR phone = ? OR whatsapp_number = ?)`
+    ).run(params.optedIn ? 1 : 0, params.schoolId, phoneE164, phoneE164, phoneE164.replace(/^\+/, ""));
+  }
+  return phoneE164;
+}
+async function resolveCampaignRecipients(params) {
+  const { schoolId } = params;
+  let target = { ...params.target };
+  if (schoolId && Array.isArray(target.group_ids) && target.group_ids.length > 0) {
+    for (const gid of target.group_ids) {
+      const grp = await db.prepare(
+        `SELECT member_filter_json, manual_recipients_json
+           FROM whatsapp_recipient_groups WHERE id = ? AND school_id = ?`
+      ).get(Number(gid), schoolId);
+      if (!grp) continue;
+      try {
+        const filter = JSON.parse(grp.member_filter_json || "{}");
+        target.all_parents = target.all_parents || filter.all_parents;
+        target.all_students = target.all_students || filter.all_students;
+        target.all_staff = target.all_staff || filter.all_staff;
+        target.all_eligible = target.all_eligible || filter.all_eligible;
+        target.roles = Array.from(/* @__PURE__ */ new Set([...target.roles || [], ...filter.roles || []]));
+        target.department_ids = Array.from(/* @__PURE__ */ new Set([...target.department_ids || [], ...filter.department_ids || []]));
+        target.class_ids = Array.from(/* @__PURE__ */ new Set([...target.class_ids || [], ...filter.class_ids || []]));
+        target.user_ids = Array.from(/* @__PURE__ */ new Set([...target.user_ids || [], ...filter.user_ids || []]));
+      } catch {
+      }
+      try {
+        const manual = JSON.parse(grp.manual_recipients_json || "[]");
+        target.manual_phones = [...target.manual_phones || [], ...manual];
+      } catch {
+      }
+    }
+  }
+  let schoolName = "KRR GLOBAL";
+  if (schoolId) {
+    const sc = await db.prepare(`SELECT name FROM schools WHERE id = ?`).get(schoolId);
+    if (sc?.name) schoolName = sc.name;
+  }
+  const byPhone = /* @__PURE__ */ new Map();
+  const addCandidate = async (cand) => {
+    const phone = normalizePhoneE164(cand.rawPhone);
+    if (!phone) return;
+    if (byPhone.has(phone)) return;
+    const consent = await isPhoneOptedOut(phone, cand.schoolId);
+    const optedIn = cand.explicitOptIn === false ? false : !consent.optedOut;
+    byPhone.set(phone, {
+      phone,
+      name: cand.name || "Member",
+      role: cand.role || "member",
+      userId: cand.userId,
+      schoolId: cand.schoolId,
+      optedIn,
+      optOutReason: cand.explicitOptIn === false ? "Opted out in parent communication preferences" : consent.optedOut ? consent.reason : void 0,
+      schoolName: cand.schoolName || schoolName,
+      source: cand.source
+    });
+  };
+  const schoolClause = schoolId ? `u.school_id = ? AND u.is_active = 1` : `u.is_active = 1`;
+  const baseParams = schoolId ? [schoolId] : [];
+  if (target.all_eligible) {
+    const users2 = await db.prepare(
+      `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
+         FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
+         WHERE ${schoolClause} AND COALESCE(u.phone, '') != ''`
+    ).all(...baseParams);
+    for (const u of users2) {
+      await addCandidate({
+        rawPhone: String(u.phone || ""),
+        name: String(u.full_name || ""),
+        role: String(u.role || ""),
+        userId: Number(u.id),
+        schoolId: u.school_id ? Number(u.school_id) : null,
+        schoolName: u.school_name ? String(u.school_name) : schoolName,
+        source: "ALL_ELIGIBLE"
+      });
+    }
+  }
+  if (target.all_staff) {
+    const staffUsers = await db.prepare(
+      `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
+         FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
+         WHERE ${schoolClause} AND u.role NOT IN ('parent', 'student') AND COALESCE(u.phone, '') != ''`
+    ).all(...baseParams);
+    for (const u of staffUsers) {
+      await addCandidate({
+        rawPhone: String(u.phone || ""),
+        name: String(u.full_name || ""),
+        role: String(u.role || ""),
+        userId: Number(u.id),
+        schoolId: u.school_id ? Number(u.school_id) : null,
+        schoolName: u.school_name ? String(u.school_name) : schoolName,
+        source: "ALL_STAFF"
+      });
+    }
+  }
+  if (target.all_parents || target.all_eligible) {
+    const parents2 = await db.prepare(
+      `SELECT p.id, p.school_id, p.user_id, p.full_name, p.phone, p.whatsapp_number, p.whatsapp_opt_in, sc.name AS school_name
+         FROM parents p LEFT JOIN schools sc ON sc.id = p.school_id
+         WHERE ${schoolId ? "p.school_id = ?" : "1=1"}
+           AND (COALESCE(p.whatsapp_number, '') != '' OR COALESCE(p.phone, '') != '')`
+    ).all(...schoolId ? [schoolId] : []);
+    for (const p of parents2) {
+      await addCandidate({
+        rawPhone: String(p.whatsapp_number || p.phone || ""),
+        name: String(p.full_name || "Parent"),
+        role: "parent",
+        userId: p.user_id ? Number(p.user_id) : null,
+        schoolId: p.school_id ? Number(p.school_id) : null,
+        schoolName: p.school_name ? String(p.school_name) : schoolName,
+        explicitOptIn: Number(p.whatsapp_opt_in ?? 1) === 1,
+        source: "ALL_PARENTS"
+      });
+    }
+  }
+  if (target.all_students) {
+    const students2 = await db.prepare(
+      `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
+         FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
+         WHERE ${schoolClause} AND u.role = 'student' AND COALESCE(u.phone, '') != ''`
+    ).all(...baseParams);
+    for (const u of students2) {
+      await addCandidate({
+        rawPhone: String(u.phone || ""),
+        name: String(u.full_name || "Student"),
+        role: "student",
+        userId: Number(u.id),
+        schoolId: u.school_id ? Number(u.school_id) : null,
+        schoolName: u.school_name ? String(u.school_name) : schoolName,
+        source: "ALL_STUDENTS"
+      });
+    }
+  }
+  if (Array.isArray(target.roles) && target.roles.length > 0) {
+    const cleanRoles = target.roles.map((r) => String(r || "").trim()).filter(Boolean);
+    if (cleanRoles.length > 0) {
+      const ph = cleanRoles.map(() => "?").join(",");
+      const roleUsers = await db.prepare(
+        `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
+           FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
+           WHERE ${schoolClause} AND u.role IN (${ph}) AND COALESCE(u.phone, '') != ''`
+      ).all(...baseParams, ...cleanRoles);
+      for (const u of roleUsers) {
+        await addCandidate({
+          rawPhone: String(u.phone || ""),
+          name: String(u.full_name || ""),
+          role: String(u.role || ""),
+          userId: Number(u.id),
+          schoolId: u.school_id ? Number(u.school_id) : null,
+          schoolName: u.school_name ? String(u.school_name) : schoolName,
+          source: `ROLE:${u.role}`
+        });
+      }
+      const rbacUsers = await db.prepare(
+        `SELECT DISTINCT u.id, u.school_id, u.full_name, u.phone, r.code AS assigned_role, sc.name AS school_name
+           FROM user_role_assignments ura
+           JOIN rbac_roles r ON r.id = ura.role_id
+           JOIN users u ON u.id = ura.user_id
+           LEFT JOIN schools sc ON sc.id = u.school_id
+           WHERE ${schoolClause} AND r.code IN (${ph}) AND COALESCE(u.phone, '') != ''`
+      ).all(...baseParams, ...cleanRoles);
+      for (const u of rbacUsers) {
+        await addCandidate({
+          rawPhone: String(u.phone || ""),
+          name: String(u.full_name || ""),
+          role: String(u.assigned_role || ""),
+          userId: Number(u.id),
+          schoolId: u.school_id ? Number(u.school_id) : null,
+          schoolName: u.school_name ? String(u.school_name) : schoolName,
+          source: `RBAC_ROLE:${u.assigned_role}`
+        });
+      }
+    }
+  }
+  if (Array.isArray(target.department_ids) && target.department_ids.length > 0) {
+    const ids = target.department_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    if (ids.length > 0) {
+      const ph = ids.map(() => "?").join(",");
+      const deptUsers = await db.prepare(
+        `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
+           FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
+           WHERE ${schoolClause} AND u.department_id IN (${ph}) AND COALESCE(u.phone, '') != ''`
+      ).all(...baseParams, ...ids);
+      for (const u of deptUsers) {
+        await addCandidate({
+          rawPhone: String(u.phone || ""),
+          name: String(u.full_name || ""),
+          role: String(u.role || ""),
+          userId: Number(u.id),
+          schoolId: u.school_id ? Number(u.school_id) : null,
+          schoolName: u.school_name ? String(u.school_name) : schoolName,
+          source: "DEPARTMENT"
+        });
+      }
+    }
+  }
+  if (Array.isArray(target.class_ids) && target.class_ids.length > 0) {
+    const ids = target.class_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    if (ids.length > 0) {
+      const ph = ids.map(() => "?").join(",");
+      const clsParents = await db.prepare(
+        `SELECT DISTINCT p.id, p.school_id, p.user_id, p.full_name, p.phone, p.whatsapp_number, p.whatsapp_opt_in, sc.name AS school_name
+           FROM students st
+           JOIN parents p ON p.id = st.parent_id
+           LEFT JOIN schools sc ON sc.id = p.school_id
+           WHERE ${schoolId ? "st.school_id = ? AND" : ""} st.class_id IN (${ph})
+             AND (COALESCE(p.whatsapp_number, '') != '' OR COALESCE(p.phone, '') != '')`
+      ).all(...schoolId ? [schoolId, ...ids] : ids);
+      for (const p of clsParents) {
+        await addCandidate({
+          rawPhone: String(p.whatsapp_number || p.phone || ""),
+          name: String(p.full_name || "Parent"),
+          role: "parent",
+          userId: p.user_id ? Number(p.user_id) : null,
+          schoolId: p.school_id ? Number(p.school_id) : null,
+          schoolName: p.school_name ? String(p.school_name) : schoolName,
+          explicitOptIn: Number(p.whatsapp_opt_in ?? 1) === 1,
+          source: "CLASS_PARENTS"
+        });
+      }
+      const clsStudents = await db.prepare(
+        `SELECT DISTINCT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
+           FROM students st
+           JOIN users u ON u.id = st.user_id
+           LEFT JOIN schools sc ON sc.id = u.school_id
+           WHERE ${schoolId ? "st.school_id = ? AND" : ""} st.class_id IN (${ph})
+             AND COALESCE(u.phone, '') != ''`
+      ).all(...schoolId ? [schoolId, ...ids] : ids);
+      for (const u of clsStudents) {
+        await addCandidate({
+          rawPhone: String(u.phone || ""),
+          name: String(u.full_name || "Student"),
+          role: "student",
+          userId: Number(u.id),
+          schoolId: u.school_id ? Number(u.school_id) : null,
+          schoolName: u.school_name ? String(u.school_name) : schoolName,
+          source: "CLASS_STUDENTS"
+        });
+      }
+    }
+  }
+  if (Array.isArray(target.user_ids) && target.user_ids.length > 0) {
+    const ids = target.user_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    if (ids.length > 0) {
+      const ph = ids.map(() => "?").join(",");
+      const users2 = await db.prepare(
+        `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
+           FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
+           WHERE ${schoolClause} AND u.id IN (${ph}) AND COALESCE(u.phone, '') != ''`
+      ).all(...baseParams, ...ids);
+      for (const u of users2) {
+        await addCandidate({
+          rawPhone: String(u.phone || ""),
+          name: String(u.full_name || ""),
+          role: String(u.role || ""),
+          userId: Number(u.id),
+          schoolId: u.school_id ? Number(u.school_id) : null,
+          schoolName: u.school_name ? String(u.school_name) : schoolName,
+          source: "INDIVIDUAL_USER"
+        });
+      }
+    }
+  }
+  if (Array.isArray(target.manual_phones)) {
+    for (const m of target.manual_phones) {
+      await addCandidate({
+        rawPhone: String(m.phone || ""),
+        name: String(m.name || "Recipient"),
+        role: String(m.role || "external"),
+        userId: null,
+        schoolId,
+        schoolName,
+        source: "MANUAL"
+      });
+    }
+  }
+  return Array.from(byPhone.values());
+}
+async function refreshCampaignCounters(campaignId) {
+  const stats = await db.prepare(
+    `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN status IN ('SENT', 'ACCEPTED', 'DELIVERED', 'READ') THEN 1 ELSE 0 END) AS sent_cnt,
+              SUM(CASE WHEN status IN ('DELIVERED', 'READ') THEN 1 ELSE 0 END) AS deliv_cnt,
+              SUM(CASE WHEN status = 'READ' THEN 1 ELSE 0 END) AS read_cnt,
+              SUM(CASE WHEN status IN ('FAILED', 'QUEUED_NO_WHATSAPP') THEN 1 ELSE 0 END) AS fail_cnt,
+              SUM(CASE WHEN status = 'SKIPPED_OPT_OUT' THEN 1 ELSE 0 END) AS skip_cnt,
+              SUM(CASE WHEN status IN ('QUEUED', 'SCHEDULED', 'PROCESSING') THEN 1 ELSE 0 END) AS pending_cnt,
+              SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END) AS cancel_cnt
+       FROM whatsapp_messages WHERE campaign_id = ?`
+  ).get(campaignId);
+  if (!stats) return;
+  const total = Number(stats.total ?? 0);
+  const sent = Number(stats.sent_cnt ?? 0);
+  const delivered = Number(stats.deliv_cnt ?? 0);
+  const read = Number(stats.read_cnt ?? 0);
+  const failed = Number(stats.fail_cnt ?? 0);
+  const skipped = Number(stats.skip_cnt ?? 0);
+  const pending = Number(stats.pending_cnt ?? 0);
+  const cancelled = Number(stats.cancel_cnt ?? 0);
+  let status = "COMPLETED";
+  if (total === 0) status = "COMPLETED";
+  else if (cancelled === total) status = "CANCELLED";
+  else if (pending > 0) status = sent > 0 || failed > 0 ? "PROCESSING" : "SCHEDULED";
+  else if (failed > 0 && sent > 0) status = "PARTIAL";
+  else if (failed > 0 && sent === 0) status = "FAILED";
+  await db.prepare(
+    `UPDATE whatsapp_campaigns
+       SET status = ?, total_recipients = ?, sent_count = ?, delivered_count = ?,
+           read_count = ?, failed_count = ?, skipped_count = ?, updated_at = ?
+       WHERE id = ?`
+  ).run(status, total, sent, delivered, read, failed, skipped, (/* @__PURE__ */ new Date()).toISOString(), campaignId);
+}
+async function enqueueWhatsappCampaign(params) {
+  const cfg = await getResolvedWhatsappConfig();
+  if (params.schoolId) {
+    const schoolCfg = await getSchoolWhatsappConfig(params.schoolId);
+    if (!schoolCfg.enabled) {
+      throw new Error("WhatsApp messaging is disabled for this school by administrator policy.");
+    }
+    const recipientsCheck = await resolveCampaignRecipients({ schoolId: params.schoolId, target: params.target });
+    if (recipientsCheck.length > 1 && !schoolCfg.allow_bulk) {
+      throw new Error("Bulk WhatsApp messaging is disabled for this school.");
+    }
+    const todayPrefix = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    const todayRow = await db.prepare(
+      `SELECT COUNT(*) AS cnt FROM whatsapp_messages
+         WHERE school_id = ? AND direction = 'OUTBOUND' AND created_at >= ? AND status NOT IN ('CANCELLED', 'SKIPPED_OPT_OUT')`
+    ).get(params.schoolId, `${todayPrefix} 00:00:00`);
+    const usedToday = Number(todayRow?.cnt ?? 0);
+    const maxLimit = Math.min(schoolCfg.daily_limit, cfg.dailySchoolLimit);
+    if (usedToday + recipientsCheck.filter((r) => r.optedIn).length > maxLimit) {
+      throw new Error(
+        `Daily school WhatsApp limit exceeded (${usedToday}/${maxLimit} already used today). Reduce recipients or contact Platform Super Admin.`
+      );
+    }
+  }
+  const recipients = await resolveCampaignRecipients({ schoolId: params.schoolId, target: params.target });
+  if (recipients.length === 0) {
+    throw new Error("No eligible recipients with valid WhatsApp phone numbers matched your selection.");
+  }
+  let tpl;
+  if (params.templateId) {
+    tpl = await db.prepare(`SELECT id, name, body_text, language, meta_status FROM whatsapp_templates WHERE id = ?`).get(params.templateId);
+  }
+  const isScheduled = Boolean(params.scheduledAt && Date.parse(params.scheduledAt) > Date.now() + 3e4);
+  const normalizedScheduled = isScheduled ? new Date(params.scheduledAt).toISOString() : null;
+  const initialCampaignStatus = isScheduled ? "SCHEDULED" : "PROCESSING";
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const mediaType = params.mediaUrl ? String(params.mediaMime || "").startsWith("image/") ? "IMAGE" : "DOCUMENT" : tpl && tpl.meta_status === "APPROVED" ? "TEMPLATE" : "TEXT";
+  const campIns = await db.prepare(
+    `INSERT INTO whatsapp_campaigns (
+        school_id, created_by, title, category, notification_type, targeting_json,
+        message_body, template_id, media_file_uuid, media_url, media_filename, media_mime,
+        scheduled_at, status, total_recipients, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    params.schoolId,
+    params.createdBy,
+    params.title.slice(0, 180),
+    params.category.slice(0, 60),
+    mediaType,
+    JSON.stringify(params.target),
+    params.messageBody,
+    tpl?.id ?? null,
+    params.mediaFileUuid || "",
+    params.mediaUrl || "",
+    params.mediaFilename || "",
+    params.mediaMime || "",
+    normalizedScheduled,
+    initialCampaignStatus,
+    recipients.length,
+    nowIso,
+    nowIso
+  );
+  const campaignId = Number(campIns.lastInsertRowid);
+  let queued = 0;
+  let skippedOptOut = 0;
+  const portalUrl = params.portalUrl || process.env.APP_URL || "https://krrglobal.online";
+  for (const r of recipients) {
+    const renderedBody = renderWhatsappTemplate(params.messageBody || tpl?.body_text || "", {
+      name: r.name,
+      school_name: r.schoolName || "KRR GLOBAL",
+      portal_url: portalUrl,
+      message: params.messageBody
+    });
+    const idemKey = `camp:${campaignId}:${r.phone}`;
+    if (!r.optedIn) {
+      await db.prepare(
+        `INSERT OR IGNORE INTO whatsapp_messages (
+            campaign_id, school_id, recipient_user_id, recipient_role, recipient_name, recipient_phone,
+            direction, sender_kind, category, template_id, template_name, message_type,
+            body_text, media_file_uuid, media_url, media_mime, media_filename,
+            idempotency_key, status, max_attempts, error_message, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, 'OUTBOUND', 'CAMPAIGN', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SKIPPED_OPT_OUT', 1, ?, ?, ?)`
+      ).run(
+        campaignId,
+        r.schoolId ?? params.schoolId,
+        r.userId,
+        r.role,
+        r.name,
+        r.phone,
+        params.category,
+        tpl?.id ?? null,
+        tpl?.name || "",
+        mediaType,
+        renderedBody,
+        params.mediaFileUuid || "",
+        params.mediaUrl || "",
+        params.mediaMime || "",
+        params.mediaFilename || "",
+        idemKey,
+        r.optOutReason || "Opted out",
+        nowIso,
+        nowIso
+      );
+      skippedOptOut += 1;
+      continue;
+    }
+    await db.prepare(
+      `INSERT OR IGNORE INTO whatsapp_messages (
+          campaign_id, school_id, recipient_user_id, recipient_role, recipient_name, recipient_phone,
+          direction, sender_kind, category, template_id, template_name, message_type,
+          body_text, media_file_uuid, media_url, media_mime, media_filename,
+          idempotency_key, status, attempts, max_attempts, next_attempt_at, scheduled_at,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'OUTBOUND', 'CAMPAIGN', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`
+    ).run(
+      campaignId,
+      r.schoolId ?? params.schoolId,
+      r.userId,
+      r.role,
+      r.name,
+      r.phone,
+      params.category,
+      tpl?.id ?? null,
+      tpl?.name || "",
+      mediaType,
+      renderedBody,
+      params.mediaFileUuid || "",
+      params.mediaUrl || "",
+      params.mediaMime || "",
+      params.mediaFilename || "",
+      idemKey,
+      isScheduled ? "SCHEDULED" : "QUEUED",
+      cfg.retryMaxAttempts,
+      normalizedScheduled || nowIso,
+      normalizedScheduled,
+      nowIso,
+      nowIso
+    );
+    queued += 1;
+  }
+  await refreshCampaignCounters(campaignId);
+  return {
+    campaignId,
+    total: recipients.length,
+    queued,
+    skippedOptOut,
+    status: initialCampaignStatus
+  };
+}
+async function enqueueSingleWhatsappMessage(params) {
+  const phone = normalizePhoneE164(params.toPhone);
+  if (!phone) {
+    throw new Error("Invalid recipient WhatsApp phone number.");
+  }
+  const cfg = await getResolvedWhatsappConfig();
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  if (!params.skipConsentCheck) {
+    const optOut = await isPhoneOptedOut(phone, params.schoolId);
+    if (optOut.optedOut) {
+      const ins2 = await db.prepare(
+        `INSERT INTO whatsapp_messages (
+            school_id, conversation_id, recipient_user_id, recipient_role, recipient_name, recipient_phone,
+            direction, sender_kind, category, template_id, template_name, message_type,
+            body_text, idempotency_key, status, max_attempts, error_message, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, 'OUTBOUND', ?, ?, ?, ?, ?, ?, ?, 'SKIPPED_OPT_OUT', 1, ?, ?, ?)`
+      ).run(
+        params.schoolId,
+        params.conversationId ?? null,
+        params.recipientUserId ?? null,
+        params.recipientRole || "",
+        params.recipientName || "",
+        phone,
+        params.senderKind || "SYSTEM",
+        params.category || "GENERAL",
+        params.templateId ?? null,
+        params.templateName || "",
+        params.messageType || "TEXT",
+        params.bodyText,
+        params.idempotencyKey || `single:${crypto8.randomUUID()}`,
+        optOut.reason,
+        nowIso,
+        nowIso
+      );
+      return { id: Number(ins2.lastInsertRowid), status: "SKIPPED_OPT_OUT", phone };
+    }
+  }
+  const idemKey = params.idempotencyKey || `single:${crypto8.randomUUID()}`;
+  const ins = await db.prepare(
+    `INSERT INTO whatsapp_messages (
+        school_id, conversation_id, recipient_user_id, recipient_role, recipient_name, recipient_phone,
+        direction, sender_kind, category, template_id, template_name, message_type,
+        body_text, idempotency_key, status, attempts, max_attempts, next_attempt_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 'OUTBOUND', ?, ?, ?, ?, ?, ?, ?, 'QUEUED', 0, ?, ?, ?, ?)
+      ON CONFLICT (idempotency_key) DO NOTHING`
+  ).run(
+    params.schoolId,
+    params.conversationId ?? null,
+    params.recipientUserId ?? null,
+    params.recipientRole || "",
+    params.recipientName || "",
+    phone,
+    params.senderKind || "SYSTEM",
+    params.category || "GENERAL",
+    params.templateId ?? null,
+    params.templateName || "",
+    params.messageType || "TEXT",
+    params.bodyText,
+    idemKey,
+    cfg.retryMaxAttempts,
+    nowIso,
+    nowIso,
+    nowIso
+  );
+  return { id: Number(ins.lastInsertRowid), status: "QUEUED", phone };
+}
+async function cancelWhatsappCampaign(campaignId, schoolId) {
+  const camp = await db.prepare(`SELECT id, school_id FROM whatsapp_campaigns WHERE id = ?`).get(campaignId);
+  if (!camp) {
+    throw Object.assign(new Error("Campaign not found."), { status: 404 });
+  }
+  if (schoolId !== null && camp.school_id !== schoolId) {
+    throw Object.assign(new Error("Cross-tenant access denied."), { status: 403 });
+  }
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const upd = await db.prepare(
+    `UPDATE whatsapp_messages
+       SET status = 'CANCELLED', error_message = 'Cancelled prior to dispatch', updated_at = ?
+       WHERE campaign_id = ? AND status IN ('QUEUED', 'SCHEDULED')`
+  ).run(nowIso, campaignId);
+  await refreshCampaignCounters(campaignId);
+  return { cancelledMessages: Number(upd.changes ?? 0) };
+}
+async function processWhatsappQueueBatch(limit = 20) {
+  const cfg = await getResolvedWhatsappConfig();
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const effectiveLimit = Math.max(1, Math.min(limit, cfg.rateLimitPerMinute));
+  const dueRows = await db.prepare(
+    `SELECT id, campaign_id, school_id, recipient_phone, recipient_name, sender_kind, category,
+              template_id, template_name, message_type, body_text, media_url, media_mime, media_filename,
+              attempts, max_attempts
+       FROM whatsapp_messages
+       WHERE direction = 'OUTBOUND'
+         AND status IN ('QUEUED', 'SCHEDULED')
+         AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+       ORDER BY id ASC
+       LIMIT ?`
+  ).all(nowIso, effectiveLimit);
+  let processed = 0;
+  let sent = 0;
+  let failed = 0;
+  let requeued = 0;
+  let skipped = 0;
+  const touchedCampaigns = /* @__PURE__ */ new Set();
+  for (const row of dueRows) {
+    const claim = await db.prepare(
+      `UPDATE whatsapp_messages
+         SET status = 'PROCESSING', attempts = attempts + 1, updated_at = ?
+         WHERE id = ? AND status IN ('QUEUED', 'SCHEDULED')`
+    ).run((/* @__PURE__ */ new Date()).toISOString(), row.id);
+    if (!claim.changes) continue;
+    processed += 1;
+    if (row.campaign_id) touchedCampaigns.add(row.campaign_id);
+    if (row.sender_kind !== "TEST") {
+      const optOut = await isPhoneOptedOut(row.recipient_phone, row.school_id);
+      if (optOut.optedOut) {
+        await db.prepare(
+          `UPDATE whatsapp_messages
+             SET status = 'SKIPPED_OPT_OUT', error_message = ?, updated_at = ?
+             WHERE id = ?`
+        ).run(optOut.reason, (/* @__PURE__ */ new Date()).toISOString(), row.id);
+        skipped += 1;
+        continue;
+      }
+    }
+    if (!cfg.configured || !cfg.enabled) {
+      const reason = !cfg.configured ? "WhatsApp Cloud API credentials are awaiting configuration." : "WhatsApp Cloud API integration is currently disabled by Super Administrator.";
+      await db.prepare(
+        `UPDATE whatsapp_messages
+           SET status = 'QUEUED_NO_WHATSAPP', error_code = ?, error_message = ?, updated_at = ?
+           WHERE id = ?`
+      ).run(!cfg.configured ? "AWAITING_CREDENTIALS" : "INTEGRATION_DISABLED", reason, (/* @__PURE__ */ new Date()).toISOString(), row.id);
+      failed += 1;
+      continue;
+    }
+    let templateLang = "en";
+    let sendType = row.message_type;
+    if (sendType === "TEMPLATE" && row.template_id) {
+      const tplRow = await db.prepare(`SELECT language, meta_status FROM whatsapp_templates WHERE id = ?`).get(row.template_id);
+      if (tplRow) {
+        templateLang = tplRow.language || "en";
+        if (tplRow.meta_status !== "APPROVED") {
+          sendType = "TEXT";
+        }
+      }
+    }
+    const res = await sendMetaCloudMessage({
+      cfg,
+      toPhoneE164: row.recipient_phone,
+      messageType: sendType,
+      bodyText: row.body_text,
+      templateName: row.template_name,
+      templateLanguage: templateLang,
+      mediaUrl: row.media_url,
+      mediaMime: row.media_mime,
+      mediaFilename: row.media_filename
+    });
+    const ts = (/* @__PURE__ */ new Date()).toISOString();
+    if (res.ok) {
+      await db.prepare(
+        `UPDATE whatsapp_messages
+           SET status = 'SENT', provider_message_id = ?, provider_response_json = ?,
+               error_code = '', error_message = '', sent_at = ?, updated_at = ?
+           WHERE id = ?`
+      ).run(res.providerMessageId, res.rawResponse, ts, ts, row.id);
+      sent += 1;
+    } else {
+      const nextAttempt = row.attempts + 1;
+      const isTransient = res.httpStatus === 0 || res.httpStatus === 429 || res.httpStatus >= 500;
+      if (isTransient && nextAttempt < row.max_attempts) {
+        const delayMs = cfg.retryIntervalSeconds * 1e3 * nextAttempt;
+        await db.prepare(
+          `UPDATE whatsapp_messages
+             SET status = 'QUEUED', next_attempt_at = ?, error_code = ?, error_message = ?,
+                 provider_response_json = ?, updated_at = ?
+             WHERE id = ?`
+        ).run(new Date(Date.now() + delayMs).toISOString(), res.errorCode, res.errorMessage, res.rawResponse, ts, row.id);
+        requeued += 1;
+      } else {
+        await db.prepare(
+          `UPDATE whatsapp_messages
+             SET status = 'FAILED', error_code = ?, error_message = ?,
+                 provider_response_json = ?, updated_at = ?
+             WHERE id = ?`
+        ).run(res.errorCode, res.errorMessage, res.rawResponse, ts, row.id);
+        failed += 1;
+      }
+    }
+  }
+  for (const cid of touchedCampaigns) {
+    await refreshCampaignCounters(cid);
+  }
+  return { processed, sent, failed, requeued, skipped };
+}
+function verifyMetaWebhookSignature(rawBody, signatureHeader, appSecret) {
+  if (!appSecret) return false;
+  if (!rawBody || !signatureHeader || !signatureHeader.startsWith("sha256=")) return false;
+  const expectedHex = crypto8.createHmac("sha256", appSecret).update(rawBody).digest("hex");
+  const providedHex = signatureHeader.slice(7).trim();
+  const a = Buffer.from(expectedHex, "hex");
+  const b = Buffer.from(providedHex, "hex");
+  if (a.length !== b.length) return false;
+  return crypto8.timingSafeEqual(a, b);
+}
+async function resolveContactByPhone(phoneE164) {
+  const cleanDigits = phoneE164.replace(/^\+/, "");
+  try {
+    const user = await db.prepare(
+      `SELECT id, school_id, full_name, role FROM users
+         WHERE is_active = 1 AND (phone = ? OR phone = ? OR REPLACE(REPLACE(phone, ' ', ''), '-', '') LIKE ?)
+         ORDER BY id ASC LIMIT 1`
+    ).get(phoneE164, cleanDigits, `%${cleanDigits.slice(-9)}`);
+    if (user) {
+      return {
+        schoolId: user.school_id,
+        userId: user.id,
+        name: user.full_name,
+        role: user.role
+      };
+    }
+    const parent = await db.prepare(
+      `SELECT user_id, school_id, full_name FROM parents
+         WHERE whatsapp_number = ? OR phone = ? OR whatsapp_number = ? OR phone = ?
+         ORDER BY id ASC LIMIT 1`
+    ).get(phoneE164, phoneE164, cleanDigits, cleanDigits);
+    if (parent) {
+      return {
+        schoolId: parent.school_id,
+        userId: parent.user_id,
+        name: parent.full_name,
+        role: "parent"
+      };
+    }
+  } catch {
+  }
+  return { schoolId: null, userId: null, name: "", role: "" };
+}
+async function getOrCreateConversation(params) {
+  const existing = await db.prepare(
+    `SELECT id, school_id, contact_phone, contact_name, contact_role, status, language
+       FROM whatsapp_conversations WHERE contact_phone = ? ORDER BY id DESC LIMIT 1`
+  ).get(params.phoneE164);
+  if (existing) {
+    return { ...existing, isNew: false };
+  }
+  const matched = await resolveContactByPhone(params.phoneE164);
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const ins = await db.prepare(
+    `INSERT INTO whatsapp_conversations (
+        school_id, contact_phone, contact_name, contact_user_id, contact_role,
+        language, status, last_message_at, last_inbound_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 'AI_ACTIVE', ?, ?, ?, ?)`
+  ).run(
+    matched.schoolId,
+    params.phoneE164,
+    params.contactName || matched.name || "",
+    matched.userId,
+    matched.role || "",
+    params.language || "en",
+    nowIso,
+    nowIso,
+    nowIso,
+    nowIso
+  );
+  return {
+    id: Number(ins.lastInsertRowid),
+    school_id: matched.schoolId,
+    contact_phone: params.phoneE164,
+    contact_name: params.contactName || matched.name || "",
+    contact_role: matched.role || "",
+    status: "AI_ACTIVE",
+    language: params.language || "en",
+    isNew: true
+  };
+}
+async function handleMetaWebhookPayload(payload) {
+  const entries = Array.isArray(payload.entry) ? payload.entry : [];
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  let statusesProcessed = 0;
+  let messagesProcessed = 0;
+  let duplicatesSkipped = 0;
+  let aiRepliesQueued = 0;
+  await db.prepare(`UPDATE whatsapp_platform_configs SET webhook_status = 'VERIFIED', last_webhook_at = ? WHERE id = 1`).run(nowIso);
+  const aiCfg = await getWhatsappAiConfig();
+  for (const entry of entries) {
+    const changes = Array.isArray(entry.changes) ? entry.changes : [];
+    for (const change of changes) {
+      const val = change.value || {};
+      const contacts = Array.isArray(val.contacts) ? val.contacts : [];
+      const contactNames = /* @__PURE__ */ new Map();
+      for (const c of contacts) {
+        const waId = String(c.wa_id || "");
+        const prof = c.profile || {};
+        if (waId && prof.name) contactNames.set(waId, String(prof.name));
+      }
+      const statuses = Array.isArray(val.statuses) ? val.statuses : [];
+      for (const st of statuses) {
+        const wamid = String(st.id || "").trim();
+        const statusStr = String(st.status || "").toUpperCase();
+        const tsStr = String(st.timestamp || "");
+        const eventKey = `status:${wamid}:${statusStr}:${tsStr}`;
+        if (!wamid || !statusStr) continue;
+        const insEvt = await db.prepare(
+          `INSERT INTO whatsapp_delivery_events (provider_event_key, provider_message_id, event_type, status, payload_json, received_at)
+             VALUES (?, ?, 'STATUS', ?, ?, ?)
+             ON CONFLICT (provider_event_key) DO NOTHING`
+        ).run(eventKey, wamid, statusStr, JSON.stringify(st).slice(0, 4e3), nowIso);
+        if (!insEvt.changes) {
+          duplicatesSkipped += 1;
+          continue;
+        }
+        const msgRow = await db.prepare(`SELECT id, campaign_id, school_id, status FROM whatsapp_messages WHERE provider_message_id = ?`).get(wamid);
+        if (msgRow) {
+          await db.prepare(`UPDATE whatsapp_delivery_events SET school_id = ? WHERE provider_event_key = ?`).run(msgRow.school_id, eventKey);
+          const mapped = ["SENT", "ACCEPTED", "DELIVERED", "READ", "FAILED"].includes(statusStr) ? statusStr : msgRow.status;
+          const errs = Array.isArray(st.errors) ? st.errors : [];
+          const errCode = errs[0]?.code ? String(errs[0].code) : "";
+          const errMsg = errs[0]?.title ? String(errs[0].title) : errs[0]?.message ? String(errs[0].message) : "";
+          const rank = { QUEUED: 0, SENT: 1, ACCEPTED: 1, DELIVERED: 2, READ: 3, FAILED: 4 };
+          const nextStatus = (rank[mapped] ?? 0) >= (rank[msgRow.status] ?? 0) ? mapped : msgRow.status;
+          const currentRow = await db.prepare(`SELECT delivered_at, read_at, error_code, error_message FROM whatsapp_messages WHERE id = ?`).get(msgRow.id);
+          const nextDeliveredAt = (nextStatus === "DELIVERED" || nextStatus === "READ") && !currentRow?.delivered_at ? nowIso : currentRow?.delivered_at ?? null;
+          const nextReadAt = nextStatus === "READ" && !currentRow?.read_at ? nowIso : currentRow?.read_at ?? null;
+          const nextErrorCode = errCode || currentRow?.error_code || "";
+          const nextErrorMessage = errMsg || currentRow?.error_message || "";
+          await db.prepare(
+            `UPDATE whatsapp_messages
+               SET status = ?, delivered_at = ?, read_at = ?, error_code = ?, error_message = ?, updated_at = ?
+               WHERE id = ?`
+          ).run(nextStatus, nextDeliveredAt, nextReadAt, nextErrorCode, nextErrorMessage, nowIso, msgRow.id);
+          if (msgRow.campaign_id) {
+            await refreshCampaignCounters(msgRow.campaign_id);
+          }
+        }
+        statusesProcessed += 1;
+      }
+      const messages = Array.isArray(val.messages) ? val.messages : [];
+      for (const m of messages) {
+        const wamid = String(m.id || "").trim();
+        const fromRaw = String(m.from || "").trim();
+        const phoneE164 = normalizePhoneE164(fromRaw.startsWith("+") ? fromRaw : `+${fromRaw}`);
+        if (!wamid || !phoneE164) continue;
+        const eventKey = `inbound:${wamid}`;
+        const insEvt = await db.prepare(
+          `INSERT INTO whatsapp_delivery_events (provider_event_key, provider_message_id, event_type, status, payload_json, received_at)
+             VALUES (?, ?, 'INBOUND', 'RECEIVED', ?, ?)
+             ON CONFLICT (provider_event_key) DO NOTHING`
+        ).run(eventKey, wamid, JSON.stringify(m).slice(0, 4e3), nowIso);
+        if (!insEvt.changes) {
+          duplicatesSkipped += 1;
+          continue;
+        }
+        const msgType = String(m.type || "text").toUpperCase();
+        const textBody = msgType === "TEXT" ? String((m.text || {}).body || "") : msgType === "BUTTON" ? String((m.button || {}).text || "") : `[${msgType} message received]`;
+        const detectedLang = detectLanguage(textBody, aiCfg.default_language);
+        const conv = await getOrCreateConversation({
+          phoneE164,
+          contactName: contactNames.get(fromRaw) || "",
+          language: detectedLang
+        });
+        await db.prepare(`UPDATE whatsapp_delivery_events SET school_id = ? WHERE provider_event_key = ?`).run(conv.school_id, eventKey);
+        await db.prepare(
+          `INSERT INTO whatsapp_messages (
+              school_id, conversation_id, recipient_role, recipient_name, recipient_phone,
+              direction, sender_kind, category, message_type, body_text,
+              provider_message_id, idempotency_key, status, max_attempts, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, 'INBOUND', 'CONTACT', 'INBOUND', ?, ?, ?, ?, 'RECEIVED', 1, ?, ?)
+            ON CONFLICT (idempotency_key) DO NOTHING`
+        ).run(
+          conv.school_id,
+          conv.id,
+          conv.contact_role,
+          conv.contact_name,
+          phoneE164,
+          msgType,
+          textBody,
+          wamid,
+          eventKey,
+          nowIso,
+          nowIso
+        );
+        await db.prepare(
+          `UPDATE whatsapp_conversations SET last_message_at = ?, last_inbound_at = ?, language = ?, updated_at = ? WHERE id = ?`
+        ).run(nowIso, nowIso, detectedLang, nowIso, conv.id);
+        messagesProcessed += 1;
+        const tokenWord = textBody.trim().toUpperCase();
+        if (OPT_OUT_KEYWORDS.has(tokenWord)) {
+          await setWhatsappConsent({
+            schoolId: conv.school_id,
+            phone: phoneE164,
+            optedIn: false,
+            reason: `Opted out via WhatsApp keyword (${tokenWord})`,
+            source: "WHATSAPP_KEYWORD"
+          });
+          await enqueueSingleWhatsappMessage({
+            schoolId: conv.school_id,
+            conversationId: conv.id,
+            toPhone: phoneE164,
+            senderKind: "SYSTEM",
+            category: "OPT_OUT_CONFIRMATION",
+            bodyText: detectedLang === "fr" ? "Vous \xEAtes d\xE9sormais d\xE9sinscrit des notifications WhatsApp automatis\xE9es. R\xE9pondez START pour vous r\xE9inscrire." : "You have been unsubscribed from automated WhatsApp notifications. Reply START anytime to opt back in.",
+            idempotencyKey: `optout-ack:${wamid}`,
+            skipConsentCheck: true
+          });
+          aiRepliesQueued += 1;
+          continue;
+        }
+        if (OPT_IN_KEYWORDS.has(tokenWord)) {
+          await setWhatsappConsent({
+            schoolId: conv.school_id,
+            phone: phoneE164,
+            optedIn: true,
+            reason: "",
+            source: "WHATSAPP_KEYWORD"
+          });
+          await enqueueSingleWhatsappMessage({
+            schoolId: conv.school_id,
+            conversationId: conv.id,
+            toPhone: phoneE164,
+            senderKind: "SYSTEM",
+            category: "OPT_IN_CONFIRMATION",
+            bodyText: detectedLang === "fr" ? "Merci. Votre inscription aux notifications WhatsApp est r\xE9activ\xE9e." : "Thank you. Your WhatsApp notifications have been re-enabled.",
+            idempotencyKey: `optin-ack:${wamid}`,
+            skipConsentCheck: true
+          });
+          aiRepliesQueued += 1;
+          continue;
+        }
+        if (Number(aiCfg.enabled) === 1 && conv.status === "AI_ACTIVE" && msgType === "TEXT" && textBody.trim()) {
+          const aiRes = await generateWhatsappAiReply({
+            userMessage: textBody,
+            conversationId: conv.id,
+            schoolId: conv.school_id,
+            contactRole: conv.contact_role,
+            contactName: conv.contact_name,
+            languageHint: aiCfg.default_language
+          });
+          if (aiRes.shouldEscalate) {
+            await db.prepare(`UPDATE whatsapp_conversations SET status = 'PENDING_HUMAN', updated_at = ? WHERE id = ?`).run(nowIso, conv.id);
+            await createSupportTicketIfOpenMissing({
+              conversationId: conv.id,
+              schoolId: conv.school_id,
+              contactPhone: phoneE164,
+              contactName: conv.contact_name,
+              subject: aiRes.escalationReason || "WhatsApp Support Escalation",
+              summary: textBody
+            });
+          }
+          await enqueueSingleWhatsappMessage({
+            schoolId: conv.school_id,
+            conversationId: conv.id,
+            toPhone: phoneE164,
+            senderKind: "AI",
+            category: "AI_ASSISTANT",
+            bodyText: aiRes.reply,
+            idempotencyKey: `ai-reply:${wamid}`
+          });
+          aiRepliesQueued += 1;
+        }
+      }
+    }
+  }
+  return { statusesProcessed, messagesProcessed, duplicatesSkipped, aiRepliesQueued };
+}
+
+// server/services/notificationService.ts
 async function getResolvedSmtpConfig() {
   const envHost = process.env.SMTP_HOST?.trim() || "";
   const envUser = process.env.SMTP_USER?.trim() || "";
@@ -15411,28 +17989,8 @@ async function testSmtpConnection() {
   }
 }
 async function testWhatsAppConnection() {
-  if (!isWhatsAppConfigured()) {
-    return {
-      status: "AWAITING_CREDENTIALS",
-      detail: "WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_ACCESS_TOKEN is awaiting configuration."
-    };
-  }
-  try {
-    const ver = process.env.WHATSAPP_API_VERSION || "v20.0";
-    const resp = await fetch(
-      `https://graph.facebook.com/${ver}/${process.env.WHATSAPP_PHONE_NUMBER_ID}`,
-      {
-        headers: { Authorization: `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN}` }
-      }
-    );
-    if (!resp.ok) {
-      const txt = await resp.text();
-      return { status: "CONNECTION_FAILED", detail: `HTTP ${resp.status}: ${txt.slice(0, 160)}` };
-    }
-    return { status: "OPERATIONAL", detail: "WhatsApp Business Cloud API phone number verified." };
-  } catch (err) {
-    return { status: "CONNECTION_FAILED", detail: err.message };
-  }
+  const res = await testWhatsappCloudConnection();
+  return { status: res.status, detail: res.detail };
 }
 async function sendEmailNotification(params) {
   const cfg = await getResolvedSmtpConfig();
@@ -15489,56 +18047,37 @@ async function sendWhatsAppNotification(params) {
   if (!cleanPhone) {
     return { sent: false, status: "FAILED", detail: "No valid WhatsApp telephone number." };
   }
-  if (!isWhatsAppConfigured()) {
+  const cfg = await getResolvedWhatsappConfig();
+  if (!cfg.configured || !cfg.enabled) {
+    const reason = !cfg.configured ? "WhatsApp Cloud API credentials awaiting configuration." : "WhatsApp Cloud API integration is disabled by Super Administrator.";
     await db.prepare(
       `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
-         VALUES (?, ?, ?, ?, 'QUEUED_NO_WHATSAPP', 'WhatsApp Cloud API credentials awaiting configuration.')`
-    ).run(params.schoolId, cleanPhone, params.templateName, params.category);
+         VALUES (?, ?, ?, ?, 'QUEUED_NO_WHATSAPP', ?)`
+    ).run(params.schoolId, cleanPhone, params.templateName, params.category, reason);
     return {
       sent: false,
       status: "QUEUED_NO_WHATSAPP",
-      detail: "WhatsApp credentials awaiting configuration."
+      detail: reason
     };
   }
-  try {
-    const ver = process.env.WHATSAPP_API_VERSION || "v20.0";
-    const resp = await fetch(
-      `https://graph.facebook.com/${ver}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${process.env.WHATSAPP_ACCESS_TOKEN}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          messaging_product: "whatsapp",
-          to: cleanPhone.replace(/^\+/, ""),
-          type: "text",
-          text: { body: params.bodyText }
-        })
-      }
-    );
-    const jsonText = await resp.text();
-    if (!resp.ok) {
-      await db.prepare(
-        `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
-           VALUES (?, ?, ?, ?, 'FAILED', ?)`
-      ).run(params.schoolId, cleanPhone, params.templateName, params.category, jsonText.slice(0, 400));
-      return { sent: false, status: "FAILED", detail: jsonText.slice(0, 160) };
-    }
-    await db.prepare(
-      `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
-         VALUES (?, ?, ?, ?, 'SENT', ?)`
-    ).run(params.schoolId, cleanPhone, params.templateName, params.category, jsonText.slice(0, 400));
-    return { sent: true, status: "SENT", detail: "Delivered to WhatsApp Cloud API" };
-  } catch (err) {
-    const msg = err.message;
+  const res = await sendMetaCloudMessage({
+    cfg,
+    toPhoneE164: cleanPhone.startsWith("+") ? cleanPhone : `+${cleanPhone}`,
+    messageType: "TEXT",
+    bodyText: params.bodyText
+  });
+  if (!res.ok) {
     await db.prepare(
       `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
          VALUES (?, ?, ?, ?, 'FAILED', ?)`
-    ).run(params.schoolId, cleanPhone, params.templateName, params.category, msg);
-    return { sent: false, status: "FAILED", detail: msg };
+    ).run(params.schoolId, cleanPhone, params.templateName, params.category, res.errorMessage.slice(0, 400));
+    return { sent: false, status: "FAILED", detail: res.errorMessage.slice(0, 160) };
   }
+  await db.prepare(
+    `INSERT INTO whatsapp_logs (school_id, recipient_phone, template_name, category, status, provider_response)
+       VALUES (?, ?, ?, ?, 'SENT', ?)`
+  ).run(params.schoolId, cleanPhone, params.templateName, params.category, res.rawResponse.slice(0, 400));
+  return { sent: true, status: "SENT", detail: "Delivered to WhatsApp Cloud API" };
 }
 async function scheduleInstallmentReminders(params) {
   const offsets = params.reminderOffsetsDays ?? [30, 14, 7, 3, 1, 0, -1, -7];
@@ -15831,7 +18370,7 @@ init_currencyAndI18nService();
 init_rbacService();
 init_reportCardDefaults();
 init_portalContentDefaults();
-import crypto7 from "crypto";
+import crypto9 from "crypto";
 function slugify(input) {
   return input.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 }
@@ -16303,11 +18842,11 @@ async function activateSchoolFromApplication(params) {
 }
 function generateSaasAppNumber() {
   const year = (/* @__PURE__ */ new Date()).getFullYear();
-  return `SAAS-${year}-${crypto7.randomBytes(3).toString("hex").toUpperCase()}`;
+  return `SAAS-${year}-${crypto9.randomBytes(3).toString("hex").toUpperCase()}`;
 }
 function generateSaasSubmissionRef() {
   const year = (/* @__PURE__ */ new Date()).getFullYear();
-  return `SPAY-${year}-${crypto7.randomBytes(3).toString("hex").toUpperCase()}`;
+  return `SPAY-${year}-${crypto9.randomBytes(3).toString("hex").toUpperCase()}`;
 }
 
 // server/routes/admissionsAndAcademics.ts
@@ -16510,7 +19049,7 @@ admissionsAndAcademicsRouter.post(
         return;
       }
     }
-    const appNo = `APP-${req.effectiveSchoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto8.randomBytes(3).toString("hex").toUpperCase()}`;
+    const appNo = `APP-${req.effectiveSchoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto10.randomBytes(3).toString("hex").toUpperCase()}`;
     const status = submitNow ? "SUBMITTED" : "DRAFT";
     const history = [
       {
@@ -16677,9 +19216,9 @@ admissionsAndAcademicsRouter.post(
       return;
     }
     const docType = ["STUDENT_PHOTO", "REPORT_CARD", "BIRTH_CERTIFICATE", "ADMISSION_EXTRA"].includes(req.body.docType) ? req.body.docType : "ADMISSION_EXTRA";
-    const storedName = `doc_${crypto8.randomUUID()}${check.ext}`;
+    const storedName = `doc_${crypto10.randomUUID()}${check.ext}`;
     const originalClean = path5.basename(req.file.originalname).slice(0, 180);
-    const sha256 = crypto8.createHash("sha256").update(req.file.buffer).digest("hex");
+    const sha256 = crypto10.createHash("sha256").update(req.file.buffer).digest("hex");
     await uploadCloudObject({
       schoolId: req.effectiveSchoolId,
       ownerUserId: req.user.id,
@@ -17270,7 +19809,7 @@ admissionsAndAcademicsRouter.post(
           emergencyContact,
           parentPassword
         });
-        const appNo = `APP-${req.effectiveSchoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto8.randomBytes(3).toString("hex").toUpperCase()}`;
+        const appNo = `APP-${req.effectiveSchoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto10.randomBytes(3).toString("hex").toUpperCase()}`;
         const history = [
           {
             at: (/* @__PURE__ */ new Date()).toISOString(),
@@ -17416,7 +19955,7 @@ admissionsAndAcademicsRouter.post(
             parentPassword: entry.parentPassword,
             rowLabel
           });
-          const appNo = `APP-${req.effectiveSchoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto8.randomBytes(3).toString("hex").toUpperCase()}`;
+          const appNo = `APP-${req.effectiveSchoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto10.randomBytes(3).toString("hex").toUpperCase()}`;
           const history = [
             {
               at: (/* @__PURE__ */ new Date()).toISOString(),
@@ -17821,7 +20360,7 @@ init_security();
 init_domainConfigService();
 init_feeSnapshotService();
 init_currencyAndI18nService();
-import crypto9 from "crypto";
+import crypto11 from "crypto";
 import { Router as Router3 } from "express";
 init_rbacService();
 var authAndSchoolsRouter = wrapRouterAsync(Router3());
@@ -18266,7 +20805,7 @@ authAndSchoolsRouter.post("/auth/register-parent", rateLimit(15, 6e4), async (re
       linkRequestCreated = true;
     }
     if (requireEmailVerif) {
-      rawVerificationToken = crypto9.randomBytes(24).toString("hex");
+      rawVerificationToken = crypto11.randomBytes(24).toString("hex");
       const expiresAt2 = new Date(Date.now() + 24 * 60 * 60 * 1e3).toISOString();
       await db.prepare(
         `INSERT INTO account_verification_tokens (user_id, token_hash, expires_at)
@@ -18357,7 +20896,7 @@ authAndSchoolsRouter.post("/auth/resend-verification", rateLimit(10, 6e4), async
   if (userRow && userRow.is_active) {
     const unverified = await db.prepare(`SELECT id FROM account_verification_tokens WHERE user_id = ? AND verified_at IS NULL LIMIT 1`).get(userRow.id);
     if (unverified) {
-      const rawToken = crypto9.randomBytes(24).toString("hex");
+      const rawToken = crypto11.randomBytes(24).toString("hex");
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1e3).toISOString();
       await db.prepare(
         `INSERT INTO account_verification_tokens (user_id, token_hash, expires_at)
@@ -19484,7 +22023,7 @@ init_reportCardDefaults();
 init_reportCardDocxService();
 init_reportCardService();
 init_storageService();
-import crypto12 from "crypto";
+import crypto14 from "crypto";
 import { Router as Router4 } from "express";
 import multer3 from "multer";
 import path6 from "path";
@@ -20744,9 +23283,9 @@ currencyI18nAndReportCardConfigRouter.post(
       return;
     }
     const sid = req.effectiveSchoolId;
-    const storedName = `rc_asset_${sid}_${assetType.toLowerCase()}_${crypto12.randomUUID()}${check.ext}`;
+    const storedName = `rc_asset_${sid}_${assetType.toLowerCase()}_${crypto14.randomUUID()}${check.ext}`;
     const dataToWrite = check.sanitizedBuffer ?? req.file.buffer;
-    const sha256 = crypto12.createHash("sha256").update(dataToWrite).digest("hex");
+    const sha256 = crypto14.createHash("sha256").update(dataToWrite).digest("hex");
     await uploadCloudObject({
       schoolId: sid,
       ownerUserId: req.user.id,
@@ -21180,7 +23719,7 @@ currencyI18nAndReportCardConfigRouter.get(
 // server/routes/curriculumAndTrades.ts
 init_db();
 init_security();
-import crypto13 from "crypto";
+import crypto15 from "crypto";
 import { Router as Router5 } from "express";
 init_reportCardService();
 var curriculumAndTradesRouter = wrapRouterAsync(Router5());
@@ -22362,7 +24901,7 @@ curriculumAndTradesRouter.get("/students/:id/report-card", authenticate, require
     if (format === "pdf") {
       const pdfBuf = await generateMultiPageReportCardPdf(packet);
       if (packet.recordId) {
-        const docSha = crypto13.createHash("sha256").update(pdfBuf).digest("hex");
+        const docSha = crypto15.createHash("sha256").update(pdfBuf).digest("hex");
         await db.prepare(`UPDATE report_card_records SET document_sha256 = ? WHERE id = ?`).run(docSha, packet.recordId);
       }
       const fname = `report-card-${packet.student.studentRegNo || studentId}-${term.replace(/\s+/g, "_")}.pdf`;
@@ -22401,12 +24940,12 @@ init_db();
 init_security();
 init_currencyAndI18nService();
 init_rbacService();
-import crypto14 from "crypto";
+import crypto16 from "crypto";
 import { Router as Router6 } from "express";
 var departmentalOperationsRouter = wrapRouterAsync(Router6());
 function randomRef(prefix) {
   const ym = (/* @__PURE__ */ new Date()).toISOString().slice(0, 7).replace("-", "");
-  const rnd = crypto14.randomBytes(3).toString("hex").toUpperCase();
+  const rnd = crypto16.randomBytes(3).toString("hex").toUpperCase();
   return `${prefix}-${ym}-${rnd}`;
 }
 async function assertSchoolModuleFlag(schoolId, flagColumn) {
@@ -23055,7 +25594,7 @@ departmentalOperationsRouter.post(
       res.status(400).json({ error: "Visitor full name and purpose of visit are required." });
       return;
     }
-    const badge = String(badgeNumber || `VIS-${crypto14.randomInt(100, 999)}`).trim();
+    const badge = String(badgeNumber || `VIS-${crypto16.randomInt(100, 999)}`).trim();
     const ins = await db.prepare(
       `INSERT INTO security_visitors (
           school_id, visitor_name, id_document_type, id_document_number, phone, organization,
@@ -23356,7 +25895,7 @@ departmentalOperationsRouter.post(
       return;
     }
     const certNumber = randomRef("CERT");
-    const verCode = `KRR-CERT-${crypto14.randomBytes(4).toString("hex").toUpperCase()}`;
+    const verCode = `KRR-CERT-${crypto16.randomBytes(4).toString("hex").toUpperCase()}`;
     const ins = await db.prepare(
       `INSERT INTO issued_certificates (
           school_id, certificate_number, verification_code, student_id, staff_user_id,
@@ -23966,7 +26505,7 @@ departmentalOperationsRouter.get(
 // server/routes/developerApi.ts
 init_db();
 init_security();
-import crypto16 from "crypto";
+import crypto18 from "crypto";
 import { Router as Router7 } from "express";
 import multer4 from "multer";
 init_storageService();
@@ -23974,7 +26513,7 @@ init_storageService();
 // server/services/webhookService.ts
 init_db();
 init_security();
-import crypto15 from "crypto";
+import crypto17 from "crypto";
 var SUPPORTED_WEBHOOK_EVENTS = [
   "admission.submitted",
   "api_key.revoked",
@@ -24020,7 +26559,7 @@ function decryptWebhookSecret(encodedSecret) {
 }
 function signWebhookPayload(secret, timestampSec, bodyString) {
   const signedContent = `${timestampSec}.${bodyString}`;
-  const hmacHex = crypto15.createHmac("sha256", secret).update(signedContent, "utf8").digest("hex");
+  const hmacHex = crypto17.createHmac("sha256", secret).update(signedContent, "utf8").digest("hex");
   return {
     hmacHex,
     header: `t=${timestampSec},v1=${hmacHex}`
@@ -24168,7 +26707,7 @@ async function dispatchWebhookEvent(developerId, eventType, payload, options) {
       continue;
     }
     dispatched += 1;
-    const eventId = `evt_${crypto15.randomBytes(8).toString("hex")}`;
+    const eventId = `evt_${crypto17.randomBytes(8).toString("hex")}`;
     const res = await deliverToSingleWebhook({
       webhook: hook,
       eventType,
@@ -24191,7 +26730,7 @@ async function sendTestWebhook(webhookId, developerId, customEventType = "webhoo
   if (!hook) {
     throw new Error("Webhook endpoint not found.");
   }
-  const eventId = `evt_test_${crypto15.randomBytes(6).toString("hex")}`;
+  const eventId = `evt_test_${crypto17.randomBytes(6).toString("hex")}`;
   return deliverToSingleWebhook({
     webhook: hook,
     eventType: customEventType,
@@ -24221,18 +26760,18 @@ var DEVELOPER_API_SCOPES = [
 ];
 function generateRawApiKey(environment = "live") {
   const env = environment === "test" ? "test" : "live";
-  const prefixHex = crypto16.randomBytes(4).toString("hex");
-  const secretHex = crypto16.randomBytes(20).toString("hex");
+  const prefixHex = crypto18.randomBytes(4).toString("hex");
+  const secretHex = crypto18.randomBytes(20).toString("hex");
   const tag = env === "test" ? "krr_test_" : "krr_live_";
   const rawKey = `${tag}${prefixHex}_${secretHex}`;
   const keyPrefix = `${tag}${prefixHex}`;
   return { rawKey, keyPrefix, keyHash: hashToken(rawKey), environment: env };
 }
 function generateDevOrderNumber() {
-  return `DEV-ORD-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto16.randomBytes(3).toString("hex").toUpperCase()}`;
+  return `DEV-ORD-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto18.randomBytes(3).toString("hex").toUpperCase()}`;
 }
 async function createDeveloperSession(developerId, ip, userAgent) {
-  const token = crypto16.randomBytes(32).toString("hex");
+  const token = crypto18.randomBytes(32).toString("hex");
   const tokenHash = hashToken(token);
   const policy = await getAuthPolicySettings();
   const expiresAt = new Date(Date.now() + policy.auth_session_expiry_hours * 60 * 60 * 1e3).toISOString();
@@ -24869,7 +27408,7 @@ developerApiRouter.post("/developer/apps", authenticateDeveloper, async (req, re
     return;
   }
   const baseSlug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "app";
-  const slug = `${baseSlug}-${crypto16.randomBytes(2).toString("hex")}`;
+  const slug = `${baseSlug}-${crypto18.randomBytes(2).toString("hex")}`;
   const env = environment === "test" ? "test" : "live";
   const ins = await db.prepare(
     `INSERT INTO developer_applications (
@@ -24928,7 +27467,7 @@ developerApiRouter.post("/developer/webhooks", authenticateDeveloper, async (req
     return;
   }
   const eventList = Array.isArray(events) && events.length > 0 ? events.map(String) : ["*"];
-  const rawSecret = `whsec_${crypto16.randomBytes(24).toString("hex")}`;
+  const rawSecret = `whsec_${crypto18.randomBytes(24).toString("hex")}`;
   const secretPrefix = rawSecret.slice(0, 12);
   const encrypted = encryptWebhookSecret(rawSecret);
   const ins = await db.prepare(
@@ -25062,7 +27601,7 @@ developerApiRouter.post(
         res.status(400).json({ error: check.error || "Invalid payment proof file." });
         return;
       }
-      proofStored = `dev_proof_${req.developer.id}_${crypto16.randomBytes(10).toString("hex")}${check.ext}`;
+      proofStored = `dev_proof_${req.developer.id}_${crypto18.randomBytes(10).toString("hex")}${check.ext}`;
       proofOriginal = req.file.originalname;
       proofMime = check.detectedMime;
       proofSize = req.file.buffer.length;
@@ -25221,7 +27760,7 @@ developerApiRouter.post("/developer/keys", authenticateDeveloper, async (req, re
   }
   const keyEnv = environment === "test" ? "test" : "live";
   const { rawKey, keyPrefix, keyHash } = generateRawApiKey(keyEnv);
-  const webhookSecret = cleanWebhook ? `whsec_${crypto16.randomBytes(16).toString("hex")}` : "";
+  const webhookSecret = cleanWebhook ? `whsec_${crypto18.randomBytes(16).toString("hex")}` : "";
   const ins = await db.prepare(
     `INSERT INTO developer_api_keys (
         developer_id, subscription_id, application_id, school_id, key_name, key_prefix, key_hash,
@@ -25990,7 +28529,7 @@ developerApiRouter.post("/v1/admissions", authenticateDeveloperApiKey("admission
     return;
   }
   const cleanParentEmail = String(parentEmail).trim().toLowerCase();
-  const appNumber = `APP-${school.id}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto16.randomBytes(3).toString("hex").toUpperCase()}`;
+  const appNumber = `APP-${school.id}-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto18.randomBytes(3).toString("hex").toUpperCase()}`;
   let out;
   try {
     out = await db.transaction(async () => {
@@ -26000,7 +28539,7 @@ developerApiRouter.post("/v1/admissions", authenticateDeveloperApiKey("admission
       }
       let userId;
       if (!userRow) {
-        const initialPass = parentPassword && String(parentPassword).length >= 8 ? String(parentPassword) : crypto16.randomBytes(12).toString("hex");
+        const initialPass = parentPassword && String(parentPassword).length >= 8 ? String(parentPassword) : crypto18.randomBytes(12).toString("hex");
         const uRes = await db.prepare(
           `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language)
            VALUES (?, ?, ?, ?, ?, 'parent', 'en')`
@@ -26085,7 +28624,7 @@ import path9 from "path";
 init_db();
 init_schema();
 init_storageService();
-import crypto17 from "crypto";
+import crypto19 from "crypto";
 import fs3 from "fs";
 import path7 from "path";
 function quoteIdent(ident) {
@@ -26095,7 +28634,7 @@ function quoteIdent(ident) {
   return `"${ident}"`;
 }
 async function createVerifiedSnapshotBackup(params) {
-  const backupId = `bkp_${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}_${crypto17.randomBytes(3).toString("hex")}`;
+  const backupId = `bkp_${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}_${crypto19.randomBytes(3).toString("hex")}`;
   const adapter = getDatabaseAdapter();
   const tablesData = {};
   let totalRows = 0;
@@ -26118,7 +28657,7 @@ async function createVerifiedSnapshotBackup(params) {
     tables: tablesData
   };
   const jsonBuffer = Buffer.from(JSON.stringify(payload, null, 2), "utf8");
-  const checksumSha256 = crypto17.createHash("sha256").update(jsonBuffer).digest("hex");
+  const checksumSha256 = crypto19.createHash("sha256").update(jsonBuffer).digest("hex");
   const objectKey = `snapshots/${backupId}.json`;
   const strictCloud = isStrictCloudStorageRequired();
   let storageProvider = "LOCAL_PRIVATE";
@@ -26139,7 +28678,7 @@ async function createVerifiedSnapshotBackup(params) {
       throw new Error(`Backup uploaded to Supabase but verification read-back failed: ${dlErr?.message}`);
     }
     const dlBuf = Buffer.from(await dlData.arrayBuffer());
-    const dlHash = crypto17.createHash("sha256").update(dlBuf).digest("hex");
+    const dlHash = crypto19.createHash("sha256").update(dlBuf).digest("hex");
     if (dlHash !== checksumSha256) {
       status = "FAILED_VERIFICATION";
       throw new Error("Backup checksum mismatch on Supabase verification read-back.");
@@ -26157,7 +28696,7 @@ async function createVerifiedSnapshotBackup(params) {
       }
       const localFile = path7.join(BACKUPS_DIR, `${backupId}.json`);
       fs3.writeFileSync(localFile, jsonBuffer);
-      const readBackHash = crypto17.createHash("sha256").update(fs3.readFileSync(localFile)).digest("hex");
+      const readBackHash = crypto19.createHash("sha256").update(fs3.readFileSync(localFile)).digest("hex");
       if (readBackHash !== checksumSha256) {
         throw new Error("Local backup checksum verification failed.");
       }
@@ -27171,7 +29710,7 @@ infrastructureAndFilesRouter.get(
 // server/routes/operationsAndPortal.ts
 init_db();
 init_security();
-import crypto18 from "crypto";
+import crypto20 from "crypto";
 import { Router as Router9 } from "express";
 init_rbacService();
 var operationsAndPortalRouter = wrapRouterAsync(Router9());
@@ -27247,7 +29786,7 @@ operationsAndPortalRouter.post("/auth/forgot-password", rateLimit(10, 6e4), asyn
   );
   if (userRow && userRow.is_active) {
     const policy = await getAuthPolicySettings();
-    const rawToken = crypto18.randomBytes(24).toString("hex");
+    const rawToken = crypto20.randomBytes(24).toString("hex");
     const tokenHash = hashToken(rawToken);
     const expiresAt = new Date(Date.now() + policy.auth_reset_expiry_minutes * 60 * 1e3).toISOString();
     await db.prepare(`INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)`).run(userRow.id, tokenHash, expiresAt);
@@ -28740,7 +31279,7 @@ operationsAndPortalRouter.post(
 // server/routes/paymentsAndReceipts.ts
 init_db();
 init_security();
-import crypto20 from "crypto";
+import crypto22 from "crypto";
 import { Router as Router10 } from "express";
 import fs6 from "fs";
 import multer6 from "multer";
@@ -28750,7 +31289,7 @@ init_ocrService();
 // server/services/pdfReceiptService.ts
 init_db();
 init_storageService();
-import crypto19 from "crypto";
+import crypto21 from "crypto";
 import fs5 from "fs";
 import PDFDocument4 from "pdfkit";
 import QRCode4 from "qrcode";
@@ -28856,7 +31395,7 @@ function resolveEmbeddableImageBuffer(buf, filePath) {
   return isPng || isJpg ? target : null;
 }
 async function generateOfficialPdfReceipt(input) {
-  const storedFilename = `receipt_${crypto19.randomUUID()}.pdf`;
+  const storedFilename = `receipt_${crypto21.randomUUID()}.pdf`;
   const qrBuffer = await QRCode4.toBuffer(input.verificationUrl, {
     width: 110,
     margin: 1,
@@ -29565,10 +32104,10 @@ paymentsAndReceiptsRouter.post(
       });
       return;
     }
-    const storedName = `proof_${crypto20.randomUUID()}${check.ext}`;
+    const storedName = `proof_${crypto22.randomUUID()}${check.ext}`;
     const originalClean = path10.basename(req.file.originalname).slice(0, 180);
-    const sha256 = crypto20.createHash("sha256").update(req.file.buffer).digest("hex");
-    const submissionRef = `SUB-${req.effectiveSchoolId}-${Date.now().toString(36).toUpperCase()}-${crypto20.randomBytes(2).toString("hex").toUpperCase()}`;
+    const sha256 = crypto22.createHash("sha256").update(req.file.buffer).digest("hex");
+    const submissionRef = `SUB-${req.effectiveSchoolId}-${Date.now().toString(36).toUpperCase()}-${crypto22.randomBytes(2).toString("hex").toUpperCase()}`;
     await uploadCloudObject({
       schoolId: req.effectiveSchoolId,
       ownerUserId: req.user.id,
@@ -29901,7 +32440,7 @@ paymentsAndReceiptsRouter.post(
         const recRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM official_receipts WHERE school_id = ?`).get(req.effectiveSchoolId);
         const recSeq = Number(recRow?.cnt ?? 0) + 1;
         receiptNumber = `RCP-${req.effectiveSchoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${String(recSeq).padStart(5, "0")}`;
-        verificationCode = `KRRV-${crypto20.randomBytes(6).toString("hex").toUpperCase()}`;
+        verificationCode = `KRRV-${crypto22.randomBytes(6).toString("hex").toUpperCase()}`;
         return { txId, receiptNumber, verificationCode };
       });
       txId = txResult.txId;
@@ -29999,7 +32538,7 @@ paymentsAndReceiptsRouter.post(
       schoolId: req.effectiveSchoolId,
       legacyDir: RECEIPTS_DIR
     });
-    const documentSha256 = crypto20.createHash("sha256").update(generatedPdfBuf).digest("hex");
+    const documentSha256 = crypto22.createHash("sha256").update(generatedPdfBuf).digest("hex");
     const curSnapRec = await buildCurrencySnapshotFields(req.effectiveSchoolId);
     receiptId = await db.transaction(async () => {
       const recInsert = await db.prepare(
@@ -30474,7 +33013,7 @@ paymentsAndReceiptsRouter.get(
 // server/routes/rbacAndProvisioning.ts
 init_db();
 init_security();
-import crypto21 from "crypto";
+import crypto23 from "crypto";
 import { Router as Router11 } from "express";
 init_rbacService();
 var rbacAndProvisioningRouter = wrapRouterAsync(Router11());
@@ -31198,8 +33737,8 @@ rbacAndProvisioningRouter.post(
     if (!extraRoleIds.includes(validRole.id)) {
       extraRoleIds.unshift(validRole.id);
     }
-    const unguessableBootstrap = crypto21.randomBytes(32).toString("hex");
-    const rawActivationToken = useActivationLink ? crypto21.randomBytes(24).toString("hex") : "";
+    const unguessableBootstrap = crypto23.randomBytes(32).toString("hex");
+    const rawActivationToken = useActivationLink ? crypto23.randomBytes(24).toString("hex") : "";
     const activationExpiresAt = useActivationLink ? new Date(Date.now() + 24 * 60 * 60 * 1e3).toISOString() : null;
     const userId = await db.transaction(async () => {
       const ins = await db.prepare(
@@ -31428,7 +33967,7 @@ rbacAndProvisioningRouter.post(
       res.status(400).json({ error: `Password must be at least ${policy.auth_min_password_length} characters.` });
       return;
     }
-    const rawResetToken = useResetLink ? crypto21.randomBytes(24).toString("hex") : "";
+    const rawResetToken = useResetLink ? crypto23.randomBytes(24).toString("hex") : "";
     const resetExpiresAt = useResetLink ? new Date(Date.now() + policy.auth_reset_expiry_minutes * 60 * 1e3).toISOString() : null;
     await db.transaction(async () => {
       if (useResetLink && rawResetToken && resetExpiresAt) {
@@ -32086,7 +34625,7 @@ reportCardScannerRouter.get("/public/verify-report-card/:code", async (req, res)
 init_db();
 init_security();
 init_domainConfigService();
-import crypto22 from "crypto";
+import crypto24 from "crypto";
 import { Router as Router13 } from "express";
 import multer8 from "multer";
 import path11 from "path";
@@ -32398,8 +34937,8 @@ saasControlRouter.post(
       res.status(400).json({ error: check.error });
       return;
     }
-    const storedName = `saas_doc_${crypto22.randomUUID()}${check.ext}`;
-    const sha256 = crypto22.createHash("sha256").update(req.file.buffer).digest("hex");
+    const storedName = `saas_doc_${crypto24.randomUUID()}${check.ext}`;
+    const sha256 = crypto24.createHash("sha256").update(req.file.buffer).digest("hex");
     await uploadCloudObject({
       schoolId: null,
       ownerUserId: null,
@@ -32492,11 +35031,11 @@ saasControlRouter.post(
         res.status(400).json({ error: check.error });
         return;
       }
-      storedFilename = `saas_proof_${crypto22.randomUUID()}${check.ext}`;
+      storedFilename = `saas_proof_${crypto24.randomUUID()}${check.ext}`;
       origFilename = path11.basename(req.file.originalname).slice(0, 180);
       mimeType = check.detectedMime;
       sizeBytes = req.file.buffer.length;
-      sha256 = crypto22.createHash("sha256").update(req.file.buffer).digest("hex");
+      sha256 = crypto24.createHash("sha256").update(req.file.buffer).digest("hex");
       await uploadCloudObject({
         schoolId: null,
         ownerUserId: null,
@@ -32706,11 +35245,11 @@ saasControlRouter.post(
         res.status(400).json({ error: check.error });
         return;
       }
-      storedFilename = `saas_renew_${crypto22.randomUUID()}${check.ext}`;
+      storedFilename = `saas_renew_${crypto24.randomUUID()}${check.ext}`;
       origFilename = path11.basename(req.file.originalname).slice(0, 180);
       mimeType = check.detectedMime;
       sizeBytes = req.file.buffer.length;
-      sha256 = crypto22.createHash("sha256").update(req.file.buffer).digest("hex");
+      sha256 = crypto24.createHash("sha256").update(req.file.buffer).digest("hex");
       await uploadCloudObject({
         schoolId: sid,
         ownerUserId: req.user.id,
@@ -33802,7 +36341,7 @@ saasControlRouter.post(
       return;
     }
     const verifiedNow = Boolean(skipVerification) ? 1 : 0;
-    const rawToken = verifiedNow === 1 ? "" : crypto22.randomBytes(24).toString("hex");
+    const rawToken = verifiedNow === 1 ? "" : crypto24.randomBytes(24).toString("hex");
     const expiresAt = verifiedNow === 1 ? null : new Date(Date.now() + 24 * 60 * 60 * 1e3).toISOString();
     const ins = await db.prepare(
       `INSERT INTO super_admin_allowlist (
@@ -34061,7 +36600,7 @@ saasControlRouter.post("/public/contact", rateLimit(10, 6e4), async (req, res) =
   }
   const rawType = String(inquiryType || "GENERAL_SUPPORT").toUpperCase();
   const validType = INQUIRY_TYPES.includes(rawType) ? rawType : "GENERAL_SUPPORT";
-  const refCode = `INQ-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto22.randomBytes(3).toString("hex").toUpperCase()}`;
+  const refCode = `INQ-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto24.randomBytes(3).toString("hex").toUpperCase()}`;
   const emailResult = await sendEmailNotification({
     schoolId: null,
     to: recipientEmail,
@@ -34168,7 +36707,7 @@ saasControlRouter.patch(
 // server/routes/teacherPortal.ts
 init_db();
 init_security();
-import crypto23 from "crypto";
+import crypto25 from "crypto";
 import { Router as Router14 } from "express";
 var teacherPortalRouter = wrapRouterAsync(Router14());
 var VALID_ASSESSMENT_TYPES = /* @__PURE__ */ new Set([
@@ -34571,7 +37110,7 @@ teacherPortalRouter.post(
       res.status(404).json({ error: "Teacher account not found in this school." });
       return;
     }
-    const rawResetToken = useResetLink ? crypto23.randomBytes(24).toString("hex") : "";
+    const rawResetToken = useResetLink ? crypto25.randomBytes(24).toString("hex") : "";
     const resetExpiresAt = useResetLink ? new Date(Date.now() + policy.auth_reset_expiry_minutes * 60 * 1e3).toISOString() : null;
     await db.transaction(async () => {
       if (useResetLink && rawResetToken && resetExpiresAt) {
@@ -35582,12 +38121,1116 @@ teacherPortalRouter.get(
   }
 );
 
+// server/routes/whatsapp.ts
+init_db();
+init_whatsappDefaults();
+init_security();
+init_domainConfigService();
+init_storageService();
+import crypto26 from "crypto";
+import { Router as Router15 } from "express";
+import multer9 from "multer";
+import path12 from "path";
+var whatsappRouter = wrapRouterAsync(Router15());
+var uploadWaMedia = multer9({
+  storage: multer9.memoryStorage(),
+  limits: { fileSize: 16 * 1024 * 1024 }
+});
+var SCHOOL_WA_ALLOWED_ROLES = /* @__PURE__ */ new Set([
+  "platform_super_admin",
+  "school_owner",
+  "principal",
+  "school_administrator",
+  "vice_principal",
+  "bursar",
+  "accountant",
+  "school_secretary",
+  "admissions_officer",
+  "discipline_master",
+  "exam_officer",
+  "academic_coordinator",
+  "hod",
+  "hr_officer"
+]);
+function requireSchoolWhatsappAccess(req, res, next) {
+  const user = req.user;
+  if (!user) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+  const allowed = SCHOOL_WA_ALLOWED_ROLES.has(user.role) || user.permissions?.includes("*") || user.permissions?.includes("messaging:use");
+  if (!allowed || user.role === "parent" || user.role === "student") {
+    res.status(403).json({ error: "You do not have permission to access school WhatsApp communications." });
+    return;
+  }
+  next();
+}
+function canManageSchoolWhatsappConfig(req) {
+  const role = req.user?.role || "";
+  return ["platform_super_admin", "school_owner", "principal", "school_administrator"].includes(role) || Boolean(req.user?.permissions?.includes("*") || req.user?.permissions?.includes("settings:manage"));
+}
+function safeParseJson3(raw, fallback) {
+  try {
+    return typeof raw === "string" && raw.trim() ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function parsePositiveId(raw) {
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+function timingSafeStringEqual(a, b) {
+  const ba = Buffer.from(a, "utf8");
+  const bb = Buffer.from(b, "utf8");
+  if (ba.length !== bb.length) return false;
+  return crypto26.timingSafeEqual(ba, bb);
+}
+whatsappRouter.get("/webhooks/whatsapp", async (req, res) => {
+  const mode = String(req.query["hub.mode"] || "");
+  const token = String(req.query["hub.verify_token"] || "");
+  const challenge = String(req.query["hub.challenge"] || "");
+  const cfg = await getResolvedWhatsappConfig();
+  if (!cfg.verifyToken) {
+    res.status(503).send("Webhook verify token not configured.");
+    return;
+  }
+  if (mode === "subscribe" && token && timingSafeStringEqual(token, cfg.verifyToken)) {
+    await db.prepare(`UPDATE whatsapp_platform_configs SET webhook_status = 'VERIFIED', last_webhook_at = ? WHERE id = 1`).run((/* @__PURE__ */ new Date()).toISOString());
+    res.status(200).setHeader("Content-Type", "text/plain; charset=utf-8").send(challenge);
+    return;
+  }
+  res.status(403).send("Webhook verification failed.");
+});
+whatsappRouter.post("/webhooks/whatsapp", async (req, res) => {
+  const cfg = await getResolvedWhatsappConfig();
+  if (!cfg.appSecret) {
+    res.status(503).json({
+      error: "WHATSAPP_APP_SECRET is not configured. Refusing unverified Meta webhook payload."
+    });
+    return;
+  }
+  const signature = String(req.headers["x-hub-signature-256"] || "");
+  const rawBody = req.rawBody;
+  if (!verifyMetaWebhookSignature(rawBody, signature, cfg.appSecret)) {
+    res.status(403).json({ error: "Invalid X-Hub-Signature-256 webhook signature." });
+    return;
+  }
+  const body = req.body || {};
+  if (body.object !== "whatsapp_business_account") {
+    res.status(200).json({ ok: true, ignored: true });
+    return;
+  }
+  const summary = await handleMetaWebhookPayload(body);
+  if (summary.aiRepliesQueued > 0 && cfg.configured && cfg.enabled) {
+    await processWhatsappQueueBatch(10).catch(() => {
+    });
+  }
+  res.status(200).json({ ok: true, ...summary });
+});
+var superWa = [authenticate, requireRoles("platform_super_admin")];
+whatsappRouter.get("/super-admin/whatsapp/config", ...superWa, async (req, res) => {
+  const config = await getPublicSafeWhatsappPlatformConfig();
+  const baseUrl = await getPublicBaseUrl(req);
+  res.json({
+    config,
+    webhookUrl: `${baseUrl}/api/webhooks/whatsapp`,
+    geminiConfigured: isGeminiApiKeyConfigured()
+  });
+});
+whatsappRouter.put("/super-admin/whatsapp/config", ...superWa, async (req, res) => {
+  const prev = await getPublicSafeWhatsappPlatformConfig();
+  const next = await saveWhatsappPlatformConfig(req.body || {}, req.user.id);
+  await logAudit({
+    schoolId: null,
+    actorUserId: req.user.id,
+    entityType: "whatsapp_platform_config",
+    entityId: 1,
+    action: "WHATSAPP_CONFIG_UPDATED",
+    details: {
+      enabled: next.enabled,
+      api_version: next.api_version,
+      phone_number_id: next.phone_number_id,
+      connection_status: next.connection_status,
+      prev_enabled: prev.enabled
+    },
+    ipAddress: req.ip
+  });
+  res.json({ config: next });
+});
+whatsappRouter.post("/super-admin/whatsapp/config/test", ...superWa, async (req, res) => {
+  const result = await testWhatsappCloudConnection();
+  await logAudit({
+    schoolId: null,
+    actorUserId: req.user.id,
+    entityType: "whatsapp_platform_config",
+    entityId: 1,
+    action: "WHATSAPP_CONNECTION_TESTED",
+    details: { status: result.status, detail: result.detail },
+    ipAddress: req.ip
+  });
+  res.json({ result, config: await getPublicSafeWhatsappPlatformConfig() });
+});
+whatsappRouter.post(
+  "/super-admin/whatsapp/config/send-test",
+  ...superWa,
+  rateLimit(10, 6e4),
+  async (req, res) => {
+    const phone = normalizePhoneE164(String(req.body?.toPhone || ""));
+    const bodyText = String(
+      req.body?.message || "KRR GLOBAL WhatsApp Business Cloud API connection test message. No action required."
+    ).trim();
+    if (!phone) {
+      res.status(400).json({ error: "Provide a valid E.164 recipient WhatsApp phone number (e.g. +2376XXXXXXXX)." });
+      return;
+    }
+    const queued = await enqueueSingleWhatsappMessage({
+      schoolId: null,
+      toPhone: phone,
+      senderKind: "TEST",
+      category: "CONNECTION_TEST",
+      bodyText: bodyText.slice(0, 1e3),
+      skipConsentCheck: true
+    });
+    const batch = await processWhatsappQueueBatch(5);
+    const msgRow = await db.prepare(`SELECT id, status, error_code, error_message, provider_message_id, sent_at FROM whatsapp_messages WHERE id = ?`).get(queued.id);
+    await logAudit({
+      schoolId: null,
+      actorUserId: req.user.id,
+      entityType: "whatsapp_message",
+      entityId: queued.id,
+      action: "WHATSAPP_TEST_MESSAGE",
+      details: { phone, status: msgRow?.status, error: msgRow?.error_message || "" },
+      ipAddress: req.ip
+    });
+    res.json({ message: msgRow, batch });
+  }
+);
+whatsappRouter.get("/super-admin/whatsapp/ai-config", ...superWa, async (_req, res) => {
+  const config = await getWhatsappAiConfig();
+  res.json({
+    config: {
+      ...config,
+      enabled: Number(config.enabled) === 1,
+      operating_hours_enabled: Number(config.operating_hours_enabled) === 1,
+      operating_hours: safeParseJson3(config.operating_hours_json, {
+        timezone: "Africa/Douala",
+        days: [1, 2, 3, 4, 5, 6],
+        start: "07:30",
+        end: "19:00"
+      })
+    },
+    allowedModels: ALLOWED_WHATSAPP_AI_MODELS,
+    allowedThinkingLevels: ALLOWED_THINKING_LEVELS,
+    geminiKeyConfigured: isGeminiApiKeyConfigured()
+  });
+});
+whatsappRouter.put("/super-admin/whatsapp/ai-config", ...superWa, async (req, res) => {
+  const prev = await getWhatsappAiConfig();
+  const body = req.body || {};
+  const modelName = normalizeAiModel(body.model_name ? String(body.model_name) : prev.model_name);
+  const thinkingLevel = normalizeThinkingLevel(body.thinking_level ? String(body.thinking_level) : prev.thinking_level);
+  const defaultLang = ["auto", "en", "fr"].includes(String(body.default_language || "")) ? String(body.default_language) : prev.default_language;
+  const style = ["professional", "warm", "formal"].includes(String(body.response_style || "")) ? String(body.response_style) : prev.response_style;
+  const length = ["brief", "concise", "detailed"].includes(String(body.response_length || "")) ? String(body.response_length) : prev.response_length;
+  const ohJson = body.operating_hours && typeof body.operating_hours === "object" ? JSON.stringify(body.operating_hours) : prev.operating_hours_json;
+  await db.prepare(
+    `UPDATE whatsapp_ai_configs SET
+        enabled = ?, model_name = ?, assistant_name = ?, assistant_description = ?,
+        system_instructions = ?, default_language = ?, response_style = ?, response_length = ?,
+        thinking_level = ?, operating_hours_enabled = ?, operating_hours_json = ?,
+        welcome_message_en = ?, welcome_message_fr = ?, fallback_message_en = ?,
+        fallback_message_fr = ?, outside_hours_message_en = ?, outside_hours_message_fr = ?,
+        updated_by = ?, updated_at = ?
+       WHERE id = 1`
+  ).run(
+    body.enabled !== void 0 ? body.enabled ? 1 : 0 : Number(prev.enabled),
+    modelName,
+    String(body.assistant_name ?? prev.assistant_name).trim().slice(0, 120) || "KRR GLOBAL Assistant",
+    String(body.assistant_description ?? prev.assistant_description).trim().slice(0, 400),
+    String(body.system_instructions ?? prev.system_instructions).slice(0, 8e3),
+    defaultLang,
+    style,
+    length,
+    thinkingLevel,
+    body.operating_hours_enabled !== void 0 ? body.operating_hours_enabled ? 1 : 0 : Number(prev.operating_hours_enabled),
+    ohJson,
+    String(body.welcome_message_en ?? prev.welcome_message_en).slice(0, 1500),
+    String(body.welcome_message_fr ?? prev.welcome_message_fr).slice(0, 1500),
+    String(body.fallback_message_en ?? prev.fallback_message_en).slice(0, 1500),
+    String(body.fallback_message_fr ?? prev.fallback_message_fr).slice(0, 1500),
+    String(body.outside_hours_message_en ?? prev.outside_hours_message_en).slice(0, 1500),
+    String(body.outside_hours_message_fr ?? prev.outside_hours_message_fr).slice(0, 1500),
+    req.user.id,
+    (/* @__PURE__ */ new Date()).toISOString()
+  );
+  const updated = await getWhatsappAiConfig();
+  await logAudit({
+    schoolId: null,
+    actorUserId: req.user.id,
+    entityType: "whatsapp_ai_config",
+    entityId: 1,
+    action: "WHATSAPP_AI_CONFIG_UPDATED",
+    details: { enabled: Number(updated.enabled) === 1, model: updated.model_name, thinking_level: updated.thinking_level },
+    ipAddress: req.ip
+  });
+  res.json({
+    config: {
+      ...updated,
+      enabled: Number(updated.enabled) === 1,
+      operating_hours_enabled: Number(updated.operating_hours_enabled) === 1,
+      operating_hours: safeParseJson3(updated.operating_hours_json, {})
+    }
+  });
+});
+whatsappRouter.post("/super-admin/whatsapp/ai-config/reset-instructions", ...superWa, async (req, res) => {
+  await db.prepare(`UPDATE whatsapp_ai_configs SET system_instructions = ?, updated_by = ?, updated_at = ? WHERE id = 1`).run(DEFAULT_WHATSAPP_AI_CONFIG.system_instructions, req.user.id, (/* @__PURE__ */ new Date()).toISOString());
+  await logAudit({
+    schoolId: null,
+    actorUserId: req.user.id,
+    entityType: "whatsapp_ai_config",
+    entityId: 1,
+    action: "WHATSAPP_AI_INSTRUCTIONS_RESET",
+    ipAddress: req.ip
+  });
+  res.json({ system_instructions: DEFAULT_WHATSAPP_AI_CONFIG.system_instructions });
+});
+whatsappRouter.post("/super-admin/whatsapp/ai-config/test", ...superWa, async (req, res) => {
+  const model = req.body?.model_name ? String(req.body.model_name) : void 0;
+  const result = await testGeminiAiConnection(model);
+  res.json({ result });
+});
+whatsappRouter.post(
+  "/super-admin/whatsapp/ai-config/preview",
+  ...superWa,
+  rateLimit(20, 6e4),
+  async (req, res) => {
+    const prompt = String(req.body?.message || "").trim();
+    if (!prompt) {
+      res.status(400).json({ error: "Enter a sample question to preview the AI assistant response." });
+      return;
+    }
+    const result = await generateWhatsappAiReply({
+      userMessage: prompt.slice(0, 1500),
+      schoolId: req.body?.schoolId ? parsePositiveId(req.body.schoolId) : null,
+      languageHint: req.body?.language ? String(req.body.language) : void 0,
+      isPreview: true
+    });
+    res.json({ result });
+  }
+);
+whatsappRouter.get("/super-admin/whatsapp/templates", ...superWa, async (req, res) => {
+  const schoolId = req.query.schoolId ? parsePositiveId(req.query.schoolId) : null;
+  const rows = schoolId ? await db.prepare(`SELECT * FROM whatsapp_templates WHERE school_id = ? ORDER BY id DESC`).all(schoolId) : await db.prepare(
+    `SELECT t.*, sc.name AS school_name
+           FROM whatsapp_templates t
+           LEFT JOIN schools sc ON sc.id = t.school_id
+           ORDER BY t.school_id NULLS FIRST, t.id DESC`
+  ).all();
+  res.json({
+    templates: rows.map((r) => ({
+      ...r,
+      variables: safeParseJson3(r.variables_json, []),
+      is_active: Number(r.is_active) === 1
+    }))
+  });
+});
+whatsappRouter.post("/super-admin/whatsapp/templates", ...superWa, async (req, res) => {
+  const b = req.body || {};
+  const name = String(b.name || "").trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+  const bodyText = String(b.body_text || "").trim();
+  if (!name || !bodyText) {
+    res.status(400).json({ error: "Template name (lowercase snake_case) and body text are required." });
+    return;
+  }
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const vars = Array.isArray(b.variables) ? b.variables.map((v) => String(v).trim()).filter(Boolean) : Array.from(new Set(Array.from(bodyText.matchAll(/\{\{([a-zA-Z0-9_]+)\}\}/g)).map((m) => m[1])));
+  const schoolId = b.school_id ? parsePositiveId(b.school_id) : null;
+  const ins = await db.prepare(
+    `INSERT INTO whatsapp_templates (
+        school_id, name, category, language, header_text, body_text, footer_text,
+        variables_json, event_key, meta_status, is_active, created_by, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'LOCAL_ONLY', ?, ?, ?, ?)`
+  ).run(
+    schoolId,
+    name,
+    String(b.category || "UTILITY").toUpperCase(),
+    ["en", "fr"].includes(String(b.language || "en")) ? String(b.language || "en") : "en",
+    String(b.header_text || "").slice(0, 200),
+    bodyText.slice(0, 4096),
+    String(b.footer_text || "").slice(0, 120),
+    JSON.stringify(vars),
+    String(b.event_key || "").trim(),
+    b.is_active === false ? 0 : 1,
+    req.user.id,
+    nowIso,
+    nowIso
+  );
+  const created = await db.prepare(`SELECT * FROM whatsapp_templates WHERE id = ?`).get(ins.lastInsertRowid);
+  res.status(201).json({ template: created });
+});
+whatsappRouter.put("/super-admin/whatsapp/templates/:id", ...superWa, async (req, res) => {
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: "Invalid template id." });
+    return;
+  }
+  const prev = await db.prepare(`SELECT * FROM whatsapp_templates WHERE id = ?`).get(id);
+  if (!prev) {
+    res.status(404).json({ error: "Template not found." });
+    return;
+  }
+  const b = req.body || {};
+  const bodyText = b.body_text !== void 0 ? String(b.body_text).trim() : String(prev.body_text);
+  const vars = Array.isArray(b.variables) ? b.variables.map((v) => String(v).trim()).filter(Boolean) : Array.from(new Set(Array.from(bodyText.matchAll(/\{\{([a-zA-Z0-9_]+)\}\}/g)).map((m) => m[1])));
+  await db.prepare(
+    `UPDATE whatsapp_templates
+       SET category = ?, language = ?, header_text = ?, body_text = ?, footer_text = ?,
+           variables_json = ?, event_key = ?, is_active = ?, updated_at = ?
+       WHERE id = ?`
+  ).run(
+    String(b.category ?? prev.category).toUpperCase(),
+    String(b.language ?? prev.language),
+    String(b.header_text ?? prev.header_text).slice(0, 200),
+    bodyText.slice(0, 4096),
+    String(b.footer_text ?? prev.footer_text).slice(0, 120),
+    JSON.stringify(vars),
+    String(b.event_key ?? prev.event_key).trim(),
+    b.is_active !== void 0 ? b.is_active ? 1 : 0 : Number(prev.is_active),
+    (/* @__PURE__ */ new Date()).toISOString(),
+    id
+  );
+  const updated = await db.prepare(`SELECT * FROM whatsapp_templates WHERE id = ?`).get(id);
+  res.json({ template: updated });
+});
+whatsappRouter.delete("/super-admin/whatsapp/templates/:id", ...superWa, async (req, res) => {
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: "Invalid template id." });
+    return;
+  }
+  await db.prepare(`DELETE FROM whatsapp_templates WHERE id = ?`).run(id);
+  res.json({ ok: true });
+});
+whatsappRouter.post("/super-admin/whatsapp/templates/sync-meta", ...superWa, async (req, res) => {
+  const result = await syncMetaTemplates();
+  await logAudit({
+    schoolId: null,
+    actorUserId: req.user.id,
+    entityType: "whatsapp_templates",
+    entityId: "meta_sync",
+    action: "WHATSAPP_TEMPLATES_SYNCED",
+    details: result,
+    ipAddress: req.ip
+  });
+  res.json({ result });
+});
+whatsappRouter.get("/super-admin/whatsapp/notification-rules", ...superWa, async (_req, res) => {
+  const rules = await db.prepare(`SELECT * FROM whatsapp_notification_rules ORDER BY id ASC`).all();
+  const roles = await db.prepare(`SELECT code, name_en, name_fr, is_system FROM rbac_roles ORDER BY hierarchy_level DESC, name_en ASC`).all();
+  res.json({
+    rules: rules.map((r) => ({
+      ...r,
+      enabled: Number(r.enabled) === 1,
+      recipient_roles: safeParseJson3(r.recipient_roles_json, [])
+    })),
+    availableRoles: roles
+  });
+});
+whatsappRouter.put("/super-admin/whatsapp/notification-rules/:eventKey", ...superWa, async (req, res) => {
+  const eventKey = String(req.params.eventKey || "").trim().toUpperCase();
+  const prev = await db.prepare(`SELECT * FROM whatsapp_notification_rules WHERE event_key = ?`).get(eventKey);
+  if (!prev) {
+    res.status(404).json({ error: "Notification rule not found." });
+    return;
+  }
+  const b = req.body || {};
+  const roles = Array.isArray(b.recipient_roles) ? Array.from(new Set(b.recipient_roles.map((r) => String(r).trim()).filter(Boolean))) : safeParseJson3(prev.recipient_roles_json, []);
+  await db.prepare(
+    `UPDATE whatsapp_notification_rules
+       SET enabled = ?, recipient_roles_json = ?, template_id = ?, updated_by = ?, updated_at = ?
+       WHERE event_key = ?`
+  ).run(
+    b.enabled !== void 0 ? b.enabled ? 1 : 0 : Number(prev.enabled),
+    JSON.stringify(roles),
+    b.template_id !== void 0 ? b.template_id ? parsePositiveId(b.template_id) : null : prev.template_id,
+    req.user.id,
+    (/* @__PURE__ */ new Date()).toISOString(),
+    eventKey
+  );
+  const updated = await db.prepare(`SELECT * FROM whatsapp_notification_rules WHERE event_key = ?`).get(eventKey);
+  res.json({ rule: updated });
+});
+whatsappRouter.get("/super-admin/whatsapp/knowledge-base", ...superWa, async (_req, res) => {
+  const articles = await db.prepare(`SELECT * FROM whatsapp_knowledge_base ORDER BY sort_order ASC, id ASC`).all();
+  res.json({
+    articles: articles.map((a) => ({ ...a, is_published: Number(a.is_published) === 1 }))
+  });
+});
+whatsappRouter.post("/super-admin/whatsapp/knowledge-base", ...superWa, async (req, res) => {
+  const b = req.body || {};
+  const titleEn = String(b.title_en || "").trim();
+  const contentEn = String(b.content_en || "").trim();
+  if (!titleEn || !contentEn) {
+    res.status(400).json({ error: "English title and content are required." });
+    return;
+  }
+  const baseSlug = String(b.slug || titleEn).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
+  const slug = `${baseSlug || "article"}-${Date.now().toString(36).slice(-4)}`;
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const ins = await db.prepare(
+    `INSERT INTO whatsapp_knowledge_base (
+        category, slug, title_en, title_fr, content_en, content_fr,
+        keywords, escalation_contact, is_published, sort_order, updated_by, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    String(b.category || "general").trim().toLowerCase(),
+    slug,
+    titleEn.slice(0, 200),
+    String(b.title_fr || "").trim().slice(0, 200),
+    contentEn.slice(0, 8e3),
+    String(b.content_fr || "").trim().slice(0, 8e3),
+    String(b.keywords || "").trim().slice(0, 400),
+    String(b.escalation_contact || "").trim().slice(0, 200),
+    b.is_published === false ? 0 : 1,
+    Number.isFinite(Number(b.sort_order)) ? Number(b.sort_order) : 10,
+    req.user.id,
+    nowIso,
+    nowIso
+  );
+  const created = await db.prepare(`SELECT * FROM whatsapp_knowledge_base WHERE id = ?`).get(ins.lastInsertRowid);
+  res.status(201).json({ article: created });
+});
+whatsappRouter.put("/super-admin/whatsapp/knowledge-base/:id", ...superWa, async (req, res) => {
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: "Invalid article id." });
+    return;
+  }
+  const prev = await db.prepare(`SELECT * FROM whatsapp_knowledge_base WHERE id = ?`).get(id);
+  if (!prev) {
+    res.status(404).json({ error: "Knowledge base article not found." });
+    return;
+  }
+  const b = req.body || {};
+  await db.prepare(
+    `UPDATE whatsapp_knowledge_base
+       SET category = ?, title_en = ?, title_fr = ?, content_en = ?, content_fr = ?,
+           keywords = ?, escalation_contact = ?, is_published = ?, sort_order = ?, updated_by = ?, updated_at = ?
+       WHERE id = ?`
+  ).run(
+    String(b.category ?? prev.category).trim().toLowerCase(),
+    String(b.title_en ?? prev.title_en).trim().slice(0, 200),
+    String(b.title_fr ?? prev.title_fr).trim().slice(0, 200),
+    String(b.content_en ?? prev.content_en).trim().slice(0, 8e3),
+    String(b.content_fr ?? prev.content_fr).trim().slice(0, 8e3),
+    String(b.keywords ?? prev.keywords).trim().slice(0, 400),
+    String(b.escalation_contact ?? prev.escalation_contact).trim().slice(0, 200),
+    b.is_published !== void 0 ? b.is_published ? 1 : 0 : Number(prev.is_published),
+    b.sort_order !== void 0 && Number.isFinite(Number(b.sort_order)) ? Number(b.sort_order) : Number(prev.sort_order),
+    req.user.id,
+    (/* @__PURE__ */ new Date()).toISOString(),
+    id
+  );
+  const updated = await db.prepare(`SELECT * FROM whatsapp_knowledge_base WHERE id = ?`).get(id);
+  res.json({ article: updated });
+});
+whatsappRouter.delete("/super-admin/whatsapp/knowledge-base/:id", ...superWa, async (req, res) => {
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: "Invalid article id." });
+    return;
+  }
+  await db.prepare(`DELETE FROM whatsapp_knowledge_base WHERE id = ?`).run(id);
+  res.json({ ok: true });
+});
+whatsappRouter.get("/super-admin/whatsapp/schools", ...superWa, async (_req, res) => {
+  const rows = await db.prepare(
+    `SELECT s.id AS school_id, s.name, s.slug, s.is_active,
+              COALESCE(wc.enabled, 1) AS enabled,
+              COALESCE(wc.allow_bulk, 1) AS allow_bulk,
+              COALESCE(wc.daily_limit, 250) AS daily_limit,
+              COALESCE(wc.sender_label, '') AS sender_label,
+              wc.updated_at,
+              (SELECT COUNT(*) FROM whatsapp_messages m WHERE m.school_id = s.id AND m.direction = 'OUTBOUND') AS total_outbound
+       FROM schools s
+       LEFT JOIN whatsapp_school_configs wc ON wc.school_id = s.id
+       ORDER BY s.name ASC`
+  ).all();
+  res.json({ schools: rows });
+});
+whatsappRouter.put("/super-admin/whatsapp/schools/:schoolId", ...superWa, async (req, res) => {
+  const schoolId = parsePositiveId(req.params.schoolId);
+  if (!schoolId) {
+    res.status(400).json({ error: "Invalid school id." });
+    return;
+  }
+  const b = req.body || {};
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  await db.prepare(
+    `INSERT INTO whatsapp_school_configs (school_id, enabled, allow_bulk, daily_limit, sender_label, updated_by, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (school_id) DO UPDATE SET
+         enabled = excluded.enabled,
+         allow_bulk = excluded.allow_bulk,
+         daily_limit = excluded.daily_limit,
+         sender_label = excluded.sender_label,
+         updated_by = excluded.updated_by,
+         updated_at = excluded.updated_at`
+  ).run(
+    schoolId,
+    b.enabled === false ? 0 : 1,
+    b.allow_bulk === false ? 0 : 1,
+    Math.max(1, Math.min(5e4, Number(b.daily_limit ?? 250))),
+    String(b.sender_label || "").trim().slice(0, 80),
+    req.user.id,
+    nowIso
+  );
+  res.json({ config: await getSchoolWhatsappConfig(schoolId) });
+});
+whatsappRouter.get("/super-admin/whatsapp/conversations", ...superWa, async (req, res) => {
+  const status = String(req.query.status || "").trim().toUpperCase();
+  const conds = [];
+  const params = [];
+  if (status) {
+    conds.push(`c.status = ?`);
+    params.push(status);
+  }
+  const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
+  const conversations = await db.prepare(
+    `SELECT c.*, sc.name AS school_name, u.full_name AS assigned_name,
+              (SELECT body_text FROM whatsapp_messages m WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS last_message
+       FROM whatsapp_conversations c
+       LEFT JOIN schools sc ON sc.id = c.school_id
+       LEFT JOIN users u ON u.id = c.assigned_to_user_id
+       ${where}
+       ORDER BY COALESCE(c.last_message_at, c.updated_at) DESC
+       LIMIT 100`
+  ).all(...params);
+  res.json({ conversations });
+});
+whatsappRouter.get("/super-admin/whatsapp/conversations/:id/messages", ...superWa, async (req, res) => {
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: "Invalid conversation id." });
+    return;
+  }
+  const messages = await db.prepare(`SELECT * FROM whatsapp_messages WHERE conversation_id = ? ORDER BY id ASC LIMIT 200`).all(id);
+  res.json({ messages });
+});
+whatsappRouter.post("/super-admin/whatsapp/conversations/:id/takeover", ...superWa, async (req, res) => {
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: "Invalid conversation id." });
+    return;
+  }
+  await db.prepare(`UPDATE whatsapp_conversations SET status = 'HUMAN_ACTIVE', assigned_to_user_id = ?, updated_at = ? WHERE id = ?`).run(req.user.id, (/* @__PURE__ */ new Date()).toISOString(), id);
+  res.json({ ok: true, status: "HUMAN_ACTIVE" });
+});
+whatsappRouter.post("/super-admin/whatsapp/conversations/:id/release", ...superWa, async (req, res) => {
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: "Invalid conversation id." });
+    return;
+  }
+  await db.prepare(`UPDATE whatsapp_conversations SET status = 'AI_ACTIVE', assigned_to_user_id = NULL, updated_at = ? WHERE id = ?`).run((/* @__PURE__ */ new Date()).toISOString(), id);
+  res.json({ ok: true, status: "AI_ACTIVE" });
+});
+whatsappRouter.post("/super-admin/whatsapp/conversations/:id/reply", ...superWa, async (req, res) => {
+  const id = parsePositiveId(req.params.id);
+  const bodyText = String(req.body?.message || "").trim();
+  if (!id || !bodyText) {
+    res.status(400).json({ error: "Conversation id and reply message are required." });
+    return;
+  }
+  const conv = await db.prepare(`SELECT id, school_id, contact_phone, contact_name, contact_role FROM whatsapp_conversations WHERE id = ?`).get(id);
+  if (!conv) {
+    res.status(404).json({ error: "Conversation not found." });
+    return;
+  }
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  await db.prepare(`UPDATE whatsapp_conversations SET status = 'HUMAN_ACTIVE', assigned_to_user_id = ?, last_message_at = ?, updated_at = ? WHERE id = ?`).run(req.user.id, nowIso, nowIso, conv.id);
+  const queued = await enqueueSingleWhatsappMessage({
+    schoolId: conv.school_id,
+    conversationId: conv.id,
+    recipientRole: conv.contact_role,
+    recipientName: conv.contact_name,
+    toPhone: conv.contact_phone,
+    senderKind: "HUMAN",
+    category: "HUMAN_SUPPORT",
+    bodyText: bodyText.slice(0, 4096)
+  });
+  await processWhatsappQueueBatch(5).catch(() => {
+  });
+  const msg = await db.prepare(`SELECT * FROM whatsapp_messages WHERE id = ?`).get(queued.id);
+  res.status(201).json({ message: msg });
+});
+whatsappRouter.patch("/super-admin/whatsapp/conversations/:id/status", ...superWa, async (req, res) => {
+  const id = parsePositiveId(req.params.id);
+  const status = String(req.body?.status || "").trim().toUpperCase();
+  if (!id || !["AI_ACTIVE", "PENDING_HUMAN", "HUMAN_ACTIVE", "RESOLVED", "CLOSED"].includes(status)) {
+    res.status(400).json({ error: "Valid conversation id and status required." });
+    return;
+  }
+  await db.prepare(`UPDATE whatsapp_conversations SET status = ?, updated_at = ? WHERE id = ?`).run(status, (/* @__PURE__ */ new Date()).toISOString(), id);
+  res.json({ ok: true, status });
+});
+whatsappRouter.get("/super-admin/whatsapp/tickets", ...superWa, async (req, res) => {
+  const status = String(req.query.status || "").trim().toUpperCase();
+  const conds = [];
+  const params = [];
+  if (status) {
+    conds.push(`t.status = ?`);
+    params.push(status);
+  }
+  const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
+  const tickets = await db.prepare(
+    `SELECT t.*, sc.name AS school_name, u.full_name AS assigned_name
+       FROM whatsapp_support_tickets t
+       LEFT JOIN schools sc ON sc.id = t.school_id
+       LEFT JOIN users u ON u.id = t.assigned_to_user_id
+       ${where}
+       ORDER BY t.id DESC LIMIT 100`
+  ).all(...params);
+  res.json({ tickets });
+});
+whatsappRouter.patch("/super-admin/whatsapp/tickets/:id", ...superWa, async (req, res) => {
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: "Invalid ticket id." });
+    return;
+  }
+  const b = req.body || {};
+  const prev = await db.prepare(`SELECT * FROM whatsapp_support_tickets WHERE id = ?`).get(id);
+  if (!prev) {
+    res.status(404).json({ error: "Support ticket not found." });
+    return;
+  }
+  const nextStatus = b.status && ["OPEN", "PENDING", "IN_PROGRESS", "RESOLVED", "CLOSED"].includes(String(b.status)) ? String(b.status) : String(prev.status);
+  await db.prepare(
+    `UPDATE whatsapp_support_tickets
+       SET status = ?, priority = ?, assigned_to_user_id = ?, resolution_note = ?, updated_at = ?
+       WHERE id = ?`
+  ).run(
+    nextStatus,
+    b.priority && ["LOW", "NORMAL", "HIGH", "URGENT"].includes(String(b.priority)) ? String(b.priority) : String(prev.priority),
+    b.assigned_to_user_id !== void 0 ? b.assigned_to_user_id ? parsePositiveId(b.assigned_to_user_id) : null : prev.assigned_to_user_id,
+    b.resolution_note !== void 0 ? String(b.resolution_note).slice(0, 1500) : String(prev.resolution_note || ""),
+    (/* @__PURE__ */ new Date()).toISOString(),
+    id
+  );
+  const updated = await db.prepare(`SELECT * FROM whatsapp_support_tickets WHERE id = ?`).get(id);
+  res.json({ ticket: updated });
+});
+whatsappRouter.get("/super-admin/whatsapp/analytics", ...superWa, async (_req, res) => {
+  const summary = await db.prepare(
+    `SELECT COUNT(*) AS total_messages,
+              SUM(CASE WHEN direction = 'OUTBOUND' THEN 1 ELSE 0 END) AS outbound_total,
+              SUM(CASE WHEN direction = 'INBOUND' THEN 1 ELSE 0 END) AS inbound_total,
+              SUM(CASE WHEN status IN ('SENT', 'ACCEPTED', 'DELIVERED', 'READ') THEN 1 ELSE 0 END) AS sent_count,
+              SUM(CASE WHEN status IN ('DELIVERED', 'READ') THEN 1 ELSE 0 END) AS delivered_count,
+              SUM(CASE WHEN status = 'READ' THEN 1 ELSE 0 END) AS read_count,
+              SUM(CASE WHEN status IN ('FAILED', 'QUEUED_NO_WHATSAPP') THEN 1 ELSE 0 END) AS failed_count,
+              SUM(CASE WHEN status IN ('QUEUED', 'SCHEDULED', 'PROCESSING') THEN 1 ELSE 0 END) AS queued_count,
+              SUM(CASE WHEN status = 'SKIPPED_OPT_OUT' THEN 1 ELSE 0 END) AS opted_out_skipped,
+              SUM(CASE WHEN sender_kind = 'AI' THEN 1 ELSE 0 END) AS ai_replies,
+              SUM(CASE WHEN sender_kind = 'HUMAN' THEN 1 ELSE 0 END) AS human_replies
+       FROM whatsapp_messages`
+  ).get();
+  const ticketsSummary = await db.prepare(
+    `SELECT COUNT(*) AS total_tickets,
+              SUM(CASE WHEN status IN ('OPEN', 'PENDING', 'IN_PROGRESS') THEN 1 ELSE 0 END) AS open_tickets,
+              SUM(CASE WHEN status = 'RESOLVED' THEN 1 ELSE 0 END) AS resolved_tickets
+       FROM whatsapp_support_tickets`
+  ).get();
+  const optOutCount = await db.prepare(`SELECT COUNT(*) AS cnt FROM whatsapp_consents WHERE opted_in = 0`).get();
+  const activeSchoolsCount = await db.prepare(`SELECT COUNT(*) AS cnt FROM whatsapp_school_configs WHERE enabled = 1`).get();
+  const recentFailures = await db.prepare(
+    `SELECT id, school_id, recipient_phone, category, status, error_code, error_message, updated_at
+       FROM whatsapp_messages
+       WHERE status IN ('FAILED', 'QUEUED_NO_WHATSAPP')
+       ORDER BY id DESC LIMIT 10`
+  ).all();
+  res.json({
+    metrics: {
+      total_messages: Number(summary?.total_messages ?? 0),
+      outbound_total: Number(summary?.outbound_total ?? 0),
+      inbound_total: Number(summary?.inbound_total ?? 0),
+      sent_count: Number(summary?.sent_count ?? 0),
+      delivered_count: Number(summary?.delivered_count ?? 0),
+      read_count: Number(summary?.read_count ?? 0),
+      failed_count: Number(summary?.failed_count ?? 0),
+      queued_count: Number(summary?.queued_count ?? 0),
+      opted_out_skipped: Number(summary?.opted_out_skipped ?? 0),
+      ai_replies: Number(summary?.ai_replies ?? 0),
+      human_replies: Number(summary?.human_replies ?? 0),
+      total_tickets: Number(ticketsSummary?.total_tickets ?? 0),
+      open_tickets: Number(ticketsSummary?.open_tickets ?? 0),
+      resolved_tickets: Number(ticketsSummary?.resolved_tickets ?? 0),
+      opted_out_contacts: Number(optOutCount?.cnt ?? 0),
+      schools_configured: Number(activeSchoolsCount?.cnt ?? 0)
+    },
+    recentFailures
+  });
+});
+whatsappRouter.get("/super-admin/whatsapp/messages", ...superWa, async (req, res) => {
+  const conds = [];
+  const params = [];
+  if (req.query.schoolId) {
+    const sid = parsePositiveId(req.query.schoolId);
+    if (sid) {
+      conds.push(`m.school_id = ?`);
+      params.push(sid);
+    }
+  }
+  if (req.query.status) {
+    conds.push(`m.status = ?`);
+    params.push(String(req.query.status).toUpperCase());
+  }
+  if (req.query.role) {
+    conds.push(`m.recipient_role = ?`);
+    params.push(String(req.query.role));
+  }
+  if (req.query.category) {
+    conds.push(`m.category = ?`);
+    params.push(String(req.query.category));
+  }
+  if (req.query.senderKind) {
+    conds.push(`m.sender_kind = ?`);
+    params.push(String(req.query.senderKind).toUpperCase());
+  }
+  if (req.query.dateFrom) {
+    conds.push(`m.created_at >= ?`);
+    params.push(String(req.query.dateFrom).slice(0, 10));
+  }
+  if (req.query.dateTo) {
+    conds.push(`m.created_at <= ?`);
+    params.push(`${String(req.query.dateTo).slice(0, 10)}T23:59:59Z`);
+  }
+  const where = conds.length > 0 ? `WHERE ${conds.join(" AND ")}` : "";
+  const messages = await db.prepare(
+    `SELECT m.*, sc.name AS school_name
+       FROM whatsapp_messages m
+       LEFT JOIN schools sc ON sc.id = m.school_id
+       ${where}
+       ORDER BY m.id DESC LIMIT 200`
+  ).all(...params);
+  res.json({ messages });
+});
+whatsappRouter.post("/super-admin/whatsapp/queue/process", ...superWa, async (_req, res) => {
+  const result = await processWhatsappQueueBatch(30);
+  res.json({ result });
+});
+whatsappRouter.get("/super-admin/whatsapp/consents", ...superWa, async (_req, res) => {
+  const consents = await db.prepare(
+    `SELECT c.*, sc.name AS school_name
+       FROM whatsapp_consents c
+       LEFT JOIN schools sc ON sc.id = c.school_id
+       ORDER BY c.updated_at DESC LIMIT 200`
+  ).all();
+  res.json({ consents });
+});
+whatsappRouter.put("/super-admin/whatsapp/consents", ...superWa, async (req, res) => {
+  const b = req.body || {};
+  const phone = await setWhatsappConsent({
+    schoolId: b.school_id ? parsePositiveId(b.school_id) : null,
+    phone: String(b.phone || ""),
+    optedIn: Boolean(b.opted_in),
+    reason: String(b.reason || "").slice(0, 300),
+    source: "SUPER_ADMIN"
+  });
+  res.json({ ok: true, phone });
+});
+whatsappRouter.get("/super-admin/whatsapp/audit-logs", ...superWa, async (_req, res) => {
+  const logs = await db.prepare(
+    `SELECT l.*, u.email AS actor_email
+       FROM payment_audit_logs l
+       LEFT JOIN users u ON u.id = l.actor_user_id
+       WHERE l.entity_type LIKE 'whatsapp%'
+       ORDER BY l.id DESC LIMIT 100`
+  ).all();
+  res.json({ logs });
+});
+var schoolWa = [authenticate, requireSchoolContext, requireSchoolWhatsappAccess];
+whatsappRouter.get("/school/whatsapp/overview", ...schoolWa, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const [platformCfg, schoolCfg, counts] = await Promise.all([
+    getPublicSafeWhatsappPlatformConfig(),
+    getSchoolWhatsappConfig(schoolId),
+    db.prepare(
+      `SELECT COUNT(*) AS total_sent_or_queued,
+                SUM(CASE WHEN status IN ('SENT', 'ACCEPTED', 'DELIVERED', 'READ') THEN 1 ELSE 0 END) AS sent_count,
+                SUM(CASE WHEN status IN ('DELIVERED', 'READ') THEN 1 ELSE 0 END) AS delivered_count,
+                SUM(CASE WHEN status = 'READ' THEN 1 ELSE 0 END) AS read_count,
+                SUM(CASE WHEN status IN ('FAILED', 'QUEUED_NO_WHATSAPP') THEN 1 ELSE 0 END) AS failed_count,
+                SUM(CASE WHEN status IN ('QUEUED', 'SCHEDULED') THEN 1 ELSE 0 END) AS scheduled_or_queued
+         FROM whatsapp_messages WHERE school_id = ? AND direction = 'OUTBOUND'`
+    ).get(schoolId)
+  ]);
+  res.json({
+    platformStatus: {
+      configured: platformCfg.configured,
+      enabled: platformCfg.enabled,
+      connection_status: platformCfg.connection_status,
+      sender_name: platformCfg.sender_name
+    },
+    schoolConfig: schoolCfg,
+    canManageConfig: canManageSchoolWhatsappConfig(req),
+    stats: {
+      total: Number(counts?.total_sent_or_queued ?? 0),
+      sent: Number(counts?.sent_count ?? 0),
+      delivered: Number(counts?.delivered_count ?? 0),
+      read: Number(counts?.read_count ?? 0),
+      failed: Number(counts?.failed_count ?? 0),
+      queued: Number(counts?.scheduled_or_queued ?? 0)
+    }
+  });
+});
+whatsappRouter.put("/school/whatsapp/config", ...schoolWa, async (req, res) => {
+  if (!canManageSchoolWhatsappConfig(req)) {
+    res.status(403).json({ error: "Only school leadership may update school WhatsApp settings." });
+    return;
+  }
+  const schoolId = req.effectiveSchoolId;
+  const prev = await getSchoolWhatsappConfig(schoolId);
+  const b = req.body || {};
+  const rulesJson = b.notification_rules && typeof b.notification_rules === "object" ? JSON.stringify(b.notification_rules) : JSON.stringify(prev.notification_rules || {});
+  await db.prepare(
+    `INSERT INTO whatsapp_school_configs (school_id, enabled, allow_bulk, daily_limit, sender_label, notification_rules_json, updated_by, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (school_id) DO UPDATE SET
+         sender_label = excluded.sender_label,
+         notification_rules_json = excluded.notification_rules_json,
+         updated_by = excluded.updated_by,
+         updated_at = excluded.updated_at`
+  ).run(
+    schoolId,
+    prev.enabled ? 1 : 0,
+    prev.allow_bulk ? 1 : 0,
+    prev.daily_limit,
+    String(b.sender_label ?? prev.sender_label).trim().slice(0, 80),
+    rulesJson,
+    req.user.id,
+    (/* @__PURE__ */ new Date()).toISOString()
+  );
+  res.json({ config: await getSchoolWhatsappConfig(schoolId) });
+});
+whatsappRouter.get("/school/whatsapp/options", ...schoolWa, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const [classes2, departments2, users2, groups, templates, rules] = await Promise.all([
+    db.prepare(`SELECT id, name FROM classes WHERE school_id = ? ORDER BY name ASC`).all(schoolId),
+    db.prepare(`SELECT id, name FROM departments WHERE school_id = ? ORDER BY name ASC`).all(schoolId),
+    db.prepare(
+      `SELECT id, full_name, role, phone FROM users
+         WHERE school_id = ? AND is_active = 1 AND COALESCE(phone, '') != ''
+         ORDER BY full_name ASC LIMIT 300`
+    ).all(schoolId),
+    db.prepare(`SELECT * FROM whatsapp_recipient_groups WHERE school_id = ? ORDER BY name ASC`).all(schoolId),
+    db.prepare(
+      `SELECT * FROM whatsapp_templates
+         WHERE is_active = 1 AND (school_id IS NULL OR school_id = ?)
+         ORDER BY school_id DESC NULLS LAST, name ASC`
+    ).all(schoolId),
+    db.prepare(`SELECT event_key, label_en, label_fr, enabled FROM whatsapp_notification_rules ORDER BY id ASC`).all()
+  ]);
+  const roleSet = await db.prepare(`SELECT code, name_en, name_fr FROM rbac_roles ORDER BY hierarchy_level DESC, name_en ASC`).all();
+  res.json({ classes: classes2, departments: departments2, users: users2, groups, templates, rules, roles: roleSet });
+});
+whatsappRouter.post("/school/whatsapp/groups", ...schoolWa, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const b = req.body || {};
+  const name = String(b.name || "").trim();
+  if (!name) {
+    res.status(400).json({ error: "Group name is required." });
+    return;
+  }
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const ins = await db.prepare(
+    `INSERT INTO whatsapp_recipient_groups (
+        school_id, name, description, member_filter_json, manual_recipients_json, created_by, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    schoolId,
+    name.slice(0, 120),
+    String(b.description || "").slice(0, 300),
+    JSON.stringify(b.member_filter && typeof b.member_filter === "object" ? b.member_filter : {}),
+    JSON.stringify(Array.isArray(b.manual_recipients) ? b.manual_recipients : []),
+    req.user.id,
+    nowIso,
+    nowIso
+  );
+  const created = await db.prepare(`SELECT * FROM whatsapp_recipient_groups WHERE id = ?`).get(ins.lastInsertRowid);
+  res.status(201).json({ group: created });
+});
+whatsappRouter.delete("/school/whatsapp/groups/:id", ...schoolWa, async (req, res) => {
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: "Invalid group id." });
+    return;
+  }
+  await db.prepare(`DELETE FROM whatsapp_recipient_groups WHERE id = ? AND school_id = ?`).run(id, req.effectiveSchoolId);
+  res.json({ ok: true });
+});
+whatsappRouter.post("/school/whatsapp/recipients/preview", ...schoolWa, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const target = req.body?.target || {};
+  const recipients = await resolveCampaignRecipients({ schoolId, target });
+  res.json({
+    total: recipients.length,
+    eligible: recipients.filter((r) => r.optedIn).length,
+    optedOut: recipients.filter((r) => !r.optedIn).length,
+    recipients: recipients.slice(0, 200)
+  });
+});
+whatsappRouter.post("/school/whatsapp/attachments/upload", ...schoolWa, uploadWaMedia.single("file"), async (req, res) => {
+  if (!req.file) {
+    res.status(400).json({ error: "Attachment file is required." });
+    return;
+  }
+  const schoolId = req.effectiveSchoolId;
+  const storageCfg = await getStorageConfig();
+  const check = validateCloudDocumentFile(req.file.buffer, req.file.originalname, req.file.mimetype, {
+    maxSizeMb: Math.min(16, storageCfg.max_upload_size_mb),
+    allowedExtensions: [".pdf", ".jpg", ".jpeg", ".png", ".webp"]
+  });
+  if (!check.valid) {
+    res.status(400).json({ error: check.error || "Only PDF, JPG, PNG, and WEBP attachments up to 16MB are allowed." });
+    return;
+  }
+  const saved = await uploadCloudObject({
+    schoolId,
+    ownerUserId: req.user.id,
+    bucket: "general-attachments",
+    entityType: "whatsapp_attachment",
+    entityId: String(Date.now()),
+    originalFilename: path12.basename(req.file.originalname).slice(0, 180),
+    buffer: req.file.buffer,
+    mimeType: check.detectedMime,
+    ext: check.ext,
+    isImageMedia: check.isImage,
+    accessLevel: "PRIVATE"
+  });
+  const signed = await createSignedDownloadUrl(saved, 86400);
+  res.status(201).json({
+    fileUuid: saved.file_uuid,
+    filename: saved.original_filename,
+    mimeType: saved.mime_type,
+    mediaUrl: signed.signedUrl
+  });
+});
+whatsappRouter.post(
+  "/school/whatsapp/campaigns",
+  ...schoolWa,
+  rateLimit(20, 6e4),
+  async (req, res) => {
+    const schoolId = req.effectiveSchoolId;
+    const b = req.body || {};
+    const title = String(b.title || "School Announcement").trim();
+    const messageBody = String(b.messageBody || "").trim();
+    if (!messageBody) {
+      res.status(400).json({ error: "Message body is required." });
+      return;
+    }
+    const result = await enqueueWhatsappCampaign({
+      schoolId,
+      createdBy: req.user.id,
+      title,
+      category: String(b.category || "ANNOUNCEMENT").toUpperCase(),
+      messageBody,
+      target: b.target || {},
+      templateId: b.templateId ? parsePositiveId(b.templateId) : null,
+      mediaFileUuid: b.mediaFileUuid ? String(b.mediaFileUuid) : "",
+      mediaUrl: b.mediaUrl ? String(b.mediaUrl) : "",
+      mediaFilename: b.mediaFilename ? String(b.mediaFilename) : "",
+      mediaMime: b.mediaMime ? String(b.mediaMime) : "",
+      scheduledAt: b.scheduledAt ? String(b.scheduledAt) : null,
+      portalUrl: await getPublicBaseUrl(req)
+    });
+    if (result.status !== "SCHEDULED") {
+      await processWhatsappQueueBatch(15).catch(() => {
+      });
+    }
+    await logAudit({
+      schoolId,
+      actorUserId: req.user.id,
+      entityType: "whatsapp_campaign",
+      entityId: result.campaignId,
+      action: result.status === "SCHEDULED" ? "WHATSAPP_CAMPAIGN_SCHEDULED" : "WHATSAPP_CAMPAIGN_ENQUEUED",
+      details: { title, total: result.total, queued: result.queued, skippedOptOut: result.skippedOptOut },
+      ipAddress: req.ip
+    });
+    res.status(201).json({ campaign: result });
+  }
+);
+whatsappRouter.get("/school/whatsapp/campaigns", ...schoolWa, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const campaigns = await db.prepare(
+    `SELECT c.*, u.full_name AS created_by_name
+       FROM whatsapp_campaigns c
+       LEFT JOIN users u ON u.id = c.created_by
+       WHERE c.school_id = ?
+       ORDER BY c.id DESC LIMIT 100`
+  ).all(schoolId);
+  res.json({ campaigns });
+});
+whatsappRouter.post("/school/whatsapp/campaigns/:id/cancel", ...schoolWa, async (req, res) => {
+  const id = parsePositiveId(req.params.id);
+  if (!id) {
+    res.status(400).json({ error: "Invalid campaign id." });
+    return;
+  }
+  const result = await cancelWhatsappCampaign(id, req.effectiveSchoolId);
+  res.json({ ok: true, ...result });
+});
+whatsappRouter.get("/school/whatsapp/messages", ...schoolWa, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const conds = [`school_id = ?`];
+  const params = [schoolId];
+  if (req.query.status) {
+    conds.push(`status = ?`);
+    params.push(String(req.query.status).toUpperCase());
+  }
+  if (req.query.campaignId) {
+    const cid = parsePositiveId(req.query.campaignId);
+    if (cid) {
+      conds.push(`campaign_id = ?`);
+      params.push(cid);
+    }
+  }
+  const messages = await db.prepare(
+    `SELECT id, campaign_id, recipient_name, recipient_role, recipient_phone, direction,
+              sender_kind, category, status, error_code, error_message, body_text,
+              scheduled_at, sent_at, delivered_at, read_at, created_at
+       FROM whatsapp_messages
+       WHERE ${conds.join(" AND ")}
+       ORDER BY id DESC LIMIT 150`
+  ).all(...params);
+  res.json({ messages });
+});
+whatsappRouter.get("/school/whatsapp/consents", ...schoolWa, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const consents = await db.prepare(`SELECT * FROM whatsapp_consents WHERE school_id = ? ORDER BY updated_at DESC LIMIT 150`).all(schoolId);
+  res.json({ consents });
+});
+whatsappRouter.put("/school/whatsapp/consents", ...schoolWa, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const b = req.body || {};
+  const phone = await setWhatsappConsent({
+    schoolId,
+    phone: String(b.phone || ""),
+    optedIn: Boolean(b.opted_in),
+    reason: String(b.reason || "").slice(0, 300),
+    source: "SCHOOL_ADMIN"
+  });
+  res.json({ ok: true, phone });
+});
+
 // server/routes/wordpressBridge.ts
 init_db();
 init_security();
-import crypto24 from "crypto";
-import { Router as Router15 } from "express";
-var wordpressBridgeRouter = wrapRouterAsync(Router15());
+import crypto27 from "crypto";
+import { Router as Router16 } from "express";
+var wordpressBridgeRouter = wrapRouterAsync(Router16());
 wordpressBridgeRouter.get("/wp-bridge/manifest", (_req, res) => {
   res.json({
     platform: "KRR GLOBAL",
@@ -35662,7 +39305,7 @@ wordpressBridgeRouter.get(
       classes: classes2,
       subjects: subjects2
     };
-    const digest = crypto24.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+    const digest = crypto27.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
     await logAudit({
       schoolId: null,
       actorUserId: req.user.id,
@@ -35702,7 +39345,8 @@ var MAINTENANCE_BYPASS_PREFIXES = [
   "/auth/me",
   "/auth/bootstrap-status",
   "/auth/setup",
-  "/infrastructure"
+  "/infrastructure",
+  "/webhooks"
 ];
 var SUBSCRIPTION_BYPASS_PREFIXES = [
   "/health",
@@ -35718,7 +39362,8 @@ var SUBSCRIPTION_BYPASS_PREFIXES = [
   "/deployment",
   "/school/subscription",
   "/schools/slug",
-  "/verify"
+  "/verify",
+  "/webhooks"
 ];
 function isSubscriptionBypassPath(method, reqPath) {
   const p = reqPath || "/";
@@ -35745,7 +39390,16 @@ async function isActiveSuperAdminBearer(req) {
 function createExpressApp(options) {
   const app2 = express();
   app2.set("trust proxy", 1);
-  app2.use(express.json({ limit: "5mb" }));
+  app2.use(
+    express.json({
+      limit: "5mb",
+      verify: (req, _res, buf) => {
+        if (req.originalUrl?.startsWith("/api/webhooks/whatsapp")) {
+          req.rawBody = Buffer.from(buf);
+        }
+      }
+    })
+  );
   app2.use((req, _res, next) => {
     const p = req.path || "/";
     if (p === "/api" || p.startsWith("/api/") || p === "/sitemap.xml" || p === "/robots.txt" || p === "/ads.txt" || p === "/manifest.webmanifest" || p === "/site.webmanifest") {
@@ -35988,8 +39642,8 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
         latencyMs: conn.latencyMs,
         appliedMigrations: Number(migRow?.cnt ?? 0),
         privateStorage: storageWritable ? "OPERATIONAL" : "NOT_WRITABLE",
-        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261229034306-local",
-        builtAt: "2026-12-29T03:43:06.103Z",
+        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261229102046-local",
+        builtAt: "2026-12-29T10:20:46.192Z",
         cloudStorage: {
           strictCloudEnforced: isStrictCloudStorageRequired(),
           supabaseConfigured: isSupabaseConfigured(),
@@ -36197,6 +39851,7 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
   app2.use("/api", developerApiRouter);
   app2.use("/api", wordpressBridgeRouter);
   app2.use("/api", infrastructureAndFilesRouter);
+  app2.use("/api", whatsappRouter);
   app2.get("/api/deployment/deliverables", (_req, res) => {
     const targets = [
       {

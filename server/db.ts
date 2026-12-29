@@ -86,18 +86,20 @@ export async function initializeDatabase(): Promise<void> {
           `SELECT sc.value_json AS fingerprint,
                   (SELECT 1 FROM schema_migrations WHERE version = '014_live_domains_and_contact_smtp' LIMIT 1) AS has_014,
                   (SELECT 1 FROM schema_migrations WHERE version = '013_super_admin_allowlist_seed_v2' LIMIT 1) AS has_013,
-                  (SELECT 1 FROM schema_migrations WHERE version = '015_pwa_and_editorial_guides_seed' LIMIT 1) AS has_015
+                  (SELECT 1 FROM schema_migrations WHERE version = '015_pwa_and_editorial_guides_seed' LIMIT 1) AS has_015,
+                  (SELECT 1 FROM schema_migrations WHERE version = '016_whatsapp_ai_seed' LIMIT 1) AS has_016
            FROM system_configurations sc
            WHERE sc.key = 'schema_bootstrap_fingerprint'
            LIMIT 1`
         )
-        .get()) as { fingerprint?: string; has_014?: number | null; has_013?: number | null; has_015?: number | null } | undefined;
+        .get()) as { fingerprint?: string; has_014?: number | null; has_013?: number | null; has_015?: number | null; has_016?: number | null } | undefined;
 
       if (
         stamp?.fingerprint === targetFingerprint &&
         Number(stamp.has_014) === 1 &&
         Number(stamp.has_013) === 1 &&
-        Number(stamp.has_015) === 1
+        Number(stamp.has_015) === 1 &&
+        Number(stamp.has_016) === 1
       ) {
         await Promise.all([refreshSuperAdminAllowlistCache(), refreshDomainConfigCache()]);
         console.info(`[KRR GLOBAL] Database initialized (fast-path) in ${Date.now() - startedAt}ms.`);
@@ -681,6 +683,128 @@ export async function initializeDatabase(): Promise<void> {
     await db.prepare(recMigSql).run(
       '015_pwa_and_editorial_guides_seed',
       'Seed default PWA manifest settings and bilingual SEO/AdSense editorial guides once'
+    );
+  }
+
+  // Seed WhatsApp Cloud API config, AI config, local-only templates, notification rules & bilingual KB ONCE
+  const seeded016 = await db
+    .prepare(`SELECT version FROM schema_migrations WHERE version = ?`)
+    .get('016_whatsapp_ai_seed');
+  if (!seeded016) {
+    const {
+      DEFAULT_WHATSAPP_AI_CONFIG,
+      DEFAULT_WHATSAPP_KB_ARTICLES,
+      DEFAULT_WHATSAPP_LOCAL_TEMPLATES,
+      DEFAULT_WHATSAPP_NOTIFICATION_RULES,
+    } = await import('./defaults/whatsappDefaults.ts');
+
+    await db.prepare(`INSERT OR IGNORE INTO whatsapp_platform_configs (id) VALUES (1)`).run();
+
+    const existingAi = await db.prepare(`SELECT id FROM whatsapp_ai_configs WHERE id = 1`).get();
+    if (!existingAi) {
+      await db
+        .prepare(
+          `INSERT INTO whatsapp_ai_configs (
+            id, enabled, model_name, assistant_name, assistant_description, system_instructions,
+            default_language, response_style, response_length, thinking_level,
+            operating_hours_enabled, operating_hours_json,
+            welcome_message_en, welcome_message_fr,
+            fallback_message_en, fallback_message_fr,
+            outside_hours_message_en, outside_hours_message_fr
+          ) VALUES (1, 0, 'gemini-helium', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          DEFAULT_WHATSAPP_AI_CONFIG.assistant_name,
+          DEFAULT_WHATSAPP_AI_CONFIG.assistant_description,
+          DEFAULT_WHATSAPP_AI_CONFIG.system_instructions,
+          DEFAULT_WHATSAPP_AI_CONFIG.default_language,
+          DEFAULT_WHATSAPP_AI_CONFIG.response_style,
+          DEFAULT_WHATSAPP_AI_CONFIG.response_length,
+          DEFAULT_WHATSAPP_AI_CONFIG.thinking_level,
+          DEFAULT_WHATSAPP_AI_CONFIG.operating_hours_enabled,
+          DEFAULT_WHATSAPP_AI_CONFIG.operating_hours_json,
+          DEFAULT_WHATSAPP_AI_CONFIG.welcome_message_en,
+          DEFAULT_WHATSAPP_AI_CONFIG.welcome_message_fr,
+          DEFAULT_WHATSAPP_AI_CONFIG.fallback_message_en,
+          DEFAULT_WHATSAPP_AI_CONFIG.fallback_message_fr,
+          DEFAULT_WHATSAPP_AI_CONFIG.outside_hours_message_en,
+          DEFAULT_WHATSAPP_AI_CONFIG.outside_hours_message_fr
+        );
+    }
+
+    const templateIdsByEvent = new Map<string, number>();
+    for (const tpl of DEFAULT_WHATSAPP_LOCAL_TEMPLATES) {
+      const existingTpl = (await db
+        .prepare(`SELECT id FROM whatsapp_templates WHERE school_id IS NULL AND name = ? AND language = ? LIMIT 1`)
+        .get(tpl.name, tpl.language)) as { id: number } | undefined;
+      if (existingTpl) {
+        if (!templateIdsByEvent.has(tpl.event_key)) templateIdsByEvent.set(tpl.event_key, existingTpl.id);
+        continue;
+      }
+      const ins = await db
+        .prepare(
+          `INSERT INTO whatsapp_templates (
+            school_id, name, category, language, header_text, body_text, footer_text,
+            variables_json, event_key, meta_status, is_active
+          ) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, 'LOCAL_ONLY', 1)`
+        )
+        .run(
+          tpl.name,
+          tpl.category,
+          tpl.language,
+          tpl.header_text,
+          tpl.body_text,
+          tpl.footer_text,
+          JSON.stringify(tpl.variables),
+          tpl.event_key
+        );
+      if (tpl.language === 'en' && ins.lastInsertRowid) {
+        templateIdsByEvent.set(tpl.event_key, Number(ins.lastInsertRowid));
+      }
+    }
+
+    for (const rule of DEFAULT_WHATSAPP_NOTIFICATION_RULES) {
+      await db
+        .prepare(
+          `INSERT OR IGNORE INTO whatsapp_notification_rules (
+            event_key, label_en, label_fr, description, enabled, recipient_roles_json, template_id
+          ) VALUES (?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          rule.event_key,
+          rule.label_en,
+          rule.label_fr,
+          rule.description,
+          rule.enabled,
+          JSON.stringify(rule.recipient_roles),
+          templateIdsByEvent.get(rule.event_key) ?? null
+        );
+    }
+
+    for (const kb of DEFAULT_WHATSAPP_KB_ARTICLES) {
+      await db
+        .prepare(
+          `INSERT OR IGNORE INTO whatsapp_knowledge_base (
+            category, slug, title_en, title_fr, content_en, content_fr,
+            keywords, escalation_contact, is_published, sort_order
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
+        )
+        .run(
+          kb.category,
+          kb.slug,
+          kb.title_en,
+          kb.title_fr,
+          kb.content_en,
+          kb.content_fr,
+          kb.keywords,
+          kb.escalation_contact,
+          kb.sort_order
+        );
+    }
+
+    await db.prepare(recMigSql).run(
+      '016_whatsapp_ai_seed',
+      'Seed WhatsApp Cloud API config singleton, AI assistant defaults, local-only EN/FR templates, notification rules, and bilingual knowledge base'
     );
   }
 

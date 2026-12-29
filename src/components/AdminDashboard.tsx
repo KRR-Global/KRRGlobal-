@@ -91,6 +91,7 @@ import { CurrencyAndLanguagePanel } from './admin/CurrencyAndLanguagePanel';
 import { ReportCardScannerPanel } from './admin/ReportCardScannerPanel';
 import { SaasPlatformPanel } from './admin/SaasPlatformPanel';
 import { SchoolOperationsPanel } from './admin/SchoolOperationsPanel';
+import { SchoolWhatsappPanel } from './admin/SchoolWhatsappPanel';
 import { TeacherManagementPanel } from './admin/TeacherManagementPanel';
 import { TradesStreamsSubjectsPanel } from './admin/TradesStreamsSubjectsPanel';
 import { UserProvisioningPanel } from './admin/UserProvisioningPanel';
@@ -3500,6 +3501,23 @@ export function AdminDashboard({
                   }
                 }}
               />
+            )}
+
+            {tab === 'messaging' && (
+              <div className="mb-6">
+                <SchoolWhatsappPanel
+                  lang={lang}
+                  onNotify={(type, msg) => {
+                    if (type === 'success') {
+                      setBannerError('');
+                      setBannerSuccess(msg);
+                    } else {
+                      setBannerSuccess('');
+                      setBannerError(msg);
+                    }
+                  }}
+                />
+              </div>
             )}
 
             {(tab === 'operations' || tab === 'hr_staff' || tab === 'messaging' || tab === 'modules_resources') && (
