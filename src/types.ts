@@ -18,6 +18,12 @@ export type BuiltInUserRole =
   | 'welfare_officer'
   | 'security_supervisor'
   | 'security_personnel'
+  | 'head_teacher'
+  | 'nursery_coordinator'
+  | 'primary_coordinator'
+  | 'nursery_teacher'
+  | 'primary_teacher'
+  | 'school_nurse'
   | 'teacher'
   | 'parent'
   | 'student';

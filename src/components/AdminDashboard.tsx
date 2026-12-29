@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  ArrowUpRight,
   Award,
+  Baby,
   Bell,
   BookOpen,
   Briefcase,
@@ -14,6 +16,7 @@ import {
   Download,
   FileCheck2,
   Globe,
+  GraduationCap,
   HeartHandshake,
   KeyRound,
   LayoutGrid,
@@ -85,6 +88,9 @@ import {
 } from './admin/DepartmentalModulesPanel';
 import { FeeManagementPanel } from './admin/FeeManagementPanel';
 import { InfrastructureControlPanel } from './admin/InfrastructureControlPanel';
+import { NurseryManagementPanel } from './admin/NurseryManagementPanel';
+import { PrimaryManagementPanel } from './admin/PrimaryManagementPanel';
+import { PromotionAndProgressionPanel } from './admin/PromotionAndProgressionPanel';
 import { RbacAndOrgPanel } from './admin/RbacAndOrgPanel';
 import { ReportCardConfigPanel } from './admin/ReportCardConfigPanel';
 import { CurrencyAndLanguagePanel } from './admin/CurrencyAndLanguagePanel';
@@ -119,6 +125,9 @@ type AdminTab =
   | 'fees_config'
   | 'admissions_ocr'
   | 'academics'
+  | 'nursery_module'
+  | 'primary_module'
+  | 'promotions_center'
   | 'welfare_lifecycle'
   | 'teachers_marks'
   | 'operations'
@@ -182,6 +191,18 @@ export function AdminDashboard({
   const canExecutive = canSettings || hasPerm('approvals:manage') || hasPerm('tasks:manage');
   const canWelfare = canAcademics || hasPerm('welfare:view') || hasPerm('welfare:manage');
   const canAuditLogs = isSuperAdmin || ['school_owner', 'school_administrator', 'principal'].includes(user.role) || hasPerm('audit:view');
+  const canNursery =
+    isSuperAdmin ||
+    ['school_owner', 'principal', 'school_administrator', 'head_teacher', 'nursery_coordinator', 'nursery_teacher'].includes(user.role) ||
+    hasPerm('nursery:view') ||
+    hasPerm('nursery:manage');
+  const canPrimary =
+    isSuperAdmin ||
+    ['school_owner', 'principal', 'school_administrator', 'head_teacher', 'primary_coordinator', 'primary_teacher'].includes(user.role) ||
+    hasPerm('primary:view') ||
+    hasPerm('primary:manage');
+  const canPromotions =
+    isSuperAdmin || canSettings || canNursery || canPrimary || hasPerm('promotions:view') || hasPerm('promotions:approve');
 
   const defaultTab: AdminTab = isSuperAdmin
     ? 'saas_control'
@@ -204,6 +225,9 @@ export function AdminDashboard({
     'fees_config',
     'admissions_ocr',
     'academics',
+    'nursery_module',
+    'primary_module',
+    'promotions_center',
     'welfare_lifecycle',
     'teachers_marks',
     'operations',
@@ -256,6 +280,7 @@ export function AdminDashboard({
   const [school, setSchool] = useState<School | null>(initialSchool);
   const [allSchools, setAllSchools] = useState<School[]>([]);
   const [selectedSchoolId, setSelectedSchoolId] = useState<number | null>(initialSchool?.id ?? null);
+  const [schoolLevels, setSchoolLevels] = useState<string[]>([]);
 
   const effectiveSchoolUser = useMemo<User>(
     () => (isSuperAdmin ? { ...user, school_id: selectedSchoolId } : user),
@@ -580,6 +605,10 @@ export function AdminDashboard({
 
         const st = await apiJson<{ students: Student[] }>('/api/students');
         setStudents(st.students);
+
+        apiJson<{ levels: Array<{ level_code: string }> }>('/api/school/education/levels')
+          .then((res) => setSchoolLevels((res.levels || []).map((l) => l.level_code)))
+          .catch(() => setSchoolLevels([]));
 
         if (canAdmissions || canFinance) {
           const parRes = await apiJson<{ parents: ParentSummary[] }>('/api/parents');
@@ -1411,6 +1440,9 @@ export function AdminDashboard({
     { id: 'momo_config', label: 'Mobile Money Setup', icon: Smartphone, show: canFinance },
     { id: 'admissions_ocr', label: 'Admissions & OCR', icon: Award, show: canAdmissions },
     { id: 'academics', label: 'Students & Staff', icon: Users, show: canAcademics },
+    { id: 'nursery_module', label: 'Nursery School', icon: Baby, show: schoolLevels.includes('NURSERY') && canNursery && Boolean(school) },
+    { id: 'primary_module', label: 'Primary School', icon: GraduationCap, show: schoolLevels.includes('PRIMARY') && canPrimary && Boolean(school) },
+    { id: 'promotions_center', label: 'Promotions & Progression', icon: ArrowUpRight, show: canPromotions && Boolean(school) },
     { id: 'welfare_lifecycle', label: 'Welfare & Lifecycle', icon: HeartHandshake, show: canWelfare && Boolean(school) },
     { id: 'teachers_marks', label: 'Teachers & Marks Review', icon: FileCheck2, show: canSettings },
     { id: 'operations', label: 'Operations & Attendance', icon: CalendarDays, show: canAcademics || canSettings },
@@ -3491,6 +3523,48 @@ export function AdminDashboard({
             {tab === 'website_adsense' && canSettings && (
               <WebsiteAndAdsensePanel
                 school={school}
+                onNotify={(type, msg) => {
+                  if (type === 'success') {
+                    setBannerError('');
+                    setBannerSuccess(msg);
+                  } else {
+                    setBannerSuccess('');
+                    setBannerError(msg);
+                  }
+                }}
+              />
+            )}
+
+            {tab === 'nursery_module' && canNursery && (
+              <NurseryManagementPanel
+                onNotify={(type, msg) => {
+                  if (type === 'success') {
+                    setBannerError('');
+                    setBannerSuccess(msg);
+                  } else {
+                    setBannerSuccess('');
+                    setBannerError(msg);
+                  }
+                }}
+              />
+            )}
+
+            {tab === 'primary_module' && canPrimary && (
+              <PrimaryManagementPanel
+                onNotify={(type, msg) => {
+                  if (type === 'success') {
+                    setBannerError('');
+                    setBannerSuccess(msg);
+                  } else {
+                    setBannerSuccess('');
+                    setBannerError(msg);
+                  }
+                }}
+              />
+            )}
+
+            {tab === 'promotions_center' && canPromotions && (
+              <PromotionAndProgressionPanel
                 onNotify={(type, msg) => {
                   if (type === 'success') {
                     setBannerError('');

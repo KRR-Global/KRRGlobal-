@@ -16,7 +16,7 @@ var __export = (target, all) => {
 // server/db/schema.ts
 import { sql } from "drizzle-orm";
 import { doublePrecision, index, integer, pgTable, serial, text, uniqueIndex } from "drizzle-orm/pg-core";
-var schools, users, education_streams, technical_trades, education_pathways, academic_years, classes, curriculum_versions, parents, admissions, documents, students, academic_history, subjects, academic_results, school_branding_assets, administrator_signatures, announcements, attendance, boarding_allocations, subject_elective_groups, class_subject_assignments, contact_inquiries, departments, developer_accounts, developer_api_plans, developer_api_orders, developer_api_subscriptions, developer_applications, developer_api_keys, developer_api_products, developer_webhooks, developer_webhook_deliveries, developer_api_usage_logs, developer_sessions, disciplinary_records, education_systems, email_logs, fee_discounts, student_invoices, fee_adjustments, school_fee_schedules, fee_structures, installment_policies, installment_plans, installment_schedules, payment_submissions, payment_transactions, financial_ledger, leave_requests, library_books, library_loans, marks_submission_logs, notification_preferences, ocr_extractions, official_receipts, password_reset_tokens, payment_allocations, payment_audit_logs, payment_proofs, payment_verifications, portal_messages, practical_assessments, receipt_signature_records, receipt_verifications, refund_records, report_card_records, report_card_scanner_configs, report_card_scans, saas_subscription_plans, saas_school_applications, saas_application_documents, saas_payment_submissions, saas_platform_settings, saas_subscription_history, scheduled_reminders, schema_migrations, school_events, school_module_settings, school_payment_accounts, school_public_pages, school_resources, school_subscriptions, sessions, staff_attendance, staff_profiles, student_assessments, student_fee_snapshots, student_subject_enrolments, system_configurations, teacher_assignments, timetable_slots, transport_routes, transport_allocations, website_advertising_settings, whatsapp_logs, cloud_storage_objects, infrastructure_settings, infrastructure_audit_logs, system_error_logs, cloud_backup_records, user_login_history, account_verification_tokens, rbac_roles, rbac_permissions, rbac_role_permissions, duty_posts, user_role_assignments, portal_configurations, portal_config_alerts, approval_workflows, approval_requests, school_expenses, staff_payroll_records, inventory_suppliers, inventory_items, inventory_stock_movements, purchase_requests, security_visitors, security_incidents, security_patrols, student_pickups, official_correspondence, issued_certificates, executive_tasks, management_meetings, student_welfare_records, student_lifecycle_events, parent_meeting_requests, audit_logs, platform_currencies, exchange_rates, translation_overrides, grading_scales, grading_scale_bands, competency_remarks, performance_level_descriptions, teacher_comment_categories, teacher_comment_bank, report_card_templates, report_card_template_versions, report_card_grade_overrides, subscription_notifications, student_conduct_evaluations, report_card_versions, super_admin_allowlist, parent_student_link_requests, whatsapp_platform_configs, whatsapp_ai_configs, whatsapp_school_configs, whatsapp_templates, whatsapp_notification_rules, whatsapp_knowledge_base, whatsapp_recipient_groups, whatsapp_conversations, whatsapp_campaigns, whatsapp_messages, whatsapp_delivery_events, whatsapp_support_tickets, whatsapp_consents, ALL_TABLES_IN_FK_ORDER, TABLES_WITHOUT_ID, schema;
+var schools, users, education_streams, technical_trades, education_pathways, academic_years, classes, curriculum_versions, parents, admissions, documents, students, academic_history, subjects, academic_results, school_branding_assets, administrator_signatures, announcements, attendance, boarding_allocations, subject_elective_groups, class_subject_assignments, contact_inquiries, departments, developer_accounts, developer_api_plans, developer_api_orders, developer_api_subscriptions, developer_applications, developer_api_keys, developer_api_products, developer_webhooks, developer_webhook_deliveries, developer_api_usage_logs, developer_sessions, disciplinary_records, education_systems, email_logs, fee_discounts, student_invoices, fee_adjustments, school_fee_schedules, fee_structures, installment_policies, installment_plans, installment_schedules, payment_submissions, payment_transactions, financial_ledger, leave_requests, library_books, library_loans, marks_submission_logs, notification_preferences, ocr_extractions, official_receipts, password_reset_tokens, payment_allocations, payment_audit_logs, payment_proofs, payment_verifications, portal_messages, practical_assessments, receipt_signature_records, receipt_verifications, refund_records, report_card_records, report_card_scanner_configs, report_card_scans, saas_subscription_plans, saas_school_applications, saas_application_documents, saas_payment_submissions, saas_platform_settings, saas_subscription_history, scheduled_reminders, schema_migrations, school_events, school_module_settings, school_payment_accounts, school_public_pages, school_resources, school_subscriptions, sessions, staff_attendance, staff_profiles, student_assessments, student_fee_snapshots, student_subject_enrolments, system_configurations, teacher_assignments, timetable_slots, transport_routes, transport_allocations, website_advertising_settings, whatsapp_logs, cloud_storage_objects, infrastructure_settings, infrastructure_audit_logs, system_error_logs, cloud_backup_records, user_login_history, account_verification_tokens, rbac_roles, rbac_permissions, rbac_role_permissions, duty_posts, user_role_assignments, portal_configurations, portal_config_alerts, approval_workflows, approval_requests, school_expenses, staff_payroll_records, inventory_suppliers, inventory_items, inventory_stock_movements, purchase_requests, security_visitors, security_incidents, security_patrols, student_pickups, official_correspondence, issued_certificates, executive_tasks, management_meetings, student_welfare_records, student_lifecycle_events, parent_meeting_requests, audit_logs, platform_currencies, exchange_rates, translation_overrides, grading_scales, grading_scale_bands, competency_remarks, performance_level_descriptions, teacher_comment_categories, teacher_comment_bank, report_card_templates, report_card_template_versions, report_card_grade_overrides, subscription_notifications, student_conduct_evaluations, report_card_versions, super_admin_allowlist, parent_student_link_requests, whatsapp_platform_configs, whatsapp_ai_configs, whatsapp_school_configs, whatsapp_templates, whatsapp_notification_rules, whatsapp_knowledge_base, whatsapp_recipient_groups, whatsapp_conversations, whatsapp_campaigns, whatsapp_messages, whatsapp_delivery_events, whatsapp_support_tickets, whatsapp_consents, education_levels, school_education_levels, education_level_terms, nursery_learning_areas, nursery_assessment_scales, nursery_assessments, nursery_report_cards, nursery_collection_logs, student_extended_profiles, primary_assessment_weights, primary_lesson_plans, primary_homework, student_promotions, role_education_level_scopes, ALL_TABLES_IN_FK_ORDER, TABLES_WITHOUT_ID, schema;
 var init_schema = __esm({
   "server/db/schema.ts"() {
     schools = pgTable("schools", {
@@ -210,7 +210,13 @@ var init_schema = __esm({
       is_active: integer("is_active").notNull().default(1),
       language_mode: text("language_mode").notNull().default("follow_school"),
       academic_section: text("academic_section").notNull().default(""),
-      terminology_mode: text("terminology_mode").notNull().default("auto")
+      terminology_mode: text("terminology_mode").notNull().default("auto"),
+      education_level_id: integer("education_level_id").references(() => education_levels.id, { onDelete: "set null" }),
+      stream_label: text("stream_label").notNull().default(""),
+      min_age: integer("min_age"),
+      max_age: integer("max_age"),
+      sort_order: integer("sort_order").notNull().default(0),
+      admission_requirements_json: text("admission_requirements_json").notNull().default("[]")
     }, (table) => [
       uniqueIndex("uq_classes_school_id_academic_year_id_name_section").on(table.school_id, table.academic_year_id, table.name, table.section)
     ]);
@@ -328,7 +334,8 @@ var init_schema = __esm({
       photo_file_uuid: text("photo_file_uuid").default(""),
       guardian_phone: text("guardian_phone").notNull().default(""),
       place_of_birth: text("place_of_birth").notNull().default(""),
-      preferred_report_language: text("preferred_report_language").notNull().default("follow_class")
+      preferred_report_language: text("preferred_report_language").notNull().default("follow_class"),
+      education_level_id: integer("education_level_id").references(() => education_levels.id, { onDelete: "set null" })
     }, (table) => [
       uniqueIndex("uq_students_school_id_student_reg_no").on(table.school_id, table.student_reg_no),
       index("idx_students_user").on(table.school_id, table.user_id),
@@ -360,7 +367,10 @@ var init_schema = __esm({
       subject_type: text("subject_type").default("CORE"),
       department: text("department").default(""),
       default_has_practical: integer("default_has_practical").notNull().default(0),
-      is_active: integer("is_active").notNull().default(1)
+      is_active: integer("is_active").notNull().default(1),
+      education_level_id: integer("education_level_id").references(() => education_levels.id, { onDelete: "set null" }),
+      category: text("category").notNull().default("CORE"),
+      sort_order: integer("sort_order").notNull().default(0)
     }, (table) => [
       uniqueIndex("uq_subjects_school_id_code").on(table.school_id, table.code)
     ]);
@@ -885,7 +895,9 @@ var init_schema = __esm({
       schedule_id: integer("schedule_id").references(() => school_fee_schedules.id, { onDelete: "set null" }),
       created_by: integer("created_by").references(() => users.id, { onDelete: "set null" }),
       updated_by: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
-      updated_at: text("updated_at").default("")
+      updated_at: text("updated_at").default(""),
+      education_level_id: integer("education_level_id").references(() => education_levels.id, { onDelete: "set null" }),
+      fee_category: text("fee_category").notNull().default("TUITION")
     });
     installment_policies = pgTable("installment_policies", {
       id: serial("id").primaryKey(),
@@ -2994,7 +3006,256 @@ var init_schema = __esm({
     }, (table) => [
       index("idx_wa_consents_phone").on(table.phone_e164)
     ]);
-    ALL_TABLES_IN_FK_ORDER = ["schools", "users", "super_admin_allowlist", "platform_currencies", "exchange_rates", "translation_overrides", "grading_scales", "grading_scale_bands", "competency_remarks", "performance_level_descriptions", "teacher_comment_categories", "teacher_comment_bank", "report_card_templates", "report_card_template_versions", "education_streams", "technical_trades", "education_pathways", "academic_years", "classes", "curriculum_versions", "parents", "admissions", "documents", "students", "parent_student_link_requests", "academic_history", "subjects", "academic_results", "school_branding_assets", "administrator_signatures", "announcements", "attendance", "boarding_allocations", "subject_elective_groups", "class_subject_assignments", "contact_inquiries", "departments", "developer_accounts", "developer_applications", "developer_api_plans", "developer_api_products", "developer_api_orders", "developer_api_subscriptions", "developer_api_keys", "developer_api_usage_logs", "developer_sessions", "developer_webhooks", "developer_webhook_deliveries", "disciplinary_records", "education_systems", "email_logs", "fee_discounts", "student_invoices", "fee_adjustments", "school_fee_schedules", "fee_structures", "installment_policies", "installment_plans", "installment_schedules", "payment_submissions", "payment_transactions", "financial_ledger", "leave_requests", "library_books", "library_loans", "marks_submission_logs", "notification_preferences", "ocr_extractions", "official_receipts", "password_reset_tokens", "payment_allocations", "payment_audit_logs", "payment_proofs", "payment_verifications", "portal_messages", "practical_assessments", "receipt_signature_records", "receipt_verifications", "refund_records", "report_card_records", "report_card_versions", "report_card_grade_overrides", "student_conduct_evaluations", "report_card_scanner_configs", "report_card_scans", "saas_subscription_plans", "saas_school_applications", "saas_application_documents", "saas_payment_submissions", "saas_platform_settings", "saas_subscription_history", "scheduled_reminders", "schema_migrations", "school_events", "school_module_settings", "school_payment_accounts", "school_public_pages", "school_resources", "school_subscriptions", "subscription_notifications", "sessions", "staff_attendance", "staff_profiles", "student_assessments", "student_fee_snapshots", "student_subject_enrolments", "system_configurations", "teacher_assignments", "timetable_slots", "transport_routes", "transport_allocations", "website_advertising_settings", "whatsapp_logs", "whatsapp_platform_configs", "whatsapp_ai_configs", "whatsapp_school_configs", "whatsapp_templates", "whatsapp_notification_rules", "whatsapp_knowledge_base", "whatsapp_recipient_groups", "whatsapp_conversations", "whatsapp_campaigns", "whatsapp_messages", "whatsapp_delivery_events", "whatsapp_support_tickets", "whatsapp_consents", "cloud_storage_objects", "infrastructure_settings", "infrastructure_audit_logs", "system_error_logs", "cloud_backup_records", "user_login_history", "account_verification_tokens", "rbac_roles", "rbac_permissions", "rbac_role_permissions", "duty_posts", "user_role_assignments", "portal_configurations", "portal_config_alerts", "approval_workflows", "approval_requests", "school_expenses", "staff_payroll_records", "inventory_suppliers", "inventory_items", "inventory_stock_movements", "purchase_requests", "security_visitors", "security_incidents", "security_patrols", "student_pickups", "official_correspondence", "issued_certificates", "executive_tasks", "management_meetings", "student_welfare_records", "student_lifecycle_events", "parent_meeting_requests", "audit_logs"];
+    education_levels = pgTable("education_levels", {
+      id: serial("id").primaryKey(),
+      code: text("code").notNull().unique(),
+      name_en: text("name_en").notNull(),
+      name_fr: text("name_fr").notNull(),
+      description: text("description").notNull().default(""),
+      sort_order: integer("sort_order").notNull().default(1),
+      is_system: integer("is_system").notNull().default(0),
+      is_active: integer("is_active").notNull().default(1),
+      default_naming_scheme: text("default_naming_scheme").notNull().default("STANDARD"),
+      uses_numeric_marks: integer("uses_numeric_marks").notNull().default(1),
+      uses_qualitative_indicators: integer("uses_qualitative_indicators").notNull().default(0),
+      assessment_model: text("assessment_model").notNull().default("NUMERIC_WEIGHTED"),
+      min_age: integer("min_age"),
+      max_age: integer("max_age"),
+      admission_requirements_json: text("admission_requirements_json").notNull().default("[]"),
+      default_attendance_policy_json: text("default_attendance_policy_json").notNull().default("{}"),
+      default_promotion_policy_json: text("default_promotion_policy_json").notNull().default("{}"),
+      default_timetable_settings_json: text("default_timetable_settings_json").notNull().default("{}"),
+      default_language_policy: text("default_language_policy").notNull().default("bilingual"),
+      default_report_template_code: text("default_report_template_code").notNull().default(""),
+      default_modules_json: text("default_modules_json").notNull().default("[]"),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    school_education_levels = pgTable("school_education_levels", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      education_level_id: integer("education_level_id").notNull().references(() => education_levels.id, { onDelete: "restrict" }),
+      is_active: integer("is_active").notNull().default(1),
+      naming_scheme: text("naming_scheme").notNull().default(""),
+      grading_scale_id: integer("grading_scale_id").references(() => grading_scales.id, { onDelete: "set null" }),
+      report_card_template_id: integer("report_card_template_id").references(() => report_card_templates.id, { onDelete: "set null" }),
+      promotion_policy_json: text("promotion_policy_json").notNull().default("{}"),
+      attendance_policy_json: text("attendance_policy_json").notNull().default("{}"),
+      admission_requirements_json: text("admission_requirements_json").notNull().default("[]"),
+      timetable_settings_json: text("timetable_settings_json").notNull().default("{}"),
+      fee_policy_json: text("fee_policy_json").notNull().default("{}"),
+      exam_system_json: text("exam_system_json").notNull().default("{}"),
+      language_mode: text("language_mode").notNull().default("bilingual"),
+      enabled_modules_json: text("enabled_modules_json").notNull().default("[]"),
+      role_permissions_json: text("role_permissions_json").notNull().default("{}"),
+      assigned_by: integer("assigned_by").references(() => users.id, { onDelete: "set null" }),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    education_level_terms = pgTable("education_level_terms", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      academic_year_id: integer("academic_year_id").notNull().references(() => academic_years.id, { onDelete: "cascade" }),
+      education_level_id: integer("education_level_id").notNull().references(() => education_levels.id, { onDelete: "cascade" }),
+      code: text("code").notNull(),
+      name_en: text("name_en").notNull(),
+      name_fr: text("name_fr").notNull(),
+      term_type: text("term_type").notNull().default("TERM"),
+      start_date: text("start_date").notNull().default(""),
+      end_date: text("end_date").notNull().default(""),
+      sort_order: integer("sort_order").notNull().default(1),
+      is_current: integer("is_current").notNull().default(0),
+      is_locked: integer("is_locked").notNull().default(0),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    nursery_learning_areas = pgTable("nursery_learning_areas", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").references(() => schools.id, { onDelete: "cascade" }),
+      education_level_id: integer("education_level_id").notNull().references(() => education_levels.id, { onDelete: "cascade" }),
+      code: text("code").notNull(),
+      name_en: text("name_en").notNull(),
+      name_fr: text("name_fr").notNull(),
+      description: text("description").notNull().default(""),
+      category: text("category").notNull().default("DEVELOPMENT"),
+      sort_order: integer("sort_order").notNull().default(1),
+      is_active: integer("is_active").notNull().default(1),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    nursery_assessment_scales = pgTable("nursery_assessment_scales", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").references(() => schools.id, { onDelete: "cascade" }),
+      code: text("code").notNull(),
+      label_en: text("label_en").notNull(),
+      label_fr: text("label_fr").notNull(),
+      description: text("description").notNull().default(""),
+      score_rank: integer("score_rank").notNull().default(1),
+      color_hex: text("color_hex").notNull().default("#15803D"),
+      is_default: integer("is_default").notNull().default(0),
+      is_active: integer("is_active").notNull().default(1),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    nursery_assessments = pgTable("nursery_assessments", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      student_id: integer("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+      class_id: integer("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
+      academic_year_id: integer("academic_year_id").notNull().references(() => academic_years.id, { onDelete: "cascade" }),
+      term_label: text("term_label").notNull(),
+      learning_area_id: integer("learning_area_id").notNull().references(() => nursery_learning_areas.id, { onDelete: "restrict" }),
+      scale_id: integer("scale_id").references(() => nursery_assessment_scales.id, { onDelete: "set null" }),
+      indicator_code: text("indicator_code").notNull(),
+      indicator_label_en: text("indicator_label_en").notNull().default(""),
+      indicator_label_fr: text("indicator_label_fr").notNull().default(""),
+      teacher_comment: text("teacher_comment").notNull().default(""),
+      status: text("status").notNull().default("DRAFT"),
+      assessed_by: integer("assessed_by").references(() => users.id, { onDelete: "set null" }),
+      approved_by: integer("approved_by").references(() => users.id, { onDelete: "set null" }),
+      approved_at: text("approved_at"),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    nursery_report_cards = pgTable("nursery_report_cards", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      student_id: integer("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+      class_id: integer("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
+      academic_year_id: integer("academic_year_id").notNull().references(() => academic_years.id, { onDelete: "cascade" }),
+      term_label: text("term_label").notNull(),
+      attendance_summary_json: text("attendance_summary_json").notNull().default("{}"),
+      items_snapshot_json: text("items_snapshot_json").notNull().default("[]"),
+      teacher_comment: text("teacher_comment").notNull().default(""),
+      head_teacher_comment: text("head_teacher_comment").notNull().default(""),
+      teacher_signature_name: text("teacher_signature_name").notNull().default(""),
+      head_teacher_signature_name: text("head_teacher_signature_name").notNull().default(""),
+      status: text("status").notNull().default("APPROVED"),
+      verification_code: text("verification_code").notNull().unique(),
+      issued_by: integer("issued_by").references(() => users.id, { onDelete: "set null" }),
+      issued_at: text("issued_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    nursery_collection_logs = pgTable("nursery_collection_logs", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      student_id: integer("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+      class_id: integer("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
+      attendance_date: text("attendance_date").notNull(),
+      check_in_at: text("check_in_at").notNull().default(""),
+      check_out_at: text("check_out_at").notNull().default(""),
+      dropped_by_name: text("dropped_by_name").notNull().default(""),
+      collected_by_name: text("collected_by_name").notNull().default(""),
+      authorized_person_ref: text("authorized_person_ref").notNull().default(""),
+      relationship: text("relationship").notNull().default(""),
+      verified_id_check: integer("verified_id_check").notNull().default(0),
+      notes: text("notes").notNull().default(""),
+      recorded_by: integer("recorded_by").references(() => users.id, { onDelete: "set null" }),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    student_extended_profiles = pgTable("student_extended_profiles", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      student_id: integer("student_id").notNull().unique().references(() => students.id, { onDelete: "cascade" }),
+      education_level_id: integer("education_level_id").references(() => education_levels.id, { onDelete: "set null" }),
+      stream_label: text("stream_label").notNull().default(""),
+      nationality: text("nationality").notNull().default(""),
+      residential_address: text("residential_address").notNull().default(""),
+      previous_school: text("previous_school").notNull().default(""),
+      emergency_contacts_json: text("emergency_contacts_json").notNull().default("[]"),
+      authorized_collectors_json: text("authorized_collectors_json").notNull().default("[]"),
+      medical_allergies_enc: text("medical_allergies_enc").notNull().default(""),
+      blood_group: text("blood_group").notNull().default(""),
+      special_needs_note_enc: text("special_needs_note_enc").notNull().default(""),
+      admission_date: text("admission_date").notNull().default(""),
+      enrollment_status: text("enrollment_status").notNull().default("ACTIVE"),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    primary_assessment_weights = pgTable("primary_assessment_weights", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      education_level_id: integer("education_level_id").notNull().references(() => education_levels.id, { onDelete: "cascade" }),
+      term_label: text("term_label").notNull().default("ALL"),
+      exercises_pct: doublePrecision("exercises_pct").notNull().default(10),
+      assignments_pct: doublePrecision("assignments_pct").notNull().default(10),
+      ca_pct: doublePrecision("ca_pct").notNull().default(10),
+      tests_pct: doublePrecision("tests_pct").notNull().default(10),
+      midterm_pct: doublePrecision("midterm_pct").notNull().default(20),
+      end_of_term_pct: doublePrecision("end_of_term_pct").notNull().default(40),
+      end_of_year_pct: doublePrecision("end_of_year_pct").notNull().default(0),
+      max_score: doublePrecision("max_score").notNull().default(20),
+      passing_score: doublePrecision("passing_score").notNull().default(10),
+      updated_by: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    primary_lesson_plans = pgTable("primary_lesson_plans", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      education_level_id: integer("education_level_id").notNull().references(() => education_levels.id, { onDelete: "cascade" }),
+      class_id: integer("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
+      subject_id: integer("subject_id").references(() => subjects.id, { onDelete: "set null" }),
+      learning_area_id: integer("learning_area_id").references(() => nursery_learning_areas.id, { onDelete: "set null" }),
+      teacher_user_id: integer("teacher_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+      term_label: text("term_label").notNull().default("Term 1"),
+      week_label: text("week_label").notNull().default(""),
+      title: text("title").notNull(),
+      objectives: text("objectives").notNull().default(""),
+      lesson_notes: text("lesson_notes").notNull().default(""),
+      activities: text("activities").notNull().default(""),
+      resources: text("resources").notNull().default(""),
+      status: text("status").notNull().default("DRAFT"),
+      reviewed_by: integer("reviewed_by").references(() => users.id, { onDelete: "set null" }),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    primary_homework = pgTable("primary_homework", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      education_level_id: integer("education_level_id").notNull().references(() => education_levels.id, { onDelete: "cascade" }),
+      class_id: integer("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
+      subject_id: integer("subject_id").references(() => subjects.id, { onDelete: "set null" }),
+      teacher_user_id: integer("teacher_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+      title: text("title").notNull(),
+      instructions: text("instructions").notNull().default(""),
+      due_date: text("due_date").notNull().default(""),
+      activity_type: text("activity_type").notNull().default("HOMEWORK"),
+      is_published: integer("is_published").notNull().default(1),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    student_promotions = pgTable("student_promotions", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      student_id: integer("student_id").notNull().references(() => students.id, { onDelete: "cascade" }),
+      education_level_id: integer("education_level_id").notNull().references(() => education_levels.id, { onDelete: "restrict" }),
+      from_class_id: integer("from_class_id").references(() => classes.id, { onDelete: "set null" }),
+      to_class_id: integer("to_class_id").references(() => classes.id, { onDelete: "set null" }),
+      from_academic_year_id: integer("from_academic_year_id").references(() => academic_years.id, { onDelete: "set null" }),
+      to_academic_year_id: integer("to_academic_year_id").references(() => academic_years.id, { onDelete: "set null" }),
+      decision: text("decision").notNull().default("PROMOTED"),
+      average_score: doublePrecision("average_score"),
+      attendance_rate: doublePrecision("attendance_rate"),
+      criteria_snapshot_json: text("criteria_snapshot_json").notNull().default("{}"),
+      teacher_recommendation: text("teacher_recommendation").notNull().default(""),
+      approval_status: text("approval_status").notNull().default("PENDING"),
+      requested_by: integer("requested_by").references(() => users.id, { onDelete: "set null" }),
+      approved_by: integer("approved_by").references(() => users.id, { onDelete: "set null" }),
+      approved_at: text("approved_at"),
+      transfer_school_name: text("transfer_school_name").notNull().default(""),
+      notes: text("notes").notNull().default(""),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    role_education_level_scopes = pgTable("role_education_level_scopes", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      user_id: integer("user_id").references(() => users.id, { onDelete: "cascade" }),
+      role_code: text("role_code").notNull().default(""),
+      education_level_id: integer("education_level_id").notNull().references(() => education_levels.id, { onDelete: "cascade" }),
+      class_id: integer("class_id").references(() => classes.id, { onDelete: "cascade" }),
+      department_id: integer("department_id").references(() => departments.id, { onDelete: "cascade" }),
+      can_manage: integer("can_manage").notNull().default(0),
+      created_by: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    ALL_TABLES_IN_FK_ORDER = ["schools", "users", "super_admin_allowlist", "platform_currencies", "exchange_rates", "translation_overrides", "grading_scales", "grading_scale_bands", "competency_remarks", "performance_level_descriptions", "teacher_comment_categories", "teacher_comment_bank", "report_card_templates", "report_card_template_versions", "education_levels", "school_education_levels", "education_streams", "technical_trades", "education_pathways", "academic_years", "education_level_terms", "classes", "curriculum_versions", "parents", "admissions", "documents", "students", "student_extended_profiles", "parent_student_link_requests", "academic_history", "subjects", "academic_results", "school_branding_assets", "administrator_signatures", "announcements", "attendance", "nursery_learning_areas", "nursery_assessment_scales", "nursery_assessments", "nursery_report_cards", "nursery_collection_logs", "primary_assessment_weights", "primary_lesson_plans", "primary_homework", "student_promotions", "role_education_level_scopes", "boarding_allocations", "subject_elective_groups", "class_subject_assignments", "contact_inquiries", "departments", "developer_accounts", "developer_applications", "developer_api_plans", "developer_api_products", "developer_api_orders", "developer_api_subscriptions", "developer_api_keys", "developer_api_usage_logs", "developer_sessions", "developer_webhooks", "developer_webhook_deliveries", "disciplinary_records", "education_systems", "email_logs", "fee_discounts", "student_invoices", "fee_adjustments", "school_fee_schedules", "fee_structures", "installment_policies", "installment_plans", "installment_schedules", "payment_submissions", "payment_transactions", "financial_ledger", "leave_requests", "library_books", "library_loans", "marks_submission_logs", "notification_preferences", "ocr_extractions", "official_receipts", "password_reset_tokens", "payment_allocations", "payment_audit_logs", "payment_proofs", "payment_verifications", "portal_messages", "practical_assessments", "receipt_signature_records", "receipt_verifications", "refund_records", "report_card_records", "report_card_versions", "report_card_grade_overrides", "student_conduct_evaluations", "report_card_scanner_configs", "report_card_scans", "saas_subscription_plans", "saas_school_applications", "saas_application_documents", "saas_payment_submissions", "saas_platform_settings", "saas_subscription_history", "scheduled_reminders", "schema_migrations", "school_events", "school_module_settings", "school_payment_accounts", "school_public_pages", "school_resources", "school_subscriptions", "subscription_notifications", "sessions", "staff_attendance", "staff_profiles", "student_assessments", "student_fee_snapshots", "student_subject_enrolments", "system_configurations", "teacher_assignments", "timetable_slots", "transport_routes", "transport_allocations", "website_advertising_settings", "whatsapp_logs", "whatsapp_platform_configs", "whatsapp_ai_configs", "whatsapp_school_configs", "whatsapp_templates", "whatsapp_notification_rules", "whatsapp_knowledge_base", "whatsapp_recipient_groups", "whatsapp_conversations", "whatsapp_campaigns", "whatsapp_messages", "whatsapp_delivery_events", "whatsapp_support_tickets", "whatsapp_consents", "cloud_storage_objects", "infrastructure_settings", "infrastructure_audit_logs", "system_error_logs", "cloud_backup_records", "user_login_history", "account_verification_tokens", "rbac_roles", "rbac_permissions", "rbac_role_permissions", "duty_posts", "user_role_assignments", "portal_configurations", "portal_config_alerts", "approval_workflows", "approval_requests", "school_expenses", "staff_payroll_records", "inventory_suppliers", "inventory_items", "inventory_stock_movements", "purchase_requests", "security_visitors", "security_incidents", "security_patrols", "student_pickups", "official_correspondence", "issued_certificates", "executive_tasks", "management_meetings", "student_welfare_records", "student_lifecycle_events", "parent_meeting_requests", "audit_logs"];
     TABLES_WITHOUT_ID = /* @__PURE__ */ new Set([
       "developer_sessions",
       "report_card_scanner_configs",
@@ -3163,6 +3424,20 @@ var init_schema = __esm({
       parent_meeting_requests,
       super_admin_allowlist,
       parent_student_link_requests,
+      education_levels,
+      school_education_levels,
+      education_level_terms,
+      nursery_learning_areas,
+      nursery_assessment_scales,
+      nursery_assessments,
+      nursery_report_cards,
+      nursery_collection_logs,
+      student_extended_profiles,
+      primary_assessment_weights,
+      primary_lesson_plans,
+      primary_homework,
+      student_promotions,
+      role_education_level_scopes,
       audit_logs
     };
   }
@@ -4691,6 +4966,8 @@ var init_rbacService = __esm({
       "boarding_portal",
       "ict_portal",
       "teacher_portal",
+      "nursery_portal",
+      "primary_portal",
       "parent_portal",
       "student_portal",
       "staff_workspace"
@@ -4716,6 +4993,8 @@ var init_rbacService = __esm({
       boarding_portal: "/boarding",
       ict_portal: "/ict",
       teacher_portal: "/teacher",
+      nursery_portal: "/nursery",
+      primary_portal: "/primary",
       parent_portal: "/parent",
       student_portal: "/student",
       staff_workspace: "/staff"
@@ -4902,6 +5181,24 @@ var init_rbacService = __esm({
         allowed_widgets: ["assigned_classes", "marks_deadlines", "returned_alerts"]
       },
       {
+        portal_key: "nursery_portal",
+        title_en: "Nursery School & Early Childhood Portal",
+        title_fr: "Portail Enseignement Maternel",
+        description: "Nursery classes, learning areas, qualitative assessments, daily attendance, authorized check-in/out logs, and parent progress reports.",
+        route_slug: "/nursery",
+        allowed_modules: ["nursery", "nursery_attendance", "nursery_collection_logs", "nursery_assessments", "nursery_report_cards", "promotions", "messaging"],
+        allowed_widgets: ["nursery_attendance_today", "collection_logs", "qualitative_progress"]
+      },
+      {
+        portal_key: "primary_portal",
+        title_en: "Primary School Management Portal",
+        title_fr: "Portail Enseignement Primaire",
+        description: "Primary Classes 1\u20136 & streams, subjects, lesson plans, homework, weighted CA/exams, A4 report cards, and progression tracking.",
+        route_slug: "/primary",
+        allowed_modules: ["primary", "primary_subjects", "primary_lesson_plans", "primary_homework", "primary_exams", "primary_report_cards", "promotions", "messaging"],
+        allowed_widgets: ["primary_attendance_today", "homework_due", "primary_results_progress"]
+      },
+      {
         portal_key: "parent_portal",
         title_en: "Parent & Guardian Portal",
         title_fr: "Portail Parent / Tuteur",
@@ -4987,7 +5284,16 @@ var init_rbacService = __esm({
       { permission_key: "library:manage", module_key: "library", action_key: "manage", label_en: "Manage library catalog & student loans", label_fr: "G\xE9rer la biblioth\xE8que", description: "Manage books, borrowing, and returns", is_sensitive: 0 },
       { permission_key: "campus_ops:manage", module_key: "transport", action_key: "manage", label_en: "Manage transport routes & boarding", label_fr: "G\xE9rer transport et internat", description: "Manage school bus routes and dormitory allocations", is_sensitive: 0 },
       { permission_key: "messaging:use", module_key: "messaging", action_key: "use", label_en: "Send & receive internal portal messages", label_fr: "Utiliser la messagerie interne", description: "Communicate securely within school tenant", is_sensitive: 0 },
-      { permission_key: "settings:manage", module_key: "settings", action_key: "manage", label_en: "Manage school settings, modules & public website", label_fr: "Configurer \xE9tablissement & site web", description: "Edit school profile, branding, module toggles, and CMS pages", is_sensitive: 1 }
+      { permission_key: "settings:manage", module_key: "settings", action_key: "manage", label_en: "Manage school settings, modules & public website", label_fr: "Configurer \xE9tablissement & site web", description: "Edit school profile, branding, module toggles, and CMS pages", is_sensitive: 1 },
+      // Multi-Level Education (Nursery, Primary, Secondary & Progression)
+      { permission_key: "education_levels:manage", module_key: "academics", action_key: "manage_levels", label_en: "Configure education levels & school assignments", label_fr: "Configurer les niveaux d\u2019enseignement", description: "Create/edit education levels, assign levels to schools, and manage global defaults", is_sensitive: 1 },
+      { permission_key: "nursery:view", module_key: "nursery", action_key: "view", label_en: "View Nursery classes, attendance & assessments", label_fr: "Consulter la section maternelle", description: "Inspect Nursery classes, learning areas, attendance, and qualitative reports", is_sensitive: 0 },
+      { permission_key: "nursery:manage", module_key: "nursery", action_key: "manage", label_en: "Manage Nursery operations, collection & qualitative reports", label_fr: "G\xE9rer le maternel, collectes et bilans qualitatifs", description: "Manage Nursery classes, learners, learning areas, check-in/out logs, qualitative assessments, and reports", is_sensitive: 1 },
+      { permission_key: "primary:view", module_key: "primary", action_key: "view", label_en: "View Primary classes, homework & assessments", label_fr: "Consulter le cycle primaire", description: "Inspect Primary classes, subjects, homework, lesson plans, and reports", is_sensitive: 0 },
+      { permission_key: "primary:manage", module_key: "primary", action_key: "manage", label_en: "Manage Primary classes, exams, homework & report cards", label_fr: "G\xE9rer le primaire, devoirs, examens et bulletins", description: "Manage Primary classes/streams, subjects, lesson plans, homework, weighted marks, and report cards", is_sensitive: 1 },
+      { permission_key: "promotions:view", module_key: "promotions", action_key: "view", label_en: "View student progression & promotion history", label_fr: "Voir les passages et promotions", description: "View promotion candidates, recommendations, and progression ledger", is_sensitive: 0 },
+      { permission_key: "promotions:approve", module_key: "promotions", action_key: "approve", label_en: "Approve student promotions, repetitions & transfers", label_fr: "Approuver les promotions et redoublements", description: "Approve or reject promotion/progression requests across Nursery, Primary, and Secondary", is_sensitive: 1 },
+      { permission_key: "medical:view", module_key: "welfare", action_key: "medical_view", label_en: "View restricted student medical & allergy information", label_fr: "Voir les informations m\xE9dicales restreintes", description: "Decrypt and view confidential student allergy, blood group, and special needs information", is_sensitive: 1 }
     ];
     ALL_SCHOOL_EXEC_PERMS = RBAC_PERMISSIONS_CATALOG.map((p) => p.permission_key);
     SYSTEM_ROLE_TEMPLATES = [
@@ -5530,6 +5836,115 @@ var init_rbacService = __esm({
         ]
       },
       {
+        code: "head_teacher",
+        name_en: "Head Teacher (Nursery / Primary)",
+        name_fr: "Directeur / Directrice d\u2019\xC9cole",
+        description: "Leads Nursery and Primary operations, qualitative & exam approvals, teacher supervision, and promotion sign-off.",
+        portal_key: "primary_portal",
+        hierarchy_level: 82,
+        permissions: [
+          "dashboard:view",
+          "reports:view",
+          "staff:view",
+          "academics:view",
+          "academics:manage",
+          "nursery:view",
+          "nursery:manage",
+          "primary:view",
+          "primary:manage",
+          "marks:enter",
+          "marks:review",
+          "report_cards:approve",
+          "report_cards:publish",
+          "report_cards:export",
+          "promotions:view",
+          "promotions:approve",
+          "students:view",
+          "students:manage",
+          "admissions:view",
+          "admissions:manage",
+          "discipline:view",
+          "welfare:view",
+          "medical:view",
+          "messaging:use"
+        ]
+      },
+      {
+        code: "nursery_coordinator",
+        name_en: "Nursery Coordinator",
+        name_fr: "Coordinateur Maternel",
+        description: "Oversees Nursery classes, learning areas, check-in/out safety logs, qualitative assessments, and progress reports.",
+        portal_key: "nursery_portal",
+        hierarchy_level: 68,
+        permissions: [
+          "dashboard:view",
+          "reports:view",
+          "students:view",
+          "students:manage",
+          "nursery:view",
+          "nursery:manage",
+          "promotions:view",
+          "welfare:view",
+          "medical:view",
+          "messaging:use"
+        ]
+      },
+      {
+        code: "primary_coordinator",
+        name_en: "Primary Coordinator",
+        name_fr: "Coordinateur Primaire",
+        description: "Oversees Primary Classes 1\u20136, streams, lesson plans, homework, weighted CA/exams, and report cards.",
+        portal_key: "primary_portal",
+        hierarchy_level: 68,
+        permissions: [
+          "dashboard:view",
+          "reports:view",
+          "students:view",
+          "students:manage",
+          "primary:view",
+          "primary:manage",
+          "marks:review",
+          "report_cards:approve",
+          "report_cards:export",
+          "promotions:view",
+          "welfare:view",
+          "medical:view",
+          "messaging:use"
+        ]
+      },
+      {
+        code: "nursery_teacher",
+        name_en: "Nursery Teacher",
+        name_fr: "Enseignant Maternel",
+        description: "Manages daily attendance, authorized collection logs, qualitative learning assessments, and parent updates.",
+        portal_key: "nursery_portal",
+        hierarchy_level: 45,
+        permissions: [
+          "students:view",
+          "nursery:view",
+          "nursery:manage",
+          "promotions:view",
+          "messaging:use"
+        ]
+      },
+      {
+        code: "primary_teacher",
+        name_en: "Primary Teacher",
+        name_fr: "Enseignant Primaire",
+        description: "Manages Primary attendance, lesson plans, homework, CA/exam marks entry, and progression recommendations.",
+        portal_key: "primary_portal",
+        hierarchy_level: 45,
+        permissions: [
+          "academics:view",
+          "students:view",
+          "primary:view",
+          "primary:manage",
+          "marks:enter",
+          "promotions:view",
+          "messaging:use"
+        ]
+      },
+      {
         code: "student",
         name_en: "Enrolled Student",
         name_fr: "\xC9l\xE8ve Inscrit",
@@ -5569,6 +5984,11 @@ var init_rbacService = __esm({
       sports_coordinator: "staff_workspace",
       communications_officer: "secretary_portal",
       archivist: "secretary_portal",
+      head_teacher: "primary_portal",
+      nursery_coordinator: "nursery_portal",
+      primary_coordinator: "primary_portal",
+      nursery_teacher: "nursery_portal",
+      primary_teacher: "primary_portal",
       teacher: "teacher_portal",
       parent: "parent_portal",
       student: "student_portal"
@@ -7119,6 +7539,190 @@ Core rules:
   }
 });
 
+// server/defaults/educationLevelDefaults.ts
+var educationLevelDefaults_exports = {};
+__export(educationLevelDefaults_exports, {
+  DEFAULT_EDUCATION_LEVELS: () => DEFAULT_EDUCATION_LEVELS,
+  DEFAULT_FEE_CATEGORIES: () => DEFAULT_FEE_CATEGORIES,
+  DEFAULT_NURSERY_LEARNING_AREAS: () => DEFAULT_NURSERY_LEARNING_AREAS,
+  DEFAULT_NURSERY_SCALES: () => DEFAULT_NURSERY_SCALES,
+  DEFAULT_PRIMARY_SUBJECTS: () => DEFAULT_PRIMARY_SUBJECTS,
+  NURSERY_CLASS_PRESETS: () => NURSERY_CLASS_PRESETS,
+  PRIMARY_CLASS_PRESETS: () => PRIMARY_CLASS_PRESETS
+});
+var DEFAULT_EDUCATION_LEVELS, NURSERY_CLASS_PRESETS, PRIMARY_CLASS_PRESETS, DEFAULT_NURSERY_LEARNING_AREAS, DEFAULT_NURSERY_SCALES, DEFAULT_PRIMARY_SUBJECTS, DEFAULT_FEE_CATEGORIES;
+var init_educationLevelDefaults = __esm({
+  "server/defaults/educationLevelDefaults.ts"() {
+    DEFAULT_EDUCATION_LEVELS = [
+      {
+        code: "NURSERY",
+        name_en: "Nursery Education",
+        name_fr: "Enseignement Maternel",
+        description: "Early childhood development programme supporting ages 2\u20135 with qualitative observation indicators, play-based learning areas, authorized check-in/out logs, and parent progress reports.",
+        sort_order: 1,
+        is_system: 1,
+        default_naming_scheme: "NURSERY_1_3",
+        uses_numeric_marks: 0,
+        uses_qualitative_indicators: 1,
+        assessment_model: "QUALITATIVE",
+        min_age: 2,
+        max_age: 5,
+        admission_requirements: [
+          "Birth Certificate copy",
+          "Passport photograph (x2)",
+          "Immunization / Health record (restricted)",
+          "Parent/Guardian ID copy",
+          "Authorized Collection Persons list"
+        ],
+        default_attendance_policy: { mode: "DAILY_WITH_COLLECTION", alert_after_absences: 2, require_checkout_collector: true },
+        default_promotion_policy: { require_approval: true, require_head_teacher_signoff: true, criteria_type: "QUALITATIVE_READINESS", min_attendance_pct: 70 },
+        default_timetable_settings: { periods_per_day: 5, period_minutes: 30, rest_period_enabled: true },
+        default_language_policy: "bilingual",
+        default_report_template_code: "NURSERY_QUALITATIVE_A4",
+        default_modules: ["nursery_classes", "nursery_learning_areas", "nursery_attendance", "nursery_collection_logs", "nursery_assessments", "nursery_report_cards", "fees", "messaging"]
+      },
+      {
+        code: "PRIMARY",
+        name_en: "Primary Education",
+        name_fr: "Enseignement Primaire",
+        description: "Foundation education covering Classes 1\u20136 (Primary 1\u20136 / Standard 1\u20136) with streams, bilingual subjects, lesson plans, homework, weighted CA/exams, A4 report cards, and progression tracking.",
+        sort_order: 2,
+        is_system: 1,
+        default_naming_scheme: "CLASS_1_6",
+        uses_numeric_marks: 1,
+        uses_qualitative_indicators: 0,
+        assessment_model: "NUMERIC_WEIGHTED",
+        min_age: 5,
+        max_age: 12,
+        admission_requirements: [
+          "Birth Certificate copy",
+          "Previous class report card (for transfers / Class 2\u20136)",
+          "Passport photograph (x2)",
+          "Parent/Guardian contact & emergency info"
+        ],
+        default_attendance_policy: { mode: "DAILY", allow_subject_attendance: true, alert_after_absences: 3 },
+        default_promotion_policy: { require_approval: true, criteria_type: "WEIGHTED_AVERAGE", min_average: 10, max_score: 20, min_attendance_pct: 75 },
+        default_timetable_settings: { periods_per_day: 7, period_minutes: 40, break_enabled: true },
+        default_language_policy: "bilingual",
+        default_report_template_code: "PRIMARY_STANDARD_A4",
+        default_modules: ["primary_classes", "primary_subjects", "primary_attendance", "primary_lesson_plans", "primary_homework", "primary_exams", "primary_report_cards", "promotions", "fees", "messaging"]
+      },
+      {
+        code: "SECONDARY",
+        name_en: "Secondary Education",
+        name_fr: "Enseignement Secondaire",
+        description: "Complete General and Technical secondary education preserving Forms 1\u20135, Lower/Upper Sixth, trades/specialties, subject combinations, practical assessments, and MINESEC official report cards.",
+        sort_order: 3,
+        is_system: 1,
+        default_naming_scheme: "SECONDARY_MINESEC",
+        uses_numeric_marks: 1,
+        uses_qualitative_indicators: 0,
+        assessment_model: "SECONDARY_MINESEC",
+        min_age: 11,
+        max_age: 20,
+        admission_requirements: [
+          "First School Leaving Certificate (FSLC) / CEP",
+          "Birth Certificate copy",
+          "Previous term/year report card",
+          "Passport photograph (x2)"
+        ],
+        default_attendance_policy: { mode: "DAILY_AND_SUBJECT", alert_after_absences: 3 },
+        default_promotion_policy: { require_approval: true, criteria_type: "MINESEC_AVERAGE", min_average: 10, max_score: 20, min_attendance_pct: 75 },
+        default_timetable_settings: { periods_per_day: 8, period_minutes: 50, lab_periods_enabled: true },
+        default_language_policy: "bilingual",
+        default_report_template_code: "MINESEC_SECONDARY_A4",
+        default_modules: ["admissions", "fees", "academics", "curriculum_trades", "report_cards", "report_scanner", "attendance", "timetable", "promotions", "hr", "messaging", "library", "resources", "transport", "boarding"]
+      }
+    ];
+    NURSERY_CLASS_PRESETS = {
+      NURSERY_1_3: [
+        { name: "Nursery 1", name_en: "Nursery 1", name_fr: "Petite Section", min_age: 2, max_age: 3, sort_order: 1 },
+        { name: "Nursery 2", name_en: "Nursery 2", name_fr: "Moyenne Section", min_age: 3, max_age: 4, sort_order: 2 },
+        { name: "Nursery 3", name_en: "Nursery 3", name_fr: "Grande Section", min_age: 4, max_age: 5, sort_order: 3 }
+      ],
+      MATERNELLE_FR: [
+        { name: "Petite Section", name_en: "Nursery 1", name_fr: "Petite Section", min_age: 2, max_age: 3, sort_order: 1 },
+        { name: "Moyenne Section", name_en: "Nursery 2", name_fr: "Moyenne Section", min_age: 3, max_age: 4, sort_order: 2 },
+        { name: "Grande Section", name_en: "Nursery 3", name_fr: "Grande Section", min_age: 4, max_age: 5, sort_order: 3 }
+      ]
+    };
+    PRIMARY_CLASS_PRESETS = {
+      CLASS_1_6: [
+        { name: "Class 1", name_en: "Class 1", name_fr: "SIL / CP", min_age: 5, max_age: 6, sort_order: 1 },
+        { name: "Class 2", name_en: "Class 2", name_fr: "CP / CE1", min_age: 6, max_age: 7, sort_order: 2 },
+        { name: "Class 3", name_en: "Class 3", name_fr: "CE1", min_age: 7, max_age: 8, sort_order: 3 },
+        { name: "Class 4", name_en: "Class 4", name_fr: "CE2", min_age: 8, max_age: 9, sort_order: 4 },
+        { name: "Class 5", name_en: "Class 5", name_fr: "CM1", min_age: 9, max_age: 10, sort_order: 5 },
+        { name: "Class 6", name_en: "Class 6", name_fr: "CM2", min_age: 10, max_age: 12, sort_order: 6 }
+      ],
+      PRIMARY_1_6: [
+        { name: "Primary 1", name_en: "Primary 1", name_fr: "Primaire 1 (SIL)", min_age: 5, max_age: 6, sort_order: 1 },
+        { name: "Primary 2", name_en: "Primary 2", name_fr: "Primaire 2 (CP)", min_age: 6, max_age: 7, sort_order: 2 },
+        { name: "Primary 3", name_en: "Primary 3", name_fr: "Primaire 3 (CE1)", min_age: 7, max_age: 8, sort_order: 3 },
+        { name: "Primary 4", name_en: "Primary 4", name_fr: "Primaire 4 (CE2)", min_age: 8, max_age: 9, sort_order: 4 },
+        { name: "Primary 5", name_en: "Primary 5", name_fr: "Primaire 5 (CM1)", min_age: 9, max_age: 10, sort_order: 5 },
+        { name: "Primary 6", name_en: "Primary 6", name_fr: "Primaire 6 (CM2)", min_age: 10, max_age: 12, sort_order: 6 }
+      ],
+      STANDARD_1_6: [
+        { name: "Standard 1", name_en: "Standard 1", name_fr: "Niveau 1 (SIL)", min_age: 5, max_age: 6, sort_order: 1 },
+        { name: "Standard 2", name_en: "Standard 2", name_fr: "Niveau 2 (CP)", min_age: 6, max_age: 7, sort_order: 2 },
+        { name: "Standard 3", name_en: "Standard 3", name_fr: "Niveau 3 (CE1)", min_age: 7, max_age: 8, sort_order: 3 },
+        { name: "Standard 4", name_en: "Standard 4", name_fr: "Niveau 4 (CE2)", min_age: 8, max_age: 9, sort_order: 4 },
+        { name: "Standard 5", name_en: "Standard 5", name_fr: "Niveau 5 (CM1)", min_age: 9, max_age: 10, sort_order: 5 },
+        { name: "Standard 6", name_en: "Standard 6", name_fr: "Niveau 6 (CM2)", min_age: 10, max_age: 12, sort_order: 6 }
+      ]
+    };
+    DEFAULT_NURSERY_LEARNING_AREAS = [
+      { code: "LANG_DEV", name_en: "Language Development", name_fr: "D\xE9veloppement du Langage", category: "LITERACY", description: "Speaking, listening, vocabulary growth, and expression.", sort_order: 1 },
+      { code: "EARLY_LIT", name_en: "Early Literacy", name_fr: "Pr\xE9-Lecture & \xC9criture", category: "LITERACY", description: "Phonics awareness, letter recognition, storytelling, and pre-writing.", sort_order: 2 },
+      { code: "EARLY_NUM", name_en: "Early Numeracy", name_fr: "\xC9veil Math\xE9matique", category: "NUMERACY", description: "Counting, shapes, sorting, patterns, and simple comparisons.", sort_order: 3 },
+      { code: "ENV_AWARE", name_en: "Environmental Awareness", name_fr: "\xC9veil \xE0 l\u2019Environnement", category: "DISCOVERY", description: "Nature, seasons, community helpers, and caring for surroundings.", sort_order: 4 },
+      { code: "CREATIVE_ART", name_en: "Creative Arts", name_fr: "Activit\xE9s Artistiques & Cr\xE9atives", category: "CREATIVITY", description: "Drawing, coloring, clay work, crafts, and imagination.", sort_order: 5 },
+      { code: "MUSIC_MOVE", name_en: "Music & Movement", name_fr: "Musique & Rythme", category: "CREATIVITY", description: "Songs, nursery rhymes, rhythm clapping, and dance.", sort_order: 6 },
+      { code: "PHYS_DEV", name_en: "Physical Development", name_fr: "D\xE9veloppement Physique", category: "PHYSICAL", description: "Outdoor play, balance, coordination, and active participation.", sort_order: 7 },
+      { code: "SOC_EMOT", name_en: "Social & Emotional Development", name_fr: "D\xE9veloppement Socio-Affectif", category: "SOCIAL", description: "Sharing, turn-taking, empathy, confidence, and classroom cooperation.", sort_order: 8 },
+      { code: "HYGIENE", name_en: "Personal Hygiene & Health", name_fr: "Hygi\xE8ne Personnelle & Sant\xE9", category: "HEALTH", description: "Handwashing, tidiness, self-care, and healthy routines.", sort_order: 9 },
+      { code: "COMM_SKILLS", name_en: "Communication Skills", name_fr: "Communication & Expression", category: "LITERACY", description: "Polite greetings, following simple instructions, and expressing needs.", sort_order: 10 },
+      { code: "FINE_MOTOR", name_en: "Fine Motor Skills", name_fr: "Motricit\xE9 Fine", category: "PHYSICAL", description: "Pencil grip, cutting safely, beading, and hand-eye coordination.", sort_order: 11 },
+      { code: "GROSS_MOTOR", name_en: "Gross Motor Skills", name_fr: "Motricit\xE9 Globale", category: "PHYSICAL", description: "Running, jumping, hopping, ball play, and spatial awareness.", sort_order: 12 }
+    ];
+    DEFAULT_NURSERY_SCALES = [
+      { code: "EXCELLENT", label_en: "Excellent", label_fr: "Excellent", description: "Consistently demonstrates mastery beyond age expectation.", score_rank: 5, color_hex: "#15803D", is_default: 1 },
+      { code: "VERY_GOOD", label_en: "Very Good", label_fr: "Tr\xE8s Bien", description: "Regularly meets and often exceeds learning objectives.", score_rank: 4, color_hex: "#0284C7", is_default: 1 },
+      { code: "GOOD", label_en: "Good", label_fr: "Bien", description: "Demonstrates solid age-appropriate progress.", score_rank: 3, color_hex: "#2563EB", is_default: 1 },
+      { code: "DEVELOPING", label_en: "Developing", label_fr: "En Cours d\u2019Acquisition", description: "Making steady progress with gentle guidance.", score_rank: 2, color_hex: "#D97706", is_default: 1 },
+      { code: "NEEDS_IMPROVEMENT", label_en: "Needs Improvement", label_fr: "\xC0 Encourager", description: "Requires additional encouragement and individualized support.", score_rank: 1, color_hex: "#DC2626", is_default: 1 }
+    ];
+    DEFAULT_PRIMARY_SUBJECTS = [
+      { code: "PRI_ENG", name: "English Language", name_en: "English Language", name_fr: "Anglais", coefficient: 2, category: "LANGUAGE", sort_order: 1 },
+      { code: "PRI_FRE", name: "French Language", name_en: "French Language", name_fr: "Fran\xE7ais", coefficient: 2, category: "LANGUAGE", sort_order: 2 },
+      { code: "PRI_MATH", name: "Mathematics", name_en: "Mathematics", name_fr: "Math\xE9matiques", coefficient: 2, category: "CORE", sort_order: 3 },
+      { code: "PRI_SCI", name: "General Science", name_en: "General Science", name_fr: "Sciences & Technologie", coefficient: 1.5, category: "SCIENCE", sort_order: 4 },
+      { code: "PRI_ENV", name: "Environmental Studies", name_en: "Environmental Studies", name_fr: "\xC9ducation \xE0 l\u2019Environnement", coefficient: 1, category: "DISCOVERY", sort_order: 5 },
+      { code: "PRI_SOC", name: "Social Studies", name_en: "Social Studies", name_fr: "Sciences Humaines (Histoire-G\xE9o)", coefficient: 1, category: "HUMANITIES", sort_order: 6 },
+      { code: "PRI_CIT", name: "Citizenship", name_en: "Citizenship", name_fr: "\xC9ducation Civique", coefficient: 1, category: "HUMANITIES", sort_order: 7 },
+      { code: "PRI_ICT", name: "Computer Studies", name_en: "Computer Studies", name_fr: "Informatique / TIC", coefficient: 1, category: "TECHNOLOGY", sort_order: 8 },
+      { code: "PRI_RME", name: "Religious & Moral Education", name_en: "Religious & Moral Education", name_fr: "\xC9ducation Morale & Religieuse", coefficient: 1, category: "VALUES", sort_order: 9 },
+      { code: "PRI_PE", name: "Physical Education", name_en: "Physical Education", name_fr: "\xC9ducation Physique & Sportive", coefficient: 1, category: "PHYSICAL", sort_order: 10 },
+      { code: "PRI_ART", name: "Creative Arts", name_en: "Creative Arts", name_fr: "Arts & Cr\xE9ativit\xE9", coefficient: 1, category: "CREATIVITY", sort_order: 11 },
+      { code: "PRI_HAND", name: "Handwriting", name_en: "Handwriting", name_fr: "\xC9criture", coefficient: 1, category: "LITERACY", sort_order: 12 },
+      { code: "PRI_READ", name: "Reading & Comprehension", name_en: "Reading & Comprehension", name_fr: "Lecture & Compr\xE9hension", coefficient: 1.5, category: "LITERACY", sort_order: 13 },
+      { code: "PRI_PRAC", name: "Practical Activities", name_en: "Practical Activities", name_fr: "Activit\xE9s Pratiques", coefficient: 1, category: "PRACTICAL", sort_order: 14 }
+    ];
+    DEFAULT_FEE_CATEGORIES = [
+      "ADMISSION",
+      "TUITION",
+      "DEVELOPMENT_LEVY",
+      "EXAM_FEE",
+      "TRANSPORT",
+      "MEALS",
+      "LEARNING_MATERIALS",
+      "UNIFORM",
+      "OTHER"
+    ];
+  }
+});
+
 // server/services/feeSnapshotService.ts
 var feeSnapshotService_exports = {};
 __export(feeSnapshotService_exports, {
@@ -7511,12 +8115,13 @@ async function initializeDatabase() {
                   (SELECT 1 FROM schema_migrations WHERE version = '014_live_domains_and_contact_smtp' LIMIT 1) AS has_014,
                   (SELECT 1 FROM schema_migrations WHERE version = '013_super_admin_allowlist_seed_v2' LIMIT 1) AS has_013,
                   (SELECT 1 FROM schema_migrations WHERE version = '015_pwa_and_editorial_guides_seed' LIMIT 1) AS has_015,
-                  (SELECT 1 FROM schema_migrations WHERE version = '016_whatsapp_ai_seed' LIMIT 1) AS has_016
+                  (SELECT 1 FROM schema_migrations WHERE version = '016_whatsapp_ai_seed' LIMIT 1) AS has_016,
+                  (SELECT 1 FROM schema_migrations WHERE version = '017_education_levels_seed' LIMIT 1) AS has_017
            FROM system_configurations sc
            WHERE sc.key = 'schema_bootstrap_fingerprint'
            LIMIT 1`
       ).get();
-      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1 && Number(stamp.has_015) === 1 && Number(stamp.has_016) === 1) {
+      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1 && Number(stamp.has_015) === 1 && Number(stamp.has_016) === 1 && Number(stamp.has_017) === 1) {
         await Promise.all([refreshSuperAdminAllowlistCache2(), refreshDomainConfigCache2()]);
         console.info(`[KRR GLOBAL] Database initialized (fast-path) in ${Date.now() - startedAt}ms.`);
         return;
@@ -8148,6 +8753,95 @@ async function initializeDatabase() {
     await db.prepare(recMigSql).run(
       "016_whatsapp_ai_seed",
       "Seed WhatsApp Cloud API config singleton, AI assistant defaults, local-only EN/FR templates, notification rules, and bilingual knowledge base"
+    );
+  }
+  const seeded017 = await db.prepare(`SELECT version FROM schema_migrations WHERE version = ?`).get("017_education_levels_seed");
+  if (!seeded017) {
+    const {
+      DEFAULT_EDUCATION_LEVELS: DEFAULT_EDUCATION_LEVELS2,
+      DEFAULT_NURSERY_LEARNING_AREAS: DEFAULT_NURSERY_LEARNING_AREAS2,
+      DEFAULT_NURSERY_SCALES: DEFAULT_NURSERY_SCALES2
+    } = await Promise.resolve().then(() => (init_educationLevelDefaults(), educationLevelDefaults_exports));
+    const levelIds = /* @__PURE__ */ new Map();
+    for (const lvl of DEFAULT_EDUCATION_LEVELS2) {
+      const existing = await db.prepare(`SELECT id FROM education_levels WHERE code = ? LIMIT 1`).get(lvl.code);
+      if (existing) {
+        levelIds.set(lvl.code, Number(existing.id));
+        continue;
+      }
+      const ins = await db.prepare(
+        `INSERT INTO education_levels (
+            code, name_en, name_fr, description, sort_order, is_system, is_active,
+            default_naming_scheme, uses_numeric_marks, uses_qualitative_indicators,
+            assessment_model, min_age, max_age, admission_requirements_json,
+            default_attendance_policy_json, default_promotion_policy_json,
+            default_timetable_settings_json, default_language_policy,
+            default_report_template_code, default_modules_json
+          ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        lvl.code,
+        lvl.name_en,
+        lvl.name_fr,
+        lvl.description,
+        lvl.sort_order,
+        lvl.is_system,
+        lvl.default_naming_scheme,
+        lvl.uses_numeric_marks,
+        lvl.uses_qualitative_indicators,
+        lvl.assessment_model,
+        lvl.min_age,
+        lvl.max_age,
+        JSON.stringify(lvl.admission_requirements),
+        JSON.stringify(lvl.default_attendance_policy),
+        JSON.stringify(lvl.default_promotion_policy),
+        JSON.stringify(lvl.default_timetable_settings),
+        lvl.default_language_policy,
+        lvl.default_report_template_code,
+        JSON.stringify(lvl.default_modules)
+      );
+      levelIds.set(lvl.code, Number(ins.lastInsertRowid));
+    }
+    const nurseryId = levelIds.get("NURSERY");
+    if (nurseryId) {
+      for (const area of DEFAULT_NURSERY_LEARNING_AREAS2) {
+        const exists = await db.prepare(`SELECT id FROM nursery_learning_areas WHERE school_id IS NULL AND code = ? LIMIT 1`).get(area.code);
+        if (!exists) {
+          await db.prepare(
+            `INSERT INTO nursery_learning_areas (
+                school_id, education_level_id, code, name_en, name_fr, description, category, sort_order, is_active
+              ) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, 1)`
+          ).run(nurseryId, area.code, area.name_en, area.name_fr, area.description, area.category, area.sort_order);
+        }
+      }
+      for (const sc of DEFAULT_NURSERY_SCALES2) {
+        const exists = await db.prepare(`SELECT id FROM nursery_assessment_scales WHERE school_id IS NULL AND code = ? LIMIT 1`).get(sc.code);
+        if (!exists) {
+          await db.prepare(
+            `INSERT INTO nursery_assessment_scales (
+                school_id, code, label_en, label_fr, description, score_rank, color_hex, is_default, is_active
+              ) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, 1)`
+          ).run(sc.code, sc.label_en, sc.label_fr, sc.description, sc.score_rank, sc.color_hex, sc.is_default);
+        }
+      }
+    }
+    const secondaryId = levelIds.get("SECONDARY");
+    if (secondaryId) {
+      const existingSchools = await db.prepare(`SELECT id FROM schools`).all();
+      for (const sch of existingSchools) {
+        await db.prepare(
+          `INSERT OR IGNORE INTO school_education_levels (
+              school_id, education_level_id, is_active, naming_scheme, language_mode, enabled_modules_json
+            ) VALUES (?, ?, 1, 'SECONDARY_MINESEC', 'bilingual', ?)`
+        ).run(sch.id, secondaryId, JSON.stringify(DEFAULT_EDUCATION_LEVELS2[2].default_modules));
+      }
+      await db.prepare(`UPDATE classes SET education_level_id = ? WHERE education_level_id IS NULL`).run(secondaryId);
+      await db.prepare(`UPDATE subjects SET education_level_id = ? WHERE education_level_id IS NULL`).run(secondaryId);
+      await db.prepare(`UPDATE students SET education_level_id = ? WHERE education_level_id IS NULL`).run(secondaryId);
+      await db.prepare(`UPDATE fee_structures SET education_level_id = ? WHERE education_level_id IS NULL`).run(secondaryId);
+    }
+    await db.prepare(recMigSql).run(
+      "017_education_levels_seed",
+      "Seed Nursery, Primary, Secondary education levels, default learning areas and qualitative scales, and backfill existing secondary schools and records"
     );
   }
   await Promise.all([
@@ -13940,7 +14634,7 @@ var init_reportCardService = __esm({
 });
 
 // server/vercel/cronReminders.ts
-import crypto28 from "crypto";
+import crypto30 from "crypto";
 
 // server/app.ts
 import dotenv from "dotenv";
@@ -39246,12 +39940,2670 @@ whatsappRouter.put("/school/whatsapp/consents", ...schoolWa, async (req, res) =>
   res.json({ ok: true, phone });
 });
 
+// server/routes/educationLevels.ts
+init_db();
+init_educationLevelDefaults();
+init_security();
+import crypto28 from "crypto";
+import { Router as Router16 } from "express";
+
+// server/services/educationLevelService.ts
+init_db();
+init_educationLevelDefaults();
+init_security();
+import crypto27 from "crypto";
+var HttpError = class extends Error {
+  constructor(status, message, code) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+};
+function safeJsonParse(raw, fallback) {
+  if (typeof raw !== "string" || !raw.trim()) return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+function encryptSensitiveNote(plaintext) {
+  const clean = String(plaintext || "").trim();
+  if (!clean) return "";
+  return encryptInfraSecret(clean);
+}
+function decryptSensitiveNote(encoded) {
+  const clean = String(encoded || "").trim();
+  if (!clean) return "";
+  try {
+    return decryptInfraSecret(clean);
+  } catch {
+    return "";
+  }
+}
+function canUserViewMedicalInfo(user, isOwnParent = false, isAssignedClassTeacher = false) {
+  if (isOwnParent || isAssignedClassTeacher) return true;
+  if (["platform_super_admin", "school_owner", "principal", "head_teacher", "school_nurse", "nursery_coordinator", "primary_coordinator", "welfare_officer"].includes(user.role)) {
+    return true;
+  }
+  return Boolean(user.permissions?.includes("*") || user.permissions?.includes("medical:view"));
+}
+async function getAllEducationLevels(includeInactive = true) {
+  if (includeInactive) {
+    return await db.prepare(`SELECT * FROM education_levels ORDER BY sort_order ASC, id ASC`).all();
+  }
+  return await db.prepare(`SELECT * FROM education_levels WHERE is_active = 1 ORDER BY sort_order ASC, id ASC`).all();
+}
+async function getEducationLevelByCode(code) {
+  const clean = String(code || "").trim().toUpperCase();
+  if (!clean) return null;
+  const row = await db.prepare(`SELECT * FROM education_levels WHERE UPPER(code) = ? LIMIT 1`).get(clean);
+  return row ?? null;
+}
+async function getSchoolEducationLevels(schoolId, activeOnly = true) {
+  const sql2 = activeOnly ? `SELECT sel.id, sel.school_id, sel.education_level_id, el.code AS level_code,
+              el.name_en, el.name_fr, el.assessment_model, el.uses_numeric_marks,
+              el.uses_qualitative_indicators, el.sort_order,
+              sel.is_active, sel.naming_scheme, sel.grading_scale_id, sel.report_card_template_id,
+              sel.promotion_policy_json, sel.attendance_policy_json, sel.admission_requirements_json,
+              sel.timetable_settings_json, sel.fee_policy_json, sel.exam_system_json,
+              sel.language_mode, sel.enabled_modules_json, sel.role_permissions_json
+       FROM school_education_levels sel
+       JOIN education_levels el ON el.id = sel.education_level_id
+       WHERE sel.school_id = ? AND sel.is_active = 1 AND el.is_active = 1
+       ORDER BY el.sort_order ASC, el.id ASC` : `SELECT sel.id, sel.school_id, sel.education_level_id, el.code AS level_code,
+              el.name_en, el.name_fr, el.assessment_model, el.uses_numeric_marks,
+              el.uses_qualitative_indicators, el.sort_order,
+              sel.is_active, sel.naming_scheme, sel.grading_scale_id, sel.report_card_template_id,
+              sel.promotion_policy_json, sel.attendance_policy_json, sel.admission_requirements_json,
+              sel.timetable_settings_json, sel.fee_policy_json, sel.exam_system_json,
+              sel.language_mode, sel.enabled_modules_json, sel.role_permissions_json
+       FROM school_education_levels sel
+       JOIN education_levels el ON el.id = sel.education_level_id
+       WHERE sel.school_id = ?
+       ORDER BY el.sort_order ASC, el.id ASC`;
+  return await db.prepare(sql2).all(schoolId);
+}
+async function assertSchoolHasEducationLevel(schoolId, levelCodeOrId) {
+  const levels = await getSchoolEducationLevels(schoolId, true);
+  const match = typeof levelCodeOrId === "number" ? levels.find((l) => Number(l.education_level_id) === levelCodeOrId) : levels.find((l) => l.level_code.toUpperCase() === String(levelCodeOrId).trim().toUpperCase());
+  if (!match) {
+    throw new HttpError(
+      403,
+      `The requested education level (${levelCodeOrId}) is not authorized or active for this institution.`,
+      "EDUCATION_LEVEL_NOT_AUTHORIZED"
+    );
+  }
+  return match;
+}
+async function assertUserLevelScope(schoolId, user, educationLevelId, requireManage = false) {
+  if (["platform_super_admin", "school_owner", "principal", "school_administrator", "head_teacher"].includes(user.role)) {
+    return;
+  }
+  const scopes = await db.prepare(
+    `SELECT education_level_id, can_manage
+       FROM role_education_level_scopes
+       WHERE school_id = ? AND (user_id = ? OR (user_id IS NULL AND role_code = ?))`
+  ).all(schoolId, user.id, user.role);
+  if (scopes.length > 0) {
+    const matched = scopes.find((s) => Number(s.education_level_id) === Number(educationLevelId));
+    if (!matched) {
+      throw new HttpError(403, "You are not assigned to manage or view this education level.", "LEVEL_SCOPE_DENIED");
+    }
+    if (requireManage && Number(matched.can_manage) !== 1 && !["nursery_coordinator", "primary_coordinator", "nursery_teacher", "primary_teacher", "teacher"].includes(user.role)) {
+      throw new HttpError(403, "Your scope for this education level is read-only.", "LEVEL_SCOPE_READ_ONLY");
+    }
+  }
+}
+async function getCurrentAcademicYearId(schoolId) {
+  const cur = await db.prepare(`SELECT id FROM academic_years WHERE school_id = ? AND is_current = 1 ORDER BY id DESC LIMIT 1`).get(schoolId);
+  if (cur) return Number(cur.id);
+  const anyYear = await db.prepare(`SELECT id FROM academic_years WHERE school_id = ? ORDER BY id DESC LIMIT 1`).get(schoolId);
+  if (anyYear) return Number(anyYear.id);
+  const yearNum = (/* @__PURE__ */ new Date()).getUTCFullYear();
+  const label = `${yearNum}/${yearNum + 1}`;
+  const ins = await db.prepare(`INSERT INTO academic_years (school_id, name, start_date, end_date, is_current) VALUES (?, ?, ?, ?, 1)`).run(schoolId, label, `${yearNum}-09-01`, `${yearNum + 1}-06-30`);
+  return Number(ins.lastInsertRowid);
+}
+async function generateUniqueAdmissionNo(schoolId, levelCode) {
+  const prefix = levelCode.toUpperCase().slice(0, 3) || "STU";
+  const year = String((/* @__PURE__ */ new Date()).getUTCFullYear()).slice(-2);
+  const rand = crypto27.randomBytes(3).toString("hex").toUpperCase();
+  const countRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM students WHERE school_id = ?`).get(schoolId);
+  const seq = String(Number(countRow?.cnt ?? 0) + 1).padStart(4, "0");
+  return `${prefix}-${year}-${seq}-${rand.slice(0, 3)}`;
+}
+async function applyLevelPresetToSchool(params) {
+  const sel = await assertSchoolHasEducationLevel(params.schoolId, params.levelCode);
+  const academicYearId = params.academicYearId || await getCurrentAcademicYearId(params.schoolId);
+  const code = sel.level_code.toUpperCase();
+  let classesCreated = 0;
+  let subjectsCreated = 0;
+  let learningAreasReady = 0;
+  if (code === "NURSERY") {
+    const scheme = params.namingScheme && NURSERY_CLASS_PRESETS[params.namingScheme] ? params.namingScheme : "NURSERY_1_3";
+    const preset = NURSERY_CLASS_PRESETS[scheme];
+    const streams = params.streams && params.streams.length > 0 ? params.streams : [""];
+    for (const cls of preset) {
+      for (const stream of streams) {
+        const cleanStream = stream.trim();
+        const section = cleanStream ? `Stream ${cleanStream}` : "Nursery";
+        const existing = await db.prepare(
+          `SELECT id FROM classes WHERE school_id = ? AND academic_year_id = ? AND name = ? AND section = ? LIMIT 1`
+        ).get(params.schoolId, academicYearId, cls.name, section);
+        if (!existing) {
+          await db.prepare(
+            `INSERT INTO classes (
+                school_id, academic_year_id, name, section, level_order, min_promotion_average,
+                education_system, pathway_type, name_en, name_fr, stream, stream_label,
+                capacity, admission_eligible, is_active, education_level_id, min_age, max_age, sort_order
+              ) VALUES (?, ?, ?, ?, ?, 0, 'ANGLOPHONE', 'GENERAL', ?, ?, ?, ?, 30, 1, 1, ?, ?, ?, ?)`
+          ).run(
+            params.schoolId,
+            academicYearId,
+            cls.name,
+            section,
+            cls.sort_order,
+            cls.name_en,
+            cls.name_fr,
+            cleanStream,
+            cleanStream,
+            sel.education_level_id,
+            cls.min_age,
+            cls.max_age,
+            cls.sort_order
+          );
+          classesCreated += 1;
+        }
+      }
+    }
+    const schoolAreaCount = await db.prepare(`SELECT COUNT(*) AS cnt FROM nursery_learning_areas WHERE school_id = ?`).get(params.schoolId);
+    if (Number(schoolAreaCount?.cnt ?? 0) === 0) {
+      for (const area of DEFAULT_NURSERY_LEARNING_AREAS) {
+        await db.prepare(
+          `INSERT INTO nursery_learning_areas (
+              school_id, education_level_id, code, name_en, name_fr, description, category, sort_order, is_active
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`
+        ).run(params.schoolId, sel.education_level_id, area.code, area.name_en, area.name_fr, area.description, area.category, area.sort_order);
+        learningAreasReady += 1;
+      }
+    } else {
+      learningAreasReady = Number(schoolAreaCount.cnt);
+    }
+    const schoolScaleCount = await db.prepare(`SELECT COUNT(*) AS cnt FROM nursery_assessment_scales WHERE school_id = ?`).get(params.schoolId);
+    if (Number(schoolScaleCount?.cnt ?? 0) === 0) {
+      for (const sc of DEFAULT_NURSERY_SCALES) {
+        await db.prepare(
+          `INSERT INTO nursery_assessment_scales (
+              school_id, code, label_en, label_fr, description, score_rank, color_hex, is_default, is_active
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`
+        ).run(params.schoolId, sc.code, sc.label_en, sc.label_fr, sc.description, sc.score_rank, sc.color_hex, sc.is_default);
+      }
+    }
+    await db.prepare(`UPDATE school_education_levels SET naming_scheme = ?, updated_at = ? WHERE school_id = ? AND education_level_id = ?`).run(scheme, (/* @__PURE__ */ new Date()).toISOString().slice(0, 19).replace("T", " "), params.schoolId, sel.education_level_id);
+  }
+  if (code === "PRIMARY") {
+    const scheme = params.namingScheme && PRIMARY_CLASS_PRESETS[params.namingScheme] ? params.namingScheme : "CLASS_1_6";
+    const preset = PRIMARY_CLASS_PRESETS[scheme];
+    const streams = params.streams && params.streams.length > 0 ? params.streams : ["A"];
+    for (const cls of preset) {
+      for (const stream of streams) {
+        const cleanStream = stream.trim();
+        const section = cleanStream ? `Stream ${cleanStream}` : "Primary";
+        const existing = await db.prepare(
+          `SELECT id FROM classes WHERE school_id = ? AND academic_year_id = ? AND name = ? AND section = ? LIMIT 1`
+        ).get(params.schoolId, academicYearId, cls.name, section);
+        if (!existing) {
+          await db.prepare(
+            `INSERT INTO classes (
+                school_id, academic_year_id, name, section, level_order, min_promotion_average,
+                education_system, pathway_type, name_en, name_fr, stream, stream_label,
+                capacity, admission_eligible, is_active, education_level_id, min_age, max_age, sort_order
+              ) VALUES (?, ?, ?, ?, ?, 10, 'ANGLOPHONE', 'GENERAL', ?, ?, ?, ?, 45, 1, 1, ?, ?, ?, ?)`
+          ).run(
+            params.schoolId,
+            academicYearId,
+            cls.name,
+            section,
+            cls.sort_order,
+            cls.name_en,
+            cls.name_fr,
+            cleanStream,
+            cleanStream,
+            sel.education_level_id,
+            cls.min_age,
+            cls.max_age,
+            cls.sort_order
+          );
+          classesCreated += 1;
+        }
+      }
+    }
+    for (const subj of DEFAULT_PRIMARY_SUBJECTS) {
+      const existing = await db.prepare(`SELECT id FROM subjects WHERE school_id = ? AND code = ? LIMIT 1`).get(params.schoolId, subj.code);
+      if (!existing) {
+        await db.prepare(
+          `INSERT INTO subjects (
+              school_id, name, code, coefficient, name_en, name_fr, subject_type,
+              department, default_has_practical, is_active, education_level_id, category, sort_order
+            ) VALUES (?, ?, ?, ?, ?, ?, 'CORE', 'Primary', 0, 1, ?, ?, ?)`
+        ).run(
+          params.schoolId,
+          subj.name,
+          subj.code,
+          subj.coefficient,
+          subj.name_en,
+          subj.name_fr,
+          sel.education_level_id,
+          subj.category,
+          subj.sort_order
+        );
+        subjectsCreated += 1;
+      }
+    }
+    const existingWeight = await db.prepare(`SELECT id FROM primary_assessment_weights WHERE school_id = ? AND education_level_id = ? AND term_label = 'ALL' LIMIT 1`).get(params.schoolId, sel.education_level_id);
+    if (!existingWeight) {
+      await db.prepare(
+        `INSERT INTO primary_assessment_weights (
+            school_id, education_level_id, term_label, exercises_pct, assignments_pct,
+            ca_pct, tests_pct, midterm_pct, end_of_term_pct, end_of_year_pct,
+            max_score, passing_score, updated_by
+          ) VALUES (?, ?, 'ALL', 10, 10, 10, 10, 20, 40, 0, 20, 10, ?)`
+      ).run(params.schoolId, sel.education_level_id, params.actorUserId ?? null);
+    }
+    await db.prepare(`UPDATE school_education_levels SET naming_scheme = ?, updated_at = ? WHERE school_id = ? AND education_level_id = ?`).run(scheme, (/* @__PURE__ */ new Date()).toISOString().slice(0, 19).replace("T", " "), params.schoolId, sel.education_level_id);
+  }
+  return { classesCreated, subjectsCreated, learningAreasReady };
+}
+async function getEffectiveNurseryLearningAreas(schoolId) {
+  const custom = await db.prepare(
+    `SELECT * FROM nursery_learning_areas WHERE school_id = ? ORDER BY sort_order ASC, id ASC`
+  ).all(schoolId);
+  if (custom.length > 0) return custom;
+  return await db.prepare(
+    `SELECT * FROM nursery_learning_areas WHERE school_id IS NULL ORDER BY sort_order ASC, id ASC`
+  ).all();
+}
+async function getEffectiveNurseryScales(schoolId) {
+  const custom = await db.prepare(
+    `SELECT * FROM nursery_assessment_scales WHERE school_id = ? ORDER BY score_rank DESC, id ASC`
+  ).all(schoolId);
+  if (custom.length > 0) return custom;
+  return await db.prepare(
+    `SELECT * FROM nursery_assessment_scales WHERE school_id IS NULL ORDER BY score_rank DESC, id ASC`
+  ).all();
+}
+async function getEffectivePrimaryWeights(schoolId, educationLevelId, termLabel = "ALL") {
+  const specific = await db.prepare(
+    `SELECT * FROM primary_assessment_weights WHERE school_id = ? AND education_level_id = ? AND term_label = ? LIMIT 1`
+  ).get(schoolId, educationLevelId, termLabel);
+  if (specific) return specific;
+  const fallback = await db.prepare(
+    `SELECT * FROM primary_assessment_weights WHERE school_id = ? AND education_level_id = ? AND term_label = 'ALL' LIMIT 1`
+  ).get(schoolId, educationLevelId);
+  if (fallback) return fallback;
+  return {
+    term_label: "ALL",
+    exercises_pct: 10,
+    assignments_pct: 10,
+    ca_pct: 10,
+    tests_pct: 10,
+    midterm_pct: 20,
+    end_of_term_pct: 40,
+    end_of_year_pct: 0,
+    max_score: 20,
+    passing_score: 10
+  };
+}
+function computeWeightedScore(inputs, weights) {
+  const maxScore = Math.max(1, Number(weights.max_score || 20));
+  const totalWeight = Number(weights.exercises_pct || 0) + Number(weights.assignments_pct || 0) + Number(weights.ca_pct || 0) + Number(weights.tests_pct || 0) + Number(weights.midterm_pct || 0) + Number(weights.end_of_term_pct || 0) + Number(weights.end_of_year_pct || 0);
+  const denom = totalWeight > 0 ? totalWeight : 100;
+  const weightedSum = (Number(inputs.exercises || 0) * Number(weights.exercises_pct || 0) + Number(inputs.assignments || 0) * Number(weights.assignments_pct || 0) + Number(inputs.ca || 0) * Number(weights.ca_pct || 0) + Number(inputs.tests || 0) * Number(weights.tests_pct || 0) + Number(inputs.midterm || 0) * Number(weights.midterm_pct || 0) + Number(inputs.endOfTerm || 0) * Number(weights.end_of_term_pct || 0) + Number(inputs.endOfYear || 0) * Number(weights.end_of_year_pct || 0)) / denom;
+  const clamped = Math.max(0, Math.min(maxScore, Number(weightedSum.toFixed(2))));
+  const pct = Number((clamped / maxScore * 100).toFixed(1));
+  let gradeLetter = "D";
+  let remarkEn = "Needs Improvement";
+  let remarkFr = "Insuffisant";
+  if (pct >= 85) {
+    gradeLetter = "A+";
+    remarkEn = "Excellent";
+    remarkFr = "Excellent";
+  } else if (pct >= 75) {
+    gradeLetter = "A";
+    remarkEn = "Very Good";
+    remarkFr = "Tr\xE8s Bien";
+  } else if (pct >= 65) {
+    gradeLetter = "B";
+    remarkEn = "Good";
+    remarkFr = "Bien";
+  } else if (pct >= 50) {
+    gradeLetter = "C";
+    remarkEn = "Pass / Satisfactory";
+    remarkFr = "Passable";
+  } else if (pct >= 40) {
+    gradeLetter = "D";
+    remarkEn = "Fair / Weak";
+    remarkFr = "Faible";
+  } else {
+    gradeLetter = "E";
+    remarkEn = "Below Average";
+    remarkFr = "Tr\xE8s Faible";
+  }
+  return { totalScore: clamped, percentage: pct, gradeLetter, remarkEn, remarkFr };
+}
+async function getStudentAttendanceSummary(schoolId, studentId, startDate, endDate) {
+  let rows;
+  if (startDate && endDate) {
+    rows = await db.prepare(
+      `SELECT status FROM attendance WHERE school_id = ? AND student_id = ? AND attendance_date >= ? AND attendance_date <= ?`
+    ).all(schoolId, studentId, startDate, endDate);
+  } else {
+    rows = await db.prepare(`SELECT status FROM attendance WHERE school_id = ? AND student_id = ?`).all(schoolId, studentId);
+  }
+  let present = 0;
+  let absent = 0;
+  let late = 0;
+  let excused = 0;
+  for (const r of rows) {
+    const s = String(r.status || "").toUpperCase();
+    if (s === "PRESENT") present += 1;
+    else if (s === "ABSENT") absent += 1;
+    else if (s === "LATE") late += 1;
+    else if (s === "EXCUSED") excused += 1;
+  }
+  const total = rows.length;
+  const ratePct = total > 0 ? Number(((present + late) / total * 100).toFixed(1)) : 100;
+  return { total, present, absent, late, excused, ratePct };
+}
+
+// server/services/educationReportPdfService.ts
+import PDFDocument5 from "pdfkit";
+import QRCode5 from "qrcode";
+function bufferFromPdf(doc) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    doc.on("data", (c) => chunks.push(c));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+    doc.end();
+  });
+}
+function hexToSafeColor(hex, fallback = "#0F2942") {
+  if (!hex || !/^#[0-9a-fA-F]{6}$/.test(hex)) return fallback;
+  return hex;
+}
+async function generateNurseryReportPdf(input) {
+  const doc = new PDFDocument5({ size: "A4", margin: 36 });
+  const isFr = input.language === "fr";
+  const isBi = input.language === "bilingual";
+  doc.rect(36, 36, 523, 76).fill("#0F2942");
+  doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(17).text(input.school.name.toUpperCase(), 50, 48, { width: 410 });
+  doc.font("Helvetica").fontSize(9).fillColor("#CBD5E1").text(
+    [input.school.slogan, input.school.city, input.school.phone, input.school.email].filter(Boolean).join(" \xB7 "),
+    50,
+    70,
+    { width: 410 }
+  );
+  doc.fillColor("#F59E0B").font("Helvetica-Bold").fontSize(10).text(
+    isBi ? "NURSERY PROGRESS REPORT / BULLETIN MATERNEL" : isFr ? "BULLETIN DE PROGR\xC8S MATERNEL" : "NURSERY PROGRESS REPORT CARD",
+    50,
+    88,
+    { width: 410 }
+  );
+  try {
+    const qrBuf = await QRCode5.toBuffer(`KRR-NURSERY:${input.verificationCode}`, { width: 64, margin: 1 });
+    doc.image(qrBuf, 485, 42, { width: 62, height: 62 });
+  } catch {
+  }
+  let y = 124;
+  doc.rect(36, y, 523, 56).fill("#F8FAFC").stroke("#CBD5E1");
+  doc.fillColor("#0F172A").font("Helvetica-Bold").fontSize(9);
+  doc.text(isFr ? "Nom de l\u2019enfant :" : "Learner Name:", 48, y + 10);
+  doc.font("Helvetica").text(input.student.full_name, 145, y + 10);
+  doc.font("Helvetica-Bold").text(isFr ? "Matricule :" : "Admission No:", 330, y + 10);
+  doc.font("Helvetica").text(input.student.student_reg_no, 420, y + 10);
+  doc.font("Helvetica-Bold").text(isFr ? "Classe :" : "Class:", 48, y + 26);
+  doc.font("Helvetica").text(input.student.class_name, 145, y + 26);
+  doc.font("Helvetica-Bold").text(isFr ? "Ann\xE9e / Trimestre :" : "Year / Term:", 330, y + 26);
+  doc.font("Helvetica").text(`${input.academicYear} \xB7 ${input.termLabel}`, 420, y + 26);
+  doc.font("Helvetica-Bold").text(isFr ? "Date de naissance :" : "Date of Birth:", 48, y + 41);
+  doc.font("Helvetica").text(input.student.date_of_birth || "\u2014", 145, y + 41);
+  doc.font("Helvetica-Bold").text(isFr ? "Genre :" : "Gender:", 330, y + 41);
+  doc.font("Helvetica").text(input.student.gender || "\u2014", 420, y + 41);
+  y = 194;
+  doc.rect(36, y, 523, 22).fill("#1E3A5F");
+  doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(8.5);
+  doc.text(isBi ? "Learning Area / Domaine d\u2019\xC9veil" : isFr ? "Domaine d\u2019\xC9veil" : "Learning Area", 44, y + 7, { width: 190 });
+  doc.text(isBi ? "Progress / Appr\xE9ciation" : isFr ? "Appr\xE9ciation" : "Qualitative Indicator", 240, y + 7, { width: 130 });
+  doc.text(isBi ? "Teacher Observation / Commentaire" : isFr ? "Observation" : "Teacher Observation", 376, y + 7, { width: 175 });
+  y += 22;
+  for (let i = 0; i < input.items.length; i++) {
+    const item = input.items[i];
+    if (y > 670) {
+      doc.addPage();
+      y = 40;
+    }
+    const rowH = 30;
+    doc.rect(36, y, 523, rowH).fill(i % 2 === 0 ? "#FFFFFF" : "#F8FAFC").stroke("#E2E8F0");
+    doc.fillColor("#0F172A").font("Helvetica-Bold").fontSize(8.5).text(
+      isBi ? `${item.name_en} / ${item.name_fr}` : isFr ? item.name_fr : item.name_en,
+      44,
+      y + 8,
+      { width: 190, height: 22 }
+    );
+    const badgeColor = hexToSafeColor(item.color_hex, "#2563EB");
+    doc.rect(240, y + 7, 124, 16).fill(badgeColor);
+    doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(7.5).text(
+      isBi ? `${item.indicator_label_en}` : isFr ? item.indicator_label_fr || item.indicator_label_en : item.indicator_label_en,
+      244,
+      y + 11,
+      { width: 116, align: "center" }
+    );
+    doc.fillColor("#334155").font("Helvetica").fontSize(7.5).text(item.teacher_comment || "\u2014", 376, y + 8, { width: 175, height: 20 });
+    y += rowH;
+  }
+  y += 14;
+  if (y > 670) {
+    doc.addPage();
+    y = 40;
+  }
+  doc.rect(36, y, 523, 36).fill("#EFF6FF").stroke("#BFDBFE");
+  doc.fillColor("#1E3A5F").font("Helvetica-Bold").fontSize(9).text(
+    isFr ? "R\xC9SUM\xC9 DE PR\xC9SENCE" : "ATTENDANCE SUMMARY",
+    48,
+    y + 7
+  );
+  doc.fillColor("#0F172A").font("Helvetica").fontSize(8.5).text(
+    `Days Recorded: ${input.attendance.total}   |   Present: ${input.attendance.present}   |   Absent: ${input.attendance.absent}   |   Late: ${input.attendance.late}   |   Excused: ${input.attendance.excused}   |   Rate: ${input.attendance.ratePct}%`,
+    48,
+    y + 21
+  );
+  y += 48;
+  doc.rect(36, y, 255, 62).fill("#FFFFFF").stroke("#CBD5E1");
+  doc.fillColor("#0F2942").font("Helvetica-Bold").fontSize(8.5).text(
+    isFr ? "Commentaire de l\u2019Enseignant(e)" : "Class Teacher Comment",
+    46,
+    y + 7
+  );
+  doc.fillColor("#334155").font("Helvetica").fontSize(8).text(input.teacherComment || "\u2014", 46, y + 21, { width: 235, height: 35 });
+  doc.rect(304, y, 255, 62).fill("#FFFFFF").stroke("#CBD5E1");
+  doc.fillColor("#0F2942").font("Helvetica-Bold").fontSize(8.5).text(
+    isFr ? "Visa / Commentaire Direction" : "Head Teacher Comment",
+    314,
+    y + 7
+  );
+  doc.fillColor("#334155").font("Helvetica").fontSize(8).text(input.headTeacherComment || "\u2014", 314, y + 21, { width: 235, height: 35 });
+  y += 76;
+  doc.fillColor("#0F172A").font("Helvetica").fontSize(8.5);
+  doc.text(`Teacher: ${input.teacherSignatureName || "_______________________"}`, 44, y);
+  doc.text(`Head Teacher: ${input.headTeacherSignatureName || "_______________________"}`, 312, y);
+  y += 22;
+  doc.fillColor("#64748B").fontSize(7.5).text(
+    `Verification Code: ${input.verificationCode} \xB7 Issued: ${input.issuedAt} \xB7 No conventional exam marks are required for early childhood qualitative reports.`,
+    36,
+    y,
+    { width: 523, align: "center" }
+  );
+  return bufferFromPdf(doc);
+}
+async function generatePrimaryReportPdf(input) {
+  const doc = new PDFDocument5({ size: "A4", margin: 36 });
+  const isFr = input.language === "fr";
+  const isBi = input.language === "bilingual";
+  doc.rect(36, 36, 523, 76).fill("#0F2942");
+  doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(17).text(input.school.name.toUpperCase(), 50, 48, { width: 410 });
+  doc.font("Helvetica").fontSize(9).fillColor("#CBD5E1").text(
+    [input.school.slogan, input.school.city, input.school.phone, input.school.email].filter(Boolean).join(" \xB7 "),
+    50,
+    70,
+    { width: 410 }
+  );
+  doc.fillColor("#38BDF8").font("Helvetica-Bold").fontSize(10).text(
+    isBi ? "PRIMARY ACADEMIC REPORT CARD / BULLETIN PRIMAIRE" : isFr ? "BULLETIN SCOLAIRE PRIMAIRE" : "PRIMARY ACADEMIC REPORT CARD",
+    50,
+    88,
+    { width: 410 }
+  );
+  try {
+    const qrBuf = await QRCode5.toBuffer(`KRR-PRIMARY:${input.verificationCode}`, { width: 64, margin: 1 });
+    doc.image(qrBuf, 485, 42, { width: 62, height: 62 });
+  } catch {
+  }
+  let y = 124;
+  doc.rect(36, y, 523, 56).fill("#F8FAFC").stroke("#CBD5E1");
+  doc.fillColor("#0F172A").font("Helvetica-Bold").fontSize(9);
+  doc.text(isFr ? "\xC9l\xE8ve :" : "Student Name:", 48, y + 10);
+  doc.font("Helvetica").text(input.student.full_name, 138, y + 10);
+  doc.font("Helvetica-Bold").text(isFr ? "Matricule :" : "Admission No:", 330, y + 10);
+  doc.font("Helvetica").text(input.student.student_reg_no, 420, y + 10);
+  doc.font("Helvetica-Bold").text(isFr ? "Classe :" : "Class / Stream:", 48, y + 26);
+  doc.font("Helvetica").text(
+    `${input.student.class_name}${input.student.stream_label ? ` (${input.student.stream_label})` : ""}`,
+    138,
+    y + 26
+  );
+  doc.font("Helvetica-Bold").text(isFr ? "Ann\xE9e / Trim. :" : "Year / Term:", 330, y + 26);
+  doc.font("Helvetica").text(`${input.academicYear} \xB7 ${input.termLabel}`, 420, y + 26);
+  doc.font("Helvetica-Bold").text(isFr ? "Date de naiss. :" : "DOB / Gender:", 48, y + 41);
+  doc.font("Helvetica").text(`${input.student.date_of_birth || "\u2014"} \xB7 ${input.student.gender || "\u2014"}`, 138, y + 41);
+  doc.font("Helvetica-Bold").text(isFr ? "Moyenne / Rang :" : "Average / Rank:", 330, y + 41);
+  doc.font("Helvetica").text(
+    `${input.summary.average.toFixed(2)} / ${input.maxScore}${input.summary.rank ? `  \xB7  Rank ${input.summary.rank}${input.summary.classSize ? `/${input.summary.classSize}` : ""}` : ""}`,
+    420,
+    y + 41
+  );
+  y = 194;
+  doc.rect(36, y, 523, 22).fill("#1E3A5F");
+  doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(8);
+  doc.text(isBi ? "Subject / Mati\xE8re" : isFr ? "Mati\xE8re" : "Subject", 42, y + 7, { width: 158 });
+  doc.text("CA", 206, y + 7, { width: 38, align: "right" });
+  doc.text("Exam", 248, y + 7, { width: 38, align: "right" });
+  doc.text(`/${input.maxScore}`, 290, y + 7, { width: 42, align: "right" });
+  doc.text("Coef", 336, y + 7, { width: 34, align: "right" });
+  doc.text("W.Pts", 374, y + 7, { width: 44, align: "right" });
+  doc.text("Grade", 424, y + 7, { width: 36, align: "center" });
+  doc.text(isFr ? "Appr\xE9ciation" : "Remarks", 464, y + 7, { width: 90 });
+  y += 22;
+  for (let i = 0; i < input.subjects.length; i++) {
+    const s = input.subjects[i];
+    if (y > 670) {
+      doc.addPage();
+      y = 40;
+    }
+    const rowH = 22;
+    doc.rect(36, y, 523, rowH).fill(i % 2 === 0 ? "#FFFFFF" : "#F8FAFC").stroke("#E2E8F0");
+    doc.fillColor("#0F172A").font("Helvetica").fontSize(8);
+    doc.text(isBi ? `${s.name_en} / ${s.name_fr}` : isFr ? s.name_fr || s.name_en : s.name_en, 42, y + 7, { width: 158, ellipsis: true });
+    doc.text(s.ca_score.toFixed(1), 206, y + 7, { width: 38, align: "right" });
+    doc.text(s.exam_score.toFixed(1), 248, y + 7, { width: 38, align: "right" });
+    doc.font("Helvetica-Bold").text(s.total_score.toFixed(2), 290, y + 7, { width: 42, align: "right" });
+    doc.font("Helvetica").text(String(s.coefficient), 336, y + 7, { width: 34, align: "right" });
+    doc.text(s.weighted_score.toFixed(2), 374, y + 7, { width: 44, align: "right" });
+    doc.font("Helvetica-Bold").text(s.grade_letter || "\u2014", 424, y + 7, { width: 36, align: "center" });
+    doc.font("Helvetica").fillColor("#334155").text(s.remarks || "\u2014", 464, y + 7, { width: 90, ellipsis: true });
+    y += rowH;
+  }
+  y += 10;
+  doc.rect(36, y, 523, 30).fill("#ECFDF5").stroke("#A7F3D0");
+  doc.fillColor("#065F46").font("Helvetica-Bold").fontSize(9).text(
+    `Total Coeff: ${input.summary.totalCoeff}   |   Weighted Total: ${input.summary.totalWeighted.toFixed(2)}   |   Average: ${input.summary.average.toFixed(2)} / ${input.maxScore}   |   Decision: ${input.summary.decision}`,
+    48,
+    y + 10
+  );
+  y += 40;
+  doc.rect(36, y, 523, 28).fill("#EFF6FF").stroke("#BFDBFE");
+  doc.fillColor("#1E3A5F").font("Helvetica").fontSize(8.5).text(
+    `Attendance \u2014 Recorded: ${input.attendance.total}  |  Present: ${input.attendance.present}  |  Absent: ${input.attendance.absent}  |  Late: ${input.attendance.late}  |  Excused: ${input.attendance.excused}  |  Rate: ${input.attendance.ratePct}%`,
+    48,
+    y + 10
+  );
+  y += 38;
+  doc.rect(36, y, 255, 58).fill("#FFFFFF").stroke("#CBD5E1");
+  doc.fillColor("#0F2942").font("Helvetica-Bold").fontSize(8.5).text(isFr ? "Commentaire de l\u2019Enseignant(e)" : "Teacher Comment", 46, y + 7);
+  doc.fillColor("#334155").font("Helvetica").fontSize(8).text(input.teacherComment || "\u2014", 46, y + 20, { width: 235, height: 34 });
+  doc.rect(304, y, 255, 58).fill("#FFFFFF").stroke("#CBD5E1");
+  doc.fillColor("#0F2942").font("Helvetica-Bold").fontSize(8.5).text(isFr ? "Visa Direction / Head Teacher" : "Head Teacher Comment", 314, y + 7);
+  doc.fillColor("#334155").font("Helvetica").fontSize(8).text(input.headTeacherComment || "\u2014", 314, y + 20, { width: 235, height: 34 });
+  y += 72;
+  doc.fillColor("#64748B").font("Helvetica").fontSize(7.5).text(
+    `Verification Code: ${input.verificationCode} \xB7 Issued: ${input.issuedAt} \xB7 KRR GLOBAL Official Academic Document`,
+    36,
+    y,
+    { width: 523, align: "center" }
+  );
+  return bufferFromPdf(doc);
+}
+
+// server/routes/educationLevels.ts
+var educationLevelsRouter = wrapRouterAsync(Router16());
+function nowIsoUtc() {
+  return (/* @__PURE__ */ new Date()).toISOString().slice(0, 19).replace("T", " ");
+}
+function userHasPerm(req, perm) {
+  const role = req.user?.role || "";
+  if (["platform_super_admin", "school_owner", "principal"].includes(role)) return true;
+  const perms = req.user?.permissions || [];
+  return perms.includes("*") || perms.includes(perm);
+}
+function isSchoolAdminOrExec(role) {
+  return ["platform_super_admin", "school_owner", "principal", "school_administrator", "head_teacher"].includes(role);
+}
+function canManageNurseryRole(req) {
+  const role = req.user?.role || "";
+  return isSchoolAdminOrExec(role) || ["nursery_coordinator", "nursery_teacher", "vice_principal", "academic_coordinator", "teacher"].includes(role) || userHasPerm(req, "nursery:manage");
+}
+function canApproveNurseryRole(req) {
+  const role = req.user?.role || "";
+  return isSchoolAdminOrExec(role) || ["nursery_coordinator", "vice_principal"].includes(role) || userHasPerm(req, "report_cards:approve");
+}
+function canManagePrimaryRole(req) {
+  const role = req.user?.role || "";
+  return isSchoolAdminOrExec(role) || ["primary_coordinator", "primary_teacher", "vice_principal", "academic_coordinator", "exam_officer", "teacher"].includes(role) || userHasPerm(req, "primary:manage");
+}
+function canApprovePrimaryRole(req) {
+  const role = req.user?.role || "";
+  return isSchoolAdminOrExec(role) || ["primary_coordinator", "vice_principal", "exam_officer"].includes(role) || userHasPerm(req, "report_cards:approve") || userHasPerm(req, "marks:review");
+}
+function canApprovePromotions(req) {
+  const role = req.user?.role || "";
+  return isSchoolAdminOrExec(role) || ["vice_principal"].includes(role) || userHasPerm(req, "promotions:approve");
+}
+async function getSchoolBrandingRow(schoolId) {
+  const row = await db.prepare(`SELECT name, slogan, address, city, phone, email, default_language, report_language_mode FROM schools WHERE id = ? LIMIT 1`).get(schoolId);
+  return row ?? { name: "KRR GLOBAL School" };
+}
+async function isParentOfStudent(schoolId, userId, studentId) {
+  const row = await db.prepare(
+    `SELECT s.id FROM students s JOIN parents p ON p.id = s.parent_id WHERE s.id = ? AND s.school_id = ? AND p.user_id = ? LIMIT 1`
+  ).get(studentId, schoolId, userId);
+  return Boolean(row);
+}
+educationLevelsRouter.get(
+  "/super-admin/education-levels",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (_req, res) => {
+    const levels = await getAllEducationLevels(true);
+    const schools2 = await db.prepare(`SELECT id, name, slug, city, school_type, is_active FROM schools ORDER BY name ASC`).all();
+    const assignments = await db.prepare(
+      `SELECT sel.school_id, sel.education_level_id, sel.is_active, el.code AS level_code,
+                sel.naming_scheme, sel.language_mode
+         FROM school_education_levels sel
+         JOIN education_levels el ON el.id = sel.education_level_id`
+    ).all();
+    const learningAreas = await db.prepare(`SELECT * FROM nursery_learning_areas WHERE school_id IS NULL ORDER BY sort_order ASC, id ASC`).all();
+    const nurseryScales = await db.prepare(`SELECT * FROM nursery_assessment_scales WHERE school_id IS NULL ORDER BY score_rank DESC, id ASC`).all();
+    res.json({
+      levels: levels.map((l) => ({
+        ...l,
+        admission_requirements: safeJsonParse(l.admission_requirements_json, []),
+        default_attendance_policy: safeJsonParse(l.default_attendance_policy_json, {}),
+        default_promotion_policy: safeJsonParse(l.default_promotion_policy_json, {}),
+        default_timetable_settings: safeJsonParse(l.default_timetable_settings_json, {}),
+        default_modules: safeJsonParse(l.default_modules_json, [])
+      })),
+      schools: schools2.map((s) => ({
+        ...s,
+        assigned_levels: assignments.filter((a) => Number(a.school_id) === Number(s.id))
+      })),
+      nurseryLearningAreas: learningAreas,
+      nurseryScales
+    });
+  }
+);
+educationLevelsRouter.post(
+  "/super-admin/education-levels",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const code = String(req.body?.code || "").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+    const nameEn = String(req.body?.name_en || "").trim();
+    const nameFr = String(req.body?.name_fr || nameEn).trim();
+    if (!code || !nameEn) {
+      throw new HttpError(400, "Education level code and English name are required.");
+    }
+    const existing = await getEducationLevelByCode(code);
+    if (existing) {
+      throw new HttpError(409, `Education level with code "${code}" already exists.`);
+    }
+    const assessmentModel = String(req.body?.assessment_model || "NUMERIC_WEIGHTED").toUpperCase();
+    const usesNumeric = assessmentModel === "QUALITATIVE" ? 0 : Number(req.body?.uses_numeric_marks ?? 1) ? 1 : 0;
+    const usesQual = assessmentModel === "QUALITATIVE" ? 1 : Number(req.body?.uses_qualitative_indicators ?? 0) ? 1 : 0;
+    const ins = await db.prepare(
+      `INSERT INTO education_levels (
+          code, name_en, name_fr, description, sort_order, is_system, is_active,
+          default_naming_scheme, uses_numeric_marks, uses_qualitative_indicators,
+          assessment_model, min_age, max_age, admission_requirements_json,
+          default_attendance_policy_json, default_promotion_policy_json,
+          default_timetable_settings_json, default_language_policy,
+          default_report_template_code, default_modules_json
+        ) VALUES (?, ?, ?, ?, ?, 0, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      code,
+      nameEn,
+      nameFr,
+      String(req.body?.description || "").trim(),
+      Number(req.body?.sort_order ?? 10),
+      String(req.body?.default_naming_scheme || "STANDARD"),
+      usesNumeric,
+      usesQual,
+      assessmentModel,
+      req.body?.min_age !== void 0 && req.body?.min_age !== "" ? Number(req.body.min_age) : null,
+      req.body?.max_age !== void 0 && req.body?.max_age !== "" ? Number(req.body.max_age) : null,
+      JSON.stringify(Array.isArray(req.body?.admission_requirements) ? req.body.admission_requirements : []),
+      JSON.stringify(req.body?.default_attendance_policy || { mode: "DAILY", alert_after_absences: 3 }),
+      JSON.stringify(req.body?.default_promotion_policy || { require_approval: true, min_average: 10, min_attendance_pct: 75 }),
+      JSON.stringify(req.body?.default_timetable_settings || { periods_per_day: 6, period_minutes: 45 }),
+      String(req.body?.default_language_policy || "bilingual"),
+      String(req.body?.default_report_template_code || ""),
+      JSON.stringify(Array.isArray(req.body?.default_modules) ? req.body.default_modules : [])
+    );
+    const created = await db.prepare(`SELECT * FROM education_levels WHERE id = ?`).get(Number(ins.lastInsertRowid));
+    res.status(201).json({ level: created });
+  }
+);
+educationLevelsRouter.patch(
+  "/super-admin/education-levels/:id",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const id = Number(req.params.id);
+    const existing = await db.prepare(`SELECT * FROM education_levels WHERE id = ?`).get(id);
+    if (!existing) throw new HttpError(404, "Education level not found.");
+    const nameEn = req.body?.name_en !== void 0 ? String(req.body.name_en).trim() : String(existing.name_en);
+    const nameFr = req.body?.name_fr !== void 0 ? String(req.body.name_fr).trim() : String(existing.name_fr);
+    const description = req.body?.description !== void 0 ? String(req.body.description).trim() : String(existing.description || "");
+    const isActive = req.body?.is_active !== void 0 ? req.body.is_active ? 1 : 0 : Number(existing.is_active);
+    const sortOrder = req.body?.sort_order !== void 0 ? Number(req.body.sort_order) : Number(existing.sort_order);
+    const defaultNaming = req.body?.default_naming_scheme !== void 0 ? String(req.body.default_naming_scheme) : String(existing.default_naming_scheme || "STANDARD");
+    const usesNumeric = req.body?.uses_numeric_marks !== void 0 ? req.body.uses_numeric_marks ? 1 : 0 : Number(existing.uses_numeric_marks);
+    const usesQual = req.body?.uses_qualitative_indicators !== void 0 ? req.body.uses_qualitative_indicators ? 1 : 0 : Number(existing.uses_qualitative_indicators);
+    const assessmentModel = req.body?.assessment_model !== void 0 ? String(req.body.assessment_model) : String(existing.assessment_model || "NUMERIC_WEIGHTED");
+    const minAge = req.body?.min_age !== void 0 ? req.body.min_age === null || req.body.min_age === "" ? null : Number(req.body.min_age) : existing.min_age;
+    const maxAge = req.body?.max_age !== void 0 ? req.body.max_age === null || req.body.max_age === "" ? null : Number(req.body.max_age) : existing.max_age;
+    const admReqsJson = req.body?.admission_requirements !== void 0 ? JSON.stringify(Array.isArray(req.body.admission_requirements) ? req.body.admission_requirements : []) : String(existing.admission_requirements_json || "[]");
+    const attPolicyJson = req.body?.default_attendance_policy !== void 0 ? JSON.stringify(req.body.default_attendance_policy || {}) : String(existing.default_attendance_policy_json || "{}");
+    const promPolicyJson = req.body?.default_promotion_policy !== void 0 ? JSON.stringify(req.body.default_promotion_policy || {}) : String(existing.default_promotion_policy_json || "{}");
+    const ttSettingsJson = req.body?.default_timetable_settings !== void 0 ? JSON.stringify(req.body.default_timetable_settings || {}) : String(existing.default_timetable_settings_json || "{}");
+    const langPolicy = req.body?.default_language_policy !== void 0 ? String(req.body.default_language_policy) : String(existing.default_language_policy || "bilingual");
+    const reportTpl = req.body?.default_report_template_code !== void 0 ? String(req.body.default_report_template_code) : String(existing.default_report_template_code || "");
+    const modulesJson = req.body?.default_modules !== void 0 ? JSON.stringify(Array.isArray(req.body.default_modules) ? req.body.default_modules : []) : String(existing.default_modules_json || "[]");
+    await db.prepare(
+      `UPDATE education_levels
+         SET name_en = ?, name_fr = ?, description = ?, is_active = ?, sort_order = ?,
+             default_naming_scheme = ?, uses_numeric_marks = ?, uses_qualitative_indicators = ?,
+             assessment_model = ?, min_age = ?, max_age = ?, admission_requirements_json = ?,
+             default_attendance_policy_json = ?, default_promotion_policy_json = ?,
+             default_timetable_settings_json = ?, default_language_policy = ?,
+             default_report_template_code = ?, default_modules_json = ?, updated_at = ?
+         WHERE id = ?`
+    ).run(
+      nameEn,
+      nameFr,
+      description,
+      isActive,
+      sortOrder,
+      defaultNaming,
+      usesNumeric,
+      usesQual,
+      assessmentModel,
+      minAge,
+      maxAge,
+      admReqsJson,
+      attPolicyJson,
+      promPolicyJson,
+      ttSettingsJson,
+      langPolicy,
+      reportTpl,
+      modulesJson,
+      nowIsoUtc(),
+      id
+    );
+    const updated = await db.prepare(`SELECT * FROM education_levels WHERE id = ?`).get(id);
+    res.json({ level: updated });
+  }
+);
+educationLevelsRouter.get(
+  "/super-admin/education-levels/schools/:schoolId",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const schoolId = Number(req.params.schoolId);
+    const levels = await getSchoolEducationLevels(schoolId, false);
+    const terms = await db.prepare(
+      `SELECT t.*, el.code AS level_code FROM education_level_terms t
+         JOIN education_levels el ON el.id = t.education_level_id
+         WHERE t.school_id = ? ORDER BY el.sort_order ASC, t.sort_order ASC`
+    ).all(schoolId);
+    res.json({
+      schoolId,
+      assignedLevels: levels.map((l) => ({
+        ...l,
+        promotion_policy: safeJsonParse(l.promotion_policy_json, {}),
+        attendance_policy: safeJsonParse(l.attendance_policy_json, {}),
+        admission_requirements: safeJsonParse(l.admission_requirements_json, []),
+        timetable_settings: safeJsonParse(l.timetable_settings_json, {}),
+        fee_policy: safeJsonParse(l.fee_policy_json, {}),
+        exam_system: safeJsonParse(l.exam_system_json, {}),
+        enabled_modules: safeJsonParse(l.enabled_modules_json, []),
+        role_permissions: safeJsonParse(l.role_permissions_json, {})
+      })),
+      terms
+    });
+  }
+);
+educationLevelsRouter.put(
+  "/super-admin/education-levels/schools/:schoolId",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const schoolId = Number(req.params.schoolId);
+    const school = await db.prepare(`SELECT id FROM schools WHERE id = ?`).get(schoolId);
+    if (!school) throw new HttpError(404, "School not found.");
+    const items = Array.isArray(req.body?.levels) ? req.body.levels : [];
+    if (items.length === 0) {
+      throw new HttpError(400, "Provide at least one education level configuration.");
+    }
+    const updated = nowIsoUtc();
+    for (const item of items) {
+      const levelId = Number(item.education_level_id);
+      if (!Number.isFinite(levelId) || levelId <= 0) continue;
+      const isActive = item.is_active ? 1 : 0;
+      const existing = await db.prepare(`SELECT id FROM school_education_levels WHERE school_id = ? AND education_level_id = ?`).get(schoolId, levelId);
+      const namingScheme = String(item.naming_scheme || "");
+      const languageMode = String(item.language_mode || "bilingual");
+      const gradingScaleId = item.grading_scale_id ? Number(item.grading_scale_id) : null;
+      const reportTemplateId = item.report_card_template_id ? Number(item.report_card_template_id) : null;
+      const promJson = JSON.stringify(item.promotion_policy || {});
+      const attJson = JSON.stringify(item.attendance_policy || {});
+      const admJson = JSON.stringify(Array.isArray(item.admission_requirements) ? item.admission_requirements : []);
+      const ttJson = JSON.stringify(item.timetable_settings || {});
+      const feeJson = JSON.stringify(item.fee_policy || {});
+      const examJson = JSON.stringify(item.exam_system || {});
+      const modJson = JSON.stringify(Array.isArray(item.enabled_modules) ? item.enabled_modules : []);
+      const roleJson = JSON.stringify(item.role_permissions || {});
+      if (existing) {
+        await db.prepare(
+          `UPDATE school_education_levels
+             SET is_active = ?, naming_scheme = ?, grading_scale_id = ?, report_card_template_id = ?,
+                 promotion_policy_json = ?, attendance_policy_json = ?, admission_requirements_json = ?,
+                 timetable_settings_json = ?, fee_policy_json = ?, exam_system_json = ?,
+                 language_mode = ?, enabled_modules_json = ?, role_permissions_json = ?,
+                 assigned_by = ?, updated_at = ?
+             WHERE id = ?`
+        ).run(
+          isActive,
+          namingScheme,
+          gradingScaleId,
+          reportTemplateId,
+          promJson,
+          attJson,
+          admJson,
+          ttJson,
+          feeJson,
+          examJson,
+          languageMode,
+          modJson,
+          roleJson,
+          req.user.id,
+          updated,
+          existing.id
+        );
+      } else {
+        await db.prepare(
+          `INSERT INTO school_education_levels (
+              school_id, education_level_id, is_active, naming_scheme, grading_scale_id,
+              report_card_template_id, promotion_policy_json, attendance_policy_json,
+              admission_requirements_json, timetable_settings_json, fee_policy_json,
+              exam_system_json, language_mode, enabled_modules_json, role_permissions_json,
+              assigned_by, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          schoolId,
+          levelId,
+          isActive,
+          namingScheme,
+          gradingScaleId,
+          reportTemplateId,
+          promJson,
+          attJson,
+          admJson,
+          ttJson,
+          feeJson,
+          examJson,
+          languageMode,
+          modJson,
+          roleJson,
+          req.user.id,
+          updated
+        );
+      }
+    }
+    const levels = await getSchoolEducationLevels(schoolId, false);
+    res.json({ ok: true, assignedLevels: levels });
+  }
+);
+educationLevelsRouter.post(
+  "/super-admin/education-levels/schools/:schoolId/apply-preset",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const schoolId = Number(req.params.schoolId);
+    const levelCode = String(req.body?.levelCode || "").toUpperCase();
+    const namingScheme = req.body?.namingScheme ? String(req.body.namingScheme) : void 0;
+    const streams = Array.isArray(req.body?.streams) ? req.body.streams.map(String) : void 0;
+    const result = await applyLevelPresetToSchool({
+      schoolId,
+      levelCode,
+      namingScheme,
+      streams,
+      actorUserId: req.user.id
+    });
+    res.json({ ok: true, ...result });
+  }
+);
+educationLevelsRouter.post(
+  "/super-admin/education-levels/restore-defaults",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (_req, res) => {
+    for (const lvl of DEFAULT_EDUCATION_LEVELS) {
+      await db.prepare(
+        `UPDATE education_levels
+           SET default_naming_scheme = ?, default_attendance_policy_json = ?, default_promotion_policy_json = ?,
+               default_timetable_settings_json = ?, admission_requirements_json = ?, default_modules_json = ?,
+               is_active = 1, updated_at = ?
+           WHERE code = ?`
+      ).run(
+        lvl.default_naming_scheme,
+        JSON.stringify(lvl.default_attendance_policy),
+        JSON.stringify(lvl.default_promotion_policy),
+        JSON.stringify(lvl.default_timetable_settings),
+        JSON.stringify(lvl.admission_requirements),
+        JSON.stringify(lvl.default_modules),
+        nowIsoUtc(),
+        lvl.code
+      );
+    }
+    const nursery = await getEducationLevelByCode("NURSERY");
+    if (nursery) {
+      for (const area of DEFAULT_NURSERY_LEARNING_AREAS) {
+        const ex = await db.prepare(`SELECT id FROM nursery_learning_areas WHERE school_id IS NULL AND code = ? LIMIT 1`).get(area.code);
+        if (!ex) {
+          await db.prepare(
+            `INSERT INTO nursery_learning_areas (school_id, education_level_id, code, name_en, name_fr, description, category, sort_order, is_active)
+               VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, 1)`
+          ).run(nursery.id, area.code, area.name_en, area.name_fr, area.description, area.category, area.sort_order);
+        }
+      }
+      for (const sc of DEFAULT_NURSERY_SCALES) {
+        const ex = await db.prepare(`SELECT id FROM nursery_assessment_scales WHERE school_id IS NULL AND code = ? LIMIT 1`).get(sc.code);
+        if (!ex) {
+          await db.prepare(
+            `INSERT INTO nursery_assessment_scales (school_id, code, label_en, label_fr, description, score_rank, color_hex, is_default, is_active)
+               VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, 1)`
+          ).run(sc.code, sc.label_en, sc.label_fr, sc.description, sc.score_rank, sc.color_hex, sc.is_default);
+        }
+      }
+    }
+    res.json({ ok: true, message: "Default Nursery, Primary, and Secondary configurations restored without touching historical student records." });
+  }
+);
+educationLevelsRouter.get("/school/education/levels", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const levels = await getSchoolEducationLevels(schoolId, true);
+  res.json({
+    levels: levels.map((l) => ({
+      ...l,
+      promotion_policy: safeJsonParse(l.promotion_policy_json, {}),
+      attendance_policy: safeJsonParse(l.attendance_policy_json, {}),
+      admission_requirements: safeJsonParse(l.admission_requirements_json, []),
+      timetable_settings: safeJsonParse(l.timetable_settings_json, {}),
+      fee_policy: safeJsonParse(l.fee_policy_json, {}),
+      exam_system: safeJsonParse(l.exam_system_json, {}),
+      enabled_modules: safeJsonParse(l.enabled_modules_json, [])
+    }))
+  });
+});
+educationLevelsRouter.get("/school/education/terms", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const levelCode = String(req.query.levelCode || "").trim().toUpperCase();
+  if (levelCode) {
+    const sel = await assertSchoolHasEducationLevel(schoolId, levelCode);
+    const terms2 = await db.prepare(
+      `SELECT t.*, ay.name AS academic_year_name, el.code AS level_code
+         FROM education_level_terms t
+         JOIN academic_years ay ON ay.id = t.academic_year_id
+         JOIN education_levels el ON el.id = t.education_level_id
+         WHERE t.school_id = ? AND t.education_level_id = ?
+         ORDER BY t.sort_order ASC, t.id ASC`
+    ).all(schoolId, sel.education_level_id);
+    res.json({ terms: terms2 });
+    return;
+  }
+  const terms = await db.prepare(
+    `SELECT t.*, ay.name AS academic_year_name, el.code AS level_code
+       FROM education_level_terms t
+       JOIN academic_years ay ON ay.id = t.academic_year_id
+       JOIN education_levels el ON el.id = t.education_level_id
+       WHERE t.school_id = ?
+       ORDER BY el.sort_order ASC, t.sort_order ASC`
+  ).all(schoolId);
+  res.json({ terms });
+});
+educationLevelsRouter.post("/school/education/terms", authenticate, requireSchoolContext, async (req, res) => {
+  if (!isSchoolAdminOrExec(req.user.role) && !userHasPerm(req, "academics:manage")) {
+    throw new HttpError(403, "Insufficient permissions to configure academic terms.");
+  }
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, String(req.body?.levelCode || req.body?.education_level_id || ""));
+  const academicYearId = req.body?.academic_year_id ? Number(req.body.academic_year_id) : await getCurrentAcademicYearId(schoolId);
+  const code = String(req.body?.code || "").trim().toUpperCase();
+  const nameEn = String(req.body?.name_en || "").trim();
+  const nameFr = String(req.body?.name_fr || nameEn).trim();
+  if (!code || !nameEn) throw new HttpError(400, "Term code and name are required.");
+  const ins = await db.prepare(
+    `INSERT INTO education_level_terms (
+        school_id, academic_year_id, education_level_id, code, name_en, name_fr,
+        term_type, start_date, end_date, sort_order, is_current, is_locked
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    schoolId,
+    academicYearId,
+    sel.education_level_id,
+    code,
+    nameEn,
+    nameFr,
+    String(req.body?.term_type || "TERM").toUpperCase(),
+    String(req.body?.start_date || ""),
+    String(req.body?.end_date || ""),
+    Number(req.body?.sort_order ?? 1),
+    req.body?.is_current ? 1 : 0,
+    req.body?.is_locked ? 1 : 0
+  );
+  const term = await db.prepare(`SELECT * FROM education_level_terms WHERE id = ?`).get(Number(ins.lastInsertRowid));
+  res.status(201).json({ term });
+});
+educationLevelsRouter.post("/school/education/apply-preset", authenticate, requireSchoolContext, async (req, res) => {
+  if (!isSchoolAdminOrExec(req.user.role) && !userHasPerm(req, "academics:manage")) {
+    throw new HttpError(403, "Insufficient permissions to apply level presets.");
+  }
+  const schoolId = req.effectiveSchoolId;
+  const result = await applyLevelPresetToSchool({
+    schoolId,
+    levelCode: String(req.body?.levelCode || "").toUpperCase(),
+    namingScheme: req.body?.namingScheme ? String(req.body.namingScheme) : void 0,
+    streams: Array.isArray(req.body?.streams) ? req.body.streams.map(String) : void 0,
+    actorUserId: req.user.id
+  });
+  res.json({ ok: true, ...result });
+});
+educationLevelsRouter.get("/school/education/classes", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const levelCode = String(req.query.levelCode || "").trim().toUpperCase();
+  if (levelCode) {
+    const sel = await assertSchoolHasEducationLevel(schoolId, levelCode);
+    await assertUserLevelScope(schoolId, req.user, sel.education_level_id, false);
+    const classes3 = await db.prepare(
+      `SELECT c.*, el.code AS level_code, el.name_en AS level_name_en,
+                u.full_name AS class_teacher_name,
+                (SELECT COUNT(*) FROM students s WHERE s.class_id = c.id AND s.school_id = c.school_id AND s.status = 'ACTIVE') AS student_count
+         FROM classes c
+         LEFT JOIN education_levels el ON el.id = c.education_level_id
+         LEFT JOIN users u ON u.id = c.class_teacher_user_id
+         WHERE c.school_id = ? AND c.education_level_id = ?
+         ORDER BY c.sort_order ASC, c.level_order ASC, c.name ASC, c.section ASC`
+    ).all(schoolId, sel.education_level_id);
+    res.json({ classes: classes3 });
+    return;
+  }
+  const classes2 = await db.prepare(
+    `SELECT c.*, el.code AS level_code, el.name_en AS level_name_en,
+              u.full_name AS class_teacher_name,
+              (SELECT COUNT(*) FROM students s WHERE s.class_id = c.id AND s.school_id = c.school_id AND s.status = 'ACTIVE') AS student_count
+       FROM classes c
+       LEFT JOIN education_levels el ON el.id = c.education_level_id
+       LEFT JOIN users u ON u.id = c.class_teacher_user_id
+       WHERE c.school_id = ?
+       ORDER BY COALESCE(el.sort_order, 99) ASC, c.sort_order ASC, c.name ASC`
+  ).all(schoolId);
+  res.json({ classes: classes2 });
+});
+educationLevelsRouter.post("/school/education/classes", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const levelCode = String(req.body?.levelCode || "").toUpperCase();
+  const sel = await assertSchoolHasEducationLevel(schoolId, levelCode);
+  if (!isSchoolAdminOrExec(req.user.role) && !userHasPerm(req, "academics:manage") && !userHasPerm(req, `${levelCode.toLowerCase()}:manage`)) {
+    throw new HttpError(403, "Insufficient permissions to create classes for this education level.");
+  }
+  await assertUserLevelScope(schoolId, req.user, sel.education_level_id, true);
+  const name = String(req.body?.name || "").trim();
+  const streamLabel = String(req.body?.stream_label || req.body?.stream || "").trim();
+  const section = String(req.body?.section || (streamLabel ? `Stream ${streamLabel}` : levelCode === "NURSERY" ? "Nursery" : "Primary")).trim();
+  if (!name) throw new HttpError(400, "Class name is required.");
+  const academicYearId = req.body?.academic_year_id ? Number(req.body.academic_year_id) : await getCurrentAcademicYearId(schoolId);
+  const ins = await db.prepare(
+    `INSERT INTO classes (
+        school_id, academic_year_id, name, section, level_order, min_promotion_average,
+        education_system, pathway_type, name_en, name_fr, stream, stream_label,
+        capacity, class_teacher_user_id, admission_eligible, is_active,
+        education_level_id, min_age, max_age, sort_order, admission_requirements_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'GENERAL', ?, ?, ?, ?, ?, ?, 1, 1, ?, ?, ?, ?, ?)`
+  ).run(
+    schoolId,
+    academicYearId,
+    name,
+    section,
+    Number(req.body?.sort_order ?? req.body?.level_order ?? 1),
+    Number(req.body?.min_promotion_average ?? (levelCode === "NURSERY" ? 0 : 10)),
+    String(req.body?.education_system || "ANGLOPHONE"),
+    String(req.body?.name_en || name),
+    String(req.body?.name_fr || name),
+    streamLabel,
+    streamLabel,
+    Number(req.body?.capacity ?? (levelCode === "NURSERY" ? 30 : 45)),
+    req.body?.class_teacher_user_id ? Number(req.body.class_teacher_user_id) : null,
+    sel.education_level_id,
+    req.body?.min_age !== void 0 && req.body?.min_age !== "" ? Number(req.body.min_age) : null,
+    req.body?.max_age !== void 0 && req.body?.max_age !== "" ? Number(req.body.max_age) : null,
+    Number(req.body?.sort_order ?? 1),
+    JSON.stringify(Array.isArray(req.body?.admission_requirements) ? req.body.admission_requirements : [])
+  );
+  const created = await db.prepare(`SELECT * FROM classes WHERE id = ?`).get(Number(ins.lastInsertRowid));
+  res.status(201).json({ class: created });
+});
+educationLevelsRouter.patch("/school/education/classes/:id", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const classId = Number(req.params.id);
+  const existing = await db.prepare(`SELECT * FROM classes WHERE id = ? AND school_id = ?`).get(classId, schoolId);
+  if (!existing) throw new HttpError(404, "Class not found.");
+  if (existing.education_level_id) {
+    await assertUserLevelScope(schoolId, req.user, Number(existing.education_level_id), true);
+  }
+  if (!isSchoolAdminOrExec(req.user.role) && !userHasPerm(req, "academics:manage") && !userHasPerm(req, "nursery:manage") && !userHasPerm(req, "primary:manage")) {
+    throw new HttpError(403, "Insufficient permissions to edit class.");
+  }
+  const name = req.body?.name !== void 0 ? String(req.body.name).trim() : String(existing.name);
+  const nameEn = req.body?.name_en !== void 0 ? String(req.body.name_en).trim() : String(existing.name_en || name);
+  const nameFr = req.body?.name_fr !== void 0 ? String(req.body.name_fr).trim() : String(existing.name_fr || name);
+  const streamLabel = req.body?.stream_label !== void 0 ? String(req.body.stream_label).trim() : String(existing.stream_label || "");
+  const section = req.body?.section !== void 0 ? String(req.body.section).trim() : String(existing.section || "");
+  const sortOrder = req.body?.sort_order !== void 0 ? Number(req.body.sort_order) : Number(existing.sort_order || 0);
+  const minAge = req.body?.min_age !== void 0 ? req.body.min_age === "" || req.body.min_age === null ? null : Number(req.body.min_age) : existing.min_age;
+  const maxAge = req.body?.max_age !== void 0 ? req.body.max_age === "" || req.body.max_age === null ? null : Number(req.body.max_age) : existing.max_age;
+  const capacity = req.body?.capacity !== void 0 ? Number(req.body.capacity) : Number(existing.capacity || 40);
+  const isActive = req.body?.is_active !== void 0 ? req.body.is_active ? 1 : 0 : Number(existing.is_active ?? 1);
+  const classTeacherId = req.body?.class_teacher_user_id !== void 0 ? req.body.class_teacher_user_id ? Number(req.body.class_teacher_user_id) : null : existing.class_teacher_user_id;
+  const admReqsJson = req.body?.admission_requirements !== void 0 ? JSON.stringify(Array.isArray(req.body.admission_requirements) ? req.body.admission_requirements : []) : String(existing.admission_requirements_json || "[]");
+  await db.prepare(
+    `UPDATE classes
+       SET name = ?, name_en = ?, name_fr = ?, stream = ?, stream_label = ?, section = ?,
+           sort_order = ?, level_order = ?, min_age = ?, max_age = ?, capacity = ?,
+           is_active = ?, class_teacher_user_id = ?, admission_requirements_json = ?
+       WHERE id = ? AND school_id = ?`
+  ).run(name, nameEn, nameFr, streamLabel, streamLabel, section, sortOrder, sortOrder, minAge, maxAge, capacity, isActive, classTeacherId, admReqsJson, classId, schoolId);
+  const updated = await db.prepare(`SELECT * FROM classes WHERE id = ?`).get(classId);
+  res.json({ class: updated });
+});
+educationLevelsRouter.get("/school/education/students", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const levelCode = String(req.query.levelCode || "").trim().toUpperCase();
+  const classId = req.query.classId ? Number(req.query.classId) : null;
+  let rows;
+  if (levelCode) {
+    const sel = await assertSchoolHasEducationLevel(schoolId, levelCode);
+    await assertUserLevelScope(schoolId, req.user, sel.education_level_id, false);
+    if (classId) {
+      rows = await db.prepare(
+        `SELECT s.*, c.name AS class_name, c.section AS class_section, c.stream_label AS class_stream,
+                  c.class_teacher_user_id, el.code AS level_code,
+                  p.full_name AS parent_name, p.phone AS parent_phone, p.email AS parent_email,
+                  ep.nationality AS ext_nationality, ep.residential_address, ep.previous_school AS ext_previous_school,
+                  ep.emergency_contacts_json, ep.authorized_collectors_json, ep.medical_allergies_enc,
+                  ep.blood_group, ep.special_needs_note_enc, ep.admission_date AS ext_admission_date,
+                  ep.enrollment_status
+           FROM students s
+           LEFT JOIN classes c ON c.id = s.class_id
+           LEFT JOIN education_levels el ON el.id = s.education_level_id
+           LEFT JOIN parents p ON p.id = s.parent_id
+           LEFT JOIN student_extended_profiles ep ON ep.student_id = s.id
+           WHERE s.school_id = ? AND s.education_level_id = ? AND s.class_id = ?
+           ORDER BY s.full_name ASC`
+      ).all(schoolId, sel.education_level_id, classId);
+    } else {
+      rows = await db.prepare(
+        `SELECT s.*, c.name AS class_name, c.section AS class_section, c.stream_label AS class_stream,
+                  c.class_teacher_user_id, el.code AS level_code,
+                  p.full_name AS parent_name, p.phone AS parent_phone, p.email AS parent_email,
+                  ep.nationality AS ext_nationality, ep.residential_address, ep.previous_school AS ext_previous_school,
+                  ep.emergency_contacts_json, ep.authorized_collectors_json, ep.medical_allergies_enc,
+                  ep.blood_group, ep.special_needs_note_enc, ep.admission_date AS ext_admission_date,
+                  ep.enrollment_status
+           FROM students s
+           LEFT JOIN classes c ON c.id = s.class_id
+           LEFT JOIN education_levels el ON el.id = s.education_level_id
+           LEFT JOIN parents p ON p.id = s.parent_id
+           LEFT JOIN student_extended_profiles ep ON ep.student_id = s.id
+           WHERE s.school_id = ? AND s.education_level_id = ?
+           ORDER BY s.full_name ASC`
+      ).all(schoolId, sel.education_level_id);
+    }
+  } else {
+    rows = await db.prepare(
+      `SELECT s.*, c.name AS class_name, c.section AS class_section, c.stream_label AS class_stream,
+                c.class_teacher_user_id, el.code AS level_code,
+                p.full_name AS parent_name, p.phone AS parent_phone, p.email AS parent_email,
+                ep.nationality AS ext_nationality, ep.residential_address, ep.previous_school AS ext_previous_school,
+                ep.emergency_contacts_json, ep.authorized_collectors_json, ep.medical_allergies_enc,
+                ep.blood_group, ep.special_needs_note_enc, ep.admission_date AS ext_admission_date,
+                ep.enrollment_status
+         FROM students s
+         LEFT JOIN classes c ON c.id = s.class_id
+         LEFT JOIN education_levels el ON el.id = s.education_level_id
+         LEFT JOIN parents p ON p.id = s.parent_id
+         LEFT JOIN student_extended_profiles ep ON ep.student_id = s.id
+         WHERE s.school_id = ?
+         ORDER BY s.full_name ASC`
+    ).all(schoolId);
+  }
+  const sanitized = rows.map((r) => {
+    const isAssignedTeacher = Number(r.class_teacher_user_id || 0) === Number(req.user.id);
+    const allowMedical = canUserViewMedicalInfo(req.user, false, isAssignedTeacher);
+    return {
+      id: r.id,
+      school_id: r.school_id,
+      student_reg_no: r.student_reg_no,
+      full_name: r.full_name,
+      date_of_birth: r.date_of_birth,
+      gender: r.gender,
+      nationality: r.ext_nationality || r.nationality || "",
+      class_id: r.class_id,
+      class_name: r.class_name,
+      class_section: r.class_section,
+      class_stream: r.class_stream,
+      academic_year_id: r.academic_year_id,
+      education_level_id: r.education_level_id,
+      level_code: r.level_code,
+      status: r.status,
+      enrollment_status: r.enrollment_status || r.status,
+      admission_date: r.ext_admission_date || r.admission_date || "",
+      previous_school: r.ext_previous_school || r.previous_school || "",
+      residential_address: r.residential_address || "",
+      parent_id: r.parent_id,
+      parent_name: r.parent_name || "",
+      parent_phone: r.parent_phone || r.guardian_phone || "",
+      parent_email: r.parent_email || "",
+      emergency_contacts: safeJsonParse(r.emergency_contacts_json, []),
+      authorized_collectors: safeJsonParse(r.authorized_collectors_json, []),
+      blood_group: allowMedical ? String(r.blood_group || "") : "[RESTRICTED]",
+      medical_allergies: allowMedical ? decryptSensitiveNote(String(r.medical_allergies_enc || "")) : "[RESTRICTED]",
+      special_needs_note: allowMedical ? decryptSensitiveNote(String(r.special_needs_note_enc || "")) : "[RESTRICTED]",
+      medical_restricted: !allowMedical
+    };
+  });
+  res.json({ students: sanitized });
+});
+async function registerSingleStudentForLevel(params) {
+  const { schoolId, levelCode, payload } = params;
+  const sel = await assertSchoolHasEducationLevel(schoolId, levelCode);
+  const fullName = String(payload.full_name || "").trim();
+  const classId = Number(payload.class_id);
+  const parentName = String(payload.parent_name || "Parent / Guardian").trim();
+  const parentPhone = String(payload.parent_phone || payload.emergency_contact || "").trim();
+  const parentEmailRaw = String(payload.parent_email || "").trim().toLowerCase();
+  if (!fullName) throw new HttpError(400, "Student full name is required.");
+  if (!Number.isFinite(classId) || classId <= 0) throw new HttpError(400, "A valid class is required.");
+  const cls = await db.prepare(`SELECT id, academic_year_id, education_level_id, stream_label FROM classes WHERE id = ? AND school_id = ? LIMIT 1`).get(classId, schoolId);
+  if (!cls) throw new HttpError(404, "Selected class not found for this school.");
+  if (cls.education_level_id && Number(cls.education_level_id) !== Number(sel.education_level_id)) {
+    throw new HttpError(400, "Selected class does not belong to the specified education level.");
+  }
+  const academicYearId = payload.academic_year_id ? Number(payload.academic_year_id) : Number(cls.academic_year_id);
+  let parentId;
+  if (payload.parent_id && Number(payload.parent_id) > 0) {
+    const existingParent = await db.prepare(`SELECT id FROM parents WHERE id = ? AND school_id = ? LIMIT 1`).get(Number(payload.parent_id), schoolId);
+    if (!existingParent) throw new HttpError(404, "Selected parent account not found in this school.");
+    parentId = Number(existingParent.id);
+  } else {
+    const safeEmail = parentEmailRaw || `guardian.${crypto28.randomBytes(4).toString("hex")}@school.local`;
+    const existingUser = await db.prepare(`SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1`).get(safeEmail);
+    let userId;
+    if (existingUser) {
+      userId = Number(existingUser.id);
+    } else {
+      const tempPass = crypto28.randomBytes(12).toString("base64url");
+      const userIns = await db.prepare(
+        `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language, is_active, must_change_password)
+           VALUES (?, ?, ?, ?, ?, 'parent', 'en', 1, 1)`
+      ).run(schoolId, parentName, safeEmail, parentPhone, hashPassword(tempPass));
+      userId = Number(userIns.lastInsertRowid);
+    }
+    const existingParent = await db.prepare(`SELECT id FROM parents WHERE school_id = ? AND user_id = ? LIMIT 1`).get(schoolId, userId);
+    if (existingParent) {
+      parentId = Number(existingParent.id);
+    } else {
+      const pIns = await db.prepare(
+        `INSERT INTO parents (school_id, user_id, full_name, email, phone, whatsapp_number, address, emergency_contact, verification_status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'VERIFIED')`
+      ).run(
+        schoolId,
+        userId,
+        parentName,
+        safeEmail,
+        parentPhone,
+        parentPhone,
+        String(payload.residential_address || ""),
+        String(payload.emergency_contact || parentPhone)
+      );
+      parentId = Number(pIns.lastInsertRowid);
+    }
+  }
+  const regNo = String(payload.student_reg_no || "").trim() || await generateUniqueAdmissionNo(schoolId, levelCode);
+  const admissionDate = String(payload.admission_date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+  const stuIns = await db.prepare(
+    `INSERT INTO students (
+        school_id, parent_id, student_reg_no, full_name, date_of_birth, gender, nationality,
+        class_id, academic_year_id, status, emergency_contact, admission_date, previous_school,
+        guardian_phone, education_level_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?, ?, ?, ?)`
+  ).run(
+    schoolId,
+    parentId,
+    regNo,
+    fullName,
+    String(payload.date_of_birth || ""),
+    String(payload.gender || ""),
+    String(payload.nationality || "Cameroonian"),
+    classId,
+    academicYearId,
+    String(payload.emergency_contact || parentPhone),
+    admissionDate,
+    String(payload.previous_school || ""),
+    parentPhone,
+    sel.education_level_id
+  );
+  const studentId = Number(stuIns.lastInsertRowid);
+  await db.prepare(
+    `INSERT INTO student_extended_profiles (
+        school_id, student_id, education_level_id, stream_label, nationality,
+        residential_address, previous_school, emergency_contacts_json, authorized_collectors_json,
+        medical_allergies_enc, blood_group, special_needs_note_enc, admission_date, enrollment_status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    schoolId,
+    studentId,
+    sel.education_level_id,
+    String(payload.stream_label || cls.stream_label || ""),
+    String(payload.nationality || "Cameroonian"),
+    String(payload.residential_address || ""),
+    String(payload.previous_school || ""),
+    JSON.stringify(Array.isArray(payload.emergency_contacts) ? payload.emergency_contacts : []),
+    JSON.stringify(Array.isArray(payload.authorized_collectors) ? payload.authorized_collectors : []),
+    encryptSensitiveNote(String(payload.medical_allergies || "")),
+    String(payload.blood_group || ""),
+    encryptSensitiveNote(String(payload.special_needs_note || "")),
+    admissionDate,
+    String(payload.enrollment_status || "ACTIVE")
+  );
+  return { studentId, student_reg_no: regNo, parentId };
+}
+educationLevelsRouter.post("/school/education/students", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const levelCode = String(req.body?.levelCode || "").toUpperCase();
+  if (!levelCode) throw new HttpError(400, "levelCode is required.");
+  const sel = await assertSchoolHasEducationLevel(schoolId, levelCode);
+  if (!isSchoolAdminOrExec(req.user.role) && !userHasPerm(req, "students:manage") && !userHasPerm(req, `${levelCode.toLowerCase()}:manage`)) {
+    throw new HttpError(403, "Insufficient permissions to register students.");
+  }
+  await assertUserLevelScope(schoolId, req.user, sel.education_level_id, true);
+  const created = await registerSingleStudentForLevel({
+    schoolId,
+    levelCode,
+    actorUserId: req.user.id,
+    payload: req.body || {}
+  });
+  res.status(201).json({ ok: true, ...created });
+});
+educationLevelsRouter.post("/school/education/students/bulk-import", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const levelCode = String(req.body?.levelCode || "").toUpperCase();
+  const sel = await assertSchoolHasEducationLevel(schoolId, levelCode);
+  if (!isSchoolAdminOrExec(req.user.role) && !userHasPerm(req, "students:manage")) {
+    throw new HttpError(403, "Insufficient permissions for bulk student import.");
+  }
+  await assertUserLevelScope(schoolId, req.user, sel.education_level_id, true);
+  const rows = Array.isArray(req.body?.students) ? req.body.students : [];
+  if (rows.length === 0) throw new HttpError(400, "No student rows provided for import.");
+  if (rows.length > 500) throw new HttpError(400, "Maximum 500 students per bulk import batch.");
+  const imported = [];
+  const errors = [];
+  for (let i = 0; i < rows.length; i++) {
+    try {
+      const r = await registerSingleStudentForLevel({
+        schoolId,
+        levelCode,
+        actorUserId: req.user.id,
+        payload: rows[i]
+      });
+      imported.push({ row: i + 1, studentId: r.studentId, student_reg_no: r.student_reg_no });
+    } catch (err) {
+      errors.push({ row: i + 1, error: err.message });
+    }
+  }
+  res.json({ ok: true, importedCount: imported.length, errorCount: errors.length, imported, errors });
+});
+educationLevelsRouter.patch("/school/education/students/:id/extended-profile", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const studentId = Number(req.params.id);
+  const student = await db.prepare(`SELECT id, education_level_id FROM students WHERE id = ? AND school_id = ? LIMIT 1`).get(studentId, schoolId);
+  if (!student) throw new HttpError(404, "Student not found.");
+  if (student.education_level_id) {
+    await assertUserLevelScope(schoolId, req.user, Number(student.education_level_id), true);
+  }
+  if (!isSchoolAdminOrExec(req.user.role) && !userHasPerm(req, "students:manage") && !userHasPerm(req, "nursery:manage") && !userHasPerm(req, "primary:manage")) {
+    throw new HttpError(403, "Insufficient permissions to update student profile.");
+  }
+  const existing = await db.prepare(`SELECT * FROM student_extended_profiles WHERE student_id = ? AND school_id = ? LIMIT 1`).get(studentId, schoolId);
+  const emergencyJson = req.body?.emergency_contacts !== void 0 ? JSON.stringify(Array.isArray(req.body.emergency_contacts) ? req.body.emergency_contacts : []) : String(existing?.emergency_contacts_json || "[]");
+  const collectorsJson = req.body?.authorized_collectors !== void 0 ? JSON.stringify(Array.isArray(req.body.authorized_collectors) ? req.body.authorized_collectors : []) : String(existing?.authorized_collectors_json || "[]");
+  const medicalEnc = req.body?.medical_allergies !== void 0 ? encryptSensitiveNote(String(req.body.medical_allergies || "")) : String(existing?.medical_allergies_enc || "");
+  const specialEnc = req.body?.special_needs_note !== void 0 ? encryptSensitiveNote(String(req.body.special_needs_note || "")) : String(existing?.special_needs_note_enc || "");
+  const bloodGroup = req.body?.blood_group !== void 0 ? String(req.body.blood_group || "") : String(existing?.blood_group || "");
+  const address = req.body?.residential_address !== void 0 ? String(req.body.residential_address || "") : String(existing?.residential_address || "");
+  const nationality = req.body?.nationality !== void 0 ? String(req.body.nationality || "") : String(existing?.nationality || "");
+  const prevSchool = req.body?.previous_school !== void 0 ? String(req.body.previous_school || "") : String(existing?.previous_school || "");
+  const enrollStatus = req.body?.enrollment_status !== void 0 ? String(req.body.enrollment_status || "ACTIVE") : String(existing?.enrollment_status || "ACTIVE");
+  if (existing) {
+    await db.prepare(
+      `UPDATE student_extended_profiles
+         SET nationality = ?, residential_address = ?, previous_school = ?, emergency_contacts_json = ?,
+             authorized_collectors_json = ?, medical_allergies_enc = ?, blood_group = ?,
+             special_needs_note_enc = ?, enrollment_status = ?, updated_at = ?
+         WHERE student_id = ? AND school_id = ?`
+    ).run(nationality, address, prevSchool, emergencyJson, collectorsJson, medicalEnc, bloodGroup, specialEnc, enrollStatus, nowIsoUtc(), studentId, schoolId);
+  } else {
+    await db.prepare(
+      `INSERT INTO student_extended_profiles (
+          school_id, student_id, education_level_id, nationality, residential_address, previous_school,
+          emergency_contacts_json, authorized_collectors_json, medical_allergies_enc, blood_group,
+          special_needs_note_enc, enrollment_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(schoolId, studentId, student.education_level_id, nationality, address, prevSchool, emergencyJson, collectorsJson, medicalEnc, bloodGroup, specialEnc, enrollStatus);
+  }
+  res.json({ ok: true });
+});
+educationLevelsRouter.get("/school/education/fees", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const levelCode = String(req.query.levelCode || "").trim().toUpperCase();
+  if (levelCode) {
+    const sel = await assertSchoolHasEducationLevel(schoolId, levelCode);
+    const fees2 = await db.prepare(
+      `SELECT f.*, c.name AS class_name, el.code AS level_code, ay.name AS academic_year_name
+         FROM fee_structures f
+         LEFT JOIN classes c ON c.id = f.class_id
+         LEFT JOIN education_levels el ON el.id = f.education_level_id
+         LEFT JOIN academic_years ay ON ay.id = f.academic_year_id
+         WHERE f.school_id = ? AND f.education_level_id = ?
+         ORDER BY f.id DESC`
+    ).all(schoolId, sel.education_level_id);
+    res.json({ fees: fees2 });
+    return;
+  }
+  const fees = await db.prepare(
+    `SELECT f.*, c.name AS class_name, el.code AS level_code, ay.name AS academic_year_name
+       FROM fee_structures f
+       LEFT JOIN classes c ON c.id = f.class_id
+       LEFT JOIN education_levels el ON el.id = f.education_level_id
+       LEFT JOIN academic_years ay ON ay.id = f.academic_year_id
+       WHERE f.school_id = ?
+       ORDER BY COALESCE(el.sort_order, 99) ASC, f.id DESC`
+  ).all(schoolId);
+  res.json({ fees });
+});
+educationLevelsRouter.post("/school/education/fees", authenticate, requireSchoolContext, async (req, res) => {
+  if (!isSchoolAdminOrExec(req.user.role) && !["bursar", "accountant"].includes(req.user.role) && !userHasPerm(req, "finance:configure")) {
+    throw new HttpError(403, "Only authorized finance officers or administrators can configure fees.");
+  }
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, String(req.body?.levelCode || ""));
+  const academicYearId = req.body?.academic_year_id ? Number(req.body.academic_year_id) : await getCurrentAcademicYearId(schoolId);
+  const title = String(req.body?.title || "").trim();
+  const amount = Number(req.body?.amount);
+  const category = String(req.body?.fee_category || req.body?.category || "TUITION").toUpperCase();
+  const dueDate = String(req.body?.due_date || new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10));
+  if (!title || !Number.isFinite(amount) || amount < 0) {
+    throw new HttpError(400, "Fee title and a valid non-negative amount are required.");
+  }
+  const ins = await db.prepare(
+    `INSERT INTO fee_structures (
+        school_id, academic_year_id, class_id, category, fee_category, title, amount,
+        currency, due_date, is_mandatory, description, is_active, education_level_id, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
+  ).run(
+    schoolId,
+    academicYearId,
+    req.body?.class_id ? Number(req.body.class_id) : null,
+    category,
+    category,
+    title,
+    amount,
+    String(req.body?.currency || "XAF").toUpperCase(),
+    dueDate,
+    req.body?.is_mandatory === false ? 0 : 1,
+    String(req.body?.description || ""),
+    sel.education_level_id,
+    req.user.id
+  );
+  const fee = await db.prepare(`SELECT * FROM fee_structures WHERE id = ?`).get(Number(ins.lastInsertRowid));
+  res.status(201).json({ fee });
+});
+educationLevelsRouter.get("/school/education/role-scopes", authenticate, requireSchoolContext, async (req, res) => {
+  if (!isSchoolAdminOrExec(req.user.role) && !userHasPerm(req, "rbac:manage")) {
+    throw new HttpError(403, "Insufficient permissions to view role education-level scopes.");
+  }
+  const scopes = await db.prepare(
+    `SELECT rs.*, u.full_name AS user_name, u.email AS user_email, el.code AS level_code,
+              el.name_en AS level_name_en, c.name AS class_name
+       FROM role_education_level_scopes rs
+       LEFT JOIN users u ON u.id = rs.user_id
+       JOIN education_levels el ON el.id = rs.education_level_id
+       LEFT JOIN classes c ON c.id = rs.class_id
+       WHERE rs.school_id = ?
+       ORDER BY rs.id DESC`
+  ).all(req.effectiveSchoolId);
+  res.json({ scopes });
+});
+educationLevelsRouter.post("/school/education/role-scopes", authenticate, requireSchoolContext, async (req, res) => {
+  if (!isSchoolAdminOrExec(req.user.role) && !userHasPerm(req, "rbac:manage")) {
+    throw new HttpError(403, "Insufficient permissions to configure role education-level scopes.");
+  }
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, String(req.body?.levelCode || req.body?.education_level_id || ""));
+  const ins = await db.prepare(
+    `INSERT INTO role_education_level_scopes (
+        school_id, user_id, role_code, education_level_id, class_id, department_id, can_manage, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    schoolId,
+    req.body?.user_id ? Number(req.body.user_id) : null,
+    String(req.body?.role_code || ""),
+    sel.education_level_id,
+    req.body?.class_id ? Number(req.body.class_id) : null,
+    req.body?.department_id ? Number(req.body.department_id) : null,
+    req.body?.can_manage ? 1 : 0,
+    req.user.id
+  );
+  const scope = await db.prepare(`SELECT * FROM role_education_level_scopes WHERE id = ?`).get(Number(ins.lastInsertRowid));
+  res.status(201).json({ scope });
+});
+educationLevelsRouter.delete("/school/education/role-scopes/:id", authenticate, requireSchoolContext, async (req, res) => {
+  if (!isSchoolAdminOrExec(req.user.role) && !userHasPerm(req, "rbac:manage")) {
+    throw new HttpError(403, "Insufficient permissions to delete role scope.");
+  }
+  await db.prepare(`DELETE FROM role_education_level_scopes WHERE id = ? AND school_id = ?`).run(Number(req.params.id), req.effectiveSchoolId);
+  res.json({ ok: true });
+});
+educationLevelsRouter.get("/school/education/nursery/learning-areas", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  await assertSchoolHasEducationLevel(schoolId, "NURSERY");
+  const learningAreas = await getEffectiveNurseryLearningAreas(schoolId);
+  res.json({ learningAreas });
+});
+educationLevelsRouter.post("/school/education/nursery/learning-areas", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "NURSERY");
+  if (!canManageNurseryRole(req)) throw new HttpError(403, "Insufficient permissions to manage Nursery learning areas.");
+  const code = String(req.body?.code || "").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_") || `LA_${Date.now()}`;
+  const nameEn = String(req.body?.name_en || "").trim();
+  const nameFr = String(req.body?.name_fr || nameEn).trim();
+  if (!nameEn) throw new HttpError(400, "Learning area name is required.");
+  const ins = await db.prepare(
+    `INSERT INTO nursery_learning_areas (school_id, education_level_id, code, name_en, name_fr, description, category, sort_order, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`
+  ).run(schoolId, sel.education_level_id, code, nameEn, nameFr, String(req.body?.description || ""), String(req.body?.category || "DEVELOPMENT"), Number(req.body?.sort_order ?? 20));
+  const area = await db.prepare(`SELECT * FROM nursery_learning_areas WHERE id = ?`).get(Number(ins.lastInsertRowid));
+  res.status(201).json({ learningArea: area });
+});
+educationLevelsRouter.get("/school/education/nursery/scales", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  await assertSchoolHasEducationLevel(schoolId, "NURSERY");
+  const scales = await getEffectiveNurseryScales(schoolId);
+  res.json({ scales });
+});
+educationLevelsRouter.post("/school/education/nursery/scales", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  await assertSchoolHasEducationLevel(schoolId, "NURSERY");
+  if (!isSchoolAdminOrExec(req.user.role) && req.user.role !== "nursery_coordinator") {
+    throw new HttpError(403, "Only administrators or Nursery coordinators can configure assessment scales.");
+  }
+  const code = String(req.body?.code || "").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+  const labelEn = String(req.body?.label_en || "").trim();
+  const labelFr = String(req.body?.label_fr || labelEn).trim();
+  if (!code || !labelEn) throw new HttpError(400, "Scale code and label are required.");
+  const ins = await db.prepare(
+    `INSERT INTO nursery_assessment_scales (school_id, code, label_en, label_fr, description, score_rank, color_hex, is_default, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1)`
+  ).run(schoolId, code, labelEn, labelFr, String(req.body?.description || ""), Number(req.body?.score_rank ?? 3), String(req.body?.color_hex || "#2563EB"));
+  const scale = await db.prepare(`SELECT * FROM nursery_assessment_scales WHERE id = ?`).get(Number(ins.lastInsertRowid));
+  res.status(201).json({ scale });
+});
+educationLevelsRouter.get("/school/education/nursery/attendance", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "NURSERY");
+  await assertUserLevelScope(schoolId, req.user, sel.education_level_id, false);
+  const classId = Number(req.query.classId);
+  const date = String(req.query.date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+  if (!Number.isFinite(classId) || classId <= 0) throw new HttpError(400, "classId is required.");
+  const records = await db.prepare(
+    `SELECT a.*, s.full_name AS student_name, s.student_reg_no
+       FROM attendance a
+       JOIN students s ON s.id = a.student_id
+       WHERE a.school_id = ? AND a.class_id = ? AND a.attendance_date = ?
+       ORDER BY s.full_name ASC`
+  ).all(schoolId, classId, date);
+  res.json({ date, classId, records });
+});
+educationLevelsRouter.post("/school/education/nursery/attendance", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "NURSERY");
+  if (!canManageNurseryRole(req)) throw new HttpError(403, "Insufficient permissions to record Nursery attendance.");
+  await assertUserLevelScope(schoolId, req.user, sel.education_level_id, true);
+  const classId = Number(req.body?.class_id);
+  const date = String(req.body?.attendance_date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+  const entries = Array.isArray(req.body?.entries) ? req.body.entries : [];
+  if (!classId || entries.length === 0) throw new HttpError(400, "class_id and entries are required.");
+  const academicYearId = await getCurrentAcademicYearId(schoolId);
+  for (const e of entries) {
+    const studentId = Number(e.student_id);
+    const status = String(e.status || "PRESENT").toUpperCase();
+    if (!["PRESENT", "ABSENT", "LATE", "EXCUSED"].includes(status)) continue;
+    const note = String(e.note || "").trim();
+    const existing = await db.prepare(`SELECT id FROM attendance WHERE school_id = ? AND student_id = ? AND attendance_date = ? LIMIT 1`).get(schoolId, studentId, date);
+    if (existing) {
+      await db.prepare(`UPDATE attendance SET status = ?, note = ?, recorded_by = ? WHERE id = ?`).run(status, note, req.user.id, existing.id);
+    } else {
+      await db.prepare(
+        `INSERT INTO attendance (school_id, student_id, class_id, academic_year_id, attendance_date, status, note, recorded_by)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(schoolId, studentId, classId, academicYearId, date, status, note, req.user.id);
+    }
+  }
+  res.json({ ok: true, count: entries.length });
+});
+educationLevelsRouter.get("/school/education/nursery/collection-logs", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "NURSERY");
+  await assertUserLevelScope(schoolId, req.user, sel.education_level_id, false);
+  const date = String(req.query.date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+  const logs = await db.prepare(
+    `SELECT l.*, s.full_name AS student_name, s.student_reg_no, c.name AS class_name
+       FROM nursery_collection_logs l
+       JOIN students s ON s.id = l.student_id
+       JOIN classes c ON c.id = l.class_id
+       WHERE l.school_id = ? AND l.attendance_date = ?
+       ORDER BY l.created_at DESC`
+  ).all(schoolId, date);
+  res.json({ date, logs });
+});
+educationLevelsRouter.post("/school/education/nursery/collection-logs", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "NURSERY");
+  if (!canManageNurseryRole(req) && req.user.role !== "security_personnel") {
+    throw new HttpError(403, "Insufficient permissions to record Nursery check-in/out logs.");
+  }
+  const studentId = Number(req.body?.student_id);
+  const student = await db.prepare(`SELECT id, class_id FROM students WHERE id = ? AND school_id = ? LIMIT 1`).get(studentId, schoolId);
+  if (!student) throw new HttpError(404, "Nursery learner not found.");
+  const date = String(req.body?.attendance_date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+  const ins = await db.prepare(
+    `INSERT INTO nursery_collection_logs (
+        school_id, student_id, class_id, attendance_date, check_in_at, check_out_at,
+        dropped_by_name, collected_by_name, authorized_person_ref, relationship,
+        verified_id_check, notes, recorded_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    schoolId,
+    studentId,
+    Number(req.body?.class_id || student.class_id),
+    date,
+    String(req.body?.check_in_at || ""),
+    String(req.body?.check_out_at || ""),
+    String(req.body?.dropped_by_name || ""),
+    String(req.body?.collected_by_name || ""),
+    String(req.body?.authorized_person_ref || ""),
+    String(req.body?.relationship || ""),
+    req.body?.verified_id_check ? 1 : 0,
+    String(req.body?.notes || ""),
+    req.user.id
+  );
+  const log = await db.prepare(`SELECT * FROM nursery_collection_logs WHERE id = ?`).get(Number(ins.lastInsertRowid));
+  res.status(201).json({ log });
+});
+educationLevelsRouter.get("/school/education/nursery/assessments", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "NURSERY");
+  await assertUserLevelScope(schoolId, req.user, sel.education_level_id, false);
+  const studentId = Number(req.query.studentId);
+  const termLabel = String(req.query.termLabel || "Term 1");
+  if (!Number.isFinite(studentId) || studentId <= 0) throw new HttpError(400, "studentId is required.");
+  const academicYearId = req.query.academicYearId ? Number(req.query.academicYearId) : await getCurrentAcademicYearId(schoolId);
+  const rows = await db.prepare(
+    `SELECT na.*, la.name_en AS area_name_en, la.name_fr AS area_name_fr, la.category, sc.color_hex
+       FROM nursery_assessments na
+       JOIN nursery_learning_areas la ON la.id = na.learning_area_id
+       LEFT JOIN nursery_assessment_scales sc ON sc.id = na.scale_id
+       WHERE na.school_id = ? AND na.student_id = ? AND na.academic_year_id = ? AND na.term_label = ?
+       ORDER BY la.sort_order ASC`
+  ).all(schoolId, studentId, academicYearId, termLabel);
+  res.json({ assessments: rows, termLabel, academicYearId });
+});
+educationLevelsRouter.post("/school/education/nursery/assessments", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "NURSERY");
+  if (!canManageNurseryRole(req)) throw new HttpError(403, "Insufficient permissions to record Nursery assessments.");
+  await assertUserLevelScope(schoolId, req.user, sel.education_level_id, true);
+  const studentId = Number(req.body?.student_id);
+  const termLabel = String(req.body?.term_label || "Term 1").trim();
+  const items = Array.isArray(req.body?.items) ? req.body.items : [];
+  if (!studentId || items.length === 0) throw new HttpError(400, "student_id and qualitative assessment items are required.");
+  const student = await db.prepare(`SELECT id, class_id, academic_year_id FROM students WHERE id = ? AND school_id = ? LIMIT 1`).get(studentId, schoolId);
+  if (!student) throw new HttpError(404, "Nursery learner not found.");
+  const scales = await getEffectiveNurseryScales(schoolId);
+  const scaleByCode = new Map(scales.map((s) => [s.code.toUpperCase(), s]));
+  const status = String(req.body?.status || "DRAFT").toUpperCase() === "SUBMITTED" ? "SUBMITTED" : "DRAFT";
+  const updated = nowIsoUtc();
+  for (const item of items) {
+    const learningAreaId = Number(item.learning_area_id);
+    const indicatorCode = String(item.indicator_code || "").toUpperCase();
+    const scale = scaleByCode.get(indicatorCode);
+    if (!learningAreaId || !indicatorCode) continue;
+    const existing = await db.prepare(
+      `SELECT id, status FROM nursery_assessments
+         WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND term_label = ? AND learning_area_id = ? LIMIT 1`
+    ).get(schoolId, studentId, student.academic_year_id, termLabel, learningAreaId);
+    if (existing) {
+      if (existing.status === "APPROVED" && !canApproveNurseryRole(req)) {
+        throw new HttpError(403, "Approved Nursery assessments are locked and cannot be overwritten without Head Teacher approval.");
+      }
+      await db.prepare(
+        `UPDATE nursery_assessments
+           SET scale_id = ?, indicator_code = ?, indicator_label_en = ?, indicator_label_fr = ?,
+               teacher_comment = ?, status = ?, assessed_by = ?, updated_at = ?
+           WHERE id = ?`
+      ).run(
+        scale ? Number(scale.id) : null,
+        indicatorCode,
+        scale?.label_en || indicatorCode,
+        scale?.label_fr || indicatorCode,
+        String(item.teacher_comment || "").trim(),
+        status,
+        req.user.id,
+        updated,
+        existing.id
+      );
+    } else {
+      await db.prepare(
+        `INSERT INTO nursery_assessments (
+            school_id, student_id, class_id, academic_year_id, term_label,
+            learning_area_id, scale_id, indicator_code, indicator_label_en,
+            indicator_label_fr, teacher_comment, status, assessed_by, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        schoolId,
+        studentId,
+        student.class_id,
+        student.academic_year_id,
+        termLabel,
+        learningAreaId,
+        scale ? Number(scale.id) : null,
+        indicatorCode,
+        scale?.label_en || indicatorCode,
+        scale?.label_fr || indicatorCode,
+        String(item.teacher_comment || "").trim(),
+        status,
+        req.user.id,
+        updated
+      );
+    }
+  }
+  res.json({ ok: true, count: items.length, status });
+});
+educationLevelsRouter.post("/school/education/nursery/assessments/approve", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  await assertSchoolHasEducationLevel(schoolId, "NURSERY");
+  if (!canApproveNurseryRole(req)) {
+    throw new HttpError(403, "Only Head Teacher, Nursery Coordinator, or Principal can approve Nursery assessments.");
+  }
+  const studentId = Number(req.body?.student_id);
+  const termLabel = String(req.body?.term_label || "Term 1");
+  const academicYearId = req.body?.academic_year_id ? Number(req.body.academic_year_id) : await getCurrentAcademicYearId(schoolId);
+  await db.prepare(
+    `UPDATE nursery_assessments
+       SET status = 'APPROVED', approved_by = ?, approved_at = ?, updated_at = ?
+       WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND term_label = ?`
+  ).run(req.user.id, nowIsoUtc(), nowIsoUtc(), schoolId, studentId, academicYearId, termLabel);
+  res.json({ ok: true });
+});
+educationLevelsRouter.get("/school/education/nursery/report-cards", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  await assertSchoolHasEducationLevel(schoolId, "NURSERY");
+  const rows = await db.prepare(
+    `SELECT rc.*, s.full_name AS student_name, s.student_reg_no, c.name AS class_name, ay.name AS academic_year_name
+       FROM nursery_report_cards rc
+       JOIN students s ON s.id = rc.student_id
+       JOIN classes c ON c.id = rc.class_id
+       JOIN academic_years ay ON ay.id = rc.academic_year_id
+       WHERE rc.school_id = ?
+       ORDER BY rc.issued_at DESC`
+  ).all(schoolId);
+  res.json({ reportCards: rows });
+});
+educationLevelsRouter.post("/school/education/nursery/report-cards/generate", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  await assertSchoolHasEducationLevel(schoolId, "NURSERY");
+  if (!canManageNurseryRole(req)) throw new HttpError(403, "Insufficient permissions to generate Nursery report cards.");
+  const studentId = Number(req.body?.student_id);
+  const termLabel = String(req.body?.term_label || "Term 1").trim();
+  const student = await db.prepare(`SELECT s.*, c.name AS class_name, ay.name AS academic_year_name FROM students s JOIN classes c ON c.id = s.class_id JOIN academic_years ay ON ay.id = s.academic_year_id WHERE s.id = ? AND s.school_id = ? LIMIT 1`).get(studentId, schoolId);
+  if (!student) throw new HttpError(404, "Nursery learner not found.");
+  const assessments = await db.prepare(
+    `SELECT na.indicator_code, na.indicator_label_en, na.indicator_label_fr, na.teacher_comment,
+              la.name_en, la.name_fr, la.category, sc.color_hex
+       FROM nursery_assessments na
+       JOIN nursery_learning_areas la ON la.id = na.learning_area_id
+       LEFT JOIN nursery_assessment_scales sc ON sc.id = na.scale_id
+       WHERE na.school_id = ? AND na.student_id = ? AND na.academic_year_id = ? AND na.term_label = ?
+       ORDER BY la.sort_order ASC`
+  ).all(schoolId, studentId, student.academic_year_id, termLabel);
+  const attendance2 = await getStudentAttendanceSummary(schoolId, studentId);
+  const verificationCode = `NUR-${crypto28.randomBytes(5).toString("hex").toUpperCase()}`;
+  const ins = await db.prepare(
+    `INSERT INTO nursery_report_cards (
+        school_id, student_id, class_id, academic_year_id, term_label,
+        attendance_summary_json, items_snapshot_json, teacher_comment, head_teacher_comment,
+        teacher_signature_name, head_teacher_signature_name, status, verification_code, issued_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'APPROVED', ?, ?)`
+  ).run(
+    schoolId,
+    studentId,
+    student.class_id,
+    student.academic_year_id,
+    termLabel,
+    JSON.stringify(attendance2),
+    JSON.stringify(assessments),
+    String(req.body?.teacher_comment || ""),
+    String(req.body?.head_teacher_comment || ""),
+    String(req.body?.teacher_signature_name || req.user.full_name),
+    String(req.body?.head_teacher_signature_name || ""),
+    verificationCode,
+    req.user.id
+  );
+  const rc = await db.prepare(`SELECT * FROM nursery_report_cards WHERE id = ?`).get(Number(ins.lastInsertRowid));
+  res.status(201).json({ reportCard: rc });
+});
+educationLevelsRouter.get("/school/education/nursery/report-cards/:id/pdf", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const rcId = Number(req.params.id);
+  const rc = await db.prepare(
+    `SELECT rc.*, s.full_name, s.student_reg_no, s.date_of_birth, s.gender, c.name AS class_name, ay.name AS academic_year_name
+       FROM nursery_report_cards rc
+       JOIN students s ON s.id = rc.student_id
+       JOIN classes c ON c.id = rc.class_id
+       JOIN academic_years ay ON ay.id = rc.academic_year_id
+       WHERE rc.id = ? AND rc.school_id = ? LIMIT 1`
+  ).get(rcId, schoolId);
+  if (!rc) throw new HttpError(404, "Nursery report card not found.");
+  if (req.user.role === "parent") {
+    const owns = await isParentOfStudent(schoolId, req.user.id, Number(rc.student_id));
+    if (!owns) throw new HttpError(403, "Access denied to this student report card.");
+  }
+  const school = await getSchoolBrandingRow(schoolId);
+  const langParam = String(req.query.lang || school.report_language_mode || "bilingual");
+  const language = langParam === "fr" ? "fr" : langParam === "en" ? "en" : "bilingual";
+  const pdfBuf = await generateNurseryReportPdf({
+    school,
+    student: {
+      full_name: String(rc.full_name),
+      student_reg_no: String(rc.student_reg_no),
+      date_of_birth: String(rc.date_of_birth || ""),
+      gender: String(rc.gender || ""),
+      class_name: String(rc.class_name)
+    },
+    academicYear: String(rc.academic_year_name),
+    termLabel: String(rc.term_label),
+    verificationCode: String(rc.verification_code),
+    issuedAt: String(rc.issued_at),
+    language,
+    attendance: safeJsonParse(String(rc.attendance_summary_json || "{}"), { total: 0, present: 0, absent: 0, late: 0, excused: 0, ratePct: 100 }),
+    items: safeJsonParse(String(rc.items_snapshot_json || "[]"), []),
+    teacherComment: String(rc.teacher_comment || ""),
+    headTeacherComment: String(rc.head_teacher_comment || ""),
+    teacherSignatureName: String(rc.teacher_signature_name || ""),
+    headTeacherSignatureName: String(rc.head_teacher_signature_name || "")
+  });
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `attachment; filename="nursery-report-${String(rc.student_reg_no)}.pdf"`);
+  res.send(pdfBuf);
+});
+educationLevelsRouter.get("/school/education/primary/subjects", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  const subjects2 = await db.prepare(
+    `SELECT * FROM subjects WHERE school_id = ? AND education_level_id = ? ORDER BY sort_order ASC, name ASC`
+  ).all(schoolId, sel.education_level_id);
+  res.json({ subjects: subjects2 });
+});
+educationLevelsRouter.post("/school/education/primary/subjects", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  if (!canManagePrimaryRole(req)) throw new HttpError(403, "Insufficient permissions to manage Primary subjects.");
+  const nameEn = String(req.body?.name_en || req.body?.name || "").trim();
+  const nameFr = String(req.body?.name_fr || nameEn).trim();
+  const code = String(req.body?.code || "").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_") || `PRI_${Date.now()}`;
+  if (!nameEn) throw new HttpError(400, "Subject name is required.");
+  const ins = await db.prepare(
+    `INSERT INTO subjects (
+        school_id, name, code, coefficient, name_en, name_fr, subject_type,
+        department, default_has_practical, is_active, education_level_id, category, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Primary', 0, 1, ?, ?, ?)`
+  ).run(
+    schoolId,
+    nameEn,
+    code,
+    Number(req.body?.coefficient ?? 1),
+    nameEn,
+    nameFr,
+    String(req.body?.subject_type || "CORE"),
+    sel.education_level_id,
+    String(req.body?.category || "CORE"),
+    Number(req.body?.sort_order ?? 20)
+  );
+  const subject = await db.prepare(`SELECT * FROM subjects WHERE id = ?`).get(Number(ins.lastInsertRowid));
+  res.status(201).json({ subject });
+});
+educationLevelsRouter.get("/school/education/primary/weights", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  const weights = await getEffectivePrimaryWeights(schoolId, sel.education_level_id, String(req.query.termLabel || "ALL"));
+  res.json({ weights });
+});
+educationLevelsRouter.put("/school/education/primary/weights", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  if (!isSchoolAdminOrExec(req.user.role) && !["primary_coordinator", "exam_officer"].includes(req.user.role)) {
+    throw new HttpError(403, "Insufficient permissions to configure Primary assessment weights.");
+  }
+  const termLabel = String(req.body?.term_label || "ALL");
+  const values = [
+    Number(req.body?.exercises_pct ?? 10),
+    Number(req.body?.assignments_pct ?? 10),
+    Number(req.body?.ca_pct ?? 10),
+    Number(req.body?.tests_pct ?? 10),
+    Number(req.body?.midterm_pct ?? 20),
+    Number(req.body?.end_of_term_pct ?? 40),
+    Number(req.body?.end_of_year_pct ?? 0),
+    Number(req.body?.max_score ?? 20),
+    Number(req.body?.passing_score ?? 10)
+  ];
+  const existing = await db.prepare(`SELECT id FROM primary_assessment_weights WHERE school_id = ? AND education_level_id = ? AND term_label = ? LIMIT 1`).get(schoolId, sel.education_level_id, termLabel);
+  if (existing) {
+    await db.prepare(
+      `UPDATE primary_assessment_weights
+         SET exercises_pct = ?, assignments_pct = ?, ca_pct = ?, tests_pct = ?,
+             midterm_pct = ?, end_of_term_pct = ?, end_of_year_pct = ?,
+             max_score = ?, passing_score = ?, updated_by = ?, updated_at = ?
+         WHERE id = ?`
+    ).run(...values, req.user.id, nowIsoUtc(), existing.id);
+  } else {
+    await db.prepare(
+      `INSERT INTO primary_assessment_weights (
+          school_id, education_level_id, term_label, exercises_pct, assignments_pct,
+          ca_pct, tests_pct, midterm_pct, end_of_term_pct, end_of_year_pct,
+          max_score, passing_score, updated_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(schoolId, sel.education_level_id, termLabel, ...values, req.user.id);
+  }
+  const weights = await getEffectivePrimaryWeights(schoolId, sel.education_level_id, termLabel);
+  res.json({ ok: true, weights });
+});
+educationLevelsRouter.get("/school/education/primary/lesson-plans", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  await assertUserLevelScope(schoolId, req.user, sel.education_level_id, false);
+  const plans = await db.prepare(
+    `SELECT lp.*, c.name AS class_name, sub.name AS subject_name, u.full_name AS teacher_name
+       FROM primary_lesson_plans lp
+       JOIN classes c ON c.id = lp.class_id
+       LEFT JOIN subjects sub ON sub.id = lp.subject_id
+       JOIN users u ON u.id = lp.teacher_user_id
+       WHERE lp.school_id = ? AND lp.education_level_id = ?
+       ORDER BY lp.created_at DESC`
+  ).all(schoolId, sel.education_level_id);
+  res.json({ lessonPlans: plans });
+});
+educationLevelsRouter.post("/school/education/primary/lesson-plans", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  if (!canManagePrimaryRole(req)) throw new HttpError(403, "Insufficient permissions to create lesson plans.");
+  const title = String(req.body?.title || "").trim();
+  const classId = Number(req.body?.class_id);
+  if (!title || !classId) throw new HttpError(400, "class_id and title are required.");
+  const ins = await db.prepare(
+    `INSERT INTO primary_lesson_plans (
+        school_id, education_level_id, class_id, subject_id, teacher_user_id,
+        term_label, week_label, title, objectives, lesson_notes, activities, resources, status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    schoolId,
+    sel.education_level_id,
+    classId,
+    req.body?.subject_id ? Number(req.body.subject_id) : null,
+    req.user.id,
+    String(req.body?.term_label || "Term 1"),
+    String(req.body?.week_label || ""),
+    title,
+    String(req.body?.objectives || ""),
+    String(req.body?.lesson_notes || ""),
+    String(req.body?.activities || ""),
+    String(req.body?.resources || ""),
+    String(req.body?.status || "SUBMITTED")
+  );
+  const plan = await db.prepare(`SELECT * FROM primary_lesson_plans WHERE id = ?`).get(Number(ins.lastInsertRowid));
+  res.status(201).json({ lessonPlan: plan });
+});
+educationLevelsRouter.get("/school/education/primary/homework", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  const classId = req.query.classId ? Number(req.query.classId) : null;
+  if (classId) {
+    const homework2 = await db.prepare(
+      `SELECT hw.*, c.name AS class_name, sub.name AS subject_name, u.full_name AS teacher_name
+         FROM primary_homework hw
+         JOIN classes c ON c.id = hw.class_id
+         LEFT JOIN subjects sub ON sub.id = hw.subject_id
+         JOIN users u ON u.id = hw.teacher_user_id
+         WHERE hw.school_id = ? AND hw.education_level_id = ? AND hw.class_id = ?
+         ORDER BY hw.due_date DESC, hw.id DESC`
+    ).all(schoolId, sel.education_level_id, classId);
+    res.json({ homework: homework2 });
+    return;
+  }
+  const homework = await db.prepare(
+    `SELECT hw.*, c.name AS class_name, sub.name AS subject_name, u.full_name AS teacher_name
+       FROM primary_homework hw
+       JOIN classes c ON c.id = hw.class_id
+       LEFT JOIN subjects sub ON sub.id = hw.subject_id
+       JOIN users u ON u.id = hw.teacher_user_id
+       WHERE hw.school_id = ? AND hw.education_level_id = ?
+       ORDER BY hw.due_date DESC, hw.id DESC`
+  ).all(schoolId, sel.education_level_id);
+  res.json({ homework });
+});
+educationLevelsRouter.post("/school/education/primary/homework", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  if (!canManagePrimaryRole(req)) throw new HttpError(403, "Insufficient permissions to assign homework.");
+  const title = String(req.body?.title || "").trim();
+  const classId = Number(req.body?.class_id);
+  if (!title || !classId) throw new HttpError(400, "class_id and title are required.");
+  const ins = await db.prepare(
+    `INSERT INTO primary_homework (
+        school_id, education_level_id, class_id, subject_id, teacher_user_id,
+        title, instructions, due_date, activity_type, is_published
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+  ).run(
+    schoolId,
+    sel.education_level_id,
+    classId,
+    req.body?.subject_id ? Number(req.body.subject_id) : null,
+    req.user.id,
+    title,
+    String(req.body?.instructions || ""),
+    String(req.body?.due_date || ""),
+    String(req.body?.activity_type || "HOMEWORK").toUpperCase()
+  );
+  const hw = await db.prepare(`SELECT * FROM primary_homework WHERE id = ?`).get(Number(ins.lastInsertRowid));
+  res.status(201).json({ homework: hw });
+});
+educationLevelsRouter.get("/school/education/primary/results", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  await assertUserLevelScope(schoolId, req.user, sel.education_level_id, false);
+  const classId = Number(req.query.classId);
+  const termLabel = String(req.query.termLabel || "Term 1");
+  if (!Number.isFinite(classId) || classId <= 0) throw new HttpError(400, "classId is required.");
+  const results = await db.prepare(
+    `SELECT ar.*, s.full_name AS student_name, s.student_reg_no, sub.name AS subject_name, sub.name_fr AS subject_name_fr, sub.code AS subject_code
+       FROM academic_results ar
+       JOIN students s ON s.id = ar.student_id
+       JOIN subjects sub ON sub.id = ar.subject_id
+       WHERE ar.school_id = ? AND ar.class_id = ? AND ar.term = ?
+       ORDER BY s.full_name ASC, sub.sort_order ASC`
+  ).all(schoolId, classId, termLabel);
+  res.json({ results, termLabel, classId });
+});
+educationLevelsRouter.post("/school/education/primary/results", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  if (!canManagePrimaryRole(req)) throw new HttpError(403, "Insufficient permissions to enter Primary marks.");
+  await assertUserLevelScope(schoolId, req.user, sel.education_level_id, true);
+  const classId = Number(req.body?.class_id);
+  const subjectId = Number(req.body?.subject_id);
+  const termLabel = String(req.body?.term_label || "Term 1").trim();
+  const entries = Array.isArray(req.body?.entries) ? req.body.entries : [];
+  if (!classId || !subjectId || entries.length === 0) {
+    throw new HttpError(400, "class_id, subject_id, and entries are required.");
+  }
+  const subject = await db.prepare(`SELECT id, name, coefficient FROM subjects WHERE id = ? AND school_id = ? LIMIT 1`).get(subjectId, schoolId);
+  if (!subject) throw new HttpError(404, "Subject not found.");
+  const weights = await getEffectivePrimaryWeights(schoolId, sel.education_level_id, termLabel);
+  const academicYearId = await getCurrentAcademicYearId(schoolId);
+  const updated = nowIsoUtc();
+  const saved = [];
+  for (const e of entries) {
+    const studentId = Number(e.student_id);
+    if (!studentId) continue;
+    const existing = await db.prepare(
+      `SELECT id, submission_status FROM academic_results
+         WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND subject_id = ? AND term = ? LIMIT 1`
+    ).get(schoolId, studentId, academicYearId, subjectId, termLabel);
+    if (existing && existing.submission_status === "APPROVED" && !canApprovePrimaryRole(req)) {
+      throw new HttpError(403, "Approved marks are locked and cannot be silently overwritten.");
+    }
+    const calc = computeWeightedScore(
+      {
+        exercises: Number(e.exercises ?? e.ca_score ?? 0),
+        assignments: Number(e.assignments ?? e.ca_score ?? 0),
+        ca: Number(e.ca_score ?? 0),
+        tests: Number(e.tests ?? e.ca_score ?? 0),
+        midterm: Number(e.midterm ?? e.exam_score ?? 0),
+        endOfTerm: Number(e.end_of_term ?? e.exam_score ?? 0),
+        endOfYear: Number(e.end_of_year ?? 0)
+      },
+      weights
+    );
+    const coeff = Number(subject.coefficient || 1);
+    const weighted = Number((calc.totalScore * coeff).toFixed(2));
+    const caScore = Number(e.ca_score ?? 0);
+    const examScore = Number(e.exam_score ?? e.end_of_term ?? 0);
+    const status = String(req.body?.status || "SUBMITTED").toUpperCase() === "DRAFT" ? "DRAFT" : "SUBMITTED";
+    if (existing) {
+      await db.prepare(
+        `UPDATE academic_results
+           SET ca_score = ?, exam_score = ?, total_score = ?, weighted_score = ?,
+               coefficient_snapshot = ?, subject_name_snapshot = ?, percentage = ?,
+               grade_letter = ?, remarks = ?, max_score = ?, submission_status = ?,
+               recorded_by = ?, updated_at = ?
+           WHERE id = ?`
+      ).run(
+        caScore,
+        examScore,
+        calc.totalScore,
+        weighted,
+        coeff,
+        subject.name,
+        calc.percentage,
+        calc.gradeLetter,
+        String(e.remarks || calc.remarkEn),
+        Number(weights.max_score || 20),
+        status,
+        req.user.id,
+        updated,
+        existing.id
+      );
+    } else {
+      await db.prepare(
+        `INSERT INTO academic_results (
+            school_id, student_id, academic_year_id, class_id, subject_id, term,
+            ca_score, exam_score, total_score, grade_letter, remarks, is_published,
+            recorded_by, coefficient_snapshot, weighted_score, subject_name_snapshot,
+            max_score, percentage, submission_status, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        schoolId,
+        studentId,
+        academicYearId,
+        classId,
+        subjectId,
+        termLabel,
+        caScore,
+        examScore,
+        calc.totalScore,
+        calc.gradeLetter,
+        String(e.remarks || calc.remarkEn),
+        req.user.id,
+        coeff,
+        weighted,
+        subject.name,
+        Number(weights.max_score || 20),
+        calc.percentage,
+        status,
+        updated
+      );
+    }
+    saved.push({ student_id: studentId, total_score: calc.totalScore, weighted_score: weighted, grade_letter: calc.gradeLetter });
+  }
+  res.json({ ok: true, count: saved.length, saved });
+});
+educationLevelsRouter.post("/school/education/primary/results/approve", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  if (!canApprovePrimaryRole(req)) {
+    throw new HttpError(403, "Only Head Teacher, Primary Coordinator, Exam Officer, or Principal can approve Primary results.");
+  }
+  const classId = Number(req.body?.class_id);
+  const termLabel = String(req.body?.term_label || "Term 1");
+  const academicYearId = await getCurrentAcademicYearId(schoolId);
+  await db.prepare(
+    `UPDATE academic_results
+       SET submission_status = 'APPROVED', is_published = 1, reviewed_by = ?, reviewed_at = ?, updated_at = ?
+       WHERE school_id = ? AND class_id = ? AND academic_year_id = ? AND term = ?`
+  ).run(req.user.id, nowIsoUtc(), nowIsoUtc(), schoolId, classId, academicYearId, termLabel);
+  res.json({ ok: true });
+});
+async function buildPrimaryReportCardPdfBuffer(params) {
+  const { schoolId, studentId, termLabel, language } = params;
+  const student = await db.prepare(
+    `SELECT s.*, c.name AS class_name, c.stream_label, c.min_promotion_average, ay.name AS academic_year_name
+       FROM students s
+       JOIN classes c ON c.id = s.class_id
+       JOIN academic_years ay ON ay.id = s.academic_year_id
+       WHERE s.id = ? AND s.school_id = ? LIMIT 1`
+  ).get(studentId, schoolId);
+  if (!student) throw new HttpError(404, "Student not found.");
+  const results = await db.prepare(
+    `SELECT ar.*, sub.code AS subject_code, sub.name_en, sub.name_fr
+       FROM academic_results ar
+       JOIN subjects sub ON sub.id = ar.subject_id
+       WHERE ar.school_id = ? AND ar.student_id = ? AND ar.academic_year_id = ? AND ar.term = ?
+       ORDER BY sub.sort_order ASC, sub.name ASC`
+  ).all(schoolId, studentId, student.academic_year_id, termLabel);
+  let totalCoeff = 0;
+  let totalWeighted = 0;
+  let maxScore = 20;
+  const subjects2 = results.map((r) => {
+    const coeff = Number(r.coefficient_snapshot || 1);
+    const total = Number(r.total_score || 0);
+    const weighted = Number(r.weighted_score || total * coeff);
+    maxScore = Number(r.max_score || 20);
+    totalCoeff += coeff;
+    totalWeighted += weighted;
+    return {
+      name_en: String(r.name_en || r.subject_name_snapshot || "Subject"),
+      name_fr: String(r.name_fr || r.name_en || r.subject_name_snapshot || "Mati\xE8re"),
+      code: String(r.subject_code || ""),
+      coefficient: coeff,
+      ca_score: Number(r.ca_score || 0),
+      exam_score: Number(r.exam_score || 0),
+      total_score: total,
+      weighted_score: weighted,
+      grade_letter: String(r.grade_letter || ""),
+      remarks: String(r.remarks || "")
+    };
+  });
+  const average = totalCoeff > 0 ? totalWeighted / totalCoeff : 0;
+  const classAverages = await db.prepare(
+    `SELECT student_id,
+              CASE WHEN SUM(coefficient_snapshot) > 0 THEN SUM(weighted_score) / SUM(coefficient_snapshot) ELSE 0 END AS avg_score
+       FROM academic_results
+       WHERE school_id = ? AND class_id = ? AND academic_year_id = ? AND term = ?
+       GROUP BY student_id
+       ORDER BY avg_score DESC`
+  ).all(schoolId, student.class_id, student.academic_year_id, termLabel);
+  const rankIdx = classAverages.findIndex((x) => Number(x.student_id) === Number(studentId));
+  const rank = rankIdx >= 0 ? rankIdx + 1 : null;
+  const attendance2 = await getStudentAttendanceSummary(schoolId, studentId);
+  const school = await getSchoolBrandingRow(schoolId);
+  const passMark = Number(student.min_promotion_average || 10);
+  const decision = average >= passMark ? language === "fr" ? "Admis(e) / Satisfaisant" : "Passed / On Track" : language === "fr" ? "\xC0 Encourager / Soutien" : "Needs Support";
+  const verificationCode = `PRI-${student.student_reg_no}-${termLabel.replace(/\s+/g, "")}`.toUpperCase();
+  const buffer = await generatePrimaryReportPdf({
+    school,
+    student: {
+      full_name: String(student.full_name),
+      student_reg_no: String(student.student_reg_no),
+      date_of_birth: String(student.date_of_birth || ""),
+      gender: String(student.gender || ""),
+      class_name: String(student.class_name),
+      stream_label: String(student.stream_label || "")
+    },
+    academicYear: String(student.academic_year_name),
+    termLabel,
+    verificationCode,
+    issuedAt: nowIsoUtc(),
+    language,
+    maxScore,
+    attendance: attendance2,
+    subjects: subjects2,
+    summary: { totalCoeff, totalWeighted, average, rank, classSize: classAverages.length || null, decision },
+    teacherComment: average >= passMark ? "Good effort this term. Keep building strong foundations." : "Additional revision and reading practice recommended.",
+    headTeacherComment: average >= passMark ? "Satisfactory progress. Approved." : "Parent-teacher review recommended."
+  });
+  return { buffer, filename: `primary-report-${String(student.student_reg_no)}-${termLabel.replace(/\s+/g, "_")}.pdf` };
+}
+educationLevelsRouter.get("/school/education/primary/report-cards/:studentId/pdf", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const studentId = Number(req.params.studentId);
+  if (req.user.role === "parent") {
+    const owns = await isParentOfStudent(schoolId, req.user.id, studentId);
+    if (!owns) throw new HttpError(403, "Access denied to this student report card.");
+  }
+  const school = await getSchoolBrandingRow(schoolId);
+  const langParam = String(req.query.lang || school.report_language_mode || "bilingual");
+  const language = langParam === "fr" ? "fr" : langParam === "en" ? "en" : "bilingual";
+  const termLabel = String(req.query.termLabel || "Term 1");
+  const { buffer, filename } = await buildPrimaryReportCardPdfBuffer({ schoolId, studentId, termLabel, language });
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+  res.send(buffer);
+});
+educationLevelsRouter.get("/school/education/promotions", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const levelCode = String(req.query.levelCode || "").trim().toUpperCase();
+  if (levelCode) {
+    const sel = await assertSchoolHasEducationLevel(schoolId, levelCode);
+    const promotions2 = await db.prepare(
+      `SELECT sp.*, s.full_name AS student_name, s.student_reg_no, el.code AS level_code,
+                fc.name AS from_class_name, tc.name AS to_class_name,
+                u.full_name AS approved_by_name
+         FROM student_promotions sp
+         JOIN students s ON s.id = sp.student_id
+         JOIN education_levels el ON el.id = sp.education_level_id
+         LEFT JOIN classes fc ON fc.id = sp.from_class_id
+         LEFT JOIN classes tc ON tc.id = sp.to_class_id
+         LEFT JOIN users u ON u.id = sp.approved_by
+         WHERE sp.school_id = ? AND sp.education_level_id = ?
+         ORDER BY sp.created_at DESC`
+    ).all(schoolId, sel.education_level_id);
+    res.json({ promotions: promotions2 });
+    return;
+  }
+  const promotions = await db.prepare(
+    `SELECT sp.*, s.full_name AS student_name, s.student_reg_no, el.code AS level_code,
+              fc.name AS from_class_name, tc.name AS to_class_id_name,
+              tc.name AS to_class_name, u.full_name AS approved_by_name
+       FROM student_promotions sp
+       JOIN students s ON s.id = sp.student_id
+       JOIN education_levels el ON el.id = sp.education_level_id
+       LEFT JOIN classes fc ON fc.id = sp.from_class_id
+       LEFT JOIN classes tc ON tc.id = sp.to_class_id
+       LEFT JOIN users u ON u.id = sp.approved_by
+       WHERE sp.school_id = ?
+       ORDER BY sp.created_at DESC`
+  ).all(schoolId);
+  res.json({ promotions });
+});
+educationLevelsRouter.get("/school/education/promotions/candidates", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const levelCode = String(req.query.levelCode || "").toUpperCase();
+  const sel = await assertSchoolHasEducationLevel(schoolId, levelCode);
+  const classId = req.query.classId ? Number(req.query.classId) : null;
+  const students2 = classId ? await db.prepare(
+    `SELECT s.id, s.full_name, s.student_reg_no, s.class_id, s.academic_year_id, c.name AS class_name, c.min_promotion_average
+           FROM students s
+           JOIN classes c ON c.id = s.class_id
+           WHERE s.school_id = ? AND s.education_level_id = ? AND s.class_id = ? AND s.status = 'ACTIVE'
+           ORDER BY s.full_name ASC`
+  ).all(schoolId, sel.education_level_id, classId) : await db.prepare(
+    `SELECT s.id, s.full_name, s.student_reg_no, s.class_id, s.academic_year_id, c.name AS class_name, c.min_promotion_average
+           FROM students s
+           JOIN classes c ON c.id = s.class_id
+           WHERE s.school_id = ? AND s.education_level_id = ? AND s.status = 'ACTIVE'
+           ORDER BY c.sort_order ASC, s.full_name ASC`
+  ).all(schoolId, sel.education_level_id);
+  const policy = safeJsonParse(sel.promotion_policy_json, {});
+  const minAtt = Number(policy.min_attendance_pct ?? 75);
+  const candidates = [];
+  for (const stu of students2) {
+    const att = await getStudentAttendanceSummary(schoolId, stu.id);
+    if (levelCode === "NURSERY") {
+      const approvedCountRow = await db.prepare(
+        `SELECT COUNT(*) AS cnt FROM nursery_assessments WHERE school_id = ? AND student_id = ? AND status = 'APPROVED'`
+      ).get(schoolId, stu.id);
+      const approvedAssessments = Number(approvedCountRow?.cnt ?? 0);
+      const recommended = approvedAssessments > 0 && att.ratePct >= minAtt ? "PROMOTED" : "REVIEW";
+      candidates.push({
+        ...stu,
+        level_code: levelCode,
+        average_score: null,
+        approved_assessments: approvedAssessments,
+        attendance_rate: att.ratePct,
+        recommended_decision: recommended,
+        requires_head_teacher_approval: true
+      });
+    } else {
+      const avgRow = await db.prepare(
+        `SELECT CASE WHEN SUM(coefficient_snapshot) > 0 THEN SUM(weighted_score) / SUM(coefficient_snapshot) ELSE NULL END AS avg_score
+           FROM academic_results WHERE school_id = ? AND student_id = ? AND academic_year_id = ?`
+      ).get(schoolId, stu.id, stu.academic_year_id);
+      const avg = avgRow?.avg_score !== null && avgRow?.avg_score !== void 0 ? Number(Number(avgRow.avg_score).toFixed(2)) : null;
+      const passMark = Number(policy.min_average ?? stu.min_promotion_average ?? 10);
+      const recommended = avg !== null && avg >= passMark && att.ratePct >= minAtt ? "PROMOTED" : avg !== null && avg < passMark ? "REPEATED" : "REVIEW";
+      candidates.push({
+        ...stu,
+        level_code: levelCode,
+        average_score: avg,
+        pass_mark: passMark,
+        attendance_rate: att.ratePct,
+        recommended_decision: recommended,
+        requires_head_teacher_approval: true
+      });
+    }
+  }
+  res.json({ levelCode, candidates });
+});
+educationLevelsRouter.post("/school/education/promotions/request", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const levelCode = String(req.body?.levelCode || "").toUpperCase();
+  const sel = await assertSchoolHasEducationLevel(schoolId, levelCode);
+  const requests = Array.isArray(req.body?.requests) ? req.body.requests : [req.body];
+  if (requests.length === 0) throw new HttpError(400, "At least one promotion request is required.");
+  const createdIds = [];
+  for (const r of requests) {
+    const studentId = Number(r.student_id);
+    if (!studentId) continue;
+    const student = await db.prepare(`SELECT id, class_id, academic_year_id FROM students WHERE id = ? AND school_id = ? LIMIT 1`).get(studentId, schoolId);
+    if (!student) continue;
+    const decision = String(r.decision || "PROMOTED").toUpperCase();
+    if (!["PROMOTED", "REPEATED", "REVIEW", "TRANSFERRED"].includes(decision)) {
+      throw new HttpError(400, `Invalid progression decision: ${decision}`);
+    }
+    const ins = await db.prepare(
+      `INSERT INTO student_promotions (
+          school_id, student_id, education_level_id, from_class_id, to_class_id,
+          from_academic_year_id, to_academic_year_id, decision, average_score, attendance_rate,
+          criteria_snapshot_json, teacher_recommendation, approval_status, requested_by,
+          transfer_school_name, notes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, ?, ?)`
+    ).run(
+      schoolId,
+      studentId,
+      sel.education_level_id,
+      student.class_id,
+      r.to_class_id ? Number(r.to_class_id) : null,
+      student.academic_year_id,
+      r.to_academic_year_id ? Number(r.to_academic_year_id) : student.academic_year_id,
+      decision,
+      r.average_score !== void 0 && r.average_score !== null ? Number(r.average_score) : null,
+      r.attendance_rate !== void 0 && r.attendance_rate !== null ? Number(r.attendance_rate) : null,
+      JSON.stringify(r.criteria_snapshot || {}),
+      String(r.teacher_recommendation || ""),
+      req.user.id,
+      String(r.transfer_school_name || ""),
+      String(r.notes || "")
+    );
+    createdIds.push(Number(ins.lastInsertRowid));
+  }
+  res.status(201).json({ ok: true, approvalStatus: "PENDING", createdCount: createdIds.length, ids: createdIds });
+});
+educationLevelsRouter.post("/school/education/promotions/approve", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  if (!canApprovePromotions(req)) {
+    throw new HttpError(403, "Only authorized approvers (Principal, Head Teacher, School Owner) can approve promotions.");
+  }
+  const promotionIds = Array.isArray(req.body?.promotion_ids) ? req.body.promotion_ids.map(Number).filter((n) => Number.isFinite(n) && n > 0) : req.body?.promotion_id ? [Number(req.body.promotion_id)] : [];
+  const action = String(req.body?.action || "APPROVE").toUpperCase();
+  if (promotionIds.length === 0) throw new HttpError(400, "Provide promotion_id or promotion_ids.");
+  if (!["APPROVE", "REJECT"].includes(action)) throw new HttpError(400, "action must be APPROVE or REJECT.");
+  const approvedAt = nowIsoUtc();
+  for (const pid of promotionIds) {
+    const promo = await db.prepare(`SELECT * FROM student_promotions WHERE id = ? AND school_id = ? LIMIT 1`).get(pid, schoolId);
+    if (!promo || promo.approval_status !== "PENDING") continue;
+    if (action === "REJECT") {
+      await db.prepare(`UPDATE student_promotions SET approval_status = 'REJECTED', approved_by = ?, approved_at = ?, notes = ?, updated_at = ? WHERE id = ?`).run(req.user.id, approvedAt, String(req.body?.notes || promo.notes || ""), approvedAt, pid);
+      continue;
+    }
+    await db.prepare(`UPDATE student_promotions SET approval_status = 'APPROVED', approved_by = ?, approved_at = ?, updated_at = ? WHERE id = ?`).run(req.user.id, approvedAt, approvedAt, pid);
+    const decision = String(promo.decision);
+    if (decision === "PROMOTED" && promo.to_class_id) {
+      await db.prepare(`UPDATE students SET class_id = ?, academic_year_id = ? WHERE id = ? AND school_id = ?`).run(Number(promo.to_class_id), Number(promo.to_academic_year_id || promo.from_academic_year_id), Number(promo.student_id), schoolId);
+    } else if (decision === "TRANSFERRED") {
+      await db.prepare(`UPDATE students SET status = 'TRANSFERRED' WHERE id = ? AND school_id = ?`).run(Number(promo.student_id), schoolId);
+    }
+    await db.prepare(
+      `INSERT INTO academic_history (school_id, student_id, academic_year_id, from_class_id, to_class_id, action, average_score, notes, recorded_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      schoolId,
+      Number(promo.student_id),
+      Number(promo.to_academic_year_id || promo.from_academic_year_id),
+      promo.from_class_id ? Number(promo.from_class_id) : null,
+      promo.to_class_id ? Number(promo.to_class_id) : null,
+      decision,
+      promo.average_score !== null && promo.average_score !== void 0 ? Number(promo.average_score) : null,
+      String(promo.teacher_recommendation || promo.notes || ""),
+      req.user.id
+    );
+  }
+  res.json({ ok: true, action, processedCount: promotionIds.length });
+});
+educationLevelsRouter.get("/portal/children/overview", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const parent = await db.prepare(`SELECT id FROM parents WHERE school_id = ? AND user_id = ? LIMIT 1`).get(schoolId, req.user.id);
+  if (!parent) {
+    res.json({ children: [] });
+    return;
+  }
+  const children = await db.prepare(
+    `SELECT s.id, s.full_name, s.student_reg_no, s.date_of_birth, s.gender, s.status,
+              s.class_id, c.name AS class_name, c.section AS class_section, c.stream_label,
+              el.code AS level_code, el.name_en AS level_name_en, el.name_fr AS level_name_fr,
+              el.uses_qualitative_indicators, el.uses_numeric_marks,
+              ay.name AS academic_year_name
+       FROM students s
+       LEFT JOIN classes c ON c.id = s.class_id
+       LEFT JOIN education_levels el ON el.id = s.education_level_id
+       LEFT JOIN academic_years ay ON ay.id = s.academic_year_id
+       WHERE s.school_id = ? AND s.parent_id = ?
+       ORDER BY COALESCE(el.sort_order, 99) ASC, s.full_name ASC`
+  ).all(schoolId, parent.id);
+  const enriched = [];
+  for (const ch of children) {
+    const sid = Number(ch.id);
+    const att = await getStudentAttendanceSummary(schoolId, sid);
+    const invRow = await db.prepare(
+      `SELECT COALESCE(SUM(total_amount), 0) AS total_fees, COALESCE(SUM(confirmed_paid), 0) AS paid
+         FROM student_invoices WHERE school_id = ? AND student_id = ?`
+    ).get(schoolId, sid);
+    enriched.push({
+      ...ch,
+      level_code: String(ch.level_code || "SECONDARY"),
+      attendance: att,
+      fees: {
+        total: Number(invRow?.total_fees ?? 0),
+        paid: Number(invRow?.paid ?? 0),
+        outstanding: Math.max(0, Number(invRow?.total_fees ?? 0) - Number(invRow?.paid ?? 0))
+      }
+    });
+  }
+  res.json({ children: enriched });
+});
+educationLevelsRouter.get("/portal/children/:studentId/details", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const studentId = Number(req.params.studentId);
+  const isParent = req.user.role === "parent";
+  const owns = isParent ? await isParentOfStudent(schoolId, req.user.id, studentId) : true;
+  if (!owns) throw new HttpError(403, "You do not have access to this child profile.");
+  const student = await db.prepare(
+    `SELECT s.*, c.name AS class_name, c.stream_label, el.code AS level_code,
+              el.uses_qualitative_indicators, ay.name AS academic_year_name,
+              ep.blood_group, ep.medical_allergies_enc, ep.authorized_collectors_json
+       FROM students s
+       LEFT JOIN classes c ON c.id = s.class_id
+       LEFT JOIN education_levels el ON el.id = s.education_level_id
+       LEFT JOIN academic_years ay ON ay.id = s.academic_year_id
+       LEFT JOIN student_extended_profiles ep ON ep.student_id = s.id
+       WHERE s.id = ? AND s.school_id = ? LIMIT 1`
+  ).get(studentId, schoolId);
+  if (!student) throw new HttpError(404, "Student not found.");
+  const levelCode = String(student.level_code || "SECONDARY");
+  const attendance2 = await getStudentAttendanceSummary(schoolId, studentId);
+  const invoices = await db.prepare(`SELECT * FROM student_invoices WHERE school_id = ? AND student_id = ? ORDER BY id DESC`).all(schoolId, studentId);
+  const allowMedical = canUserViewMedicalInfo(req.user, owns && isParent, false);
+  const profile = {
+    id: student.id,
+    full_name: student.full_name,
+    student_reg_no: student.student_reg_no,
+    date_of_birth: student.date_of_birth,
+    gender: student.gender,
+    class_name: student.class_name,
+    stream_label: student.stream_label,
+    level_code: levelCode,
+    academic_year_name: student.academic_year_name,
+    authorized_collectors: safeJsonParse(String(student.authorized_collectors_json || "[]"), []),
+    blood_group: allowMedical ? String(student.blood_group || "") : "[RESTRICTED]",
+    medical_allergies: allowMedical ? decryptSensitiveNote(String(student.medical_allergies_enc || "")) : "[RESTRICTED]"
+  };
+  if (levelCode === "NURSERY") {
+    const assessments = await db.prepare(
+      `SELECT na.*, la.name_en AS area_name_en, la.name_fr AS area_name_fr, sc.color_hex
+         FROM nursery_assessments na
+         JOIN nursery_learning_areas la ON la.id = na.learning_area_id
+         LEFT JOIN nursery_assessment_scales sc ON sc.id = na.scale_id
+         WHERE na.school_id = ? AND na.student_id = ?
+         ORDER BY na.term_label DESC, la.sort_order ASC`
+    ).all(schoolId, studentId);
+    const reportCards = await db.prepare(
+      `SELECT id, term_label, status, issued_at, verification_code, teacher_comment, head_teacher_comment
+         FROM nursery_report_cards WHERE school_id = ? AND student_id = ? ORDER BY issued_at DESC`
+    ).all(schoolId, studentId);
+    const collectionLogs = await db.prepare(
+      `SELECT * FROM nursery_collection_logs WHERE school_id = ? AND student_id = ? ORDER BY attendance_date DESC, id DESC LIMIT 20`
+    ).all(schoolId, studentId);
+    res.json({ levelCode, student: profile, attendance: attendance2, invoices, assessments, reportCards, collectionLogs });
+    return;
+  }
+  if (levelCode === "PRIMARY") {
+    const homework = await db.prepare(
+      `SELECT hw.*, sub.name AS subject_name
+         FROM primary_homework hw
+         LEFT JOIN subjects sub ON sub.id = hw.subject_id
+         WHERE hw.school_id = ? AND hw.class_id = ? AND hw.is_published = 1
+         ORDER BY hw.due_date DESC LIMIT 25`
+    ).all(schoolId, student.class_id);
+    const results2 = await db.prepare(
+      `SELECT ar.*, sub.name_en AS subject_name, sub.name_fr AS subject_name_fr
+         FROM academic_results ar
+         JOIN subjects sub ON sub.id = ar.subject_id
+         WHERE ar.school_id = ? AND ar.student_id = ? AND ar.is_published = 1
+         ORDER BY ar.term DESC, sub.sort_order ASC`
+    ).all(schoolId, studentId);
+    res.json({ levelCode, student: profile, attendance: attendance2, invoices, homework, results: results2 });
+    return;
+  }
+  const results = await db.prepare(
+    `SELECT ar.*, sub.name AS subject_name
+       FROM academic_results ar
+       JOIN subjects sub ON sub.id = ar.subject_id
+       WHERE ar.school_id = ? AND ar.student_id = ? AND ar.is_published = 1
+       ORDER BY ar.term DESC`
+  ).all(schoolId, studentId);
+  res.json({ levelCode, student: profile, attendance: attendance2, invoices, results });
+});
+educationLevelsRouter.get("/portal/children/:studentId/primary-report-pdf", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const studentId = Number(req.params.studentId);
+  if (req.user.role === "parent") {
+    const owns = await isParentOfStudent(schoolId, req.user.id, studentId);
+    if (!owns) throw new HttpError(403, "Access denied to this child report card.");
+  }
+  const school = await getSchoolBrandingRow(schoolId);
+  const langParam = String(req.query.lang || school.report_language_mode || "bilingual");
+  const language = langParam === "fr" ? "fr" : langParam === "en" ? "en" : "bilingual";
+  const termLabel = String(req.query.termLabel || "Term 1");
+  const { buffer, filename } = await buildPrimaryReportCardPdfBuffer({ schoolId, studentId, termLabel, language });
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+  res.send(buffer);
+});
+
 // server/routes/wordpressBridge.ts
 init_db();
 init_security();
-import crypto27 from "crypto";
-import { Router as Router16 } from "express";
-var wordpressBridgeRouter = wrapRouterAsync(Router16());
+import crypto29 from "crypto";
+import { Router as Router17 } from "express";
+var wordpressBridgeRouter = wrapRouterAsync(Router17());
 wordpressBridgeRouter.get("/wp-bridge/manifest", (_req, res) => {
   res.json({
     platform: "KRR GLOBAL",
@@ -39326,7 +42678,7 @@ wordpressBridgeRouter.get(
       classes: classes2,
       subjects: subjects2
     };
-    const digest = crypto27.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+    const digest = crypto29.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
     await logAudit({
       schoolId: null,
       actorUserId: req.user.id,
@@ -39368,7 +42720,7 @@ function isAuthorizedCronRequest(req) {
   const provided = Buffer.from(auth.slice(7).trim(), "utf8");
   const expected = Buffer.from(secret, "utf8");
   if (provided.length !== expected.length) return false;
-  return crypto28.timingSafeEqual(provided, expected);
+  return crypto30.timingSafeEqual(provided, expected);
 }
 async function handler(req, res) {
   res.setHeader("Content-Type", "application/json; charset=utf-8");

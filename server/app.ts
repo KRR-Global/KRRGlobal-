@@ -25,6 +25,7 @@ import { reportCardScannerRouter } from './routes/reportCardScanner.ts';
 import { saasControlRouter } from './routes/saasControl.ts';
 import { teacherPortalRouter } from './routes/teacherPortal.ts';
 import { whatsappRouter } from './routes/whatsapp.ts';
+import { educationLevelsRouter } from './routes/educationLevels.ts';
 import { wordpressBridgeRouter } from './routes/wordpressBridge.ts';
 import { extractSessionToken, hashToken, isAllowedSuperAdminEmailAsync } from './security.ts';
 import {
@@ -695,6 +696,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
   app.use('/api', wordpressBridgeRouter);
   app.use('/api', infrastructureAndFilesRouter);
   app.use('/api', whatsappRouter);
+  app.use('/api', educationLevelsRouter);
 
   // Deployment deliverables inventory endpoint
   app.get('/api/deployment/deliverables', (_req, res) => {
@@ -831,6 +833,7 @@ export function attachErrorHandler(app: express.Express): void {
       });
     }
 
-    res.status(status).json({ error: clientMessage });
+    const errCode = status < 500 && typeof e?.code === 'string' && /^[A-Z][A-Z0-9_]+$/.test(e.code) ? e.code : undefined;
+    res.status(status).json(errCode ? { code: errCode, error: clientMessage } : { error: clientMessage });
   });
 }

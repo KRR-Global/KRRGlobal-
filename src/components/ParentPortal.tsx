@@ -48,6 +48,7 @@ import type {
   User,
 } from '../types';
 import { ChangePasswordCard } from './ChangePasswordCard';
+import { UniversalChildrenOverview } from './portals/UniversalChildrenOverview';
 import { ReportCardDocument } from './report-card/ReportCardDocument';
 
 interface ParentPortalProps {
@@ -738,6 +739,8 @@ export function ParentPortal({
                     Confirmed balances update strictly after administrator verification of Mobile Money transactions.
                   </p>
                 </div>
+
+                <UniversalChildrenOverview onError={setBannerError} />
 
                 {/* KPI Grid */}
                 <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">

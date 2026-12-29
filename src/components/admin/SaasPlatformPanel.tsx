@@ -49,6 +49,7 @@ import {
   isValidAdSensePublisherId,
 } from '../../utils/contactHelpers';
 import { DeveloperApiAdminPanel } from './DeveloperApiAdminPanel';
+import { EducationLevelsConfigPanel } from './EducationLevelsConfigPanel';
 import { SuperAdminWhatsappPanel } from './SuperAdminWhatsappPanel';
 
 interface SaasPlatformPanelProps {
@@ -57,7 +58,7 @@ interface SaasPlatformPanelProps {
   onRefreshSchools: () => Promise<void> | void;
 }
 
-type ControlSubTab = 'applications' | 'schools' | 'plans' | 'inquiries' | 'settings' | 'website_seo' | 'developer_api' | 'whatsapp_ai';
+type ControlSubTab = 'applications' | 'schools' | 'plans' | 'education_levels' | 'inquiries' | 'settings' | 'website_seo' | 'developer_api' | 'whatsapp_ai';
 
 const ALL_MODULE_KEYS: Array<{ key: string; label: string }> = [
   { key: 'admissions', label: 'Online Admissions & OCR' },
@@ -1199,6 +1200,7 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
       badge: (overview?.pendingApps ?? 0) + renewalPayments.filter((r) => r.status === 'PENDING_REVIEW').length,
     },
     { id: 'schools', label: 'Schools & Subscriptions', icon: Building2, badge: overview?.schoolsTotal },
+    { id: 'education_levels', label: 'Education Levels & Academic Configuration', icon: BookOpen },
     { id: 'plans', label: 'Plans & Quotas', icon: Layers },
     {
       id: 'inquiries',
@@ -4580,6 +4582,9 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
       )}
 
       {subTab === 'developer_api' && <DeveloperApiAdminPanel lang={lang} onNotify={onNotify} />}
+      {subTab === 'education_levels' && (
+        <EducationLevelsConfigPanel lang={lang} onNotify={onNotify} onRefreshSchools={onRefreshSchools} />
+      )}
       {subTab === 'whatsapp_ai' && <SuperAdminWhatsappPanel lang={lang} onNotify={onNotify} />}
     </div>
   );

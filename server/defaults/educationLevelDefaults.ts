@@ -1,0 +1,176 @@
+export const DEFAULT_EDUCATION_LEVELS = [
+  {
+    code: 'NURSERY',
+    name_en: 'Nursery Education',
+    name_fr: 'Enseignement Maternel',
+    description:
+      'Early childhood development programme supporting ages 2–5 with qualitative observation indicators, play-based learning areas, authorized check-in/out logs, and parent progress reports.',
+    sort_order: 1,
+    is_system: 1,
+    default_naming_scheme: 'NURSERY_1_3',
+    uses_numeric_marks: 0,
+    uses_qualitative_indicators: 1,
+    assessment_model: 'QUALITATIVE',
+    min_age: 2,
+    max_age: 5,
+    admission_requirements: [
+      'Birth Certificate copy',
+      'Passport photograph (x2)',
+      'Immunization / Health record (restricted)',
+      'Parent/Guardian ID copy',
+      'Authorized Collection Persons list',
+    ],
+    default_attendance_policy: { mode: 'DAILY_WITH_COLLECTION', alert_after_absences: 2, require_checkout_collector: true },
+    default_promotion_policy: { require_approval: true, require_head_teacher_signoff: true, criteria_type: 'QUALITATIVE_READINESS', min_attendance_pct: 70 },
+    default_timetable_settings: { periods_per_day: 5, period_minutes: 30, rest_period_enabled: true },
+    default_language_policy: 'bilingual',
+    default_report_template_code: 'NURSERY_QUALITATIVE_A4',
+    default_modules: ['nursery_classes', 'nursery_learning_areas', 'nursery_attendance', 'nursery_collection_logs', 'nursery_assessments', 'nursery_report_cards', 'fees', 'messaging'],
+  },
+  {
+    code: 'PRIMARY',
+    name_en: 'Primary Education',
+    name_fr: 'Enseignement Primaire',
+    description:
+      'Foundation education covering Classes 1–6 (Primary 1–6 / Standard 1–6) with streams, bilingual subjects, lesson plans, homework, weighted CA/exams, A4 report cards, and progression tracking.',
+    sort_order: 2,
+    is_system: 1,
+    default_naming_scheme: 'CLASS_1_6',
+    uses_numeric_marks: 1,
+    uses_qualitative_indicators: 0,
+    assessment_model: 'NUMERIC_WEIGHTED',
+    min_age: 5,
+    max_age: 12,
+    admission_requirements: [
+      'Birth Certificate copy',
+      'Previous class report card (for transfers / Class 2–6)',
+      'Passport photograph (x2)',
+      'Parent/Guardian contact & emergency info',
+    ],
+    default_attendance_policy: { mode: 'DAILY', allow_subject_attendance: true, alert_after_absences: 3 },
+    default_promotion_policy: { require_approval: true, criteria_type: 'WEIGHTED_AVERAGE', min_average: 10, max_score: 20, min_attendance_pct: 75 },
+    default_timetable_settings: { periods_per_day: 7, period_minutes: 40, break_enabled: true },
+    default_language_policy: 'bilingual',
+    default_report_template_code: 'PRIMARY_STANDARD_A4',
+    default_modules: ['primary_classes', 'primary_subjects', 'primary_attendance', 'primary_lesson_plans', 'primary_homework', 'primary_exams', 'primary_report_cards', 'promotions', 'fees', 'messaging'],
+  },
+  {
+    code: 'SECONDARY',
+    name_en: 'Secondary Education',
+    name_fr: 'Enseignement Secondaire',
+    description:
+      'Complete General and Technical secondary education preserving Forms 1–5, Lower/Upper Sixth, trades/specialties, subject combinations, practical assessments, and MINESEC official report cards.',
+    sort_order: 3,
+    is_system: 1,
+    default_naming_scheme: 'SECONDARY_MINESEC',
+    uses_numeric_marks: 1,
+    uses_qualitative_indicators: 0,
+    assessment_model: 'SECONDARY_MINESEC',
+    min_age: 11,
+    max_age: 20,
+    admission_requirements: [
+      'First School Leaving Certificate (FSLC) / CEP',
+      'Birth Certificate copy',
+      'Previous term/year report card',
+      'Passport photograph (x2)',
+    ],
+    default_attendance_policy: { mode: 'DAILY_AND_SUBJECT', alert_after_absences: 3 },
+    default_promotion_policy: { require_approval: true, criteria_type: 'MINESEC_AVERAGE', min_average: 10, max_score: 20, min_attendance_pct: 75 },
+    default_timetable_settings: { periods_per_day: 8, period_minutes: 50, lab_periods_enabled: true },
+    default_language_policy: 'bilingual',
+    default_report_template_code: 'MINESEC_SECONDARY_A4',
+    default_modules: ['admissions', 'fees', 'academics', 'curriculum_trades', 'report_cards', 'report_scanner', 'attendance', 'timetable', 'promotions', 'hr', 'messaging', 'library', 'resources', 'transport', 'boarding'],
+  },
+] as const;
+
+export const NURSERY_CLASS_PRESETS: Record<string, Array<{ name: string; name_en: string; name_fr: string; min_age: number; max_age: number; sort_order: number }>> = {
+  NURSERY_1_3: [
+    { name: 'Nursery 1', name_en: 'Nursery 1', name_fr: 'Petite Section', min_age: 2, max_age: 3, sort_order: 1 },
+    { name: 'Nursery 2', name_en: 'Nursery 2', name_fr: 'Moyenne Section', min_age: 3, max_age: 4, sort_order: 2 },
+    { name: 'Nursery 3', name_en: 'Nursery 3', name_fr: 'Grande Section', min_age: 4, max_age: 5, sort_order: 3 },
+  ],
+  MATERNELLE_FR: [
+    { name: 'Petite Section', name_en: 'Nursery 1', name_fr: 'Petite Section', min_age: 2, max_age: 3, sort_order: 1 },
+    { name: 'Moyenne Section', name_en: 'Nursery 2', name_fr: 'Moyenne Section', min_age: 3, max_age: 4, sort_order: 2 },
+    { name: 'Grande Section', name_en: 'Nursery 3', name_fr: 'Grande Section', min_age: 4, max_age: 5, sort_order: 3 },
+  ],
+};
+
+export const PRIMARY_CLASS_PRESETS: Record<string, Array<{ name: string; name_en: string; name_fr: string; min_age: number; max_age: number; sort_order: number }>> = {
+  CLASS_1_6: [
+    { name: 'Class 1', name_en: 'Class 1', name_fr: 'SIL / CP', min_age: 5, max_age: 6, sort_order: 1 },
+    { name: 'Class 2', name_en: 'Class 2', name_fr: 'CP / CE1', min_age: 6, max_age: 7, sort_order: 2 },
+    { name: 'Class 3', name_en: 'Class 3', name_fr: 'CE1', min_age: 7, max_age: 8, sort_order: 3 },
+    { name: 'Class 4', name_en: 'Class 4', name_fr: 'CE2', min_age: 8, max_age: 9, sort_order: 4 },
+    { name: 'Class 5', name_en: 'Class 5', name_fr: 'CM1', min_age: 9, max_age: 10, sort_order: 5 },
+    { name: 'Class 6', name_en: 'Class 6', name_fr: 'CM2', min_age: 10, max_age: 12, sort_order: 6 },
+  ],
+  PRIMARY_1_6: [
+    { name: 'Primary 1', name_en: 'Primary 1', name_fr: 'Primaire 1 (SIL)', min_age: 5, max_age: 6, sort_order: 1 },
+    { name: 'Primary 2', name_en: 'Primary 2', name_fr: 'Primaire 2 (CP)', min_age: 6, max_age: 7, sort_order: 2 },
+    { name: 'Primary 3', name_en: 'Primary 3', name_fr: 'Primaire 3 (CE1)', min_age: 7, max_age: 8, sort_order: 3 },
+    { name: 'Primary 4', name_en: 'Primary 4', name_fr: 'Primaire 4 (CE2)', min_age: 8, max_age: 9, sort_order: 4 },
+    { name: 'Primary 5', name_en: 'Primary 5', name_fr: 'Primaire 5 (CM1)', min_age: 9, max_age: 10, sort_order: 5 },
+    { name: 'Primary 6', name_en: 'Primary 6', name_fr: 'Primaire 6 (CM2)', min_age: 10, max_age: 12, sort_order: 6 },
+  ],
+  STANDARD_1_6: [
+    { name: 'Standard 1', name_en: 'Standard 1', name_fr: 'Niveau 1 (SIL)', min_age: 5, max_age: 6, sort_order: 1 },
+    { name: 'Standard 2', name_en: 'Standard 2', name_fr: 'Niveau 2 (CP)', min_age: 6, max_age: 7, sort_order: 2 },
+    { name: 'Standard 3', name_en: 'Standard 3', name_fr: 'Niveau 3 (CE1)', min_age: 7, max_age: 8, sort_order: 3 },
+    { name: 'Standard 4', name_en: 'Standard 4', name_fr: 'Niveau 4 (CE2)', min_age: 8, max_age: 9, sort_order: 4 },
+    { name: 'Standard 5', name_en: 'Standard 5', name_fr: 'Niveau 5 (CM1)', min_age: 9, max_age: 10, sort_order: 5 },
+    { name: 'Standard 6', name_en: 'Standard 6', name_fr: 'Niveau 6 (CM2)', min_age: 10, max_age: 12, sort_order: 6 },
+  ],
+};
+
+export const DEFAULT_NURSERY_LEARNING_AREAS = [
+  { code: 'LANG_DEV', name_en: 'Language Development', name_fr: 'Développement du Langage', category: 'LITERACY', description: 'Speaking, listening, vocabulary growth, and expression.', sort_order: 1 },
+  { code: 'EARLY_LIT', name_en: 'Early Literacy', name_fr: 'Pré-Lecture & Écriture', category: 'LITERACY', description: 'Phonics awareness, letter recognition, storytelling, and pre-writing.', sort_order: 2 },
+  { code: 'EARLY_NUM', name_en: 'Early Numeracy', name_fr: 'Éveil Mathématique', category: 'NUMERACY', description: 'Counting, shapes, sorting, patterns, and simple comparisons.', sort_order: 3 },
+  { code: 'ENV_AWARE', name_en: 'Environmental Awareness', name_fr: 'Éveil à l’Environnement', category: 'DISCOVERY', description: 'Nature, seasons, community helpers, and caring for surroundings.', sort_order: 4 },
+  { code: 'CREATIVE_ART', name_en: 'Creative Arts', name_fr: 'Activités Artistiques & Créatives', category: 'CREATIVITY', description: 'Drawing, coloring, clay work, crafts, and imagination.', sort_order: 5 },
+  { code: 'MUSIC_MOVE', name_en: 'Music & Movement', name_fr: 'Musique & Rythme', category: 'CREATIVITY', description: 'Songs, nursery rhymes, rhythm clapping, and dance.', sort_order: 6 },
+  { code: 'PHYS_DEV', name_en: 'Physical Development', name_fr: 'Développement Physique', category: 'PHYSICAL', description: 'Outdoor play, balance, coordination, and active participation.', sort_order: 7 },
+  { code: 'SOC_EMOT', name_en: 'Social & Emotional Development', name_fr: 'Développement Socio-Affectif', category: 'SOCIAL', description: 'Sharing, turn-taking, empathy, confidence, and classroom cooperation.', sort_order: 8 },
+  { code: 'HYGIENE', name_en: 'Personal Hygiene & Health', name_fr: 'Hygiène Personnelle & Santé', category: 'HEALTH', description: 'Handwashing, tidiness, self-care, and healthy routines.', sort_order: 9 },
+  { code: 'COMM_SKILLS', name_en: 'Communication Skills', name_fr: 'Communication & Expression', category: 'LITERACY', description: 'Polite greetings, following simple instructions, and expressing needs.', sort_order: 10 },
+  { code: 'FINE_MOTOR', name_en: 'Fine Motor Skills', name_fr: 'Motricité Fine', category: 'PHYSICAL', description: 'Pencil grip, cutting safely, beading, and hand-eye coordination.', sort_order: 11 },
+  { code: 'GROSS_MOTOR', name_en: 'Gross Motor Skills', name_fr: 'Motricité Globale', category: 'PHYSICAL', description: 'Running, jumping, hopping, ball play, and spatial awareness.', sort_order: 12 },
+] as const;
+
+export const DEFAULT_NURSERY_SCALES = [
+  { code: 'EXCELLENT', label_en: 'Excellent', label_fr: 'Excellent', description: 'Consistently demonstrates mastery beyond age expectation.', score_rank: 5, color_hex: '#15803D', is_default: 1 },
+  { code: 'VERY_GOOD', label_en: 'Very Good', label_fr: 'Très Bien', description: 'Regularly meets and often exceeds learning objectives.', score_rank: 4, color_hex: '#0284C7', is_default: 1 },
+  { code: 'GOOD', label_en: 'Good', label_fr: 'Bien', description: 'Demonstrates solid age-appropriate progress.', score_rank: 3, color_hex: '#2563EB', is_default: 1 },
+  { code: 'DEVELOPING', label_en: 'Developing', label_fr: 'En Cours d’Acquisition', description: 'Making steady progress with gentle guidance.', score_rank: 2, color_hex: '#D97706', is_default: 1 },
+  { code: 'NEEDS_IMPROVEMENT', label_en: 'Needs Improvement', label_fr: 'À Encourager', description: 'Requires additional encouragement and individualized support.', score_rank: 1, color_hex: '#DC2626', is_default: 1 },
+] as const;
+
+export const DEFAULT_PRIMARY_SUBJECTS = [
+  { code: 'PRI_ENG', name: 'English Language', name_en: 'English Language', name_fr: 'Anglais', coefficient: 2, category: 'LANGUAGE', sort_order: 1 },
+  { code: 'PRI_FRE', name: 'French Language', name_en: 'French Language', name_fr: 'Français', coefficient: 2, category: 'LANGUAGE', sort_order: 2 },
+  { code: 'PRI_MATH', name: 'Mathematics', name_en: 'Mathematics', name_fr: 'Mathématiques', coefficient: 2, category: 'CORE', sort_order: 3 },
+  { code: 'PRI_SCI', name: 'General Science', name_en: 'General Science', name_fr: 'Sciences & Technologie', coefficient: 1.5, category: 'SCIENCE', sort_order: 4 },
+  { code: 'PRI_ENV', name: 'Environmental Studies', name_en: 'Environmental Studies', name_fr: 'Éducation à l’Environnement', coefficient: 1, category: 'DISCOVERY', sort_order: 5 },
+  { code: 'PRI_SOC', name: 'Social Studies', name_en: 'Social Studies', name_fr: 'Sciences Humaines (Histoire-Géo)', coefficient: 1, category: 'HUMANITIES', sort_order: 6 },
+  { code: 'PRI_CIT', name: 'Citizenship', name_en: 'Citizenship', name_fr: 'Éducation Civique', coefficient: 1, category: 'HUMANITIES', sort_order: 7 },
+  { code: 'PRI_ICT', name: 'Computer Studies', name_en: 'Computer Studies', name_fr: 'Informatique / TIC', coefficient: 1, category: 'TECHNOLOGY', sort_order: 8 },
+  { code: 'PRI_RME', name: 'Religious & Moral Education', name_en: 'Religious & Moral Education', name_fr: 'Éducation Morale & Religieuse', coefficient: 1, category: 'VALUES', sort_order: 9 },
+  { code: 'PRI_PE', name: 'Physical Education', name_en: 'Physical Education', name_fr: 'Éducation Physique & Sportive', coefficient: 1, category: 'PHYSICAL', sort_order: 10 },
+  { code: 'PRI_ART', name: 'Creative Arts', name_en: 'Creative Arts', name_fr: 'Arts & Créativité', coefficient: 1, category: 'CREATIVITY', sort_order: 11 },
+  { code: 'PRI_HAND', name: 'Handwriting', name_en: 'Handwriting', name_fr: 'Écriture', coefficient: 1, category: 'LITERACY', sort_order: 12 },
+  { code: 'PRI_READ', name: 'Reading & Comprehension', name_en: 'Reading & Comprehension', name_fr: 'Lecture & Compréhension', coefficient: 1.5, category: 'LITERACY', sort_order: 13 },
+  { code: 'PRI_PRAC', name: 'Practical Activities', name_en: 'Practical Activities', name_fr: 'Activités Pratiques', coefficient: 1, category: 'PRACTICAL', sort_order: 14 },
+] as const;
+
+export const DEFAULT_FEE_CATEGORIES = [
+  'ADMISSION',
+  'TUITION',
+  'DEVELOPMENT_LEVY',
+  'EXAM_FEE',
+  'TRANSPORT',
+  'MEALS',
+  'LEARNING_MATERIALS',
+  'UNIFORM',
+  'OTHER',
+] as const;

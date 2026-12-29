@@ -87,19 +87,21 @@ export async function initializeDatabase(): Promise<void> {
                   (SELECT 1 FROM schema_migrations WHERE version = '014_live_domains_and_contact_smtp' LIMIT 1) AS has_014,
                   (SELECT 1 FROM schema_migrations WHERE version = '013_super_admin_allowlist_seed_v2' LIMIT 1) AS has_013,
                   (SELECT 1 FROM schema_migrations WHERE version = '015_pwa_and_editorial_guides_seed' LIMIT 1) AS has_015,
-                  (SELECT 1 FROM schema_migrations WHERE version = '016_whatsapp_ai_seed' LIMIT 1) AS has_016
+                  (SELECT 1 FROM schema_migrations WHERE version = '016_whatsapp_ai_seed' LIMIT 1) AS has_016,
+                  (SELECT 1 FROM schema_migrations WHERE version = '017_education_levels_seed' LIMIT 1) AS has_017
            FROM system_configurations sc
            WHERE sc.key = 'schema_bootstrap_fingerprint'
            LIMIT 1`
         )
-        .get()) as { fingerprint?: string; has_014?: number | null; has_013?: number | null; has_015?: number | null; has_016?: number | null } | undefined;
+        .get()) as { fingerprint?: string; has_014?: number | null; has_013?: number | null; has_015?: number | null; has_016?: number | null; has_017?: number | null } | undefined;
 
       if (
         stamp?.fingerprint === targetFingerprint &&
         Number(stamp.has_014) === 1 &&
         Number(stamp.has_013) === 1 &&
         Number(stamp.has_015) === 1 &&
-        Number(stamp.has_016) === 1
+        Number(stamp.has_016) === 1 &&
+        Number(stamp.has_017) === 1
       ) {
         await Promise.all([refreshSuperAdminAllowlistCache(), refreshDomainConfigCache()]);
         console.info(`[KRR GLOBAL] Database initialized (fast-path) in ${Date.now() - startedAt}ms.`);
@@ -805,6 +807,119 @@ export async function initializeDatabase(): Promise<void> {
     await db.prepare(recMigSql).run(
       '016_whatsapp_ai_seed',
       'Seed WhatsApp Cloud API config singleton, AI assistant defaults, local-only EN/FR templates, notification rules, and bilingual knowledge base'
+    );
+  }
+
+  // Seed Nursery, Primary & Secondary Education Levels + backfill existing secondary records ONCE
+  const seeded017 = await db
+    .prepare(`SELECT version FROM schema_migrations WHERE version = ?`)
+    .get('017_education_levels_seed');
+  if (!seeded017) {
+    const {
+      DEFAULT_EDUCATION_LEVELS,
+      DEFAULT_NURSERY_LEARNING_AREAS,
+      DEFAULT_NURSERY_SCALES,
+    } = await import('./defaults/educationLevelDefaults.ts');
+
+    const levelIds = new Map<string, number>();
+    for (const lvl of DEFAULT_EDUCATION_LEVELS) {
+      const existing = (await db
+        .prepare(`SELECT id FROM education_levels WHERE code = ? LIMIT 1`)
+        .get(lvl.code)) as { id: number } | undefined;
+      if (existing) {
+        levelIds.set(lvl.code, Number(existing.id));
+        continue;
+      }
+      const ins = await db
+        .prepare(
+          `INSERT INTO education_levels (
+            code, name_en, name_fr, description, sort_order, is_system, is_active,
+            default_naming_scheme, uses_numeric_marks, uses_qualitative_indicators,
+            assessment_model, min_age, max_age, admission_requirements_json,
+            default_attendance_policy_json, default_promotion_policy_json,
+            default_timetable_settings_json, default_language_policy,
+            default_report_template_code, default_modules_json
+          ) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          lvl.code,
+          lvl.name_en,
+          lvl.name_fr,
+          lvl.description,
+          lvl.sort_order,
+          lvl.is_system,
+          lvl.default_naming_scheme,
+          lvl.uses_numeric_marks,
+          lvl.uses_qualitative_indicators,
+          lvl.assessment_model,
+          lvl.min_age,
+          lvl.max_age,
+          JSON.stringify(lvl.admission_requirements),
+          JSON.stringify(lvl.default_attendance_policy),
+          JSON.stringify(lvl.default_promotion_policy),
+          JSON.stringify(lvl.default_timetable_settings),
+          lvl.default_language_policy,
+          lvl.default_report_template_code,
+          JSON.stringify(lvl.default_modules)
+        );
+      levelIds.set(lvl.code, Number(ins.lastInsertRowid));
+    }
+
+    const nurseryId = levelIds.get('NURSERY');
+    if (nurseryId) {
+      for (const area of DEFAULT_NURSERY_LEARNING_AREAS) {
+        const exists = await db
+          .prepare(`SELECT id FROM nursery_learning_areas WHERE school_id IS NULL AND code = ? LIMIT 1`)
+          .get(area.code);
+        if (!exists) {
+          await db
+            .prepare(
+              `INSERT INTO nursery_learning_areas (
+                school_id, education_level_id, code, name_en, name_fr, description, category, sort_order, is_active
+              ) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, 1)`
+            )
+            .run(nurseryId, area.code, area.name_en, area.name_fr, area.description, area.category, area.sort_order);
+        }
+      }
+      for (const sc of DEFAULT_NURSERY_SCALES) {
+        const exists = await db
+          .prepare(`SELECT id FROM nursery_assessment_scales WHERE school_id IS NULL AND code = ? LIMIT 1`)
+          .get(sc.code);
+        if (!exists) {
+          await db
+            .prepare(
+              `INSERT INTO nursery_assessment_scales (
+                school_id, code, label_en, label_fr, description, score_rank, color_hex, is_default, is_active
+              ) VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, 1)`
+            )
+            .run(sc.code, sc.label_en, sc.label_fr, sc.description, sc.score_rank, sc.color_hex, sc.is_default);
+        }
+      }
+    }
+
+    const secondaryId = levelIds.get('SECONDARY');
+    if (secondaryId) {
+      const existingSchools = (await db.prepare(`SELECT id FROM schools`).all()) as Array<{ id: number }>;
+      for (const sch of existingSchools) {
+        await db
+          .prepare(
+            `INSERT OR IGNORE INTO school_education_levels (
+              school_id, education_level_id, is_active, naming_scheme, language_mode, enabled_modules_json
+            ) VALUES (?, ?, 1, 'SECONDARY_MINESEC', 'bilingual', ?)`
+          )
+          .run(sch.id, secondaryId, JSON.stringify(DEFAULT_EDUCATION_LEVELS[2].default_modules));
+      }
+
+      // Safely backfill existing secondary records that have NULL education_level_id
+      await db.prepare(`UPDATE classes SET education_level_id = ? WHERE education_level_id IS NULL`).run(secondaryId);
+      await db.prepare(`UPDATE subjects SET education_level_id = ? WHERE education_level_id IS NULL`).run(secondaryId);
+      await db.prepare(`UPDATE students SET education_level_id = ? WHERE education_level_id IS NULL`).run(secondaryId);
+      await db.prepare(`UPDATE fee_structures SET education_level_id = ? WHERE education_level_id IS NULL`).run(secondaryId);
+    }
+
+    await db.prepare(recMigSql).run(
+      '017_education_levels_seed',
+      'Seed Nursery, Primary, Secondary education levels, default learning areas and qualitative scales, and backfill existing secondary schools and records'
     );
   }
 
