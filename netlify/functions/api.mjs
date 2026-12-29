@@ -33595,39 +33595,88 @@ saasControlRouter.post(
   async (req, res) => {
     const { schoolId, initialized, initializeAllSchools } = req.body ?? {};
     const nextInitialized = initialized === false ? 0 : 1;
-    await getPlatformSettings();
-    const upd = await db.prepare(
-      `UPDATE saas_platform_settings
-         SET platform_initialized = ?,
-             platform_initialized_at = CASE WHEN ? = 1 THEN datetime('now') ELSE platform_initialized_at END,
-             platform_initialized_by = CASE WHEN ? = 1 THEN ? ELSE platform_initialized_by END,
-             updated_at = datetime('now')
-         WHERE id = 1`
-    ).run(nextInitialized, nextInitialized, nextInitialized, req.user.id);
+    const rawSchoolId = schoolId !== void 0 && schoolId !== null && schoolId !== "" ? Number(schoolId) : null;
+    const validSchoolId = rawSchoolId !== null && Number.isInteger(rawSchoolId) && rawSchoolId > 0 ? rawSchoolId : null;
+    const actorUserId = Number.isInteger(Number(req.user?.id)) && Number(req.user?.id) > 0 ? Number(req.user.id) : null;
+    const nowUtc = (/* @__PURE__ */ new Date()).toISOString().slice(0, 19).replace("T", " ");
+    const runSettingsUpdate = async () => {
+      await getPlatformSettings();
+      if (nextInitialized === 1) {
+        return db.prepare(
+          `UPDATE saas_platform_settings
+             SET platform_initialized = 1,
+                 platform_initialized_at = ?,
+                 platform_initialized_by = ?,
+                 updated_at = ?
+             WHERE id = 1`
+        ).run(nowUtc, actorUserId, nowUtc);
+      }
+      return db.prepare(
+        `UPDATE saas_platform_settings
+           SET platform_initialized = 0,
+               updated_at = ?
+           WHERE id = 1`
+      ).run(nowUtc);
+    };
+    let upd;
+    try {
+      upd = await runSettingsUpdate();
+    } catch (err) {
+      const code = String(err?.code || "");
+      if (code === "42703") {
+        await db.exec(`ALTER TABLE "saas_platform_settings" ADD COLUMN IF NOT EXISTS "platform_initialized" integer NOT NULL DEFAULT 0;`);
+        await db.exec(`ALTER TABLE "saas_platform_settings" ADD COLUMN IF NOT EXISTS "platform_initialized_at" text;`);
+        await db.exec(`ALTER TABLE "saas_platform_settings" ADD COLUMN IF NOT EXISTS "platform_initialized_by" integer;`);
+        upd = await runSettingsUpdate();
+      } else {
+        throw err;
+      }
+    }
+    if (upd.changes === 0) {
+      await db.prepare(`INSERT OR IGNORE INTO saas_platform_settings (id) VALUES (1)`).run();
+      upd = await runSettingsUpdate();
+    }
     if (upd.changes === 0) {
       throw new Error("Failed to persist platform initialization state to PostgreSQL.");
     }
-    if (nextInitialized === 1 && initializeAllSchools) {
-      await db.prepare(`UPDATE schools SET institution_initialized = 1 WHERE is_active = 1`).run();
-    } else if (schoolId) {
-      await db.prepare(`UPDATE schools SET institution_initialized = ? WHERE id = ?`).run(nextInitialized, Number(schoolId));
+    const runSchoolUpdate = async () => {
+      if (nextInitialized === 1 && initializeAllSchools) {
+        await db.prepare(`UPDATE schools SET institution_initialized = 1 WHERE is_active = 1`).run();
+      } else if (validSchoolId !== null) {
+        await db.prepare(`UPDATE schools SET institution_initialized = ? WHERE id = ?`).run(nextInitialized, validSchoolId);
+      }
+    };
+    try {
+      await runSchoolUpdate();
+    } catch (err) {
+      const code = String(err?.code || "");
+      if (code === "42703") {
+        await db.exec(`ALTER TABLE "schools" ADD COLUMN IF NOT EXISTS "institution_initialized" integer NOT NULL DEFAULT 1;`);
+        await runSchoolUpdate();
+      } else {
+        throw err;
+      }
     }
-    await logAudit({
-      schoolId: schoolId ? Number(schoolId) : null,
-      actorUserId: req.user.id,
-      entityType: "saas_platform_settings",
-      entityId: 1,
-      action: nextInitialized === 1 ? "PLATFORM_INITIALIZED" : "PLATFORM_LOCKED_MAINTENANCE",
-      details: {
-        schoolId: schoolId ? Number(schoolId) : null,
-        initializeAllSchools: Boolean(initializeAllSchools)
-      },
-      ipAddress: req.ip
-    });
+    try {
+      await logAudit({
+        schoolId: validSchoolId,
+        actorUserId,
+        entityType: "saas_platform_settings",
+        entityId: 1,
+        action: nextInitialized === 1 ? "PLATFORM_INITIALIZED" : "PLATFORM_LOCKED_MAINTENANCE",
+        details: {
+          schoolId: validSchoolId,
+          initializeAllSchools: Boolean(initializeAllSchools)
+        },
+        ipAddress: req.ip
+      });
+    } catch (auditErr) {
+      console.warn("[SaaS Initialize] Non-fatal audit log error:", auditErr);
+    }
     res.json({
       ok: true,
       platformInitialized: nextInitialized === 1,
-      initializedAt: nextInitialized === 1 ? (/* @__PURE__ */ new Date()).toISOString() : null
+      initializedAt: nextInitialized === 1 ? nowUtc : null
     });
   }
 );
@@ -33637,20 +33686,39 @@ saasControlRouter.patch(
   requireRoles("platform_super_admin"),
   async (req, res) => {
     const schoolId = Number(req.params.id);
+    if (!Number.isInteger(schoolId) || schoolId <= 0) {
+      res.status(400).json({ error: "Invalid school ID." });
+      return;
+    }
     const nextVal = req.body?.institutionInitialized ? 1 : 0;
-    const upd = await db.prepare(`UPDATE schools SET institution_initialized = ? WHERE id = ?`).run(nextVal, schoolId);
+    let upd;
+    try {
+      upd = await db.prepare(`UPDATE schools SET institution_initialized = ? WHERE id = ?`).run(nextVal, schoolId);
+    } catch (err) {
+      const code = String(err?.code || "");
+      if (code === "42703") {
+        await db.exec(`ALTER TABLE "schools" ADD COLUMN IF NOT EXISTS "institution_initialized" integer NOT NULL DEFAULT 1;`);
+        upd = await db.prepare(`UPDATE schools SET institution_initialized = ? WHERE id = ?`).run(nextVal, schoolId);
+      } else {
+        throw err;
+      }
+    }
     if (upd.changes === 0) {
       res.status(404).json({ error: "School not found." });
       return;
     }
-    await logAudit({
-      schoolId,
-      actorUserId: req.user.id,
-      entityType: "school",
-      entityId: schoolId,
-      action: nextVal === 1 ? "INSTITUTION_INITIALIZED" : "INSTITUTION_LOCKED",
-      ipAddress: req.ip
-    });
+    try {
+      await logAudit({
+        schoolId,
+        actorUserId: req.user.id,
+        entityType: "school",
+        entityId: schoolId,
+        action: nextVal === 1 ? "INSTITUTION_INITIALIZED" : "INSTITUTION_LOCKED",
+        ipAddress: req.ip
+      });
+    } catch (auditErr) {
+      console.warn("[School Initialize] Non-fatal audit log error:", auditErr);
+    }
     res.json({ ok: true, institutionInitialized: Boolean(nextVal) });
   }
 );
@@ -35920,8 +35988,8 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
         latencyMs: conn.latencyMs,
         appliedMigrations: Number(migRow?.cnt ?? 0),
         privateStorage: storageWritable ? "OPERATIONAL" : "NOT_WRITABLE",
-        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261229030324-local",
-        builtAt: "2026-12-29T03:03:24.925Z",
+        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261229034306-local",
+        builtAt: "2026-12-29T03:43:06.103Z",
         cloudStorage: {
           strictCloudEnforced: isStrictCloudStorageRequired(),
           supabaseConfigured: isSupabaseConfigured(),
@@ -36232,6 +36300,10 @@ function attachErrorHandler(app2) {
     } else if (status === 500 && pgCode === "23503") {
       status = 400;
       clientMessage = "The selected related record does not exist. Please refresh and try again.";
+    } else if (status === 500 && (pgCode === "42703" || pgCode === "42P01")) {
+      clientMessage = `Database schema update required (${pgCode}). Redeploy or run database bootstrap and retry.`;
+    } else if (status === 500 && (pgCode === "42P18" || pgCode === "42804" || pgCode === "22007")) {
+      clientMessage = `Database parameter/type mismatch (${pgCode}). Please refresh and retry.`;
     }
     console.error(`[API Error] ${req.method} ${req.path}:`, err);
     if (status >= 500) {
