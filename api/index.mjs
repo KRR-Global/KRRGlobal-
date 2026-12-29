@@ -2995,6 +2995,17 @@ function translateSqliteToPostgres(sqlInput) {
           continue;
         }
       }
+      const nextDateSeg = segments[idx + 1];
+      if (nextDateSeg && nextDateSeg.isLiteral && /\bdate\s*\(\s*$/i.test(txt) && nextDateSeg.text === "'now'") {
+        const afterNextDate = segments[idx + 2];
+        if (afterNextDate && !afterNextDate.isLiteral && /^\s*\)/.test(afterNextDate.text)) {
+          txt = txt.replace(/\bdate\s*\(\s*$/i, "CURRENT_DATE");
+          afterNextDate.text = afterNextDate.text.replace(/^\s*\)/, "");
+          idx += 1;
+          combined += txt;
+          continue;
+        }
+      }
       combined += txt;
     } else {
       combined += seg.text;
@@ -14600,7 +14611,7 @@ academicAndConfigRouter.put(
       scheduledAt ? String(scheduledAt) : null,
       showInNav === false ? 0 : 1,
       showInFooter === false ? 0 : 1,
-      Number(sortOrder ?? 10),
+      Number.isFinite(Number(sortOrder)) && sortOrder !== "" && sortOrder !== null ? Math.round(Number(sortOrder)) : 10,
       req.user.id
     );
     await logAudit({
@@ -14678,8 +14689,8 @@ academicAndConfigRouter.put(
       cleanPubId,
       autoAdsEnabled ? 1 : 0,
       adsEnabled ? 1 : 0,
-      JSON.stringify(adUnits ?? {}),
-      JSON.stringify(placements ?? { header: false, sidebar: true, in_content: false, footer: false }),
+      adUnits && typeof adUnits === "object" && !Array.isArray(adUnits) ? JSON.stringify(adUnits) : "{}",
+      placements && typeof placements === "object" && !Array.isArray(placements) ? JSON.stringify(placements) : '{"header":false,"sidebar":true,"in_content":false,"footer":false}',
       showDesktop === false ? 0 : 1,
       showMobile === false ? 0 : 1,
       String(adsTxtContent || "").trim(),
@@ -25069,12 +25080,12 @@ developerApiRouter.post(
         String(description_en || "").trim(),
         String(description_fr || "").trim(),
         ["MONTHLY", "ANNUAL", "LIFETIME"].includes(String(billing_period)) ? String(billing_period) : "MONTHLY",
-        Math.max(1, Number(duration_days || 30)),
-        Math.max(0, Number(price || 0)),
+        Math.max(1, Number.isFinite(Number(duration_days)) ? Math.round(Number(duration_days)) : 30),
+        Math.max(0, Number.isFinite(Number(price)) ? Number(price) : 0),
         String(currency || "XAF").toUpperCase(),
-        Math.max(100, Number(monthly_request_quota || 25e3)),
-        Math.max(1, Number(rate_limit_per_minute || 60)),
-        Math.max(1, Number(max_api_keys || 2)),
+        Math.max(100, Number.isFinite(Number(monthly_request_quota)) ? Math.round(Number(monthly_request_quota)) : 25e3),
+        Math.max(1, Number.isFinite(Number(rate_limit_per_minute)) ? Math.round(Number(rate_limit_per_minute)) : 60),
+        Math.max(1, Number.isFinite(Number(max_api_keys)) ? Math.round(Number(max_api_keys)) : 2),
         JSON.stringify(Array.isArray(allowed_scopes) && allowed_scopes.length ? allowed_scopes : ["usage:read", "schools:read", "verify:read"]),
         allow_ip_allowlist ? 1 : 0,
         allow_openapi_access ? 1 : 0,
@@ -25083,7 +25094,7 @@ developerApiRouter.post(
         JSON.stringify(Array.isArray(features) ? features : []),
         is_featured ? 1 : 0,
         is_active === false ? 0 : 1,
-        Number.isFinite(Number(sort_order)) ? Number(sort_order) : 10
+        Number.isFinite(Number(sort_order)) ? Math.round(Number(sort_order)) : 10
       );
       res.status(201).json({ id: Number(ins.lastInsertRowid), code: cleanCode });
     } catch (err) {
@@ -25139,12 +25150,12 @@ developerApiRouter.patch(
       body.description_en !== void 0 ? String(body.description_en).trim() : null,
       body.description_fr !== void 0 ? String(body.description_fr).trim() : null,
       nextBillingPeriod,
-      body.price !== void 0 ? Math.max(0, Number(body.price)) : null,
+      body.price !== void 0 && body.price !== "" && Number.isFinite(Number(body.price)) ? Math.max(0, Number(body.price)) : null,
       body.currency !== void 0 ? String(body.currency).trim().toUpperCase().slice(0, 6) : null,
-      body.duration_days !== void 0 ? Math.max(1, Number(body.duration_days)) : null,
-      body.monthly_request_quota !== void 0 ? Math.max(100, Number(body.monthly_request_quota)) : null,
-      body.rate_limit_per_minute !== void 0 ? Math.max(1, Number(body.rate_limit_per_minute)) : null,
-      body.max_api_keys !== void 0 ? Math.max(1, Number(body.max_api_keys)) : null,
+      body.duration_days !== void 0 && body.duration_days !== "" && Number.isFinite(Number(body.duration_days)) ? Math.max(1, Math.round(Number(body.duration_days))) : null,
+      body.monthly_request_quota !== void 0 && body.monthly_request_quota !== "" && Number.isFinite(Number(body.monthly_request_quota)) ? Math.max(100, Math.round(Number(body.monthly_request_quota))) : null,
+      body.rate_limit_per_minute !== void 0 && body.rate_limit_per_minute !== "" && Number.isFinite(Number(body.rate_limit_per_minute)) ? Math.max(1, Math.round(Number(body.rate_limit_per_minute))) : null,
+      body.max_api_keys !== void 0 && body.max_api_keys !== "" && Number.isFinite(Number(body.max_api_keys)) ? Math.max(1, Math.round(Number(body.max_api_keys))) : null,
       Array.isArray(body.allowed_scopes) ? JSON.stringify(body.allowed_scopes) : null,
       body.allow_ip_allowlist !== void 0 ? body.allow_ip_allowlist ? 1 : 0 : null,
       body.allow_openapi_access !== void 0 ? body.allow_openapi_access ? 1 : 0 : null,
@@ -25153,7 +25164,7 @@ developerApiRouter.patch(
       Array.isArray(body.features) ? JSON.stringify(body.features) : null,
       body.is_featured !== void 0 ? body.is_featured ? 1 : 0 : null,
       body.is_active !== void 0 ? body.is_active ? 1 : 0 : null,
-      body.sort_order !== void 0 && Number.isFinite(Number(body.sort_order)) ? Number(body.sort_order) : null,
+      body.sort_order !== void 0 && body.sort_order !== "" && Number.isFinite(Number(body.sort_order)) ? Math.round(Number(body.sort_order)) : null,
       planId
     );
     const updatedPlan = await db.prepare(`SELECT * FROM developer_api_plans WHERE id = ?`).get(planId);
@@ -30895,7 +30906,7 @@ rbacAndProvisioningRouter.post(
         await db.prepare(
           `INSERT OR IGNORE INTO staff_profiles (
               school_id, user_id, department_id, staff_code, job_title, employment_type, employment_status, hire_date
-            ) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', date('now'))`
+            ) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', CURRENT_DATE)`
         ).run(
           sid,
           id,
@@ -32446,16 +32457,28 @@ saasControlRouter.put("/saas/settings", authenticate, requireRoles("platform_sup
   const current = await getPlatformSettings();
   const str = (key, fallback) => b[key] !== void 0 && b[key] !== null ? String(b[key]) : fallback !== void 0 ? fallback : String(current[key] ?? "");
   const boolInt = (key) => b[key] !== void 0 && b[key] !== null ? b[key] ? 1 : 0 : Number(current[key] ?? 0);
-  const num = (key, min = 0) => {
-    const val = b[key] !== void 0 && b[key] !== null ? Number(b[key]) : Number(current[key] ?? 0);
-    return Math.max(min, Number.isFinite(val) ? val : min);
+  const intNum = (key, min = 0) => {
+    const raw = b[key];
+    const val = raw !== void 0 && raw !== null && raw !== "" ? Number(raw) : Number(current[key] ?? 0);
+    return Math.max(min, Number.isFinite(val) ? Math.round(val) : min);
   };
   const jsonStr = (bodyKey, colKey) => {
+    const parseOrStringify = (value, fallback) => {
+      if (typeof value === "string") {
+        try {
+          JSON.parse(value);
+          return value;
+        } catch {
+          return fallback;
+        }
+      }
+      return JSON.stringify(value);
+    };
     if (b[bodyKey] !== void 0 && b[bodyKey] !== null) {
-      return typeof b[bodyKey] === "string" ? b[bodyKey] : JSON.stringify(b[bodyKey]);
+      return parseOrStringify(b[bodyKey], String(current[colKey] ?? "[]"));
     }
     if (b[colKey] !== void 0 && b[colKey] !== null) {
-      return typeof b[colKey] === "string" ? String(b[colKey]) : JSON.stringify(b[colKey]);
+      return parseOrStringify(b[colKey], String(current[colKey] ?? "[]"));
     }
     return String(current[colKey] ?? "[]");
   };
@@ -32495,9 +32518,9 @@ saasControlRouter.put("/saas/settings", authenticate, requireRoles("platform_sup
     str("company_address"),
     boolInt("registration_enabled"),
     str("default_currency").toUpperCase().slice(0, 6),
-    num("default_duration_days", 1),
+    intNum("default_duration_days", 1),
     boolInt("auto_expire_enabled"),
-    num("default_grace_days", 0),
+    intNum("default_grace_days", 0),
     str("trial_policy_note"),
     str("upgrade_policy_note"),
     boolInt("mtn_momo_enabled"),
@@ -32599,7 +32622,18 @@ saasControlRouter.post("/saas/plans", authenticate, requireRoles("platform_super
     return;
   }
   const period = ["MONTHLY", "TERMLY", "ANNUAL", "CUSTOM"].includes(String(b.billing_period || "ANNUAL").toUpperCase()) ? String(b.billing_period || "ANNUAL").toUpperCase() : "ANNUAL";
-  const durationDays = Math.max(1, Number(b.duration_days ?? (period === "MONTHLY" ? 30 : period === "TERMLY" ? 120 : 365)));
+  const safeInt = (raw, fallback, min) => {
+    if (raw === void 0 || raw === null || raw === "") return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(min, Math.round(n)) : fallback;
+  };
+  const safeNum = (raw, fallback, min) => {
+    if (raw === void 0 || raw === null || raw === "") return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(min, n) : fallback;
+  };
+  const durationDays = safeInt(b.duration_days, period === "MONTHLY" ? 30 : period === "TERMLY" ? 120 : 365, 1);
+  const allowedModulesJson = b.allowed_modules && typeof b.allowed_modules === "object" && !Array.isArray(b.allowed_modules) ? JSON.stringify(b.allowed_modules) : typeof b.allowed_modules_json === "string" && b.allowed_modules_json.trim() ? b.allowed_modules_json : "{}";
   try {
     const ins = await db.prepare(
       `INSERT INTO saas_subscription_plans (
@@ -32616,22 +32650,22 @@ saasControlRouter.post("/saas/plans", authenticate, requireRoles("platform_super
       String(b.description_fr || b.descriptionFr || "").trim(),
       period,
       durationDays,
-      Math.max(0, Number(b.price ?? 0)),
+      safeNum(b.price, 0, 0),
       String(b.currency || "XAF").toUpperCase().slice(0, 6),
-      Math.max(1, Number(b.max_students ?? 500)),
-      Math.max(1, Number(b.max_staff ?? 50)),
-      Math.max(64, Number(b.storage_limit_mb ?? 2048)),
-      typeof b.allowed_modules === "object" ? JSON.stringify(b.allowed_modules) : String(b.allowed_modules_json || "{}"),
-      Array.isArray(b.features) ? JSON.stringify(b.features) : String(b.features_json || "[]"),
+      safeInt(b.max_students, 500, 1),
+      safeInt(b.max_staff, 50, 1),
+      safeInt(b.storage_limit_mb, 2048, 64),
+      allowedModulesJson,
+      Array.isArray(b.features) ? JSON.stringify(b.features) : typeof b.features_json === "string" && b.features_json.trim() ? b.features_json : "[]",
       b.trial_enabled ? 1 : 0,
-      Math.max(0, Number(b.trial_days ?? 0)),
-      Math.max(0, Number(b.grace_period_days ?? 7)),
+      safeInt(b.trial_days, 0, 0),
+      safeInt(b.grace_period_days, 7, 0),
       b.expired_mode === "SUSPENDED" ? "SUSPENDED" : "READ_ONLY",
       b.allow_upgrade === false || b.allow_upgrade === 0 ? 0 : 1,
       b.allow_downgrade === false || b.allow_downgrade === 0 ? 0 : 1,
       b.is_featured ? 1 : 0,
       b.is_active === false || b.is_active === 0 ? 0 : 1,
-      Number(b.sort_order ?? 10)
+      safeInt(b.sort_order, 10, 0)
     );
     const created = await db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(ins.lastInsertRowid);
     await logAudit({
@@ -32663,6 +32697,16 @@ saasControlRouter.patch("/saas/plans/:id", authenticate, requireRoles("platform_
   }
   const b = req.body ?? {};
   const period = b.billing_period && ["MONTHLY", "TERMLY", "ANNUAL", "CUSTOM"].includes(String(b.billing_period).toUpperCase()) ? String(b.billing_period).toUpperCase() : existing.billing_period;
+  const safeInt = (raw, fallback, min) => {
+    if (raw === void 0 || raw === null || raw === "") return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(min, Math.round(n)) : fallback;
+  };
+  const safeNum = (raw, fallback, min) => {
+    if (raw === void 0 || raw === null || raw === "") return fallback;
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(min, n) : fallback;
+  };
   await db.prepare(
     `UPDATE saas_subscription_plans SET
       name_en = ?, name_fr = ?, description_en = ?, description_fr = ?,
@@ -32679,23 +32723,23 @@ saasControlRouter.patch("/saas/plans/:id", authenticate, requireRoles("platform_
     b.description_en !== void 0 ? String(b.description_en).trim() : existing.description_en,
     b.description_fr !== void 0 ? String(b.description_fr).trim() : existing.description_fr,
     period,
-    b.duration_days !== void 0 ? Math.max(1, Number(b.duration_days)) : existing.duration_days,
-    b.price !== void 0 ? Math.max(0, Number(b.price)) : existing.price,
+    safeInt(b.duration_days, existing.duration_days, 1),
+    safeNum(b.price, existing.price, 0),
     b.currency !== void 0 ? String(b.currency).toUpperCase().slice(0, 6) : existing.currency,
-    b.max_students !== void 0 ? Math.max(1, Number(b.max_students)) : existing.max_students,
-    b.max_staff !== void 0 ? Math.max(1, Number(b.max_staff)) : existing.max_staff,
-    b.storage_limit_mb !== void 0 ? Math.max(64, Number(b.storage_limit_mb)) : existing.storage_limit_mb,
-    b.allowed_modules !== void 0 ? JSON.stringify(b.allowed_modules) : b.allowed_modules_json !== void 0 ? String(b.allowed_modules_json) : existing.allowed_modules_json,
-    b.features !== void 0 ? JSON.stringify(b.features) : b.features_json !== void 0 ? String(b.features_json) : existing.features_json,
+    safeInt(b.max_students, existing.max_students, 1),
+    safeInt(b.max_staff, existing.max_staff, 1),
+    safeInt(b.storage_limit_mb, existing.storage_limit_mb, 64),
+    b.allowed_modules && typeof b.allowed_modules === "object" && !Array.isArray(b.allowed_modules) ? JSON.stringify(b.allowed_modules) : typeof b.allowed_modules_json === "string" && b.allowed_modules_json.trim() ? b.allowed_modules_json : existing.allowed_modules_json,
+    Array.isArray(b.features) ? JSON.stringify(b.features) : typeof b.features_json === "string" && b.features_json.trim() ? b.features_json : existing.features_json,
     b.trial_enabled !== void 0 ? b.trial_enabled ? 1 : 0 : existing.trial_enabled,
-    b.trial_days !== void 0 ? Math.max(0, Number(b.trial_days)) : existing.trial_days,
-    b.grace_period_days !== void 0 ? Math.max(0, Number(b.grace_period_days)) : existing.grace_period_days,
+    safeInt(b.trial_days, existing.trial_days, 0),
+    safeInt(b.grace_period_days, existing.grace_period_days, 0),
     b.expired_mode !== void 0 ? b.expired_mode === "SUSPENDED" ? "SUSPENDED" : "READ_ONLY" : existing.expired_mode,
     b.allow_upgrade !== void 0 ? b.allow_upgrade ? 1 : 0 : existing.allow_upgrade,
     b.allow_downgrade !== void 0 ? b.allow_downgrade ? 1 : 0 : existing.allow_downgrade,
     b.is_featured !== void 0 ? b.is_featured ? 1 : 0 : existing.is_featured,
     b.is_active !== void 0 ? b.is_active ? 1 : 0 : existing.is_active,
-    b.sort_order !== void 0 ? Number(b.sort_order) : existing.sort_order,
+    safeInt(b.sort_order, existing.sort_order, 0),
     id
   );
   const updatedPlan = await db.prepare(`SELECT * FROM saas_subscription_plans WHERE id = ?`).get(id);
@@ -33008,7 +33052,8 @@ saasControlRouter.post(
       res.status(400).json({ error: "No subscription plan found to apply." });
       return;
     }
-    const daysToAdd = extendDays ? Math.max(1, Number(extendDays)) : targetPlan.duration_days;
+    const parsedExtend = Number(extendDays);
+    const daysToAdd = extendDays !== void 0 && extendDays !== null && extendDays !== "" && Number.isFinite(parsedExtend) ? Math.max(1, Math.round(parsedExtend)) : targetPlan.duration_days;
     const baseDate = action === "EXTEND" && currentSub?.ends_at && Date.parse(currentSub.ends_at) > Date.now() ? new Date(currentSub.ends_at) : /* @__PURE__ */ new Date();
     const { startsAt, endsAt, graceEndsAt } = computeEndDates(daysToAdd, targetPlan.grace_period_days, baseDate);
     const historyAction = action === "CHANGE_PLAN" ? "UPGRADED" : action === "EXTEND" ? "EXTENDED" : action === "ACTIVATE" ? "REACTIVATED" : "RENEWED";
@@ -35450,8 +35495,8 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
         latencyMs: conn.latencyMs,
         appliedMigrations: Number(migRow?.cnt ?? 0),
         privateStorage: storageWritable ? "OPERATIONAL" : "NOT_WRITABLE",
-        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261225203541-local",
-        builtAt: "2026-12-25T20:35:41.063Z",
+        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261229021450-local",
+        builtAt: "2026-12-29T02:14:50.231Z",
         cloudStorage: {
           strictCloudEnforced: isStrictCloudStorageRequired(),
           supabaseConfigured: isSupabaseConfigured(),
@@ -35744,7 +35789,25 @@ function attachErrorHandler(app2) {
       res.status(400).json({ error: msg });
       return;
     }
-    const status = typeof e?.status === "number" && e.status >= 400 && e.status < 600 ? e.status : 500;
+    const pgCode = String(e?.code || "");
+    let status = typeof e?.status === "number" && e.status >= 400 && e.status < 600 ? e.status : 500;
+    let clientMessage = status >= 500 ? "An unexpected server error occurred. Please try again." : e?.message || "Request failed.";
+    if (status === 500 && pgCode === "23505") {
+      status = 409;
+      clientMessage = "A record with the same unique value already exists.";
+    } else if (status === 500 && pgCode === "22P02") {
+      status = 400;
+      clientMessage = "One or more submitted fields have an invalid format or number. Please check your inputs and try again.";
+    } else if (status === 500 && pgCode === "22003") {
+      status = 400;
+      clientMessage = "A submitted numeric value is out of the supported range.";
+    } else if (status === 500 && pgCode === "23502") {
+      status = 400;
+      clientMessage = "A required field is missing. Please fill out all required fields and try again.";
+    } else if (status === 500 && pgCode === "23503") {
+      status = 400;
+      clientMessage = "The selected related record does not exist. Please refresh and try again.";
+    }
     console.error(`[API Error] ${req.method} ${req.path}:`, err);
     if (status >= 500) {
       void logSystemError({
@@ -35758,9 +35821,7 @@ function attachErrorHandler(app2) {
         userId: req.user?.id ?? null
       });
     }
-    res.status(status).json({
-      error: status >= 500 ? "An unexpected server error occurred. Please try again." : e?.message || "Request failed."
-    });
+    res.status(status).json({ error: clientMessage });
   });
 }
 
