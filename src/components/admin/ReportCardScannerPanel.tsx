@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Eye,
   FileSearch,
+  Plus,
   QrCode,
   RefreshCw,
   Save,
@@ -12,9 +13,11 @@ import {
   Settings2,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
   Upload,
   XCircle,
 } from 'lucide-react';
+import jsQR from 'jsqr';
 import { apiFormData, apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../../api';
 import type {
   Admission,
@@ -87,8 +90,14 @@ export function ReportCardScannerPanel({
   // Live Camera state
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const qrTimerRef = useRef<number | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState('');
+  const [qrStatus, setQrStatus] = useState('');
+
+  // Optional manual subject scores for arithmetic verification
+  const [showManualSubjects, setShowManualSubjects] = useState(false);
+  const [manualSubjects, setManualSubjects] = useState<Array<{ subject: string; finalScore: string; coefficient: string }>>([]);
 
   // Revocation inline UI (avoids window.prompt)
   const [revokingId, setRevokingId] = useState<number | null>(null);
@@ -120,7 +129,17 @@ export function ReportCardScannerPanel({
     };
   }, []);
 
+  function extractCodeFromQrText(raw: string): string {
+    const trimmed = String(raw || '').trim();
+    const match = trimmed.match(/KRR-RC-\d+-\d{4}-[A-F0-9]{6,16}/i);
+    return match ? match[0].toUpperCase() : trimmed;
+  }
+
   function stopCamera() {
+    if (qrTimerRef.current !== null) {
+      window.clearInterval(qrTimerRef.current);
+      qrTimerRef.current = null;
+    }
     if (streamRef.current) {
       for (const track of streamRef.current.getTracks()) {
         track.stop();
@@ -128,33 +147,121 @@ export function ReportCardScannerPanel({
       streamRef.current = null;
     }
     setCameraActive(false);
+    setQrStatus('');
+  }
+
+  async function decodeQrFromImageFile(file: File) {
+    if (!file.type.startsWith('image/')) return;
+    try {
+      const bitmapUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1200;
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height, 1));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'attemptBoth' });
+          if (code?.data) {
+            const extracted = extractCodeFromQrText(code.data);
+            setVerificationCode(extracted);
+            setQrStatus(`QR detected from image: ${extracted}`);
+            onNotify('success', `QR verification code detected from image: ${extracted}`);
+          }
+        } finally {
+          URL.revokeObjectURL(bitmapUrl);
+        }
+      };
+      img.onerror = () => URL.revokeObjectURL(bitmapUrl);
+      img.src = bitmapUrl;
+    } catch {
+      // ignore client QR pre-decode failure
+    }
   }
 
   async function startCamera() {
     setCameraError('');
+    setQrStatus('Requesting camera access for QR & report card scanning...');
     if (!navigator.mediaDevices?.getUserMedia) {
-      setCameraError('Live camera capture is unavailable in this browser context. Upload a scan file or enter QR code instead.');
+      setCameraError(
+        'Live camera capture is unavailable in this browser context. Allow camera access on HTTPS, use the native Camera Photo button below, or upload a QR photo/screenshot instead.'
+      );
+      setQrStatus('');
       return;
     }
     try {
-      const mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-        audio: false,
-      });
+      let mediaStream: MediaStream;
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        });
+      } catch (primaryErr) {
+        const name = (primaryErr as DOMException)?.name || '';
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+          throw primaryErr;
+        }
+        // Fallback for laptops/webcams that reject facingMode constraints
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false,
+        });
+      }
       streamRef.current = mediaStream;
       setCameraActive(true);
+      setQrStatus('Scanning live video for report card QR code...');
       setTimeout(() => {
         if (videoRef.current) {
           videoRef.current.srcObject = mediaStream;
           videoRef.current.play().catch(() => {});
         }
+        const scanCanvas = document.createElement('canvas');
+        qrTimerRef.current = window.setInterval(() => {
+          const video = videoRef.current;
+          if (!video || video.readyState < 2 || video.videoWidth === 0) return;
+          const w = Math.min(640, video.videoWidth);
+          const h = Math.round((video.videoHeight / video.videoWidth) * w);
+          scanCanvas.width = w;
+          scanCanvas.height = h;
+          const ctx = scanCanvas.getContext('2d');
+          if (!ctx) return;
+          ctx.drawImage(video, 0, 0, w, h);
+          const imgData = ctx.getImageData(0, 0, w, h);
+          const qr = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'dontInvert' });
+          if (qr?.data) {
+            const extracted = extractCodeFromQrText(qr.data);
+            setVerificationCode(extracted);
+            setScanSource('CAMERA');
+            setQrStatus(`QR detected: ${extracted}`);
+            onNotify('success', `QR code scanned automatically: ${extracted}`);
+            captureCameraSnapshot(false);
+          }
+        }, 300);
       }, 60);
     } catch (err) {
-      setCameraError(`Unable to open camera: ${(err as Error).message}`);
+      const domErr = err as DOMException & Error;
+      const errName = domErr?.name || '';
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+        setCameraError(
+          'Camera permission was denied. Allow camera access for this site in your browser settings (or tap "Take Photo" / upload a QR photo or screenshot instead).'
+        );
+      } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+        setCameraError('No camera was detected on this device. Upload a report card PDF/image or enter the QR code manually.');
+      } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+        setCameraError('Your camera is currently busy in another app or tab. Close the other camera app and try again.');
+      } else {
+        setCameraError(`Unable to open camera: ${domErr?.message || 'Unknown camera error'}`);
+      }
+      setQrStatus('');
     }
   }
 
-  function captureCameraSnapshot() {
+  function captureCameraSnapshot(showToast = true) {
     const video = videoRef.current;
     if (!video || video.videoWidth === 0) return;
     const canvas = document.createElement('canvas');
@@ -170,7 +277,9 @@ export function ReportCardScannerPanel({
         setScanFile(captured);
         setScanSource('CAMERA');
         stopCamera();
-        onNotify('success', 'Camera snapshot captured and ready to verify.');
+        if (showToast) {
+          onNotify('success', 'Camera snapshot captured and ready to verify.');
+        }
       },
       'image/jpeg',
       0.92
@@ -197,6 +306,20 @@ export function ReportCardScannerPanel({
       if (selectedAdmissionId) fd.append('admissionId', selectedAdmissionId);
       if (claimedStudentName.trim()) fd.append('claimedStudentName', claimedStudentName.trim());
       if (claimedAverage.trim()) fd.append('claimedAverage', claimedAverage.trim());
+      const validManualSubjects = manualSubjects
+        .filter((s) => s.subject.trim() && s.finalScore.trim() !== '')
+        .map((s) => ({
+          subject: s.subject.trim(),
+          caScore: null,
+          practicalScore: null,
+          examScore: null,
+          finalScore: Number(s.finalScore),
+          coefficient: s.coefficient.trim() !== '' ? Number(s.coefficient) : 1,
+          grade: '',
+        }));
+      if (validManualSubjects.length > 0) {
+        fd.append('claimedSubjects', JSON.stringify(validManualSubjects));
+      }
 
       const outcome = await apiFormData<ScanOutcome>('/api/school/report-card-scanner/scan', fd);
       setLastOutcome(outcome);
@@ -373,18 +496,40 @@ export function ReportCardScannerPanel({
                 </div>
 
                 {cameraError && (
-                  <div className="p-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200">
-                    {cameraError}
+                  <div className="p-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                    <span>{cameraError}</span>
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 text-[11px] font-semibold cursor-pointer shrink-0">
+                      <Camera className="w-3.5 h-3.5" />
+                      Take Photo
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] ?? null;
+                          if (file) {
+                            setScanFile(file);
+                            setScanSource('CAMERA');
+                            setCameraError('');
+                            decodeQrFromImageFile(file);
+                          }
+                        }}
+                      />
+                    </label>
                   </div>
                 )}
 
                 {cameraActive && (
                   <div className="p-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-950 text-white space-y-3">
                     <video ref={videoRef} playsInline muted className="w-full max-h-80 rounded-lg object-contain mx-auto bg-black" />
+                    {qrStatus && (
+                      <p className="text-center text-emerald-300 font-mono text-[11px]">{qrStatus}</p>
+                    )}
                     <div className="flex justify-center gap-3">
                       <button
                         type="button"
-                        onClick={captureCameraSnapshot}
+                        onClick={() => captureCameraSnapshot(true)}
                         className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold"
                       >
                         Capture Report Card Photo
@@ -418,14 +563,18 @@ export function ReportCardScannerPanel({
 
                   <div>
                     <label className="block font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                      Report Card File (PDF / JPG / PNG)
+                      Report Card File (PDF / JPG / PNG / WebP)
                     </label>
                     <input
                       type="file"
-                      accept=".jpg,.jpeg,.png,.pdf"
+                      accept=".jpg,.jpeg,.png,.webp,.pdf"
                       onChange={(e) => {
-                        setScanFile(e.target.files?.[0] ?? null);
+                        const file = e.target.files?.[0] ?? null;
+                        setScanFile(file);
                         setScanSource('UPLOAD');
+                        if (file) {
+                          decodeQrFromImageFile(file);
+                        }
                       }}
                       className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                     />
@@ -433,6 +582,9 @@ export function ReportCardScannerPanel({
                       <p className="mt-1 text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
                         Selected ({scanSource}): {scanFile.name}
                       </p>
+                    )}
+                    {qrStatus && !cameraActive && (
+                      <p className="mt-0.5 text-[11px] font-mono text-sky-700 dark:text-sky-400">{qrStatus}</p>
                     )}
                   </div>
 
@@ -499,9 +651,87 @@ export function ReportCardScannerPanel({
                   </div>
                 </div>
 
+                <div className="border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 bg-slate-50 dark:bg-slate-950/50 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowManualSubjects((v) => !v)}
+                      className="font-semibold text-slate-700 dark:text-slate-300 hover:underline"
+                    >
+                      {showManualSubjects
+                        ? 'Hide Subject Marks Arithmetic Audit'
+                        : '+ Optional: Enter Subject Marks & Coefficients for Manual Arithmetic Check'}
+                    </button>
+                    {showManualSubjects && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setManualSubjects((prev) => [...prev, { subject: '', finalScore: '', coefficient: '1' }])
+                        }
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 font-semibold"
+                      >
+                        <Plus className="w-3 h-3" /> Add Subject
+                      </button>
+                    )}
+                  </div>
+                  {showManualSubjects && (
+                    <div className="space-y-2">
+                      {manualSubjects.length === 0 && (
+                        <p className="text-slate-500">Add subjects printed on a paper/external transcript to recompute and audit the weighted average.</p>
+                      )}
+                      {manualSubjects.map((row, idx) => (
+                        <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                          <input
+                            placeholder="Subject (e.g. Mathematics)"
+                            value={row.subject}
+                            onChange={(e) =>
+                              setManualSubjects((prev) =>
+                                prev.map((it, i) => (i === idx ? { ...it, subject: e.target.value } : it))
+                              )
+                            }
+                            className="col-span-6 px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                          />
+                          <input
+                            type="number"
+                            step="0.25"
+                            placeholder="Score /20"
+                            value={row.finalScore}
+                            onChange={(e) =>
+                              setManualSubjects((prev) =>
+                                prev.map((it, i) => (i === idx ? { ...it, finalScore: e.target.value } : it))
+                              )
+                            }
+                            className="col-span-3 px-2.5 py-1.5 font-mono rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                          />
+                          <input
+                            type="number"
+                            step="0.5"
+                            placeholder="Coef"
+                            value={row.coefficient}
+                            onChange={(e) =>
+                              setManualSubjects((prev) =>
+                                prev.map((it, i) => (i === idx ? { ...it, coefficient: e.target.value } : it))
+                              )
+                            }
+                            className="col-span-2 px-2.5 py-1.5 font-mono rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setManualSubjects((prev) => prev.filter((_, i) => i !== idx))}
+                            className="col-span-1 flex justify-center text-rose-600"
+                            title="Remove subject"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
                   <span className="text-slate-500">
-                    Runs cryptographic ledger lookup, arithmetic audit, duplicate SHA-256 detection, and visual tampering inspection.
+                    Runs live QR decode, PDF text extraction, cryptographic ledger lookup, arithmetic audit, duplicate SHA-256 detection, and visual tampering inspection.
                   </span>
                   <button
                     type="submit"
@@ -766,7 +996,7 @@ export function ReportCardScannerPanel({
                               {rec.class_name || 'N/A'} · {rec.term} ({rec.academic_year_name})
                             </td>
                             <td className="py-2.5 pr-3 text-right font-mono font-bold">
-                              {rec.weighted_average.toFixed(2)} / 20
+                              {Number(rec.weighted_average ?? 0).toFixed(2)} / 20
                             </td>
                             <td className="py-2.5 pr-3">
                               <span

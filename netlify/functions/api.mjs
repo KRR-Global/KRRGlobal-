@@ -1525,6 +1525,8 @@ var init_schema = __esm({
       auth_portal_settings_json: text("auth_portal_settings_json").notNull().default("{}"),
       registration_settings_json: text("registration_settings_json").notNull().default("{}"),
       email_templates_json: text("email_templates_json").notNull().default("{}"),
+      pwa_settings_json: text("pwa_settings_json").notNull().default("{}"),
+      editorial_guides_json: text("editorial_guides_json").notNull().default("[]"),
       updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
     });
     saas_subscription_history = pgTable("saas_subscription_history", {
@@ -6433,6 +6435,120 @@ var init_domainConfigService = __esm({
   }
 });
 
+// server/defaults/portalContentDefaults.ts
+var portalContentDefaults_exports = {};
+__export(portalContentDefaults_exports, {
+  DEFAULT_EDITORIAL_GUIDES: () => DEFAULT_EDITORIAL_GUIDES,
+  DEFAULT_PWA_SETTINGS: () => DEFAULT_PWA_SETTINGS
+});
+var DEFAULT_PWA_SETTINGS, DEFAULT_EDITORIAL_GUIDES;
+var init_portalContentDefaults = __esm({
+  "server/defaults/portalContentDefaults.ts"() {
+    DEFAULT_PWA_SETTINGS = {
+      app_name: "KRR GLOBAL School Management Platform",
+      short_name: "KRR GLOBAL",
+      description: "Bilingual school admissions, GCE & BEPC/BAC report card processing, Mobile Money fee verification, and QR-verified official PDF receipts.",
+      theme_color: "#0F2942",
+      background_color: "#0A192F",
+      install_prompt_enabled: true,
+      install_button_label_en: "Install App",
+      install_button_label_fr: "Installer l\u2019app",
+      install_banner_title_en: "Install KRR GLOBAL on Your Device",
+      install_banner_title_fr: "Installez KRR GLOBAL sur votre appareil",
+      install_banner_desc_en: "Get instant home-screen access on Android, iPhone, iPad, Windows, and Mac with faster loading and offline viewing of cached pages.",
+      install_banner_desc_fr: "Acc\xE9dez en un clic depuis votre \xE9cran d\u2019accueil sur Android, iPhone, iPad, Windows et Mac avec un chargement rapide et la consultation hors ligne.",
+      offline_notice_en: "You are viewing cached content while offline. Connect to the internet to submit forms, verify receipts, or synchronize live school records.",
+      offline_notice_fr: "Vous consultez le contenu en cache hors ligne. Reconnectez-vous pour soumettre des formulaires, v\xE9rifier des re\xE7us ou synchroniser les donn\xE9es."
+    };
+    DEFAULT_EDITORIAL_GUIDES = [
+      {
+        id: "guide-bilingual-grading",
+        slug: "cameroon-bilingual-gce-bepc-bac-grading-guide",
+        category: "Academic Standards",
+        read_time_minutes: 6,
+        published: true,
+        updated_at: "2026-12-20",
+        title_en: "Understanding Anglophone (GCE) & Francophone (BEPC, Probatoire, BAC) Term Grading",
+        title_fr: "Comprendre la notation anglophone (GCE) et francophone (BEPC, Probatoire, BAC)",
+        summary_en: "A practical breakdown for principals, teachers, and parents on weighted subject coefficients, term averages on a 20-point scale, and bilingual promotion benchmarks.",
+        summary_fr: "Un guide pratique pour directions, enseignants et parents sur les coefficients pond\xE9r\xE9s, les moyennes sur 20 et les seuils de passage bilingues.",
+        body_en: "Schools operating both Anglophone and Francophone sub-systems juggle distinct assessment terminology every term while sharing the same end-of-year accountability standards. In the Anglophone track, continuous assessment (CA) marks combine with sequence or terminal exams from Nursery and Primary through Form 1\u20135 (GCE Ordinary Level) and Lower/Upper Sixth (GCE Advanced Level). In the Francophone track, evaluations run across 6\xE8me to 3\xE8me (BEPC) and Seconde to Terminale (Probatoire and Baccalaur\xE9at) with stream-specific subject coefficients.\n\nAccurate weighted average computation follows one transparent formula: each subject mark (normalized to /20) is multiplied by its official coefficient, summed across all registered subjects, and divided by the total coefficient weight. For example, Mathematics with a coefficient of 5 carries five times the weight of a minor elective with coefficient 1. Publishing the exact breakdown\u2014CA score, practical score where applicable, exam mark, coefficient, weighted total, and class rank\u2014eliminates end-of-term disputes between families and subject teachers.\n\nBefore releasing official PDF or Word report cards, principals and exam officers should enforce two safeguards: checking that every subject mark sits strictly inside the school ceiling (0\u201320 by default) and locking a cryptographic snapshot hash of the computed weighted average so no printed transcript can later be altered unnoticed.",
+        body_fr: "Les \xE9tablissements bilingues g\xE8rent chaque trimestre deux terminologies d\u2019\xE9valuation distinctes tout en respectant les m\xEAmes exigences de transparence. En section anglophone, les contr\xF4les continus (CA) s\u2019articulent avec les examens de s\xE9quence jusqu\u2019au GCE O/L et A/L. En section francophone, les moyennes trimestrielles couvrent la 6\xE8me \xE0 la 3\xE8me (BEPC) puis la Seconde \xE0 la Terminale (Probatoire et Baccalaur\xE9at) selon les coefficients de chaque s\xE9rie.\n\nLe calcul pond\xE9r\xE9 suit une r\xE8gle simple : la note sur 20 de chaque mati\xE8re est multipli\xE9e par son coefficient, les produits sont additionn\xE9s puis divis\xE9s par le total des coefficients. L\u2019affichage d\xE9taill\xE9 (note CC, TP \xE9ventuel, examen, coefficient, produit et rang) pr\xE9vient les contestations en fin de trimestre.\n\nAvant diffusion officielle, l\u2019\xE9quipe examen doit contr\xF4ler le respect des plafonds (0 \xE0 20) et figer une empreinte cryptographique de la moyenne pour emp\xEAcher toute falsification ult\xE9rieure du bulletin imprim\xE9."
+      },
+      {
+        id: "guide-technical-vocational",
+        slug: "technical-vocational-education-tracks-guide",
+        category: "Technical Education",
+        read_time_minutes: 5,
+        published: true,
+        updated_at: "2026-12-20",
+        title_en: "Organizing Technical & Vocational Trades Alongside General Secondary Streams",
+        title_fr: "Structurer les fili\xE8res techniques et professionnelles aux c\xF4t\xE9s du g\xE9n\xE9ral",
+        summary_en: "How technical colleges manage workshop practicals, industrial and commercial specialties (CAP, Technical Years 1\u20137, BAC Technique), and equipment safety.",
+        summary_fr: "Comment les coll\xE8ges techniques organisent les ateliers pratiques, sp\xE9cialit\xE9s industrielles et commerciales (CAP, Years 1\u20137, BAC Technique) et la s\xE9curit\xE9.",
+        body_en: "Technical and vocational colleges carry operational requirements that generic school spreadsheets routinely miss. Alongside core languages and mathematics, students enroll in specialized trades such as Electrical Installation, Building Construction, Automotive Mechanics, Accounting & Finance, Secretarial Duties, Carpentry, Welding, and Computer Maintenance\u2014spanning Year 1\u20137 (Anglophone Technical) or Premi\xE8re \xE0 Terminale Technique (CAP, Probatoire de Technicien, and Baccalaur\xE9at Technique).\n\nHigh-performing technical departments track practical workshop scores separately from written theory papers before rolling them into the final weighted subject mark. Recording workshop attendance, tool inventory, consumable stock alerts, and safety compliance directly inside the department workspace keeps laboratory sessions running smoothly and documents real-world skill mastery for parents and employers.\n\nDuring online admissions, displaying published trade options, entry requirements, and class-specific practical fee schedules helps families select the right career track early in the registration season without crowded information desks.",
+        body_fr: "Les \xE9tablissements techniques ont des besoins que les tableurs classiques ne couvrent pas. En parall\xE8le des mati\xE8res g\xE9n\xE9rales, les \xE9l\xE8ves suivent des fili\xE8res sp\xE9cialis\xE9es : \xC9lectricit\xE9, G\xE9nie Civil, M\xE9canique Automobile, Comptabilit\xE9, Secr\xE9tariat, Menuiserie, Soudure ou Maintenance Informatique (CAP, Probatoire Technique, BAC Technique ou Technical Years 1\u20137).\n\nUne bonne organisation s\xE9pare les notes d\u2019atelier pratique de la th\xE9orie avant de calculer la note finale pond\xE9r\xE9e. Le suivi du mat\xE9riel, des consommables et de la pr\xE9sence en atelier garantit un apprentissage s\xFBr et concret.\n\nPublier clairement les sp\xE9cialit\xE9s ouvertes, pr\xE9requis et grilles de frais techniques d\xE8s l\u2019ouverture des inscriptions permet aux familles de faire un choix \xE9clair\xE9 \xE0 distance."
+      },
+      {
+        id: "guide-momo-bursary-verification",
+        slug: "mobile-money-tuition-verification-anti-fraud",
+        category: "Finance & Bursary",
+        read_time_minutes: 5,
+        published: true,
+        updated_at: "2026-12-20",
+        title_en: "Why Manual MTN MoMo & Orange Money Verification Protects School Fee Ledgers",
+        title_fr: "Pourquoi la v\xE9rification manuelle MTN MoMo & Orange Money prot\xE8ge l\u2019\xE9conomat",
+        summary_en: "Best practices for preventing fake SMS screenshots, reconciling multi-tranche tuition installments, and maintaining an audit-ready school cashbook.",
+        summary_fr: "Bonnes pratiques pour \xE9viter les fausses captures SMS, rapprocher les tranches de scolarit\xE9 et tenir un journal comptable v\xE9rifiable.",
+        body_en: "Mobile Money has transformed tuition collection across Cameroon by letting parents pay from their phones instead of carrying cash through crowded back-to-school traffic. Yet edited confirmation screenshots, reused transaction IDs, and accidental wrong-number transfers still cause painful disputes every September and January.\n\nThe safest bursary workflow separates submission from confirmation. When a parent transfers an installment to the official school MTN MoMo or Orange Money number, they submit the exact amount, sender phone number, date, operator transaction reference ID, and a screenshot or SMS slip. Until a human bursar matches that reference ID against the school wallet statement, the submission stays strictly marked PENDING\u2014zero automatic balance deductions, zero premature receipts.\n\nOnce confirmed, the ledger updates atomically, computes the remaining tranche balance, and issues a sequentially numbered bilingual A4 PDF receipt carrying a QR verification code. If an error ever occurs, the receipt is never deleted; instead, an authorized administrator records an audited reversal or fee adjustment with an explicit reason.",
+        body_fr: "Le Mobile Money a simplifi\xE9 le paiement des frais scolaires, mais les captures SMS modifi\xE9es, r\xE9f\xE9rences r\xE9utilis\xE9es ou erreurs de num\xE9ro g\xE9n\xE8rent encore des litiges co\xFBteux \xE0 chaque rentr\xE9e.\n\nLa m\xE9thode la plus s\xFBre dissocie le d\xE9p\xF4t de la preuve et la validation comptable. Tant que l\u2019\xE9conome n\u2019a pas v\xE9rifi\xE9 la r\xE9f\xE9rence op\xE9rateur sur le relev\xE9 officiel MTN MoMo ou Orange Money de l\u2019\xE9cole, le paiement reste EN ATTENTE sans modifier le solde.\n\nD\xE8s validation, un re\xE7u PDF A4 bilingue num\xE9rot\xE9 avec QR code est \xE9mis automatiquement. Aucun re\xE7u confirm\xE9 n\u2019est supprim\xE9 : toute correction passe par une annulation ou un ajustement audit\xE9."
+      },
+      {
+        id: "guide-report-card-verification",
+        slug: "authenticating-report-cards-and-qr-receipts",
+        category: "Document Security",
+        read_time_minutes: 4,
+        published: true,
+        updated_at: "2026-12-20",
+        title_en: "How to Verify Official Report Cards & Tuition Receipts Against Forgery",
+        title_fr: "Comment v\xE9rifier l\u2019authenticit\xE9 des bulletins et re\xE7us officiels",
+        summary_en: "Step-by-step instructions for transfer admissions officers, inspectors, and parents using QR verification codes, SHA-256 digests, and arithmetic audits.",
+        summary_fr: "\xC9tapes pratiques pour les responsables des admissions, inspecteurs et parents gr\xE2ce aux codes QR, empreintes SHA-256 et contr\xF4les arithm\xE9tiques.",
+        body_en: "Transferring students often present printed transcripts from previous terms or schools, and forged PDFs with altered final averages are increasingly hard to spot by eye alone. Reliable verification combines three independent checks: registry matching, mathematical consistency, and visual inspection.\n\nFirst, look for the printed verification code\u2014KRRV-... for confirmed tuition receipts and KRR-RC-... for issued term report cards\u2014or scan its embedded QR code. Entering the code on the public Verify page (or inside the school\u2019s Report Card Scanner) pulls the immutable issued snapshot directly from the database: official student name, class, term, weighted average, total coefficient, and validity status (VALID vs. REVOKED).\n\nSecond, when evaluating external transcripts without a digital code, the Report Card Scanner checks duplicate file SHA-256 hashes across applicants so the same scan cannot be reused for multiple candidates, and recomputes the weighted average from individual subject marks and coefficients to highlight any arithmetic discrepancy immediately.",
+        body_fr: "Lors d\u2019un transfert scolaire, rep\xE9rer un bulletin modifi\xE9 \xE0 l\u2019\u0153il nu devient difficile. Un contr\xF4le fiable combine trois niveaux : la correspondance registre, la coh\xE9rence arithm\xE9tique et l\u2019inspection visuelle.\n\nRep\xE9rez le code unique imprim\xE9 (KRRV-... pour les re\xE7us de scolarit\xE9, KRR-RC-... pour les bulletins) ou scannez le code QR. La v\xE9rification affiche imm\xE9diatement l\u2019enregistrement officiel : \xE9l\xE8ve, classe, trimestre, moyenne pond\xE9r\xE9e et statut (VALIDE ou R\xC9VOQU\xC9).\n\nPour les relev\xE9s externes sans code, le scanner contr\xF4le l\u2019empreinte SHA-256 pour \xE9viter la r\xE9utilisation d\u2019un m\xEAme fichier et recalcule automatiquement la moyenne pond\xE9r\xE9e \xE0 partir des notes et coefficients saisis."
+      },
+      {
+        id: "guide-parent-handbook",
+        slug: "parent-guide-online-admissions-installments-attendance",
+        category: "Parent Guide",
+        read_time_minutes: 5,
+        published: true,
+        updated_at: "2026-12-20",
+        title_en: "Parent Handbook: Applying Online, Managing Tranches & Following Attendance",
+        title_fr: "Guide des parents : Inscriptions en ligne, tranches et suivi des pr\xE9sences",
+        summary_en: "Everything families need to register multiple children from one account, track approval steps, pay school fees securely, and download documents anytime.",
+        summary_fr: "Tout ce qu\u2019il faut savoir pour inscrire plusieurs enfants depuis un seul compte, payer en s\xE9curit\xE9 et t\xE9l\xE9charger re\xE7us et bulletins.",
+        body_en: "A single Parent Account gives families organized visibility across every enrolled child at a participating school\u2014without repeating paperwork or making extra morning trips just to ask about an invoice balance.\n\nStart by submitting the online admission form with accurate birth date, desired class or technical trade, emergency contact phone number, and clear scans of required documents (typically birth certificate and prior term report card). Once the admissions office reviews and approves the dossier, the student automatically appears on your dashboard alongside the assigned tuition fee schedule and tranche deadlines.\n\nTo avoid missed reminders before examinations or fee cutoffs, keep your email and phone number current in your profile, confirm the school\u2019s official Mobile Money number inside the portal before every transfer, and save copies of your downloaded QR-verified A4 PDF receipts for your family records.",
+        body_fr: "Un seul compte Parent permet de suivre tous les enfants inscrits dans l\u2019\xE9tablissement, sans d\xE9marches r\xE9p\xE9t\xE9es ni files d\u2019attente matinales.\n\nD\xE9posez le dossier d\u2019admission avec des scans lisibles (acte de naissance et dernier bulletin). D\xE8s validation par le secr\xE9tariat, le profil de l\u2019\xE9l\xE8ve appara\xEEt avec l\u2019\xE9ch\xE9ancier complet des tranches de scolarit\xE9.\n\nAvant chaque transfert Mobile Money, v\xE9rifiez toujours le num\xE9ro officiel affich\xE9 dans le portail et conservez vos re\xE7us PDF A4 v\xE9rifiables par QR code."
+      },
+      {
+        id: "guide-back-to-school-checklist",
+        slug: "school-digital-readiness-back-to-school-checklist",
+        category: "School Operations",
+        read_time_minutes: 4,
+        published: true,
+        updated_at: "2026-12-20",
+        title_en: "Back-to-School Readiness Checklist for Principals, Bursars & Registrars",
+        title_fr: "Liste de pr\xE9paration de rentr\xE9e pour directions, \xE9conomes et secr\xE9tariats",
+        summary_en: "A structured pre-term rollout plan covering academic year setup, fee schedules, teacher assignments, timetable publishing, and mobile app installation.",
+        summary_fr: "Un plan pratique avant la rentr\xE9e : ann\xE9e scolaire, grille tarifaire, affectation des enseignants, emplois du temps et installation de l\u2019application.",
+        body_en: "Smooth academic years are built two weeks before students walk through the campus gate. Use this five-step checklist to prepare your school workspace ahead of peak admissions:\n\n1. Activate the Academic Year & Class Catalog: Confirm Nursery, Primary, Secondary, or Technical trades are open with accurate capacities and stream definitions.\n2. Publish Fee Schedules & Installment Deadlines: Double-check registration fees, tuition totals, optional transport or boarding charges, and tranche due dates (e.g., 30% / 40% / 30%) so families receive transparent invoices from day one.\n3. Verify Receiving Mobile Money Numbers & Signatures: Confirm your MTN MoMo / Orange Money wallet names match the school\u2019s official account and upload the principal\u2019s authorized stamp and digital signature for automated A4 PDF receipts.\n4. Assign Teachers, Subjects & Timetables: Link each staff member to their exact classes and subjects so mark entry, daily attendance, and duty post dashboards load immediately with proper access restrictions.\n5. Share the Installable Portal Link: Invite parents and staff to install the web app directly onto their phones and computers for quick one-tap access to receipts, attendance alerts, and published report cards throughout the term.",
+        body_fr: "Une rentr\xE9e sereine se pr\xE9pare deux semaines avant l\u2019ouverture des classes. Suivez ces cinq \xE9tapes essentielles :\n\n1. Activez l\u2019ann\xE9e scolaire et les classes/fili\xE8res avec leurs capacit\xE9s.\n2. Publiez la grille tarifaire compl\xE8te et les \xE9ch\xE9ances par tranches (ex. 30 % / 40 % / 30 %).\n3. V\xE9rifiez vos num\xE9ros MTN MoMo / Orange Money ainsi que le cachet et la signature officielle pour les re\xE7us PDF.\n4. Affectez les enseignants aux mati\xE8res, classes et emplois du temps avec les droits adapt\xE9s.\n5. Invitez parents et personnel \xE0 installer l\u2019application depuis leur navigateur sur t\xE9l\xE9phone et ordinateur."
+      }
+    ];
+  }
+});
+
 // server/services/feeSnapshotService.ts
 var feeSnapshotService_exports = {};
 __export(feeSnapshotService_exports, {
@@ -6823,12 +6939,13 @@ async function initializeDatabase() {
       const stamp = await db.prepare(
         `SELECT sc.value_json AS fingerprint,
                   (SELECT 1 FROM schema_migrations WHERE version = '014_live_domains_and_contact_smtp' LIMIT 1) AS has_014,
-                  (SELECT 1 FROM schema_migrations WHERE version = '013_super_admin_allowlist_seed_v2' LIMIT 1) AS has_013
+                  (SELECT 1 FROM schema_migrations WHERE version = '013_super_admin_allowlist_seed_v2' LIMIT 1) AS has_013,
+                  (SELECT 1 FROM schema_migrations WHERE version = '015_pwa_and_editorial_guides_seed' LIMIT 1) AS has_015
            FROM system_configurations sc
            WHERE sc.key = 'schema_bootstrap_fingerprint'
            LIMIT 1`
       ).get();
-      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1) {
+      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1 && Number(stamp.has_015) === 1) {
         await Promise.all([refreshSuperAdminAllowlistCache2(), refreshDomainConfigCache2()]);
         console.info(`[KRR GLOBAL] Database initialized (fast-path) in ${Date.now() - startedAt}ms.`);
         return;
@@ -7333,6 +7450,33 @@ async function initializeDatabase() {
     "014_live_domains_and_contact_smtp",
     "Super Admin configurable live primary domain, allowed CORS origins, API base URL override, and dedicated contact form SMTP recipient email"
   );
+  const seeded015 = await db.prepare(`SELECT version FROM schema_migrations WHERE version = ?`).get("015_pwa_and_editorial_guides_seed");
+  if (!seeded015) {
+    const { DEFAULT_EDITORIAL_GUIDES: DEFAULT_EDITORIAL_GUIDES2, DEFAULT_PWA_SETTINGS: DEFAULT_PWA_SETTINGS2 } = await Promise.resolve().then(() => (init_portalContentDefaults(), portalContentDefaults_exports));
+    const curRow = await db.prepare(`SELECT pwa_settings_json, editorial_guides_json, visible_sections_json FROM saas_platform_settings WHERE id = 1`).get();
+    if (curRow) {
+      const nextPwa = !curRow.pwa_settings_json || curRow.pwa_settings_json.trim() === "{}" ? JSON.stringify(DEFAULT_PWA_SETTINGS2) : curRow.pwa_settings_json;
+      const nextGuides = !curRow.editorial_guides_json || curRow.editorial_guides_json.trim() === "[]" ? JSON.stringify(DEFAULT_EDITORIAL_GUIDES2) : curRow.editorial_guides_json;
+      let nextSections = curRow.visible_sections_json || "{}";
+      try {
+        const parsedSec = JSON.parse(nextSections);
+        if (parsedSec.guides === void 0) {
+          parsedSec.guides = true;
+          nextSections = JSON.stringify(parsedSec);
+        }
+      } catch {
+      }
+      await db.prepare(
+        `UPDATE saas_platform_settings
+           SET pwa_settings_json = ?, editorial_guides_json = ?, visible_sections_json = ?
+           WHERE id = 1`
+      ).run(nextPwa, nextGuides, nextSections);
+    }
+    await db.prepare(recMigSql).run(
+      "015_pwa_and_editorial_guides_seed",
+      "Seed default PWA manifest settings and bilingual SEO/AdSense editorial guides once"
+    );
+  }
   await Promise.all([
     refreshSuperAdminAllowlistCache2(),
     refreshDomainConfigCache2(),
@@ -10096,6 +10240,7 @@ var init_reportCardDocxService = __esm({
 // server/services/reportCardScannerService.ts
 import { GoogleGenAI as GoogleGenAI2, Type as Type2 } from "@google/genai";
 import crypto10 from "crypto";
+import zlib from "zlib";
 async function getOrInitScannerConfig(schoolId) {
   let row = await db.prepare(`SELECT * FROM report_card_scanner_configs WHERE school_id = ?`).get(schoolId);
   if (!row) {
@@ -10122,8 +10267,106 @@ function namesMatchLikely(a, b) {
   return minSize > 0 && overlap >= Math.max(1, Math.ceil(minSize * 0.6));
 }
 function extractKrrCodeFromText(text2) {
-  const m = text2.match(/KRR-RC-\d+-\d{4}-[A-F0-9]{6,12}/i);
+  const m = text2.match(/KRR-RC-\d+-\d{4}-[A-F0-9]{6,16}/i);
   return m ? m[0].toUpperCase() : "";
+}
+function stripMarkdownJsonFence(raw) {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return (fenced ? fenced[1] : trimmed).trim();
+}
+function extractTextFromPdfBuffer(buffer) {
+  const chunks = [];
+  chunks.push(buffer.toString("latin1"));
+  const streamToken = Buffer.from("stream");
+  const endStreamToken = Buffer.from("endstream");
+  let cursor = 0;
+  let inflatedCount = 0;
+  while (cursor < buffer.length && inflatedCount < 40) {
+    const sIdx = buffer.indexOf(streamToken, cursor);
+    if (sIdx === -1) break;
+    let dataStart = sIdx + streamToken.length;
+    if (buffer[dataStart] === 13 && buffer[dataStart + 1] === 10) {
+      dataStart += 2;
+    } else if (buffer[dataStart] === 10 || buffer[dataStart] === 13) {
+      dataStart += 1;
+    } else {
+      cursor = dataStart;
+      continue;
+    }
+    const eIdx = buffer.indexOf(endStreamToken, dataStart);
+    if (eIdx === -1) break;
+    let dataEnd = eIdx;
+    while (dataEnd > dataStart && (buffer[dataEnd - 1] === 10 || buffer[dataEnd - 1] === 13)) {
+      dataEnd -= 1;
+    }
+    cursor = eIdx + endStreamToken.length;
+    const rawStream = buffer.subarray(dataStart, dataEnd);
+    try {
+      const inflated = zlib.inflateSync(rawStream);
+      const txt = inflated.toString("latin1");
+      chunks.push(txt);
+      const literalMatches = txt.match(/\((?:\\.|[^\\()])*\)/g);
+      if (literalMatches) {
+        const joined = literalMatches.map((s) => s.slice(1, -1).replace(/\\([()\\])/g, "$1")).join(" ");
+        chunks.push(joined);
+      }
+      const tjBlocks = txt.match(/\[[^\]]*\]\s*TJ|<[0-9A-Fa-f]{2,}>\s*Tj/g);
+      if (tjBlocks && tjBlocks.length > 0) {
+        const lines = [];
+        for (const blk of tjBlocks) {
+          const hexes = blk.match(/<([0-9A-Fa-f]{2,})>/g);
+          if (!hexes) continue;
+          let line = "";
+          for (const h of hexes) {
+            const hex = h.slice(1, -1);
+            if (hex.length % 2 === 0) {
+              try {
+                line += Buffer.from(hex, "hex").toString("utf8");
+              } catch {
+              }
+            }
+          }
+          if (line.trim()) lines.push(line);
+        }
+        if (lines.length > 0) chunks.push(lines.join("\n"));
+      } else {
+        const hexMatches = txt.match(/<([0-9A-Fa-f]{2,})>/g);
+        if (hexMatches) {
+          const decodedParts = [];
+          for (const h of hexMatches) {
+            const hex = h.slice(1, -1);
+            if (hex.length % 2 === 0) {
+              try {
+                decodedParts.push(Buffer.from(hex, "hex").toString("utf8"));
+              } catch {
+              }
+            }
+          }
+          if (decodedParts.length > 0) chunks.push(decodedParts.join(" "));
+        }
+      }
+      inflatedCount += 1;
+    } catch {
+    }
+  }
+  return chunks.join("\n");
+}
+function extractBasicMetaFromPdfText(text2) {
+  const avgPatterns = [
+    /(?:Weighted\s+Average|Term\s+Average|Overall\s+Average|Moyenne\s+G[ée]n[ée]rale|Moyenne\s+Pond[ée]r[ée]e|AVG)[:\s]*(\d{1,2}(?:[.,]\d{1,2})?)\s*\/\s*20/i,
+    /(\d{1,2}(?:[.,]\d{1,2})?)\s*\/\s*20/
+  ];
+  for (const rx of avgPatterns) {
+    const m = text2.match(rx);
+    if (m) {
+      const val = Number(m[1].replace(",", "."));
+      if (Number.isFinite(val) && val >= 0 && val <= 20) {
+        return { average: val };
+      }
+    }
+  }
+  return { average: null };
 }
 async function runGeminiReportCardForensics(fileBuffer, mimeType) {
   if (!isGeminiOcrConfigured()) {
@@ -10135,13 +10378,17 @@ async function runGeminiReportCardForensics(fileBuffer, mimeType) {
   const ai = new GoogleGenAI2({
     apiKey: process.env.GEMINI_API_KEY,
     httpOptions: {
+      timeout: GEMINI_SCAN_TIMEOUT_MS,
       headers: {
         "User-Agent": "aistudio-build"
       }
     }
   });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), GEMINI_SCAN_TIMEOUT_MS);
+  let raceTimeoutId;
   try {
-    const response = await ai.models.generateContent({
+    const generatePromise = ai.models.generateContent({
       model: "gemini-4-hydrogen",
       contents: {
         parts: [
@@ -10157,6 +10404,7 @@ async function runGeminiReportCardForensics(fileBuffer, mimeType) {
         ]
       },
       config: {
+        abortSignal: controller.signal,
         systemInstruction: "You are a school registrar anti-fraud document auditor. Extract visible facts strictly and honestly report any visual signs of tampering or alteration.",
         responseMimeType: "application/json",
         responseSchema: {
@@ -10193,7 +10441,11 @@ async function runGeminiReportCardForensics(fileBuffer, mimeType) {
         }
       }
     });
-    const parsed = JSON.parse((response.text ?? "{}").trim());
+    const timeoutPromise = new Promise((_, reject) => {
+      raceTimeoutId = setTimeout(() => reject(new Error("Vision OCR timed out after 20s.")), GEMINI_SCAN_TIMEOUT_MS + 500);
+    });
+    const response = await Promise.race([generatePromise, timeoutPromise]);
+    const parsed = JSON.parse(stripMarkdownJsonFence(response.text ?? "{}"));
     const normalized = {
       studentName: String(parsed.studentName ?? "").trim(),
       schoolName: String(parsed.schoolName ?? "").trim(),
@@ -10219,10 +10471,14 @@ async function runGeminiReportCardForensics(fileBuffer, mimeType) {
     };
     return { ok: true, data: normalized };
   } catch (err) {
+    const msg = err?.message || "Unknown error";
     return {
       ok: false,
-      error: `Vision forensic inspection failed: ${err.message}`
+      error: /abort|timeout|timed out/i.test(msg) ? "Vision OCR timed out after 20s; completed cryptographic code, PDF text, duplicate hash, and arithmetic verification." : `Vision forensic inspection failed: ${msg}`
     };
+  } finally {
+    clearTimeout(timeoutId);
+    if (raceTimeoutId) clearTimeout(raceTimeoutId);
   }
 }
 async function analyzeAndVerifyReportCard(params) {
@@ -10277,9 +10533,13 @@ async function analyzeAndVerifyReportCard(params) {
       legacyStoredFilename: storedFilename
     });
     if (check.ext === ".pdf") {
-      const rawAscii = params.fileBuffer.toString("latin1");
-      const foundCode = extractKrrCodeFromText(rawAscii);
+      const extractedPdfText = extractTextFromPdfBuffer(params.fileBuffer);
+      const foundCode = extractKrrCodeFromText(extractedPdfText);
       if (foundCode) extracted.verificationCode = foundCode;
+      if (extracted.overallAverage === null) {
+        const meta = extractBasicMetaFromPdfText(extractedPdfText);
+        if (meta.average !== null) extracted.overallAverage = meta.average;
+      }
     }
     const aiRes = await runGeminiReportCardForensics(params.fileBuffer, check.detectedMime);
     if (aiRes.ok && aiRes.data) {
@@ -10304,7 +10564,7 @@ async function analyzeAndVerifyReportCard(params) {
   const extractedFromUrl = extractKrrCodeFromText(rawEnteredCode);
   if (extractedFromUrl) rawEnteredCode = extractedFromUrl;
   rawEnteredCode = rawEnteredCode.toUpperCase();
-  const candidateCode = rawEnteredCode || extractKrrCodeFromText(extracted.verificationCode) || extracted.verificationCode;
+  const candidateCode = rawEnteredCode || extractKrrCodeFromText(extracted.verificationCode) || extracted.verificationCode.trim().toUpperCase();
   let matchedRecord = null;
   if (candidateCode) {
     matchedRecord = await db.prepare(
@@ -10317,6 +10577,14 @@ async function analyzeAndVerifyReportCard(params) {
            LEFT JOIN academic_years ay ON ay.id = rcr.academic_year_id
            WHERE rcr.verification_code = ?`
     ).get(candidateCode) ?? null;
+    if (matchedRecord) {
+      matchedRecord = {
+        ...matchedRecord,
+        weighted_average: Number(matchedRecord.weighted_average ?? 0),
+        total_coefficient: Number(matchedRecord.total_coefficient ?? 0),
+        subject_count: Number(matchedRecord.subject_count ?? 0)
+      };
+    }
   }
   if (!matchedRecord && fileSha256) {
     matchedRecord = await db.prepare(
@@ -10329,6 +10597,14 @@ async function analyzeAndVerifyReportCard(params) {
            LEFT JOIN academic_years ay ON ay.id = rcr.academic_year_id
            WHERE rcr.document_sha256 = ? AND rcr.document_sha256 != ''`
     ).get(fileSha256) ?? null;
+    if (matchedRecord) {
+      matchedRecord = {
+        ...matchedRecord,
+        weighted_average: Number(matchedRecord.weighted_average ?? 0),
+        total_coefficient: Number(matchedRecord.total_coefficient ?? 0),
+        subject_count: Number(matchedRecord.subject_count ?? 0)
+      };
+    }
   }
   const checks = [];
   const fraudFlags = [];
@@ -10639,12 +10915,14 @@ async function analyzeAndVerifyReportCard(params) {
     aiAnalysisMessage
   };
 }
+var GEMINI_SCAN_TIMEOUT_MS;
 var init_reportCardScannerService = __esm({
   "server/services/reportCardScannerService.ts"() {
     init_db();
     init_security();
     init_ocrService();
     init_storageService();
+    GEMINI_SCAN_TIMEOUT_MS = 2e4;
   }
 });
 
@@ -15552,6 +15830,7 @@ init_feeSnapshotService();
 init_currencyAndI18nService();
 init_rbacService();
 init_reportCardDefaults();
+init_portalContentDefaults();
 import crypto7 from "crypto";
 function slugify(input) {
   return input.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
@@ -15622,6 +15901,58 @@ function getRegistrationPolicyFromRow(row) {
     parent_link_requires_approval: parsed.parent_link_requires_approval !== false,
     allow_direct_student_portal_reg: false
   };
+}
+function getPwaSettingsFromRow(row) {
+  const parsed = parseJsonSafe(row.pwa_settings_json, {});
+  const appName = String(parsed.app_name || "").trim() || DEFAULT_PWA_SETTINGS.app_name;
+  const rawShort = String(parsed.short_name || "").trim() || DEFAULT_PWA_SETTINGS.short_name;
+  const cleanHex2 = (val, fallback) => {
+    const s = String(val || "").trim();
+    return /^#[0-9a-fA-F]{6}$/.test(s) ? s : fallback;
+  };
+  return {
+    app_name: appName.slice(0, 80),
+    short_name: rawShort.slice(0, 12),
+    description: String(parsed.description || "").trim() || DEFAULT_PWA_SETTINGS.description,
+    theme_color: cleanHex2(parsed.theme_color, DEFAULT_PWA_SETTINGS.theme_color),
+    background_color: cleanHex2(parsed.background_color, DEFAULT_PWA_SETTINGS.background_color),
+    install_prompt_enabled: parsed.install_prompt_enabled !== false,
+    install_button_label_en: String(parsed.install_button_label_en || "").trim() || DEFAULT_PWA_SETTINGS.install_button_label_en,
+    install_button_label_fr: String(parsed.install_button_label_fr || "").trim() || DEFAULT_PWA_SETTINGS.install_button_label_fr,
+    install_banner_title_en: String(parsed.install_banner_title_en || "").trim() || DEFAULT_PWA_SETTINGS.install_banner_title_en,
+    install_banner_title_fr: String(parsed.install_banner_title_fr || "").trim() || DEFAULT_PWA_SETTINGS.install_banner_title_fr,
+    install_banner_desc_en: String(parsed.install_banner_desc_en || "").trim() || DEFAULT_PWA_SETTINGS.install_banner_desc_en,
+    install_banner_desc_fr: String(parsed.install_banner_desc_fr || "").trim() || DEFAULT_PWA_SETTINGS.install_banner_desc_fr,
+    offline_notice_en: String(parsed.offline_notice_en || "").trim() || DEFAULT_PWA_SETTINGS.offline_notice_en,
+    offline_notice_fr: String(parsed.offline_notice_fr || "").trim() || DEFAULT_PWA_SETTINGS.offline_notice_fr
+  };
+}
+function getEditorialGuidesFromRow(row, publishedOnly = false) {
+  const raw = row.editorial_guides_json;
+  let parsed = null;
+  if (raw && raw.trim() !== "") {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = null;
+    }
+  }
+  const list = Array.isArray(parsed) ? parsed : DEFAULT_EDITORIAL_GUIDES;
+  const normalized = list.filter((item) => item && typeof item === "object" && (item.title_en || item.title_fr)).map((item, idx) => ({
+    id: String(item.id || `guide-${idx + 1}`).trim(),
+    slug: String(item.slug || slugify(item.title_en || item.title_fr || `guide-${idx + 1}`)).trim(),
+    category: String(item.category || "Academic Guide").trim(),
+    read_time_minutes: Math.max(1, Math.min(60, Math.round(Number(item.read_time_minutes) || 4))),
+    published: item.published !== false,
+    updated_at: String(item.updated_at || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)).slice(0, 10),
+    title_en: String(item.title_en || "").trim(),
+    title_fr: String(item.title_fr || "").trim(),
+    summary_en: String(item.summary_en || "").trim(),
+    summary_fr: String(item.summary_fr || "").trim(),
+    body_en: String(item.body_en || "").trim(),
+    body_fr: String(item.body_fr || "").trim()
+  }));
+  return publishedOnly ? normalized.filter((g) => g.published) : normalized;
 }
 async function getPlatformSettings() {
   const existing = await db.prepare(`SELECT * FROM saas_platform_settings WHERE id = 1 LIMIT 1`).get();
@@ -18153,7 +18484,7 @@ authAndSchoolsRouter.post("/auth/login", rateLimit(30, 6e4), async (req, res) =>
       });
       res.status(403).json({
         code: "PORTAL_NOT_INITIALIZED",
-        error: "The institutional portal has not yet been initialized by the Platform Super Administrator."
+        error: 'The institutional portal has not yet been initialized by the Platform Super Administrator. Please sign in with an authorized Super Admin account and click "Open Institutional Portals" under Super Admin \u2192 Platform, MoMo & Rules.'
       });
       return;
     }
@@ -31428,7 +31759,25 @@ reportCardScannerRouter.get(
          ORDER BY rcs.created_at DESC, rcs.id DESC
          LIMIT 100`
     ).all(sid);
-    res.json({ config, issuedRecords, scans });
+    const normalizedRecords = issuedRecords.map((r) => {
+      const rec = r;
+      return {
+        ...rec,
+        weighted_average: Number(rec.weighted_average ?? 0),
+        total_coefficient: Number(rec.total_coefficient ?? 0),
+        subject_count: Number(rec.subject_count ?? 0)
+      };
+    });
+    const normalizedScans = scans.map((s) => {
+      const sc = s;
+      return {
+        ...sc,
+        trust_score: Number(sc.trust_score ?? 0),
+        claimed_average: sc.claimed_average !== null && sc.claimed_average !== void 0 ? Number(sc.claimed_average) : null,
+        recomputed_average: sc.recomputed_average !== null && sc.recomputed_average !== void 0 ? Number(sc.recomputed_average) : null
+      };
+    });
+    res.json({ config, issuedRecords: normalizedRecords, scans: normalizedScans });
   }
 );
 reportCardScannerRouter.put(
@@ -31447,7 +31796,7 @@ reportCardScannerRouter.put(
     const averageTolerance = Number(body.average_tolerance ?? current.average_tolerance);
     const autoAuthenticThreshold = Math.round(Number(body.auto_authentic_threshold ?? current.auto_authentic_threshold));
     const fraudFlagThreshold = Math.round(Number(body.fraud_flag_threshold ?? current.fraud_flag_threshold));
-    if (Number.isNaN(maxSubjectScore) || maxSubjectScore <= 0 || Number.isNaN(averageTolerance) || averageTolerance < 0 || autoAuthenticThreshold < fraudFlagThreshold || autoAuthenticThreshold > 100 || fraudFlagThreshold < 0) {
+    if (!Number.isFinite(maxSubjectScore) || maxSubjectScore <= 0 || !Number.isFinite(minPassingAverage) || minPassingAverage < 0 || !Number.isFinite(averageTolerance) || averageTolerance < 0 || !Number.isFinite(autoAuthenticThreshold) || !Number.isFinite(fraudFlagThreshold) || autoAuthenticThreshold < fraudFlagThreshold || autoAuthenticThreshold > 100 || fraudFlagThreshold < 0) {
       res.status(400).json({
         error: "Invalid threshold values. Ensure max score > 0, tolerance >= 0, and 0 <= fraud threshold <= authentic threshold <= 100."
       });
@@ -31508,7 +31857,16 @@ reportCardScannerRouter.post(
   authenticate,
   requireSchoolContext,
   requireAnyPermission(["marks:review", "marks:enter", "admissions:view"]),
-  upload2.single("file"),
+  (req, res, next) => {
+    upload2.single("file")(req, res, (err) => {
+      if (err) {
+        const msg = err instanceof Error ? err.message : "Invalid file upload.";
+        res.status(400).json({ error: msg.includes("File too large") ? "File exceeds the 10 MB scanner limit." : msg });
+        return;
+      }
+      next();
+    });
+  },
   async (req, res) => {
     const sid = req.effectiveSchoolId;
     const body = req.body ?? {};
@@ -31714,9 +32072,9 @@ reportCardScannerRouter.get("/public/verify-report-card/:code", async (req, res)
       class_name: row.class_name,
       academic_year_name: row.academic_year_name,
       term: row.term,
-      weighted_average: row.weighted_average,
-      total_coefficient: row.total_coefficient,
-      subject_count: row.subject_count,
+      weighted_average: Number(row.weighted_average ?? 0),
+      total_coefficient: Number(row.total_coefficient ?? 0),
+      subject_count: Number(row.subject_count ?? 0),
       snapshot_hash: row.snapshot_hash,
       document_sha256: row.document_sha256,
       issued_at: row.issued_at
@@ -31823,7 +32181,9 @@ function sanitizePublicSettings(raw) {
     footer_copyright: raw.footer_copyright,
     platform_initialized: Boolean(raw.platform_initialized),
     auth_portal_settings: getAuthPortalSettingsFromRow(raw),
-    registration_settings: getRegistrationPolicyFromRow(raw)
+    registration_settings: getRegistrationPolicyFromRow(raw),
+    pwa_settings: getPwaSettingsFromRow(raw),
+    editorial_guides: getEditorialGuidesFromRow(raw, true)
   };
 }
 function renderTemplate(tpl, vars) {
@@ -32445,7 +32805,9 @@ saasControlRouter.get("/saas/settings", authenticate, requireRoles("platform_sup
       expiry_reminder_days: parseJsonSafe(raw.expiry_reminder_days_json, [14, 7, 3, 1, 0, -3]),
       platform_initialized: Boolean(raw.platform_initialized),
       auth_portal_settings: getAuthPortalSettingsFromRow(raw),
-      registration_settings: getRegistrationPolicyFromRow(raw)
+      registration_settings: getRegistrationPolicyFromRow(raw),
+      pwa_settings: getPwaSettingsFromRow(raw),
+      editorial_guides: getEditorialGuidesFromRow(raw, false)
     }
   });
 });
@@ -32509,6 +32871,8 @@ saasControlRouter.put("/saas/settings", authenticate, requireRoles("platform_sup
       expiry_reminder_days_json = ?, expiry_email_subject_en = ?, expiry_email_subject_fr = ?,
       expiry_email_tpl_en = ?, expiry_email_tpl_fr = ?,
       auth_portal_settings_json = ?, registration_settings_json = ?, email_templates_json = ?,
+      pwa_settings_json = ?, editorial_guides_json = ?,
+      platform_initialized = ?, platform_initialized_at = ?, platform_initialized_by = ?,
       updated_at = datetime('now')
      WHERE id = 1`
   ).run(
@@ -32590,7 +32954,12 @@ saasControlRouter.put("/saas/settings", authenticate, requireRoles("platform_sup
     str("expiry_email_tpl_fr"),
     jsonStr("auth_portal_settings", "auth_portal_settings_json"),
     jsonStr("registration_settings", "registration_settings_json"),
-    jsonStr("email_templates", "email_templates_json")
+    jsonStr("email_templates", "email_templates_json"),
+    jsonStr("pwa_settings", "pwa_settings_json"),
+    jsonStr("editorial_guides", "editorial_guides_json"),
+    boolInt("platform_initialized"),
+    boolInt("platform_initialized") === 1 && !current.platform_initialized ? (/* @__PURE__ */ new Date()).toISOString() : current.platform_initialized_at,
+    boolInt("platform_initialized") === 1 && !current.platform_initialized ? req.user.id : current.platform_initialized_by
   );
   if (upd.changes === 0) {
     throw new Error("Failed to persist platform SaaS settings to PostgreSQL (row id=1 was not updated).");
@@ -33224,32 +33593,42 @@ saasControlRouter.post(
   authenticate,
   requireRoles("platform_super_admin"),
   async (req, res) => {
-    const { schoolId } = req.body ?? {};
+    const { schoolId, initialized, initializeAllSchools } = req.body ?? {};
+    const nextInitialized = initialized === false ? 0 : 1;
     await getPlatformSettings();
     const upd = await db.prepare(
       `UPDATE saas_platform_settings
-         SET platform_initialized = 1,
-             platform_initialized_at = datetime('now'),
-             platform_initialized_by = ?,
+         SET platform_initialized = ?,
+             platform_initialized_at = CASE WHEN ? = 1 THEN datetime('now') ELSE platform_initialized_at END,
+             platform_initialized_by = CASE WHEN ? = 1 THEN ? ELSE platform_initialized_by END,
              updated_at = datetime('now')
          WHERE id = 1`
-    ).run(req.user.id);
+    ).run(nextInitialized, nextInitialized, nextInitialized, req.user.id);
     if (upd.changes === 0) {
       throw new Error("Failed to persist platform initialization state to PostgreSQL.");
     }
-    if (schoolId) {
-      await db.prepare(`UPDATE schools SET institution_initialized = 1 WHERE id = ?`).run(Number(schoolId));
+    if (nextInitialized === 1 && initializeAllSchools) {
+      await db.prepare(`UPDATE schools SET institution_initialized = 1 WHERE is_active = 1`).run();
+    } else if (schoolId) {
+      await db.prepare(`UPDATE schools SET institution_initialized = ? WHERE id = ?`).run(nextInitialized, Number(schoolId));
     }
     await logAudit({
       schoolId: schoolId ? Number(schoolId) : null,
       actorUserId: req.user.id,
       entityType: "saas_platform_settings",
       entityId: 1,
-      action: "PLATFORM_INITIALIZED",
-      details: { schoolId: schoolId ? Number(schoolId) : null },
+      action: nextInitialized === 1 ? "PLATFORM_INITIALIZED" : "PLATFORM_LOCKED_MAINTENANCE",
+      details: {
+        schoolId: schoolId ? Number(schoolId) : null,
+        initializeAllSchools: Boolean(initializeAllSchools)
+      },
       ipAddress: req.ip
     });
-    res.json({ ok: true, platformInitialized: true, initializedAt: (/* @__PURE__ */ new Date()).toISOString() });
+    res.json({
+      ok: true,
+      platformInitialized: nextInitialized === 1,
+      initializedAt: nextInitialized === 1 ? (/* @__PURE__ */ new Date()).toISOString() : null
+    });
   }
 );
 saasControlRouter.patch(
@@ -35301,7 +35680,7 @@ function createExpressApp(options) {
   app2.use(express.json({ limit: "5mb" }));
   app2.use((req, _res, next) => {
     const p = req.path || "/";
-    if (p === "/api" || p.startsWith("/api/") || p === "/sitemap.xml" || p === "/robots.txt" || p === "/ads.txt") {
+    if (p === "/api" || p.startsWith("/api/") || p === "/sitemap.xml" || p === "/robots.txt" || p === "/ads.txt" || p === "/manifest.webmanifest" || p === "/site.webmanifest") {
       ensureAppInitialized().then(() => next()).catch(next);
       return;
     }
@@ -35311,6 +35690,7 @@ function createExpressApp(options) {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    res.setHeader("Permissions-Policy", "camera=(self)");
     next();
   });
   app2.use("/api", (req, res, next) => {
@@ -35394,11 +35774,16 @@ function createExpressApp(options) {
         }
       }
       const platformViews = ["about", "features", "academics", "guides", "schools", "pricing", "faq", "contact", "privacy", "terms", "payment-policy", "verify", "developers"];
+      const guides = getEditorialGuidesFromRow(saasCfg, true);
+      const guideUrls = guides.map(
+        (g) => `<url><loc>${baseUrl}/?view=guides&amp;guide=${encodeURIComponent(g.slug)}</loc><lastmod>${String(g.updated_at || "").slice(0, 10) || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}</lastmod><changefreq>monthly</changefreq><priority>0.75</priority></url>`
+      );
       const urls = [
         `<url><loc>${baseUrl}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
         ...platformViews.map(
           (v) => `<url><loc>${baseUrl}/?view=${v}</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`
         ),
+        ...guideUrls,
         ...pageUrls
       ];
       res.setHeader("Content-Type", "application/xml; charset=utf-8");
@@ -35434,6 +35819,43 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
       next(err);
     }
   });
+  const serveDynamicManifest = async (_req, res, next) => {
+    try {
+      const saasCfg = await getPlatformSettings();
+      const pwa = getPwaSettingsFromRow(saasCfg);
+      res.setHeader("Content-Type", "application/manifest+json; charset=utf-8");
+      res.setHeader("Cache-Control", "no-cache, must-revalidate");
+      res.json({
+        id: "/",
+        name: pwa.app_name,
+        short_name: pwa.short_name,
+        description: pwa.description,
+        start_url: "/",
+        scope: "/",
+        display: "standalone",
+        orientation: "any",
+        theme_color: pwa.theme_color,
+        background_color: pwa.background_color,
+        lang: "en",
+        categories: ["education", "business", "productivity"],
+        icons: [
+          { src: "/icon-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/icon-512x512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "/pwa-maskable-512x512.png", sizes: "512x512", type: "image/png", purpose: "maskable" }
+        ],
+        shortcuts: [
+          { name: "Admissions & Portal", short_name: "Portal", url: "/?view=overview", icons: [{ src: "/icon-192x192.png", sizes: "192x192" }] },
+          { name: "Verify Receipt / Card", short_name: "Verify", url: "/?view=verify", icons: [{ src: "/icon-192x192.png", sizes: "192x192" }] },
+          { name: "Education Guides", short_name: "Guides", url: "/?view=guides", icons: [{ src: "/icon-192x192.png", sizes: "192x192" }] }
+        ]
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+  app2.get("/manifest.webmanifest", serveDynamicManifest);
+  app2.get("/site.webmanifest", serveDynamicManifest);
+  app2.get("/api/public/manifest.webmanifest", serveDynamicManifest);
   app2.get("/ads.txt", async (_req, res, next) => {
     try {
       const saasCfg = await getPlatformSettings();
@@ -35498,8 +35920,8 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
         latencyMs: conn.latencyMs,
         appliedMigrations: Number(migRow?.cnt ?? 0),
         privateStorage: storageWritable ? "OPERATIONAL" : "NOT_WRITABLE",
-        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261229021450-local",
-        builtAt: "2026-12-29T02:14:50.231Z",
+        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261229024808-local",
+        builtAt: "2026-12-29T02:48:08.679Z",
         cloudStorage: {
           strictCloudEnforced: isStrictCloudStorageRequired(),
           supabaseConfigured: isSupabaseConfigured(),
@@ -35601,7 +36023,7 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
       if (Number(platformCfg?.platform_initialized ?? 0) !== 1) {
         res.status(403).json({
           code: "PORTAL_NOT_INITIALIZED",
-          error: "The institutional portal has not yet been initialized by the Platform Super Administrator."
+          error: 'The institutional portal has not yet been initialized by the Platform Super Administrator. Please ask an authorized Super Admin to sign in and click "Initialize Platform" in Super Admin \u2192 Platform, MoMo & Rules.'
         });
         return;
       }

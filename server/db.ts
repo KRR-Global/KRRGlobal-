@@ -85,14 +85,20 @@ export async function initializeDatabase(): Promise<void> {
         .prepare(
           `SELECT sc.value_json AS fingerprint,
                   (SELECT 1 FROM schema_migrations WHERE version = '014_live_domains_and_contact_smtp' LIMIT 1) AS has_014,
-                  (SELECT 1 FROM schema_migrations WHERE version = '013_super_admin_allowlist_seed_v2' LIMIT 1) AS has_013
+                  (SELECT 1 FROM schema_migrations WHERE version = '013_super_admin_allowlist_seed_v2' LIMIT 1) AS has_013,
+                  (SELECT 1 FROM schema_migrations WHERE version = '015_pwa_and_editorial_guides_seed' LIMIT 1) AS has_015
            FROM system_configurations sc
            WHERE sc.key = 'schema_bootstrap_fingerprint'
            LIMIT 1`
         )
-        .get()) as { fingerprint?: string; has_014?: number | null; has_013?: number | null } | undefined;
+        .get()) as { fingerprint?: string; has_014?: number | null; has_013?: number | null; has_015?: number | null } | undefined;
 
-      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1) {
+      if (
+        stamp?.fingerprint === targetFingerprint &&
+        Number(stamp.has_014) === 1 &&
+        Number(stamp.has_013) === 1 &&
+        Number(stamp.has_015) === 1
+      ) {
         await Promise.all([refreshSuperAdminAllowlistCache(), refreshDomainConfigCache()]);
         console.info(`[KRR GLOBAL] Database initialized (fast-path) in ${Date.now() - startedAt}ms.`);
         return;
@@ -635,6 +641,48 @@ export async function initializeDatabase(): Promise<void> {
     '014_live_domains_and_contact_smtp',
     'Super Admin configurable live primary domain, allowed CORS origins, API base URL override, and dedicated contact form SMTP recipient email'
   );
+
+  // Seed PWA settings, guides visibility toggle, and rich bilingual SEO/AdSense editorial guides ONCE (never overwrite Super Admin edits)
+  const seeded015 = await db
+    .prepare(`SELECT version FROM schema_migrations WHERE version = ?`)
+    .get('015_pwa_and_editorial_guides_seed');
+  if (!seeded015) {
+    const { DEFAULT_EDITORIAL_GUIDES, DEFAULT_PWA_SETTINGS } = await import('./defaults/portalContentDefaults.ts');
+    const curRow = (await db
+      .prepare(`SELECT pwa_settings_json, editorial_guides_json, visible_sections_json FROM saas_platform_settings WHERE id = 1`)
+      .get()) as { pwa_settings_json?: string; editorial_guides_json?: string; visible_sections_json?: string } | undefined;
+    if (curRow) {
+      const nextPwa =
+        !curRow.pwa_settings_json || curRow.pwa_settings_json.trim() === '{}'
+          ? JSON.stringify(DEFAULT_PWA_SETTINGS)
+          : curRow.pwa_settings_json;
+      const nextGuides =
+        !curRow.editorial_guides_json || curRow.editorial_guides_json.trim() === '[]'
+          ? JSON.stringify(DEFAULT_EDITORIAL_GUIDES)
+          : curRow.editorial_guides_json;
+      let nextSections = curRow.visible_sections_json || '{}';
+      try {
+        const parsedSec = JSON.parse(nextSections) as Record<string, boolean>;
+        if (parsedSec.guides === undefined) {
+          parsedSec.guides = true;
+          nextSections = JSON.stringify(parsedSec);
+        }
+      } catch {
+        // leave as-is
+      }
+      await db
+        .prepare(
+          `UPDATE saas_platform_settings
+           SET pwa_settings_json = ?, editorial_guides_json = ?, visible_sections_json = ?
+           WHERE id = 1`
+        )
+        .run(nextPwa, nextGuides, nextSections);
+    }
+    await db.prepare(recMigSql).run(
+      '015_pwa_and_editorial_guides_seed',
+      'Seed default PWA manifest settings and bilingual SEO/AdSense editorial guides once'
+    );
+  }
 
   // Seed platform currencies, enterprise RBAC catalog & caches in parallel where independent
   await Promise.all([

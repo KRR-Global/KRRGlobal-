@@ -32,7 +32,12 @@ import {
   refreshDomainConfigCache,
 } from './services/domainConfigService.ts';
 import { resolveUserRbacContext } from './services/rbacService.ts';
-import { getEffectiveSchoolSubscription, getPlatformSettings } from './services/saasService.ts';
+import {
+  getEditorialGuidesFromRow,
+  getEffectiveSchoolSubscription,
+  getPlatformSettings,
+  getPwaSettingsFromRow,
+} from './services/saasService.ts';
 import {
   isCloudinaryConfigured,
   isStrictCloudStorageRequired,
@@ -125,7 +130,9 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
       p.startsWith('/api/') ||
       p === '/sitemap.xml' ||
       p === '/robots.txt' ||
-      p === '/ads.txt'
+      p === '/ads.txt' ||
+      p === '/manifest.webmanifest' ||
+      p === '/site.webmanifest'
     ) {
       ensureAppInitialized().then(() => next()).catch(next);
       return;
@@ -138,6 +145,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    res.setHeader('Permissions-Policy', 'camera=(self)');
     next();
   });
 
@@ -241,11 +249,17 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
       }
 
       const platformViews = ['about', 'features', 'academics', 'guides', 'schools', 'pricing', 'faq', 'contact', 'privacy', 'terms', 'payment-policy', 'verify', 'developers'];
+      const guides = getEditorialGuidesFromRow(saasCfg, true);
+      const guideUrls = guides.map(
+        (g) =>
+          `<url><loc>${baseUrl}/?view=guides&amp;guide=${encodeURIComponent(g.slug)}</loc><lastmod>${String(g.updated_at || '').slice(0, 10) || new Date().toISOString().slice(0, 10)}</lastmod><changefreq>monthly</changefreq><priority>0.75</priority></url>`
+      );
       const urls = [
         `<url><loc>${baseUrl}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>`,
         ...platformViews.map(
           (v) => `<url><loc>${baseUrl}/?view=${v}</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>`
         ),
+        ...guideUrls,
         ...pageUrls,
       ];
 
@@ -276,6 +290,45 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
       next(err);
     }
   });
+
+  // Dynamic Web App Manifest (configured by Super Admin in Admin Dashboard)
+  const serveDynamicManifest = async (_req: express.Request, res: express.Response, next: express.NextFunction) => {
+    try {
+      const saasCfg = await getPlatformSettings();
+      const pwa = getPwaSettingsFromRow(saasCfg);
+      res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+      res.json({
+        id: '/',
+        name: pwa.app_name,
+        short_name: pwa.short_name,
+        description: pwa.description,
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        orientation: 'any',
+        theme_color: pwa.theme_color,
+        background_color: pwa.background_color,
+        lang: 'en',
+        categories: ['education', 'business', 'productivity'],
+        icons: [
+          { src: '/icon-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+        shortcuts: [
+          { name: 'Admissions & Portal', short_name: 'Portal', url: '/?view=overview', icons: [{ src: '/icon-192x192.png', sizes: '192x192' }] },
+          { name: 'Verify Receipt / Card', short_name: 'Verify', url: '/?view=verify', icons: [{ src: '/icon-192x192.png', sizes: '192x192' }] },
+          { name: 'Education Guides', short_name: 'Guides', url: '/?view=guides', icons: [{ src: '/icon-192x192.png', sizes: '192x192' }] },
+        ],
+      });
+    } catch (err) {
+      next(err);
+    }
+  };
+  app.get('/manifest.webmanifest', serveDynamicManifest);
+  app.get('/site.webmanifest', serveDynamicManifest);
+  app.get('/api/public/manifest.webmanifest', serveDynamicManifest);
 
   // Dynamic ads.txt
   app.get('/ads.txt', async (_req, res, next) => {
@@ -488,7 +541,8 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
       if (Number(platformCfg?.platform_initialized ?? 0) !== 1) {
         res.status(403).json({
           code: 'PORTAL_NOT_INITIALIZED',
-          error: 'The institutional portal has not yet been initialized by the Platform Super Administrator.',
+          error:
+            'The institutional portal has not yet been initialized by the Platform Super Administrator. Please ask an authorized Super Admin to sign in and click "Initialize Platform" in Super Admin → Platform, MoMo & Rules.',
         });
         return;
       }

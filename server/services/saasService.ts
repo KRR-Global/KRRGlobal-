@@ -4,6 +4,12 @@ import { ensureCompleteCameroonClassesForSchool } from './feeSnapshotService.ts'
 import { getCurrencyCatalogEntry } from './currencyAndI18nService.ts';
 import { seedSchoolOrganizationDefaults } from './rbacService.ts';
 import { seedSchoolReportCardDefaults } from './reportCardDefaults.ts';
+import {
+  DEFAULT_EDITORIAL_GUIDES,
+  DEFAULT_PWA_SETTINGS,
+  type EditorialGuideRecord,
+  type PwaSettingsConfig,
+} from '../defaults/portalContentDefaults.ts';
 
 export function slugify(input: string): string {
   return input
@@ -181,6 +187,8 @@ export interface SaasPlatformSettings {
   auth_portal_settings_json: string;
   registration_settings_json: string;
   email_templates_json: string;
+  pwa_settings_json: string;
+  editorial_guides_json: string;
   updated_at: string;
 }
 
@@ -232,6 +240,73 @@ export function getRegistrationPolicyFromRow(row: Partial<SaasPlatformSettings>)
     parent_link_requires_approval: parsed.parent_link_requires_approval !== false,
     allow_direct_student_portal_reg: false,
   };
+}
+
+export function getPwaSettingsFromRow(row: Partial<SaasPlatformSettings>): PwaSettingsConfig {
+  const parsed = parseJsonSafe<Partial<PwaSettingsConfig>>(row.pwa_settings_json, {});
+  const appName = String(parsed.app_name || '').trim() || DEFAULT_PWA_SETTINGS.app_name;
+  const rawShort = String(parsed.short_name || '').trim() || DEFAULT_PWA_SETTINGS.short_name;
+  const cleanHex = (val: unknown, fallback: string) => {
+    const s = String(val || '').trim();
+    return /^#[0-9a-fA-F]{6}$/.test(s) ? s : fallback;
+  };
+  return {
+    app_name: appName.slice(0, 80),
+    short_name: rawShort.slice(0, 12),
+    description: String(parsed.description || '').trim() || DEFAULT_PWA_SETTINGS.description,
+    theme_color: cleanHex(parsed.theme_color, DEFAULT_PWA_SETTINGS.theme_color),
+    background_color: cleanHex(parsed.background_color, DEFAULT_PWA_SETTINGS.background_color),
+    install_prompt_enabled: parsed.install_prompt_enabled !== false,
+    install_button_label_en:
+      String(parsed.install_button_label_en || '').trim() || DEFAULT_PWA_SETTINGS.install_button_label_en,
+    install_button_label_fr:
+      String(parsed.install_button_label_fr || '').trim() || DEFAULT_PWA_SETTINGS.install_button_label_fr,
+    install_banner_title_en:
+      String(parsed.install_banner_title_en || '').trim() || DEFAULT_PWA_SETTINGS.install_banner_title_en,
+    install_banner_title_fr:
+      String(parsed.install_banner_title_fr || '').trim() || DEFAULT_PWA_SETTINGS.install_banner_title_fr,
+    install_banner_desc_en:
+      String(parsed.install_banner_desc_en || '').trim() || DEFAULT_PWA_SETTINGS.install_banner_desc_en,
+    install_banner_desc_fr:
+      String(parsed.install_banner_desc_fr || '').trim() || DEFAULT_PWA_SETTINGS.install_banner_desc_fr,
+    offline_notice_en: String(parsed.offline_notice_en || '').trim() || DEFAULT_PWA_SETTINGS.offline_notice_en,
+    offline_notice_fr: String(parsed.offline_notice_fr || '').trim() || DEFAULT_PWA_SETTINGS.offline_notice_fr,
+  };
+}
+
+export function getEditorialGuidesFromRow(
+  row: Partial<SaasPlatformSettings>,
+  publishedOnly = false
+): EditorialGuideRecord[] {
+  const raw = row.editorial_guides_json;
+  let parsed: unknown = null;
+  if (raw && raw.trim() !== '') {
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = null;
+    }
+  }
+  const list = Array.isArray(parsed)
+    ? (parsed as EditorialGuideRecord[])
+    : DEFAULT_EDITORIAL_GUIDES;
+  const normalized = list
+    .filter((item) => item && typeof item === 'object' && (item.title_en || item.title_fr))
+    .map((item, idx) => ({
+      id: String(item.id || `guide-${idx + 1}`).trim(),
+      slug: String(item.slug || slugify(item.title_en || item.title_fr || `guide-${idx + 1}`)).trim(),
+      category: String(item.category || 'Academic Guide').trim(),
+      read_time_minutes: Math.max(1, Math.min(60, Math.round(Number(item.read_time_minutes) || 4))),
+      published: item.published !== false,
+      updated_at: String(item.updated_at || new Date().toISOString().slice(0, 10)).slice(0, 10),
+      title_en: String(item.title_en || '').trim(),
+      title_fr: String(item.title_fr || '').trim(),
+      summary_en: String(item.summary_en || '').trim(),
+      summary_fr: String(item.summary_fr || '').trim(),
+      body_en: String(item.body_en || '').trim(),
+      body_fr: String(item.body_fr || '').trim(),
+    }));
+  return publishedOnly ? normalized.filter((g) => g.published) : normalized;
 }
 
 export async function getPlatformSettings(): Promise<SaasPlatformSettings> {

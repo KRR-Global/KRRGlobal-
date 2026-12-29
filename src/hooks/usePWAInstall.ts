@@ -5,24 +5,45 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
+export type PwaDeviceKind = 'android' | 'ios' | 'macos_safari' | 'desktop_chromium' | 'firefox' | 'other';
+
 const DISMISSED_KEY = 'krr_pwa_install_dismissed';
+
+function detectDeviceKind(): PwaDeviceKind {
+  if (typeof window === 'undefined') return 'other';
+  const ua = window.navigator.userAgent || '';
+  const platform = (window.navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform || window.navigator.platform || '';
+  const isIPadOS = /Macintosh/i.test(ua) && (window.navigator.maxTouchPoints || 0) > 1;
+  if (/iPad|iPhone|iPod/i.test(ua) || isIPadOS) return 'ios';
+  if (/Android/i.test(ua)) return 'android';
+  if (/Firefox/i.test(ua)) return 'firefox';
+  if (/Safari/i.test(ua) && !/Chrome|Chromium|Edg|OPR/i.test(ua) && /Mac/i.test(platform + ' ' + ua)) {
+    return 'macos_safari';
+  }
+  if (/Chrome|Chromium|Edg|OPR|Brave|SamsungBrowser/i.test(ua)) return 'desktop_chromium';
+  return 'other';
+}
 
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstalled, setIsInstalled] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
-  const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [deviceKind, setDeviceKind] = useState<PwaDeviceKind>('other');
+  const [showInstallModal, setShowInstallModal] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
+  const [installOutcome, setInstallOutcome] = useState<'idle' | 'accepted' | 'dismissed'>('idle');
 
   useEffect(() => {
-    const standalone =
-      window.matchMedia('(display-mode: standalone)').matches ||
-      Boolean((window.navigator as { standalone?: boolean }).standalone);
-    setIsInstalled(standalone);
+    const checkStandalone = () => {
+      const mql = window.matchMedia?.('(display-mode: standalone)');
+      const standalone =
+        Boolean(mql?.matches) ||
+        Boolean(window.matchMedia?.('(display-mode: window-controls-overlay)').matches) ||
+        Boolean((window.navigator as { standalone?: boolean }).standalone);
+      setIsInstalled(standalone);
+    };
 
-    const ua = window.navigator.userAgent || '';
-    const iosDevice = /iPad|iPhone|iPod/.test(ua) && !('MSStream' in window);
-    setIsIOS(iosDevice);
+    checkStandalone();
+    setDeviceKind(detectDeviceKind());
 
     try {
       setIsDismissed(window.sessionStorage.getItem(DISMISSED_KEY) === '1');
@@ -38,33 +59,48 @@ export function usePWAInstall() {
     const onAppInstalled = () => {
       setIsInstalled(true);
       setDeferredPrompt(null);
-      setShowIOSGuide(false);
+      setShowInstallModal(false);
+      setInstallOutcome('accepted');
     };
+
+    const mql = window.matchMedia?.('(display-mode: standalone)');
+    const onDisplayModeChange = () => checkStandalone();
+    mql?.addEventListener?.('change', onDisplayModeChange);
 
     window.addEventListener('beforeinstallprompt', onBeforeInstall);
     window.addEventListener('appinstalled', onAppInstalled);
 
     return () => {
+      mql?.removeEventListener?.('change', onDisplayModeChange);
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
       window.removeEventListener('appinstalled', onAppInstalled);
     };
   }, []);
 
-  async function install(): Promise<'accepted' | 'dismissed' | 'ios_guide' | 'unavailable'> {
-    if (deferredPrompt) {
+  async function triggerNativePrompt(): Promise<'accepted' | 'dismissed' | 'unavailable'> {
+    if (!deferredPrompt) return 'unavailable';
+    try {
       await deferredPrompt.prompt();
       const choice = await deferredPrompt.userChoice;
       setDeferredPrompt(null);
+      setInstallOutcome(choice.outcome);
       if (choice.outcome === 'accepted') {
         setIsInstalled(true);
+        setShowInstallModal(false);
       }
       return choice.outcome;
+    } catch {
+      return 'unavailable';
     }
-    if (isIOS && !isInstalled) {
-      setShowIOSGuide(true);
-      return 'ios_guide';
+  }
+
+  async function install(): Promise<'accepted' | 'dismissed' | 'guide'> {
+    if (deferredPrompt) {
+      const outcome = await triggerNativePrompt();
+      if (outcome !== 'unavailable') return outcome;
     }
-    return 'unavailable';
+    setShowInstallModal(true);
+    return 'guide';
   }
 
   function dismiss() {
@@ -77,12 +113,18 @@ export function usePWAInstall() {
   }
 
   return {
-    canInstall: !isInstalled && (Boolean(deferredPrompt) || isIOS),
+    canInstall: !isInstalled,
+    hasNativePrompt: Boolean(deferredPrompt),
     isInstalled,
-    isIOS,
+    isIOS: deviceKind === 'ios',
+    deviceKind,
     isDismissed,
-    showIOSGuide,
-    setShowIOSGuide,
+    installOutcome,
+    showInstallModal,
+    setShowInstallModal,
+    showIOSGuide: showInstallModal,
+    setShowIOSGuide: setShowInstallModal,
+    triggerNativePrompt,
     install,
     dismiss,
   };

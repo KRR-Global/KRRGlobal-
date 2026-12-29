@@ -894,7 +894,8 @@ authAndSchoolsRouter.post('/auth/login', rateLimit(30, 60_000), async (req, res)
       });
       res.status(403).json({
         code: 'PORTAL_NOT_INITIALIZED',
-        error: 'The institutional portal has not yet been initialized by the Platform Super Administrator.',
+        error:
+          'The institutional portal has not yet been initialized by the Platform Super Administrator. Please sign in with an authorized Super Admin account and click "Open Institutional Portals" under Super Admin → Platform, MoMo & Rules.',
       });
       return;
     }

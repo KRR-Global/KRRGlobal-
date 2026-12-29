@@ -588,6 +588,12 @@ export function PublicPortal({
       upsertMeta('name', 'twitter:title', title);
       upsertMeta('name', 'twitter:description', desc.slice(0, 160));
       upsertMeta('name', 'twitter:image', resolvedOgImage);
+      if (saasSettings.pwa_settings?.theme_color) {
+        upsertMeta('name', 'theme-color', saasSettings.pwa_settings.theme_color);
+      }
+      if (saasSettings.pwa_settings?.short_name) {
+        upsertMeta('name', 'apple-mobile-web-app-title', saasSettings.pwa_settings.short_name);
+      }
       upsertLink('icon', '/favicon.ico');
       upsertLink('canonical', canonicalUrl);
       upsertLink('alternate', canonicalUrl, 'en');
@@ -636,6 +642,24 @@ export function PublicPortal({
         });
       }
       if (publicView === 'guides') {
+        const customPublished = (saasSettings.editorial_guides || []).filter((g) => g.published !== false);
+        for (const g of customPublished) {
+          graph.push({
+            '@type': 'Article',
+            headline: lang === 'fr' ? g.title_fr || g.title_en : g.title_en,
+            description: lang === 'fr' ? g.summary_fr || g.summary_en : g.summary_en,
+            dateModified: g.updated_at,
+            author: { '@type': 'Organization', name: `${saasSettings.platform_name} Editorial Desk` },
+            publisher: {
+              '@type': 'Organization',
+              name: saasSettings.platform_name,
+              logo: {
+                '@type': 'ImageObject',
+                url: `${origin}/assets/aistudio/KRR_Global_Education_Emblem_fc14f529.png`,
+              },
+            },
+          });
+        }
         for (const art of PUBLIC_GUIDE_ARTICLES) {
           graph.push({
             '@type': 'Article',
@@ -1133,6 +1157,7 @@ export function PublicPortal({
           breadcrumb={renderBreadcrumb(lang === 'fr' ? 'Guides & Ressources' : 'Guides & Resources')}
           adSlot={renderAdSlot('saas-guides')}
           initialArticleId={selectedGuideId}
+          customGuides={saasSettings.editorial_guides}
           onRegisterSchool={() => openOnboarding(null, 'onboard')}
           onOpenVerify={() => navigateSection('verify')}
           onOpenAcademics={() => navigateSection('academics')}
@@ -2016,7 +2041,7 @@ export function PublicPortal({
           </nav>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            <PWAInstallButton lang={lang} />
+            <PWAInstallButton lang={lang} pwaSettings={saasSettings.pwa_settings} />
             <button
               type="button"
               onClick={() => openOnboarding(null, 'onboard')}
@@ -2853,8 +2878,12 @@ export function PublicPortal({
             )}
 
             {!bootstrapError && !portalEntryInit && (
-              <div className="mt-4 p-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-800 dark:text-amber-300">
-                Institutional portal initialization is pending. Only authorized Platform Super Administrators may sign in to complete setup.
+              <div className="mt-4 p-3.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 space-y-1">
+                <p className="font-bold">Institutional portal initialization is pending.</p>
+                <p>
+                  Only authorized Platform Super Administrators may sign in to open institutional portals. Once signed in, click{' '}
+                  <strong>Open Institutional Portals Now</strong> in Super Admin → Platform, MoMo &amp; Rules to unlock logins for all schools, staff, parents, and students.
+                </p>
               </div>
             )}
 

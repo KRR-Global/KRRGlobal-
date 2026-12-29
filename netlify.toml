@@ -32,6 +32,18 @@
   force = true
 
 [[redirects]]
+  from = "/manifest.webmanifest"
+  to = "/.netlify/functions/api/manifest.webmanifest"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/site.webmanifest"
+  to = "/.netlify/functions/api/site.webmanifest"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/api/api/:splat"
   status = 200
@@ -48,6 +60,7 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    Permissions-Policy = "camera=(self)"
 
 [[headers]]
   for = "/"

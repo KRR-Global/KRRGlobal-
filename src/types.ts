@@ -1180,6 +1180,40 @@ export interface SaasPublicSettings {
   adsense_enabled: boolean;
   contact_smtp_configured?: boolean;
   footer_copyright: string;
+  pwa_settings?: PwaPlatformSettings;
+  editorial_guides?: EditorialGuideItem[];
+}
+
+export interface PwaPlatformSettings {
+  app_name: string;
+  short_name: string;
+  description: string;
+  theme_color: string;
+  background_color: string;
+  install_prompt_enabled: boolean;
+  install_button_label_en: string;
+  install_button_label_fr: string;
+  install_banner_title_en: string;
+  install_banner_title_fr: string;
+  install_banner_desc_en: string;
+  install_banner_desc_fr: string;
+  offline_notice_en: string;
+  offline_notice_fr: string;
+}
+
+export interface EditorialGuideItem {
+  id: string;
+  slug: string;
+  category: string;
+  read_time_minutes: number;
+  published: boolean;
+  updated_at: string;
+  title_en: string;
+  title_fr: string;
+  summary_en: string;
+  summary_fr: string;
+  body_en: string;
+  body_fr: string;
 }
 
 export interface SaasPaymentSubmission {

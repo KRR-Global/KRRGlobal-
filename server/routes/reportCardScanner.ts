@@ -82,7 +82,27 @@ reportCardScannerRouter.get(
       )
       .all(sid);
 
-    res.json({ config, issuedRecords, scans });
+    const normalizedRecords = issuedRecords.map((r) => {
+      const rec = r as Record<string, unknown>;
+      return {
+        ...rec,
+        weighted_average: Number(rec.weighted_average ?? 0),
+        total_coefficient: Number(rec.total_coefficient ?? 0),
+        subject_count: Number(rec.subject_count ?? 0),
+      };
+    });
+
+    const normalizedScans = scans.map((s) => {
+      const sc = s as Record<string, unknown>;
+      return {
+        ...sc,
+        trust_score: Number(sc.trust_score ?? 0),
+        claimed_average: sc.claimed_average !== null && sc.claimed_average !== undefined ? Number(sc.claimed_average) : null,
+        recomputed_average: sc.recomputed_average !== null && sc.recomputed_average !== undefined ? Number(sc.recomputed_average) : null,
+      };
+    });
+
+    res.json({ config, issuedRecords: normalizedRecords, scans: normalizedScans });
   }
 );
 
@@ -107,10 +127,14 @@ reportCardScannerRouter.put(
     const fraudFlagThreshold = Math.round(Number(body.fraud_flag_threshold ?? current.fraud_flag_threshold));
 
     if (
-      Number.isNaN(maxSubjectScore) ||
+      !Number.isFinite(maxSubjectScore) ||
       maxSubjectScore <= 0 ||
-      Number.isNaN(averageTolerance) ||
+      !Number.isFinite(minPassingAverage) ||
+      minPassingAverage < 0 ||
+      !Number.isFinite(averageTolerance) ||
       averageTolerance < 0 ||
+      !Number.isFinite(autoAuthenticThreshold) ||
+      !Number.isFinite(fraudFlagThreshold) ||
       autoAuthenticThreshold < fraudFlagThreshold ||
       autoAuthenticThreshold > 100 ||
       fraudFlagThreshold < 0
@@ -182,7 +206,16 @@ reportCardScannerRouter.post(
   authenticate,
   requireSchoolContext,
   requireAnyPermission(['marks:review', 'marks:enter', 'admissions:view']),
-  upload.single('file'),
+  (req, res, next) => {
+    upload.single('file')(req, res, (err: unknown) => {
+      if (err) {
+        const msg = err instanceof Error ? err.message : 'Invalid file upload.';
+        res.status(400).json({ error: msg.includes('File too large') ? 'File exceeds the 10 MB scanner limit.' : msg });
+        return;
+      }
+      next();
+    });
+  },
   async (req, res) => {
     const sid = req.effectiveSchoolId!;
     const body = req.body ?? {};
@@ -435,9 +468,9 @@ reportCardScannerRouter.get('/public/verify-report-card/:code', async (req, res)
       class_name: row.class_name,
       academic_year_name: row.academic_year_name,
       term: row.term,
-      weighted_average: row.weighted_average,
-      total_coefficient: row.total_coefficient,
-      subject_count: row.subject_count,
+      weighted_average: Number(row.weighted_average ?? 0),
+      total_coefficient: Number(row.total_coefficient ?? 0),
+      subject_count: Number(row.subject_count ?? 0),
       snapshot_hash: row.snapshot_hash,
       document_sha256: row.document_sha256,
       issued_at: row.issued_at,

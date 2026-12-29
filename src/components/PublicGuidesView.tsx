@@ -14,6 +14,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import type { Lang } from '../i18n';
+import type { EditorialGuideItem } from '../types';
 
 export interface GuideTable {
   headersEn: string[];
@@ -615,9 +616,52 @@ interface PublicGuidesViewProps {
   breadcrumb: React.ReactNode;
   adSlot?: React.ReactNode;
   initialArticleId?: string;
+  customGuides?: EditorialGuideItem[];
   onRegisterSchool: () => void;
   onOpenVerify: () => void;
   onOpenAcademics: () => void;
+}
+
+function mapCategoryKey(category: string): GuideArticle['categoryKey'] {
+  const c = category.toLowerCase();
+  if (/finance|bursar|money|momo|fee|tuition/.test(c)) return 'finance';
+  if (/academic|grading|technical|vocational|exam|gce|bac/.test(c)) return 'academics';
+  if (/parent|family|handbook|student/.test(c)) return 'families';
+  if (/privacy|security|document|compliance|fraud/.test(c)) return 'compliance';
+  return 'administration';
+}
+
+function toGuideArticle(item: EditorialGuideItem): GuideArticle {
+  const parasEn = String(item.body_en || '')
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const parasFr = String(item.body_fr || item.body_en || '')
+    .split(/\n{2,}/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  return {
+    id: item.slug || item.id,
+    categoryKey: mapCategoryKey(item.category || ''),
+    categoryEn: item.category || 'Editorial Guide',
+    categoryFr: item.category || 'Guide éditorial',
+    titleEn: item.title_en || item.title_fr,
+    titleFr: item.title_fr || item.title_en,
+    summaryEn: item.summary_en || item.summary_fr,
+    summaryFr: item.summary_fr || item.summary_en,
+    readMinutes: Math.max(1, Number(item.read_time_minutes || 4)),
+    updatedAt: item.updated_at || new Date().toISOString().slice(0, 10),
+    authorEn: 'KRR GLOBAL Editorial Desk',
+    authorFr: 'Rédaction KRR GLOBAL',
+    sections: [
+      {
+        headingEn: 'Overview & Practical Guidance',
+        headingFr: 'Présentation & conseils pratiques',
+        paragraphsEn: parasEn.length > 0 ? parasEn : [item.summary_en || item.title_en],
+        paragraphsFr: parasFr.length > 0 ? parasFr : [item.summary_fr || item.title_fr],
+      },
+    ],
+  };
 }
 
 export function PublicGuidesView({
@@ -625,27 +669,45 @@ export function PublicGuidesView({
   breadcrumb,
   adSlot,
   initialArticleId,
+  customGuides,
   onRegisterSchool,
   onOpenVerify,
   onOpenAcademics,
 }: PublicGuidesViewProps) {
+  const allArticles = useMemo(() => {
+    const publishedCustom = (customGuides || [])
+      .filter((g) => g && g.published !== false && (g.title_en || g.title_fr))
+      .map(toGuideArticle);
+    const seen = new Set(publishedCustom.map((a) => a.id));
+    const merged = [...publishedCustom];
+    for (const art of PUBLIC_GUIDE_ARTICLES) {
+      if (!seen.has(art.id)) {
+        merged.push(art);
+        seen.add(art.id);
+      }
+    }
+    return merged.length > 0 ? merged : PUBLIC_GUIDE_ARTICLES;
+  }, [customGuides]);
+
   const [activeId, setActiveId] = useState<string>(
-    initialArticleId && PUBLIC_GUIDE_ARTICLES.some((a) => a.id === initialArticleId)
+    initialArticleId && allArticles.some((a) => a.id === initialArticleId)
       ? initialArticleId
-      : PUBLIC_GUIDE_ARTICLES[0].id
+      : allArticles[0].id
   );
   const [selectedCategory, setSelectedCategory] = useState<'all' | GuideArticle['categoryKey']>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
-    if (initialArticleId && PUBLIC_GUIDE_ARTICLES.some((a) => a.id === initialArticleId)) {
+    if (initialArticleId && allArticles.some((a) => a.id === initialArticleId)) {
       setActiveId(initialArticleId);
+    } else if (!allArticles.some((a) => a.id === activeId) && allArticles.length > 0) {
+      setActiveId(allArticles[0].id);
     }
-  }, [initialArticleId]);
+  }, [initialArticleId, allArticles, activeId]);
 
   const filteredArticles = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return PUBLIC_GUIDE_ARTICLES.filter((art) => {
+    return allArticles.filter((art) => {
       if (selectedCategory !== 'all' && art.categoryKey !== selectedCategory) return false;
       if (!q) return true;
       const haystack = [
@@ -660,17 +722,18 @@ export function PublicGuidesView({
         .toLowerCase();
       return haystack.includes(q);
     });
-  }, [selectedCategory, searchQuery]);
+  }, [allArticles, selectedCategory, searchQuery]);
 
   const activeArticle =
-    PUBLIC_GUIDE_ARTICLES.find((a) => a.id === activeId) || PUBLIC_GUIDE_ARTICLES[0];
+    allArticles.find((a) => a.id === activeId) || allArticles[0];
 
   const relatedArticles = useMemo(
     () =>
-      PUBLIC_GUIDE_ARTICLES.filter((a) => a.id !== activeArticle.id)
+      allArticles
+        .filter((a) => a.id !== activeArticle.id)
         .sort((a, b) => Number(b.categoryKey === activeArticle.categoryKey) - Number(a.categoryKey === activeArticle.categoryKey))
         .slice(0, 3),
-    [activeArticle]
+    [allArticles, activeArticle]
   );
 
   const getArticleIcon = (id: string) => {
@@ -715,8 +778,8 @@ export function PublicGuidesView({
         </h1>
         <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
           {lang === 'fr'
-            ? `${PUBLIC_GUIDE_ARTICLES.length} guides concrets rédigés pour les chefs d’établissement, économes, secrétaires, enseignants et familles d’écoles générales, bilingues et techniques.`
-            : `${PUBLIC_GUIDE_ARTICLES.length} original operational guides written for principals, bursars, secretaries, teachers, and families across general, bilingual, and technical schools.`}
+            ? `${allArticles.length} guides concrets rédigés pour les chefs d’établissement, économes, secrétaires, enseignants et familles d’écoles générales, bilingues et techniques.`
+            : `${allArticles.length} original operational guides written for principals, bursars, secretaries, teachers, and families across general, bilingual, and technical schools.`}
         </p>
       </header>
 

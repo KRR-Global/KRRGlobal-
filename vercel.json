@@ -26,7 +26,8 @@
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" }
+        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" },
+        { "key": "Permissions-Policy", "value": "camera=(self)" }
       ]
     },
     {
@@ -132,6 +133,14 @@
     {
       "source": "/ads.txt",
       "destination": "/api/index?__krr_path=/ads.txt"
+    },
+    {
+      "source": "/manifest.webmanifest",
+      "destination": "/api/index?__krr_path=/manifest.webmanifest"
+    },
+    {
+      "source": "/site.webmanifest",
+      "destination": "/api/index?__krr_path=/site.webmanifest"
     },
     {
       "source": "/api/((?!cron/reminders/?$).*)",

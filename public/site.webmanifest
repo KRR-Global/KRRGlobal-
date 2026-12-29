@@ -30,5 +30,10 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "shortcuts": [
+    { "name": "Admissions & Portal", "short_name": "Portal", "url": "/?view=overview", "icons": [{ "src": "/icon-192x192.png", "sizes": "192x192" }] },
+    { "name": "Verify Receipt / Card", "short_name": "Verify", "url": "/?view=verify", "icons": [{ "src": "/icon-192x192.png", "sizes": "192x192" }] },
+    { "name": "Education Guides", "short_name": "Guides", "url": "/?view=guides", "icons": [{ "src": "/icon-192x192.png", "sizes": "192x192" }] }
   ]
 }

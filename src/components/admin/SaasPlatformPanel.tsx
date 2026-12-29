@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
   Bell,
+  BookOpen,
   Building2,
   CheckCircle2,
   Clock,
   Code2,
   CreditCard,
+  Download,
   Eye,
   FileText,
   Globe,
@@ -25,10 +27,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import { apiJson, fetchAuthenticatedBlob } from '../../api';
+import { DEFAULT_SAAS_SETTINGS } from '../../defaults/publicCatalogDefaults';
 import { formatMoney, Lang } from '../../i18n';
 import type {
   AuthPortalSettings,
+  EditorialGuideItem,
   PlatformCurrency,
+  PwaPlatformSettings,
   RegistrationPolicySettings,
   SaasPaymentSubmission,
   SaasSchoolApplication,
@@ -78,6 +83,7 @@ const SECTION_KEYS: Array<{ key: string; label: string }> = [
   { key: 'faq', label: 'Frequently Asked Questions' },
   { key: 'contact', label: 'Contact & Support Section' },
   { key: 'verify', label: 'Receipt / Report Card Verification' },
+  { key: 'guides', label: 'Guides & Editorial Resources (SEO/AdSense)' },
   { key: 'schools_directory', label: 'Active Partner Schools Directory' },
 ];
 
@@ -178,6 +184,8 @@ interface SaasSettingsForm {
   adsense_publisher_id: string;
   adsense_enabled: boolean;
   footer_copyright: string;
+  pwa_settings: PwaPlatformSettings;
+  editorial_guides: EditorialGuideItem[];
 }
 
 interface PlanFormState {
@@ -567,6 +575,15 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
         adsense_publisher_id: String(raw.adsense_publisher_id ?? ''),
         adsense_enabled: Boolean(raw.adsense_enabled),
         footer_copyright: String(raw.footer_copyright ?? ''),
+        pwa_settings: {
+          ...DEFAULT_SAAS_SETTINGS.pwa_settings!,
+          ...(raw.pwa_settings && typeof raw.pwa_settings === 'object'
+            ? (raw.pwa_settings as Partial<PwaPlatformSettings>)
+            : {}),
+        },
+        editorial_guides: Array.isArray(raw.editorial_guides)
+          ? (raw.editorial_guides as EditorialGuideItem[])
+          : [],
       });
     } catch (err) {
       onNotify('error', (err as Error).message);
@@ -998,11 +1015,19 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
     }
   }
 
-  async function handleInitializePlatform() {
+  async function handleInitializePlatform(initialized = true, initializeAllSchools = true) {
     setInitBusy(true);
     try {
-      await apiJson('/api/saas/initialize-platform', { method: 'POST', body: JSON.stringify({}) });
-      onNotify('success', 'Platform initialized. Authorized institutional portals are now open.');
+      await apiJson('/api/saas/initialize-platform', {
+        method: 'POST',
+        body: JSON.stringify({ initialized, initializeAllSchools }),
+      });
+      onNotify(
+        'success',
+        initialized
+          ? 'Platform initialized and all authorized institutional portals are now open for sign-in.'
+          : 'Platform portals locked for maintenance. Only Super Administrators may sign in.'
+      );
       await loadAll();
     } catch (err) {
       onNotify('error', (err as Error).message);
@@ -1243,6 +1268,32 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
             </p>
             <span className="text-[11px] text-slate-500">Confirmed platform subscriptions</span>
           </div>
+        </div>
+      )}
+
+      {/* Global Pending Initialization Alert Banner */}
+      {settingsForm && !settingsForm.platform_initialized && (
+        <div className="rounded-xl border border-amber-400 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40 p-4 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <ShieldCheck className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <h2 className="text-sm font-bold text-amber-950 dark:text-amber-100">
+                Institutional Portal Initialization Pending
+              </h2>
+              <p className="text-xs text-amber-900/90 dark:text-amber-200/90 mt-0.5">
+                Staff, school administrators, parents, and students currently see the pending initialization notice when trying to sign in. Open all portals when you are ready for live access.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={initBusy}
+            onClick={() => handleInitializePlatform(true, true)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 text-xs font-semibold hover:opacity-90 disabled:opacity-50 shrink-0"
+          >
+            <Unlock className="w-4 h-4" />
+            {initBusy ? 'Opening Portals...' : 'Open Institutional Portals Now'}
+          </button>
         </div>
       )}
 
@@ -2295,15 +2346,25 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                   : 'Non-Super-Admin logins and portals remain blocked until you confirm setup and initialize the platform.'}
               </p>
             </div>
-            {!settingsForm.platform_initialized && (
+            {!settingsForm.platform_initialized ? (
               <button
                 type="button"
                 disabled={initBusy}
-                onClick={handleInitializePlatform}
+                onClick={() => handleInitializePlatform(true, true)}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold disabled:opacity-50"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                {initBusy ? 'Initializing...' : 'Initialize Platform'}
+                {initBusy ? 'Initializing...' : 'Initialize & Open All Portals'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={initBusy}
+                onClick={() => handleInitializePlatform(false, false)}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-amber-400 bg-white text-amber-900 dark:bg-slate-900 dark:border-amber-700 dark:text-amber-300 font-semibold disabled:opacity-50"
+              >
+                <Lock className="w-4 h-4" />
+                {initBusy ? 'Updating...' : 'Lock Portals (Maintenance)'}
               </button>
             )}
           </div>
@@ -3756,6 +3817,444 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
             </div>
           </div>
 
+          {/* Cross-Device PWA App Installation & Manifest Settings */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-base font-bold flex items-center gap-2">
+                  <Download className="w-4 h-4" />
+                  PWA App Installation &amp; Cross-Device Manifest
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Configure how the installable web app appears when users download it from Android Chrome/Edge, iPhone/iPad Safari, or Windows/Mac browsers. Changes immediately update <code className="font-mono">/manifest.webmanifest</code> and the install modal.
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 font-semibold px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950">
+                <input
+                  type="checkbox"
+                  checked={settingsForm.pwa_settings.install_prompt_enabled}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      pwa_settings: {
+                        ...settingsForm.pwa_settings,
+                        install_prompt_enabled: e.target.checked,
+                      },
+                    })
+                  }
+                />
+                Enable Install App Button
+              </label>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="sm:col-span-2">
+                <label className="block font-semibold mb-1">Installed App Full Name</label>
+                <input
+                  value={settingsForm.pwa_settings.app_name}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      pwa_settings: { ...settingsForm.pwa_settings, app_name: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Home Screen Short Name (max 12 chars)</label>
+                <input
+                  maxLength={12}
+                  value={settingsForm.pwa_settings.short_name}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      pwa_settings: { ...settingsForm.pwa_settings, short_name: e.target.value.slice(0, 12) },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold mb-1">Theme Color</label>
+                  <input
+                    type="text"
+                    placeholder="#0F2942"
+                    value={settingsForm.pwa_settings.theme_color}
+                    onChange={(e) =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        pwa_settings: { ...settingsForm.pwa_settings, theme_color: e.target.value },
+                      })
+                    }
+                    className="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Splash Bg</label>
+                  <input
+                    type="text"
+                    placeholder="#0A192F"
+                    value={settingsForm.pwa_settings.background_color}
+                    onChange={(e) =>
+                      setSettingsForm({
+                        ...settingsForm,
+                        pwa_settings: { ...settingsForm.pwa_settings, background_color: e.target.value },
+                      })
+                    }
+                    className="w-full px-2.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono"
+                  />
+                </div>
+              </div>
+              <div className="sm:col-span-2 lg:col-span-4">
+                <label className="block font-semibold mb-1">App Manifest Description</label>
+                <textarea
+                  rows={2}
+                  value={settingsForm.pwa_settings.description}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      pwa_settings: { ...settingsForm.pwa_settings, description: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Button Label (EN)</label>
+                <input
+                  value={settingsForm.pwa_settings.install_button_label_en}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      pwa_settings: { ...settingsForm.pwa_settings, install_button_label_en: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Button Label (FR)</label>
+                <input
+                  value={settingsForm.pwa_settings.install_button_label_fr}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      pwa_settings: { ...settingsForm.pwa_settings, install_button_label_fr: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Install Modal Title (EN)</label>
+                <input
+                  value={settingsForm.pwa_settings.install_banner_title_en}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      pwa_settings: { ...settingsForm.pwa_settings, install_banner_title_en: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Install Modal Title (FR)</label>
+                <input
+                  value={settingsForm.pwa_settings.install_banner_title_fr}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      pwa_settings: { ...settingsForm.pwa_settings, install_banner_title_fr: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold mb-1">Install Modal Description (EN)</label>
+                <textarea
+                  rows={2}
+                  value={settingsForm.pwa_settings.install_banner_desc_en}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      pwa_settings: { ...settingsForm.pwa_settings, install_banner_desc_en: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold mb-1">Install Modal Description (FR)</label>
+                <textarea
+                  rows={2}
+                  value={settingsForm.pwa_settings.install_banner_desc_fr}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      pwa_settings: { ...settingsForm.pwa_settings, install_banner_desc_fr: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold mb-1">Offline Banner Notice (EN)</label>
+                <input
+                  value={settingsForm.pwa_settings.offline_notice_en}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      pwa_settings: { ...settingsForm.pwa_settings, offline_notice_en: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold mb-1">Offline Banner Notice (FR)</label>
+                <input
+                  value={settingsForm.pwa_settings.offline_notice_fr}
+                  onChange={(e) =>
+                    setSettingsForm({
+                      ...settingsForm,
+                      pwa_settings: { ...settingsForm.pwa_settings, offline_notice_fr: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Bilingual Editorial Guides & AdSense Content Manager */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-base font-bold flex items-center gap-2">
+                  <BookOpen className="w-4 h-4" />
+                  Bilingual Editorial Guides &amp; AdSense Content ({settingsForm.editorial_guides.length})
+                </h2>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  Publish genuine, educational English &amp; French articles for parents, bursars, and school leaders. Published guides automatically appear on the public Guides page, Schema.org Article structured data, and <code className="font-mono">/sitemap.xml</code>.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const id = `guide-${Date.now()}`;
+                  const newGuide: EditorialGuideItem = {
+                    id,
+                    slug: `school-guide-${settingsForm.editorial_guides.length + 1}`,
+                    category: 'School Management',
+                    read_time_minutes: 5,
+                    published: true,
+                    updated_at: new Date().toISOString().slice(0, 10),
+                    title_en: '',
+                    title_fr: '',
+                    summary_en: '',
+                    summary_fr: '',
+                    body_en: '',
+                    body_fr: '',
+                  };
+                  setSettingsForm({
+                    ...settingsForm,
+                    editorial_guides: [newGuide, ...settingsForm.editorial_guides],
+                  });
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#0F2942] dark:border-amber-500 text-[#0F2942] dark:text-amber-300 font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add Editorial Guide
+              </button>
+            </div>
+
+            {settingsForm.editorial_guides.length === 0 ? (
+              <div className="rounded-lg border border-dashed border-slate-300 dark:border-slate-700 p-5 text-center text-slate-500">
+                No custom editorial guides saved yet. Click &ldquo;Add Editorial Guide&rdquo; to publish an SEO/AdSense article.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {settingsForm.editorial_guides.map((guide, idx) => (
+                  <div
+                    key={guide.id || idx}
+                    className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 p-4 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                        Guide #{idx + 1} · {guide.published ? 'PUBLISHED' : 'DRAFT'}
+                      </span>
+                      <div className="flex items-center gap-3">
+                        <label className="inline-flex items-center gap-1.5 font-semibold">
+                          <input
+                            type="checkbox"
+                            checked={guide.published}
+                            onChange={(e) => {
+                              const next = [...settingsForm.editorial_guides];
+                              next[idx] = {
+                                ...guide,
+                                published: e.target.checked,
+                                updated_at: new Date().toISOString().slice(0, 10),
+                              };
+                              setSettingsForm({ ...settingsForm, editorial_guides: next });
+                            }}
+                          />
+                          Published Live
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = settingsForm.editorial_guides.filter((_, i) => i !== idx);
+                            setSettingsForm({ ...settingsForm, editorial_guides: next });
+                          }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded border border-rose-300 text-rose-600 dark:border-rose-800 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid sm:grid-cols-3 gap-2.5">
+                      <div>
+                        <label className="block font-semibold mb-1">URL Slug</label>
+                        <input
+                          value={guide.slug}
+                          onChange={(e) => {
+                            const next = [...settingsForm.editorial_guides];
+                            next[idx] = {
+                              ...guide,
+                              slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-'),
+                            };
+                            setSettingsForm({ ...settingsForm, editorial_guides: next });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Category</label>
+                        <input
+                          value={guide.category}
+                          onChange={(e) => {
+                            const next = [...settingsForm.editorial_guides];
+                            next[idx] = { ...guide, category: e.target.value };
+                            setSettingsForm({ ...settingsForm, editorial_guides: next });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Read Time (minutes)</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={60}
+                          value={guide.read_time_minutes}
+                          onChange={(e) => {
+                            const next = [...settingsForm.editorial_guides];
+                            next[idx] = { ...guide, read_time_minutes: Math.max(1, Number(e.target.value) || 5) };
+                            setSettingsForm({ ...settingsForm, editorial_guides: next });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="block font-semibold mb-1">Title (English)</label>
+                        <input
+                          value={guide.title_en}
+                          onChange={(e) => {
+                            const next = [...settingsForm.editorial_guides];
+                            next[idx] = { ...guide, title_en: e.target.value };
+                            setSettingsForm({ ...settingsForm, editorial_guides: next });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Title (French)</label>
+                        <input
+                          value={guide.title_fr}
+                          onChange={(e) => {
+                            const next = [...settingsForm.editorial_guides];
+                            next[idx] = { ...guide, title_fr: e.target.value };
+                            setSettingsForm({ ...settingsForm, editorial_guides: next });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Summary / Excerpt (EN)</label>
+                        <textarea
+                          rows={2}
+                          value={guide.summary_en}
+                          onChange={(e) => {
+                            const next = [...settingsForm.editorial_guides];
+                            next[idx] = { ...guide, summary_en: e.target.value };
+                            setSettingsForm({ ...settingsForm, editorial_guides: next });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Summary / Excerpt (FR)</label>
+                        <textarea
+                          rows={2}
+                          value={guide.summary_fr}
+                          onChange={(e) => {
+                            const next = [...settingsForm.editorial_guides];
+                            next[idx] = { ...guide, summary_fr: e.target.value };
+                            setSettingsForm({ ...settingsForm, editorial_guides: next });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Full Article Body (EN — blank line between paragraphs)</label>
+                        <textarea
+                          rows={5}
+                          value={guide.body_en}
+                          onChange={(e) => {
+                            const next = [...settingsForm.editorial_guides];
+                            next[idx] = {
+                              ...guide,
+                              body_en: e.target.value,
+                              updated_at: new Date().toISOString().slice(0, 10),
+                            };
+                            setSettingsForm({ ...settingsForm, editorial_guides: next });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Full Article Body (FR — ligne vide entre paragraphes)</label>
+                        <textarea
+                          rows={5}
+                          value={guide.body_fr}
+                          onChange={(e) => {
+                            const next = [...settingsForm.editorial_guides];
+                            next[idx] = {
+                              ...guide,
+                              body_fr: e.target.value,
+                              updated_at: new Date().toISOString().slice(0, 10),
+                            };
+                            setSettingsForm({ ...settingsForm, editorial_guides: next });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="flex justify-end">
             <button
               type="submit"
@@ -3763,7 +4262,7 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold"
             >
               <Save className="w-4 h-4" />
-              {saving ? 'Saving...' : 'Save Public Website & SEO Settings'}
+              {saving ? 'Saving...' : 'Save Public Website, PWA, Guides & SEO Settings'}
             </button>
           </div>
         </form>

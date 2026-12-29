@@ -31,8 +31,10 @@ import {
   generateSaasAppNumber,
   generateSaasSubmissionRef,
   getAuthPortalSettingsFromRow,
+  getEditorialGuidesFromRow,
   getEffectiveSchoolSubscription,
   getPlatformSettings,
+  getPwaSettingsFromRow,
   getRegistrationPolicyFromRow,
   parseJsonSafe,
   SaasLimitError,
@@ -135,6 +137,8 @@ function sanitizePublicSettings(raw: SaasPlatformSettings) {
     platform_initialized: Boolean(raw.platform_initialized),
     auth_portal_settings: getAuthPortalSettingsFromRow(raw),
     registration_settings: getRegistrationPolicyFromRow(raw),
+    pwa_settings: getPwaSettingsFromRow(raw),
+    editorial_guides: getEditorialGuidesFromRow(raw, true),
   };
 }
 
@@ -884,6 +888,8 @@ saasControlRouter.get('/saas/settings', authenticate, requireRoles('platform_sup
       platform_initialized: Boolean(raw.platform_initialized),
       auth_portal_settings: getAuthPortalSettingsFromRow(raw),
       registration_settings: getRegistrationPolicyFromRow(raw),
+      pwa_settings: getPwaSettingsFromRow(raw),
+      editorial_guides: getEditorialGuidesFromRow(raw, false),
     },
   });
 });
@@ -962,6 +968,8 @@ saasControlRouter.put('/saas/settings', authenticate, requireRoles('platform_sup
       expiry_reminder_days_json = ?, expiry_email_subject_en = ?, expiry_email_subject_fr = ?,
       expiry_email_tpl_en = ?, expiry_email_tpl_fr = ?,
       auth_portal_settings_json = ?, registration_settings_json = ?, email_templates_json = ?,
+      pwa_settings_json = ?, editorial_guides_json = ?,
+      platform_initialized = ?, platform_initialized_at = ?, platform_initialized_by = ?,
       updated_at = datetime('now')
      WHERE id = 1`
   ).run(
@@ -1043,7 +1051,16 @@ saasControlRouter.put('/saas/settings', authenticate, requireRoles('platform_sup
     str('expiry_email_tpl_fr'),
     jsonStr('auth_portal_settings', 'auth_portal_settings_json'),
     jsonStr('registration_settings', 'registration_settings_json'),
-    jsonStr('email_templates', 'email_templates_json')
+    jsonStr('email_templates', 'email_templates_json'),
+    jsonStr('pwa_settings', 'pwa_settings_json'),
+    jsonStr('editorial_guides', 'editorial_guides_json'),
+    boolInt('platform_initialized'),
+    boolInt('platform_initialized') === 1 && !current.platform_initialized
+      ? new Date().toISOString()
+      : current.platform_initialized_at,
+    boolInt('platform_initialized') === 1 && !current.platform_initialized
+      ? req.user!.id
+      : current.platform_initialized_by
   );
 
   if (upd.changes === 0) {
@@ -1853,26 +1870,29 @@ saasControlRouter.post(
   authenticate,
   requireRoles('platform_super_admin'),
   async (req, res) => {
-    const { schoolId } = req.body ?? {};
+    const { schoolId, initialized, initializeAllSchools } = req.body ?? {};
+    const nextInitialized = initialized === false ? 0 : 1;
     await getPlatformSettings();
     const upd = await db
       .prepare(
         `UPDATE saas_platform_settings
-         SET platform_initialized = 1,
-             platform_initialized_at = datetime('now'),
-             platform_initialized_by = ?,
+         SET platform_initialized = ?,
+             platform_initialized_at = CASE WHEN ? = 1 THEN datetime('now') ELSE platform_initialized_at END,
+             platform_initialized_by = CASE WHEN ? = 1 THEN ? ELSE platform_initialized_by END,
              updated_at = datetime('now')
          WHERE id = 1`
       )
-      .run(req.user!.id);
+      .run(nextInitialized, nextInitialized, nextInitialized, req.user!.id);
     if (upd.changes === 0) {
       throw new Error('Failed to persist platform initialization state to PostgreSQL.');
     }
 
-    if (schoolId) {
+    if (nextInitialized === 1 && initializeAllSchools) {
+      await db.prepare(`UPDATE schools SET institution_initialized = 1 WHERE is_active = 1`).run();
+    } else if (schoolId) {
       await db
-        .prepare(`UPDATE schools SET institution_initialized = 1 WHERE id = ?`)
-        .run(Number(schoolId));
+        .prepare(`UPDATE schools SET institution_initialized = ? WHERE id = ?`)
+        .run(nextInitialized, Number(schoolId));
     }
 
     await logAudit({
@@ -1880,12 +1900,19 @@ saasControlRouter.post(
       actorUserId: req.user!.id,
       entityType: 'saas_platform_settings',
       entityId: 1,
-      action: 'PLATFORM_INITIALIZED',
-      details: { schoolId: schoolId ? Number(schoolId) : null },
+      action: nextInitialized === 1 ? 'PLATFORM_INITIALIZED' : 'PLATFORM_LOCKED_MAINTENANCE',
+      details: {
+        schoolId: schoolId ? Number(schoolId) : null,
+        initializeAllSchools: Boolean(initializeAllSchools),
+      },
       ipAddress: req.ip,
     });
 
-    res.json({ ok: true, platformInitialized: true, initializedAt: new Date().toISOString() });
+    res.json({
+      ok: true,
+      platformInitialized: nextInitialized === 1,
+      initializedAt: nextInitialized === 1 ? new Date().toISOString() : null,
+    });
   }
 );
 

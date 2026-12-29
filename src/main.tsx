@@ -17,23 +17,27 @@ function triggerSingleReload() {
   window.location.reload();
 }
 
-async function purgeCachesAndReload() {
+async function refreshServiceWorkerOrReload(registration?: ServiceWorkerRegistration) {
+  if (!navigator.onLine) return;
   try {
-    if ('serviceWorker' in navigator) {
-      const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map((r) => r.unregister().catch(() => false)));
+    if (registration) {
+      await registration.update();
+      return;
     }
-    if ('caches' in window) {
-      const keys = await caches.keys();
-      await Promise.all(keys.map((k) => caches.delete(k).catch(() => false)));
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        await reg.update();
+        return;
+      }
     }
   } catch {
-    // ignore cache cleanup errors
+    // ignore transient update errors
   }
   triggerSingleReload();
 }
 
-async function checkRemoteBuildVersion() {
+async function checkRemoteBuildVersion(registration?: ServiceWorkerRegistration) {
   if (!import.meta.env.PROD || !CURRENT_BUILD_ID || !navigator.onLine) return;
   try {
     const res = await fetch(`/build-info.json?t=${Date.now()}`, {
@@ -43,7 +47,7 @@ async function checkRemoteBuildVersion() {
     if (!res.ok) return;
     const data = (await res.json()) as { buildId?: string };
     if (data?.buildId && typeof data.buildId === 'string' && data.buildId !== CURRENT_BUILD_ID) {
-      await purgeCachesAndReload();
+      await refreshServiceWorkerOrReload(registration);
     }
   } catch {
     // ignore transient offline errors
@@ -53,35 +57,24 @@ async function checkRemoteBuildVersion() {
 // Recover cleanly if a newly deployed release replaced hashed JS/CSS chunks under an open tab
 window.addEventListener('vite:preloadError', (event) => {
   event.preventDefault();
-  void purgeCachesAndReload();
+  if (navigator.onLine) {
+    triggerSingleReload();
+  }
 });
 
-// Check deployed build-info.json immediately and periodically so browsers never stay stuck on older bundles
-if (import.meta.env.PROD) {
-  void checkRemoteBuildVersion();
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      void checkRemoteBuildVersion();
-    }
-  });
-  window.addEventListener('focus', () => {
-    void checkRemoteBuildVersion();
-  });
-  window.setInterval(() => {
-    void checkRemoteBuildVersion();
-  }, 60_000);
-}
-
-// Register service worker in production with active update checks & instant reload on new deploy
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// Register service worker in production and dev preview (for cross-device PWA installability)
+let activeRegistration: ServiceWorkerRegistration | undefined;
+if ('serviceWorker' in navigator) {
   const hadController = Boolean(navigator.serviceWorker.controller);
   let controllerChanged = false;
 
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || controllerChanged) return;
-    controllerChanged = true;
-    triggerSingleReload();
-  });
+  if (import.meta.env.PROD) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController || controllerChanged) return;
+      controllerChanged = true;
+      triggerSingleReload();
+    });
+  }
 
   const updateSW = registerSW({
     immediate: true,
@@ -90,12 +83,16 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     },
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
+      activeRegistration = registration;
+
+      if (!import.meta.env.PROD) return;
 
       const checkForUpdate = () => {
         if (!navigator.onLine) return;
         registration.update().catch(() => {
           // ignore transient offline errors
         });
+        void checkRemoteBuildVersion(registration);
       };
 
       // Check immediately on load, whenever the tab regains focus, and every 60s while active
@@ -109,6 +106,10 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
       window.setInterval(checkForUpdate, 60_000);
     },
   });
+}
+
+if (import.meta.env.PROD) {
+  void checkRemoteBuildVersion(activeRegistration);
 }
 
 createRoot(document.getElementById('root')!).render(<App />);

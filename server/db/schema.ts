@@ -1581,6 +1581,8 @@ export const saas_platform_settings = pgTable('saas_platform_settings', {
   auth_portal_settings_json: text('auth_portal_settings_json').notNull().default("{}"),
   registration_settings_json: text('registration_settings_json').notNull().default("{}"),
   email_templates_json: text('email_templates_json').notNull().default("{}"),
+  pwa_settings_json: text('pwa_settings_json').notNull().default("{}"),
+  editorial_guides_json: text('editorial_guides_json').notNull().default("[]"),
   updated_at: text('updated_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
 });
 

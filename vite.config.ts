@@ -70,6 +70,11 @@ export default defineConfig(() => {
               purpose: 'maskable',
             },
           ],
+          shortcuts: [
+            { name: 'Admissions & Portal', short_name: 'Portal', url: '/?view=overview', icons: [{ src: '/icon-192x192.png', sizes: '192x192' }] },
+            { name: 'Verify Receipt / Card', short_name: 'Verify', url: '/?view=verify', icons: [{ src: '/icon-192x192.png', sizes: '192x192' }] },
+            { name: 'Education Guides', short_name: 'Guides', url: '/?view=guides', icons: [{ src: '/icon-192x192.png', sizes: '192x192' }] },
+          ],
         },
         workbox: {
           cacheId: 'krr-global',
@@ -117,10 +122,26 @@ export default defineConfig(() => {
                 },
               },
             },
+            {
+              urlPattern: /\/(?:manifest|site)\.webmanifest$/i,
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'krr-dynamic-manifest',
+                networkTimeoutSeconds: 4,
+                expiration: {
+                  maxEntries: 4,
+                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
           ],
         },
         devOptions: {
-          enabled: false,
+          enabled: true,
+          type: 'module',
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

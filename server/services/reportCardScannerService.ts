@@ -1,5 +1,6 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import crypto from 'crypto';
+import zlib from 'zlib';
 import { db, logAudit, SCANNER_DIR } from '../db.ts';
 import { validateUploadedFile } from '../security.ts';
 import { isGeminiOcrConfigured } from './ocrService.ts';
@@ -98,9 +99,122 @@ function namesMatchLikely(a: string, b: string): boolean {
 }
 
 function extractKrrCodeFromText(text: string): string {
-  const m = text.match(/KRR-RC-\d+-\d{4}-[A-F0-9]{6,12}/i);
+  const m = text.match(/KRR-RC-\d+-\d{4}-[A-F0-9]{6,16}/i);
   return m ? m[0].toUpperCase() : '';
 }
+
+function stripMarkdownJsonFence(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+  return (fenced ? fenced[1] : trimmed).trim();
+}
+
+function extractTextFromPdfBuffer(buffer: Buffer): string {
+  const chunks: string[] = [];
+  chunks.push(buffer.toString('latin1'));
+
+  // Scan stream...endstream using Buffer.indexOf (zero regex backtracking on large PDFs)
+  const streamToken = Buffer.from('stream');
+  const endStreamToken = Buffer.from('endstream');
+  let cursor = 0;
+  let inflatedCount = 0;
+
+  while (cursor < buffer.length && inflatedCount < 40) {
+    const sIdx = buffer.indexOf(streamToken, cursor);
+    if (sIdx === -1) break;
+    let dataStart = sIdx + streamToken.length;
+    if (buffer[dataStart] === 0x0d && buffer[dataStart + 1] === 0x0a) {
+      dataStart += 2;
+    } else if (buffer[dataStart] === 0x0a || buffer[dataStart] === 0x0d) {
+      dataStart += 1;
+    } else {
+      cursor = dataStart;
+      continue;
+    }
+    const eIdx = buffer.indexOf(endStreamToken, dataStart);
+    if (eIdx === -1) break;
+    let dataEnd = eIdx;
+    while (dataEnd > dataStart && (buffer[dataEnd - 1] === 0x0a || buffer[dataEnd - 1] === 0x0d)) {
+      dataEnd -= 1;
+    }
+    cursor = eIdx + endStreamToken.length;
+
+    const rawStream = buffer.subarray(dataStart, dataEnd);
+    try {
+      const inflated = zlib.inflateSync(rawStream);
+      const txt = inflated.toString('latin1');
+      chunks.push(txt);
+      // Extract PDF literal text operators (...)
+      const literalMatches = txt.match(/\((?:\\.|[^\\()])*\)/g);
+      if (literalMatches) {
+        const joined = literalMatches.map((s) => s.slice(1, -1).replace(/\\([()\\])/g, '$1')).join(' ');
+        chunks.push(joined);
+      }
+      // Extract PDF <hex> strings grouped per TJ/Tj text block so kerning splits join cleanly
+      // without gluing separate lines (e.g., "...ABCDEF1234" + "Average:") together.
+      const tjBlocks = txt.match(/\[[^\]]*\]\s*TJ|<[0-9A-Fa-f]{2,}>\s*Tj/g);
+      if (tjBlocks && tjBlocks.length > 0) {
+        const lines: string[] = [];
+        for (const blk of tjBlocks) {
+          const hexes = blk.match(/<([0-9A-Fa-f]{2,})>/g);
+          if (!hexes) continue;
+          let line = '';
+          for (const h of hexes) {
+            const hex = h.slice(1, -1);
+            if (hex.length % 2 === 0) {
+              try {
+                line += Buffer.from(hex, 'hex').toString('utf8');
+              } catch {
+                // ignore non-text hex
+              }
+            }
+          }
+          if (line.trim()) lines.push(line);
+        }
+        if (lines.length > 0) chunks.push(lines.join('\n'));
+      } else {
+        const hexMatches = txt.match(/<([0-9A-Fa-f]{2,})>/g);
+        if (hexMatches) {
+          const decodedParts: string[] = [];
+          for (const h of hexMatches) {
+            const hex = h.slice(1, -1);
+            if (hex.length % 2 === 0) {
+              try {
+                decodedParts.push(Buffer.from(hex, 'hex').toString('utf8'));
+              } catch {
+                // ignore non-text hex
+              }
+            }
+          }
+          if (decodedParts.length > 0) chunks.push(decodedParts.join(' '));
+        }
+      }
+      inflatedCount += 1;
+    } catch {
+      // not a zlib/FlateDecode stream (e.g., embedded image stream)
+    }
+  }
+  return chunks.join('\n');
+}
+
+function extractBasicMetaFromPdfText(text: string): { average: number | null } {
+  const avgPatterns = [
+    /(?:Weighted\s+Average|Term\s+Average|Overall\s+Average|Moyenne\s+G[ée]n[ée]rale|Moyenne\s+Pond[ée]r[ée]e|AVG)[:\s]*(\d{1,2}(?:[.,]\d{1,2})?)\s*\/\s*20/i,
+    /(\d{1,2}(?:[.,]\d{1,2})?)\s*\/\s*20/,
+  ];
+  for (const rx of avgPatterns) {
+    const m = text.match(rx);
+    if (m) {
+      const val = Number(m[1].replace(',', '.'));
+      if (Number.isFinite(val) && val >= 0 && val <= 20) {
+        return { average: val };
+      }
+    }
+  }
+  return { average: null };
+}
+
+const GEMINI_SCAN_TIMEOUT_MS = 20_000;
 
 async function runGeminiReportCardForensics(
   fileBuffer: Buffer,
@@ -116,14 +230,19 @@ async function runGeminiReportCardForensics(
   const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY,
     httpOptions: {
+      timeout: GEMINI_SCAN_TIMEOUT_MS,
       headers: {
         'User-Agent': 'aistudio-build',
       },
     },
   });
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), GEMINI_SCAN_TIMEOUT_MS);
+  let raceTimeoutId: ReturnType<typeof setTimeout> | undefined;
+
   try {
-    const response = await ai.models.generateContent({
+    const generatePromise = ai.models.generateContent({
       model: 'gemini-4-hydrogen',
       contents: {
         parts: [
@@ -145,6 +264,7 @@ async function runGeminiReportCardForensics(
         ],
       },
       config: {
+        abortSignal: controller.signal,
         systemInstruction:
           'You are a school registrar anti-fraud document auditor. Extract visible facts strictly and honestly report any visual signs of tampering or alteration.',
         responseMimeType: 'application/json',
@@ -183,7 +303,13 @@ async function runGeminiReportCardForensics(
       },
     });
 
-    const parsed = JSON.parse((response.text ?? '{}').trim()) as Partial<VisionForensicExtraction>;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      raceTimeoutId = setTimeout(() => reject(new Error('Vision OCR timed out after 20s.')), GEMINI_SCAN_TIMEOUT_MS + 500);
+    });
+
+    const response = await Promise.race([generatePromise, timeoutPromise]);
+
+    const parsed = JSON.parse(stripMarkdownJsonFence(response.text ?? '{}')) as Partial<VisionForensicExtraction>;
     const normalized: VisionForensicExtraction = {
       studentName: String(parsed.studentName ?? '').trim(),
       schoolName: String(parsed.schoolName ?? '').trim(),
@@ -213,10 +339,16 @@ async function runGeminiReportCardForensics(
     };
     return { ok: true, data: normalized };
   } catch (err) {
+    const msg = (err as Error)?.message || 'Unknown error';
     return {
       ok: false,
-      error: `Vision forensic inspection failed: ${(err as Error).message}`,
+      error: /abort|timeout|timed out/i.test(msg)
+        ? 'Vision OCR timed out after 20s; completed cryptographic code, PDF text, duplicate hash, and arithmetic verification.'
+        : `Vision forensic inspection failed: ${msg}`,
     };
+  } finally {
+    clearTimeout(timeoutId);
+    if (raceTimeoutId) clearTimeout(raceTimeoutId);
   }
 }
 
@@ -301,9 +433,13 @@ export async function analyzeAndVerifyReportCard(params: {
     });
 
     if (check.ext === '.pdf') {
-      const rawAscii = params.fileBuffer.toString('latin1');
-      const foundCode = extractKrrCodeFromText(rawAscii);
+      const extractedPdfText = extractTextFromPdfBuffer(params.fileBuffer);
+      const foundCode = extractKrrCodeFromText(extractedPdfText);
       if (foundCode) extracted.verificationCode = foundCode;
+      if (extracted.overallAverage === null) {
+        const meta = extractBasicMetaFromPdfText(extractedPdfText);
+        if (meta.average !== null) extracted.overallAverage = meta.average;
+      }
     }
 
     const aiRes = await runGeminiReportCardForensics(params.fileBuffer, check.detectedMime);
@@ -331,7 +467,10 @@ export async function analyzeAndVerifyReportCard(params: {
   if (extractedFromUrl) rawEnteredCode = extractedFromUrl;
   rawEnteredCode = rawEnteredCode.toUpperCase();
 
-  const candidateCode = rawEnteredCode || extractKrrCodeFromText(extracted.verificationCode) || extracted.verificationCode;
+  const candidateCode =
+    rawEnteredCode ||
+    extractKrrCodeFromText(extracted.verificationCode) ||
+    extracted.verificationCode.trim().toUpperCase();
 
   let matchedRecord: Record<string, unknown> | null = null;
   if (candidateCode) {
@@ -348,6 +487,14 @@ export async function analyzeAndVerifyReportCard(params: {
            WHERE rcr.verification_code = ?`
         )
         .get(candidateCode)) as Record<string, unknown> | undefined) ?? null;
+    if (matchedRecord) {
+      matchedRecord = {
+        ...matchedRecord,
+        weighted_average: Number(matchedRecord.weighted_average ?? 0),
+        total_coefficient: Number(matchedRecord.total_coefficient ?? 0),
+        subject_count: Number(matchedRecord.subject_count ?? 0),
+      };
+    }
   }
 
   if (!matchedRecord && fileSha256) {
@@ -364,6 +511,14 @@ export async function analyzeAndVerifyReportCard(params: {
            WHERE rcr.document_sha256 = ? AND rcr.document_sha256 != ''`
         )
         .get(fileSha256)) as Record<string, unknown> | undefined) ?? null;
+    if (matchedRecord) {
+      matchedRecord = {
+        ...matchedRecord,
+        weighted_average: Number(matchedRecord.weighted_average ?? 0),
+        total_coefficient: Number(matchedRecord.total_coefficient ?? 0),
+        subject_count: Number(matchedRecord.subject_count ?? 0),
+      };
+    }
   }
 
   const checks: ScanCheckItem[] = [];
