@@ -7,9 +7,10 @@ import {
 } from '../services/notificationService.ts';
 import { processDueWebhookRetries } from '../services/webhookService.ts';
 import { processWhatsappQueueBatch } from '../services/whatsappService.ts';
+import { getResolvedCronConfig } from '../services/storageService.ts';
 
 function isAuthorizedCronRequest(req: IncomingMessage): boolean {
-  const secret = String(process.env.CRON_SECRET || '').trim();
+  const secret = getResolvedCronConfig().secret;
   if (!secret) return false;
   const auth = String(req.headers['authorization'] || '');
   if (!auth.startsWith('Bearer ')) return false;
@@ -21,14 +22,13 @@ function isAuthorizedCronRequest(req: IncomingMessage): boolean {
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  if (!isAuthorizedCronRequest(req)) {
-    res.statusCode = 401;
-    res.end(JSON.stringify({ error: 'Unauthorized cron invocation. CRON_SECRET Bearer token required.' }));
-    return;
-  }
-
   try {
     await ensureAppInitialized();
+    if (!isAuthorizedCronRequest(req)) {
+      res.statusCode = 401;
+      res.end(JSON.stringify({ error: 'Unauthorized cron invocation. CRON_SECRET Bearer token required.' }));
+      return;
+    }
     const summary = await processDueReminders();
     const subscriptionReminders = await processSubscriptionExpiryNotifications();
     const webhookRetries = await processDueWebhookRetries();

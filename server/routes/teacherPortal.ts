@@ -2469,6 +2469,1041 @@ teacherPortalRouter.post(
   }
 );
 
+async function computeClassMarksMatrix(opts: {
+  schoolId: number;
+  classId: number;
+  academicYearId: number;
+  term: string;
+  userId: number;
+  userRole: string;
+}) {
+  const { schoolId: sid, classId, academicYearId: ayId, term, userId, userRole } = opts;
+
+  const cls = await db
+    .prepare(`SELECT id, name, academic_year_id FROM classes WHERE id = ? AND school_id = ?`)
+    .get<{ id: number; name: string; academic_year_id: number }>(classId, sid);
+  if (!cls) return { error: 'Class not found in this school.', status: 404 as const };
+
+  const allTeacherAssigns = (await db
+    .prepare(
+      `SELECT ta.subject_id, ta.teacher_user_id, u.full_name AS teacher_name
+       FROM teacher_assignments ta
+       JOIN users u ON u.id = ta.teacher_user_id
+       WHERE ta.school_id = ? AND ta.class_id = ? AND COALESCE(ta.is_active, 1) = 1
+         AND (ta.academic_year_id = ? OR ta.academic_year_id IS NULL)`
+    )
+    .all(sid, classId, ayId)) as Array<{ subject_id: number; teacher_user_id: number; teacher_name: string }>;
+
+  const myAssignedSubjectIds =
+    userRole === 'teacher'
+      ? Array.from(
+          new Set(allTeacherAssigns.filter((a) => Number(a.teacher_user_id) === userId).map((a) => Number(a.subject_id)))
+        )
+      : null; // null = admin/reviewer can edit any subject in class
+
+  if (userRole === 'teacher' && (!myAssignedSubjectIds || myAssignedSubjectIds.length === 0)) {
+    return { error: 'You are not assigned to any subject in this class.', status: 403 as const };
+  }
+
+  const classSubjMeta = (await db
+    .prepare(
+      `SELECT csa.subject_id, csa.ca_weight_pct, csa.practical_weight_pct, csa.exam_weight_pct,
+              csa.max_score, csa.coefficient, csa.curriculum_version_id
+       FROM class_subject_assignments csa
+       WHERE csa.school_id = ? AND csa.academic_year_id = ? AND COALESCE(csa.is_active, 1) = 1
+         AND (csa.class_id = ? OR csa.class_id IS NULL)
+       ORDER BY CASE WHEN csa.class_id = ? THEN 0 ELSE 1 END`
+    )
+    .all(sid, ayId, classId, classId)) as Array<{
+    subject_id: number;
+    ca_weight_pct: number;
+    practical_weight_pct: number;
+    exam_weight_pct: number;
+    max_score: number;
+    coefficient: number;
+    curriculum_version_id: number | null;
+  }>;
+
+  const classSubjMetaMap = new Map<number, (typeof classSubjMeta)[number]>();
+  for (const m of classSubjMeta) {
+    const subId = Number(m.subject_id);
+    if (!classSubjMetaMap.has(subId)) classSubjMetaMap.set(subId, m);
+  }
+
+  const teacherBySubject = new Map<number, string>();
+  for (const a of allTeacherAssigns) {
+    const subId = Number(a.subject_id);
+    if (Number(a.teacher_user_id) === userId || !teacherBySubject.has(subId)) {
+      teacherBySubject.set(subId, a.teacher_name);
+    }
+  }
+
+  // Active students: homeroom in classId OR cross-class enrolled in an assigned subject at classId
+  const myAssignFilterIds = myAssignedSubjectIds && myAssignedSubjectIds.length > 0 ? myAssignedSubjectIds : null;
+  const studentRows = (await db
+    .prepare(
+      `SELECT DISTINCT st.id, st.student_reg_no, st.full_name, st.class_id AS home_class_id
+       FROM students st
+       LEFT JOIN student_subject_enrolments sse
+         ON sse.school_id = st.school_id
+         AND sse.student_id = st.id
+         AND sse.academic_year_id = ?
+         AND sse.class_id = ?
+         AND sse.status = 'ACTIVE'
+       WHERE st.school_id = ? AND st.status = 'ACTIVE'
+         AND (st.class_id = ? OR sse.id IS NOT NULL)
+       ORDER BY st.full_name ASC`
+    )
+    .all(ayId, classId, sid, classId)) as Array<{
+    id: number;
+    student_reg_no: string;
+    full_name: string;
+    home_class_id: number | null;
+  }>;
+
+  const studentIds = studentRows.map((s) => Number(s.id));
+  const studentIdPlaceholders = studentIds.map(() => '?').join(',');
+
+  const enrolRows =
+    studentIds.length > 0
+      ? ((await db
+          .prepare(
+            `SELECT student_id, subject_id, class_id, coefficient_snapshot, ca_weight_pct,
+                    practical_weight_pct, exam_weight_pct, curriculum_version_id, subject_name_snapshot
+             FROM student_subject_enrolments
+             WHERE school_id = ? AND academic_year_id = ? AND status = 'ACTIVE'
+               AND student_id IN (${studentIdPlaceholders})`
+          )
+          .all(sid, ayId, ...studentIds)) as Array<{
+          student_id: number;
+          subject_id: number;
+          class_id: number | null;
+          coefficient_snapshot: number;
+          ca_weight_pct: number;
+          practical_weight_pct: number;
+          exam_weight_pct: number;
+          curriculum_version_id: number | null;
+          subject_name_snapshot: string;
+        }>)
+      : [];
+
+  const resultRows =
+    studentIds.length > 0
+      ? ((await db
+          .prepare(
+            `SELECT * FROM academic_results
+             WHERE school_id = ? AND academic_year_id = ? AND term = ?
+               AND student_id IN (${studentIdPlaceholders})`
+          )
+          .all(sid, ayId, term, ...studentIds)) as Array<Record<string, unknown>>)
+      : [];
+
+  const enrolByStudent = new Map<number, Map<number, (typeof enrolRows)[number]>>();
+  for (const e of enrolRows) {
+    const stId = Number(e.student_id);
+    if (!enrolByStudent.has(stId)) enrolByStudent.set(stId, new Map());
+    enrolByStudent.get(stId)!.set(Number(e.subject_id), e);
+  }
+
+  const resultByStudentSubj = new Map<string, Record<string, unknown>>();
+  for (const r of resultRows) {
+    resultByStudentSubj.set(`${Number(r.student_id)}:${Number(r.subject_id)}`, r);
+  }
+
+  // Collect all relevant subject IDs
+  const allSubjectIdsSet = new Set<number>();
+  for (const a of allTeacherAssigns) allSubjectIdsSet.add(Number(a.subject_id));
+  for (const m of classSubjMeta) allSubjectIdsSet.add(Number(m.subject_id));
+  for (const e of enrolRows) allSubjectIdsSet.add(Number(e.subject_id));
+  for (const r of resultRows) allSubjectIdsSet.add(Number(r.subject_id));
+
+  const allSubjectIds = Array.from(allSubjectIdsSet);
+  const subjectInfoMap = new Map<number, { id: number; name: string; code: string; coefficient: number }>();
+  if (allSubjectIds.length > 0) {
+    const sPlaceholders = allSubjectIds.map(() => '?').join(',');
+    const subjRows = (await db
+      .prepare(
+        `SELECT id, name, code, coefficient FROM subjects
+         WHERE school_id = ? AND id IN (${sPlaceholders})
+         ORDER BY name ASC`
+      )
+      .all(sid, ...allSubjectIds)) as Array<{ id: number; name: string; code: string; coefficient: number }>;
+    for (const s of subjRows) {
+      subjectInfoMap.set(Number(s.id), {
+        id: Number(s.id),
+        name: s.name,
+        code: s.code || '',
+        coefficient: Number(s.coefficient || 1),
+      });
+    }
+  }
+
+  const assignedSubjectIdsResolved =
+    myAssignedSubjectIds !== null
+      ? myAssignedSubjectIds.filter((id) => subjectInfoMap.has(id))
+      : Array.from(subjectInfoMap.keys());
+
+  const canEditSubject = (subId: number) =>
+    myAssignedSubjectIds === null ? true : myAssignedSubjectIds.includes(subId);
+
+  // Filter cross-class students: if teacher, keep only those enrolled in at least one of teacher's assigned subjects in classId
+  const visibleStudents = studentRows.filter((st) => {
+    const isHome = Number(st.home_class_id) === classId;
+    if (isHome) return true;
+    const stEnrols = enrolByStudent.get(Number(st.id));
+    if (!stEnrols) return false;
+    for (const [subId, en] of stEnrols.entries()) {
+      if (Number(en.class_id) === classId && (myAssignFilterIds === null || myAssignFilterIds.includes(subId))) {
+        return true;
+      }
+    }
+    return false;
+  });
+
+  // Track per-subject aggregates
+  const subjStatsMap = new Map<
+    number,
+    {
+      expectedStudents: number;
+      savedCount: number;
+      draftCount: number;
+      submittedCount: number;
+      approvedCount: number;
+      returnedCount: number;
+      publishedCount: number;
+      missingCount: number;
+      scores: number[];
+      passes: number;
+      missingStudents: Array<{ studentId: number; studentName: string; studentRegNo: string }>;
+    }
+  >();
+
+  const ensureSubjStats = (subId: number) => {
+    if (!subjStatsMap.has(subId)) {
+      subjStatsMap.set(subId, {
+        expectedStudents: 0,
+        savedCount: 0,
+        draftCount: 0,
+        submittedCount: 0,
+        approvedCount: 0,
+        returnedCount: 0,
+        publishedCount: 0,
+        missingCount: 0,
+        scores: [],
+        passes: 0,
+        missingStudents: [],
+      });
+    }
+    return subjStatsMap.get(subId)!;
+  };
+
+  const studentsMatrix = visibleStudents.map((st) => {
+    const stId = Number(st.id);
+    const isCrossClass = Number(st.home_class_id) !== classId;
+    const stEnrols = enrolByStudent.get(stId) || new Map();
+
+    // Determine offered subject IDs for this student
+    const offeredIds = new Set<number>();
+    if (isCrossClass) {
+      for (const [subId, en] of stEnrols.entries()) {
+        if (Number(en.class_id) === classId && subjectInfoMap.has(subId)) {
+          offeredIds.add(subId);
+        }
+      }
+    } else {
+      for (const subId of stEnrols.keys()) {
+        if (subjectInfoMap.has(subId)) offeredIds.add(subId);
+      }
+      for (const m of classSubjMeta) {
+        if (subjectInfoMap.has(Number(m.subject_id))) offeredIds.add(Number(m.subject_id));
+      }
+      for (const a of allTeacherAssigns) {
+        if (subjectInfoMap.has(Number(a.subject_id))) offeredIds.add(Number(a.subject_id));
+      }
+      for (const r of resultRows) {
+        if (Number(r.student_id) === stId && subjectInfoMap.has(Number(r.subject_id))) {
+          offeredIds.add(Number(r.subject_id));
+        }
+      }
+    }
+
+    const offeredSubjects = Array.from(offeredIds)
+      .map((subId) => {
+        const sub = subjectInfoMap.get(subId)!;
+        const en = stEnrols.get(subId);
+        const meta = classSubjMetaMap.get(subId);
+        const existing = resultByStudentSubj.get(`${stId}:${subId}`);
+        const editable = canEditSubject(subId);
+        const caWeight = Number(existing?.ca_weight_pct ?? en?.ca_weight_pct ?? meta?.ca_weight_pct ?? 30);
+        const pracWeight = Number(existing?.practical_weight_pct ?? en?.practical_weight_pct ?? meta?.practical_weight_pct ?? 0);
+        const examWeight = Number(existing?.exam_weight_pct ?? en?.exam_weight_pct ?? meta?.exam_weight_pct ?? 70);
+        const maxScore = Number(existing?.max_score ?? meta?.max_score ?? 20) || 20;
+        const coef = Number(existing?.coefficient_snapshot ?? en?.coefficient_snapshot ?? meta?.coefficient ?? sub.coefficient ?? 1) || 1;
+        const totalScore = Number(existing?.total_score ?? 0);
+        const percentage = existing ? Number(existing.percentage ?? ((totalScore / maxScore) * 100).toFixed(1)) : 0;
+        const weightedScore = existing ? Number(existing.weighted_score ?? (totalScore * coef).toFixed(2)) : 0;
+        const status = existing
+          ? String(existing.submission_status || (existing.is_published ? 'PUBLISHED' : 'DRAFT'))
+          : 'DRAFT';
+
+        const stats = ensureSubjStats(subId);
+        stats.expectedStudents += 1;
+        if (existing) {
+          stats.savedCount += 1;
+          stats.scores.push(totalScore);
+          if (percentage >= 50) stats.passes += 1;
+          if (status === 'PUBLISHED' || Number(existing.is_published || 0) === 1) stats.publishedCount += 1;
+          else if (status === 'APPROVED') stats.approvedCount += 1;
+          else if (status === 'SUBMITTED') stats.submittedCount += 1;
+          else if (status === 'RETURNED_FOR_CORRECTION') stats.returnedCount += 1;
+          else stats.draftCount += 1;
+        } else {
+          stats.missingCount += 1;
+          stats.missingStudents.push({ studentId: stId, studentName: st.full_name, studentRegNo: st.student_reg_no });
+        }
+
+        return {
+          subjectId: subId,
+          subjectName: sub.name,
+          subjectCode: sub.code,
+          coefficient: coef,
+          canEdit: editable,
+          assignedTeacherName: teacherBySubject.get(subId) || null,
+          weights: { caWeight, pracWeight, examWeight },
+          maxScore,
+          resultId: existing ? Number(existing.id) : null,
+          caScore: Number(existing?.ca_score ?? 0),
+          classTestScore: Number(existing?.class_test_score ?? 0),
+          assignmentScore: Number(existing?.assignment_score ?? 0),
+          practicalScore: Number(existing?.practical_score ?? 0),
+          examScore: Number(existing?.exam_score ?? 0),
+          totalScore,
+          percentage,
+          weightedScore,
+          gradeLetter: String(existing?.grade_letter || ''),
+          remarks: String(existing?.remarks || ''),
+          submissionStatus: status,
+          reviewNote: String(existing?.review_note || ''),
+        };
+      })
+      .sort((a, b) => {
+        if (a.canEdit !== b.canEdit) return a.canEdit ? -1 : 1;
+        return a.subjectName.localeCompare(b.subjectName);
+      });
+
+    const editableList = offeredSubjects.filter((s) => s.canEdit);
+    const editableFilled = editableList.filter((s) => s.resultId !== null).length;
+    const totalFilled = offeredSubjects.filter((s) => s.resultId !== null).length;
+    const savedForAvg = offeredSubjects.filter((s) => s.resultId !== null);
+    const totalCoef = savedForAvg.reduce((acc, s) => acc + s.coefficient, 0);
+    const weightedAvg20 =
+      totalCoef > 0
+        ? Number((savedForAvg.reduce((acc, s) => acc + ((s.totalScore / s.maxScore) * 20) * s.coefficient, 0) / totalCoef).toFixed(2))
+        : 0;
+
+    return {
+      studentId: stId,
+      studentRegNo: st.student_reg_no,
+      studentName: st.full_name,
+      homeClassId: st.home_class_id ? Number(st.home_class_id) : null,
+      isCrossClass,
+      offeredSubjects,
+      summary: {
+        totalOffered: offeredSubjects.length,
+        editableTotal: editableList.length,
+        editableFilled,
+        totalFilled,
+        missingEditableCount: editableList.length - editableFilled,
+        missingAllCount: offeredSubjects.length - totalFilled,
+        weightedAverage: weightedAvg20,
+        percentage: Number(((weightedAvg20 / 20) * 100).toFixed(1)),
+        readyForReportCard: offeredSubjects.length > 0 && totalFilled === offeredSubjects.length,
+      },
+    };
+  });
+
+  const subjectsSummary = Array.from(subjectInfoMap.values())
+    .filter((s) => subjStatsMap.has(s.id) || assignedSubjectIdsResolved.includes(s.id))
+    .map((s) => {
+      const meta = classSubjMetaMap.get(s.id);
+      const st = ensureSubjStats(s.id);
+      const avg = st.scores.length > 0 ? Number((st.scores.reduce((a, b) => a + b, 0) / st.scores.length).toFixed(2)) : null;
+      const passRate = st.scores.length > 0 ? Number(((st.passes / st.scores.length) * 100).toFixed(1)) : null;
+      return {
+        id: s.id,
+        name: s.name,
+        code: s.code,
+        coefficient: Number(meta?.coefficient ?? s.coefficient ?? 1),
+        maxScore: Number(meta?.max_score ?? 20) || 20,
+        weights: {
+          caWeight: Number(meta?.ca_weight_pct ?? 30),
+          pracWeight: Number(meta?.practical_weight_pct ?? 0),
+          examWeight: Number(meta?.exam_weight_pct ?? 70),
+        },
+        canEdit: canEditSubject(s.id),
+        assignedTeacherName: teacherBySubject.get(s.id) || null,
+        expectedStudents: st.expectedStudents,
+        savedCount: st.savedCount,
+        draftCount: st.draftCount,
+        submittedCount: st.submittedCount,
+        approvedCount: st.approvedCount,
+        returnedCount: st.returnedCount,
+        publishedCount: st.publishedCount,
+        missingCount: st.missingCount,
+        averageScore: avg,
+        passRate,
+      };
+    })
+    .sort((a, b) => {
+      if (a.canEdit !== b.canEdit) return a.canEdit ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+
+  const editableSubjects = subjectsSummary.filter((s) => s.canEdit);
+  const otherSubjects = subjectsSummary.filter((s) => !s.canEdit);
+  const totalEditableCells = studentsMatrix.reduce((acc, s) => acc + s.summary.editableTotal, 0);
+  const filledEditableCells = studentsMatrix.reduce((acc, s) => acc + s.summary.editableFilled, 0);
+  const totalOfferedCells = studentsMatrix.reduce((acc, s) => acc + s.summary.totalOffered, 0);
+  const filledOfferedCells = studentsMatrix.reduce((acc, s) => acc + s.summary.totalFilled, 0);
+
+  const incompleteSummary = editableSubjects
+    .map((s) => ({
+      subjectId: s.id,
+      subjectName: s.name,
+      subjectCode: s.code,
+      missingStudents: ensureSubjStats(s.id).missingStudents,
+    }))
+    .filter((item) => item.missingStudents.length > 0);
+
+  const otherTeachersPendingSubjects = otherSubjects
+    .filter((s) => s.missingCount > 0)
+    .map((s) => ({
+      subjectId: s.id,
+      subjectName: s.name,
+      subjectCode: s.code,
+      assignedTeacherName: s.assignedTeacherName,
+      missingCount: s.missingCount,
+    }));
+
+  return {
+    status: 200 as const,
+    data: {
+      classInfo: cls,
+      academicYearId: ayId,
+      term,
+      assignedSubjectIds: assignedSubjectIdsResolved,
+      subjects: subjectsSummary,
+      students: studentsMatrix,
+      readiness: {
+        totalEditableCells,
+        filledEditableCells,
+        missingEditableCells: totalEditableCells - filledEditableCells,
+        totalOfferedCells,
+        filledOfferedCells,
+        allAssignedComplete: totalEditableCells > 0 && filledEditableCells === totalEditableCells,
+        allReportCardSubjectsComplete: totalOfferedCells > 0 && filledOfferedCells === totalOfferedCells,
+        readySubjectsCount: editableSubjects.filter((s) => s.expectedStudents > 0 && s.missingCount === 0).length,
+        totalAssignedSubjectsCount: editableSubjects.length,
+        draftEditableCount: editableSubjects.reduce((acc, s) => acc + s.draftCount, 0),
+        submittedEditableCount: editableSubjects.reduce((acc, s) => acc + s.submittedCount, 0),
+        approvedEditableCount: editableSubjects.reduce((acc, s) => acc + s.approvedCount + s.publishedCount, 0),
+        returnedEditableCount: editableSubjects.reduce((acc, s) => acc + s.returnedCount, 0),
+        incompleteSummary,
+        otherTeachersPendingSubjects,
+      },
+    },
+  };
+}
+
+async function dispatchConsolidatedMarksNotice(opts: {
+  schoolId: number;
+  senderUserId: number;
+  senderName: string;
+  classId: number;
+  className: string;
+  term: string;
+  subjectLines: Array<{
+    subjectName: string;
+    subjectCode: string;
+    entriesCount: number;
+    averageScore: number | null;
+    maxScore: number;
+    passRate: number | null;
+    missingCount: number;
+  }>;
+  totalEntries: number;
+  requestedRecipientIds?: number[];
+  coverNote?: string;
+  allAssignedComplete: boolean;
+  allReportCardSubjectsComplete: boolean;
+}): Promise<{ recipients: MarksRecipientRecord[]; routingNote: string }> {
+  const available = await listSchoolMarksRecipients(opts.schoolId);
+  const cleanReqIds = Array.isArray(opts.requestedRecipientIds)
+    ? Array.from(new Set(opts.requestedRecipientIds.map(Number).filter((n) => Number.isFinite(n) && n > 0)))
+    : [];
+
+  let chosen: MarksRecipientRecord[] = [];
+  if (cleanReqIds.length > 0) {
+    chosen = available.filter((r) => cleanReqIds.includes(r.id));
+  } else {
+    chosen = available.filter((r) => ['VP', 'SECRETARY', 'EXAM_OFFICER', 'PRINCIPAL'].includes(r.category));
+    if (chosen.length === 0) chosen = available;
+  }
+
+  const teacherMeta = await db
+    .prepare(`SELECT staff_code FROM staff_profiles WHERE user_id = ? AND school_id = ?`)
+    .get<{ staff_code: string }>(opts.senderUserId, opts.schoolId);
+
+  const cleanCover = String(opts.coverNote || '').trim();
+  const recipientSummary = chosen.map((r) => `${r.full_name} (${r.role_label})`).join(', ');
+  const routingNote = [
+    chosen.length > 0 ? `Submitted to: ${recipientSummary}` : 'Submitted to: School Administration',
+    `Multi-subject dossier (${opts.subjectLines.length} subject${opts.subjectLines.length === 1 ? '' : 's'})`,
+    cleanCover || '',
+  ]
+    .filter(Boolean)
+    .join(' — ');
+
+  if (chosen.length > 0) {
+    const msgSubject = `Complete Marks Dossier: ${opts.className} · ${opts.subjectLines.length} Subjects (${opts.term})`;
+    const lines = [
+      `Teacher: ${opts.senderName}${teacherMeta?.staff_code ? ` (${teacherMeta.staff_code})` : ''}`,
+      `Class: ${opts.className}`,
+      `Term: ${opts.term}`,
+      `Total Student-Subject Entries Submitted: ${opts.totalEntries}`,
+      `Assigned Subjects Complete: ${opts.allAssignedComplete ? 'Yes (100%)' : 'Partial submission'}`,
+      `Full Report Card Readiness: ${opts.allReportCardSubjectsComplete ? 'All offered subjects filled — ready to generate report cards' : 'Pending remaining subjects from colleagues or teacher'}`,
+      '',
+      'Subjects Included:',
+      ...opts.subjectLines.map((sl) => {
+        const label = sl.subjectCode ? `${sl.subjectCode} — ${sl.subjectName}` : sl.subjectName;
+        const avgStr = sl.averageScore !== null ? `Avg ${sl.averageScore.toFixed(2)}/${sl.maxScore}` : 'Avg N/A';
+        const passStr = sl.passRate !== null ? `Pass ${sl.passRate.toFixed(1)}%` : '';
+        const missStr = sl.missingCount > 0 ? `${sl.missingCount} missing` : 'Complete';
+        return `• ${label}: ${sl.entriesCount} entries (${[avgStr, passStr, missStr].filter(Boolean).join(', ')})`;
+      }),
+    ];
+    if (cleanCover) {
+      lines.push('', `Note from Teacher: ${cleanCover}`);
+    }
+    lines.push('', 'Open "Teachers & Marks Review" / "Submitted Marks & Roster" to review and generate official report cards.');
+
+    const bodyText = lines.join('\n');
+    const insMsg = db.prepare(
+      `INSERT INTO portal_messages (school_id, sender_user_id, recipient_user_id, subject, body, is_read)
+       VALUES (?, ?, ?, ?, ?, 0)`
+    );
+    for (const r of chosen) {
+      if (r.id === opts.senderUserId && chosen.length > 1) continue;
+      await insMsg.run(opts.schoolId, opts.senderUserId, r.id, msgSubject, bodyText);
+    }
+  }
+
+  return { recipients: chosen, routingNote };
+}
+
+teacherPortalRouter.get(
+  '/teacher/marks/matrix',
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(['marks:enter', 'marks:review']),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const classId = Number(req.query.classId);
+    const term = String(req.query.term || 'Term 1').trim();
+    if (!classId) {
+      res.status(400).json({ error: 'classId is required.' });
+      return;
+    }
+
+    const cls = await db
+      .prepare(`SELECT academic_year_id FROM classes WHERE id = ? AND school_id = ?`)
+      .get<{ academic_year_id: number }>(classId, sid);
+    if (!cls) {
+      res.status(404).json({ error: 'Class not found in this school.' });
+      return;
+    }
+    const ayId = Number(req.query.academicYearId || cls.academic_year_id);
+
+    const out = await computeClassMarksMatrix({
+      schoolId: sid,
+      classId,
+      academicYearId: ayId,
+      term,
+      userId: req.user!.id,
+      userRole: req.user!.role,
+    });
+    if ('error' in out) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.json(out.data);
+  }
+);
+
+teacherPortalRouter.post(
+  '/teacher/marks/batch-multi',
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(['marks:enter', 'marks:review']),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    try {
+      await assertTenantQuota(sid, { kind: 'mutation' });
+    } catch (err) {
+      if (handleQuotaError(res, err)) return;
+      throw err;
+    }
+
+    const {
+      classId,
+      academicYearId,
+      term,
+      submitNow,
+      allowPartial,
+      recipientUserIds,
+      submissionNote,
+      entries,
+      subjectIds,
+    } = req.body ?? {};
+
+    const cid = Number(classId);
+    const termStr = String(term || 'Term 1').trim();
+    const entryList: Array<Record<string, unknown>> = Array.isArray(entries) ? entries : [];
+    const requestedSubjIds: number[] = Array.isArray(subjectIds)
+      ? Array.from(new Set(subjectIds.map(Number).filter((n) => Number.isFinite(n) && n > 0)))
+      : [];
+
+    if (!cid || !termStr) {
+      res.status(400).json({ error: 'classId and term are required.' });
+      return;
+    }
+    if (!submitNow && entryList.length === 0) {
+      res.status(400).json({ error: 'At least one student-subject mark entry is required.' });
+      return;
+    }
+
+    const cls = await db
+      .prepare(`SELECT id, name, academic_year_id FROM classes WHERE id = ? AND school_id = ?`)
+      .get<{ id: number; name: string; academic_year_id: number }>(cid, sid);
+    if (!cls) {
+      res.status(404).json({ error: 'Class not found in this school.' });
+      return;
+    }
+    const ayId = Number(academicYearId || cls.academic_year_id);
+
+    // Resolve authorized subject IDs for this user
+    let allowedSubjectIds: Set<number> | null = null;
+    if (req.user!.role === 'teacher') {
+      const assigned = (await db
+        .prepare(
+          `SELECT subject_id FROM teacher_assignments
+           WHERE school_id = ? AND teacher_user_id = ? AND class_id = ? AND COALESCE(is_active, 1) = 1`
+        )
+        .all(sid, req.user!.id, cid)) as Array<{ subject_id: number }>;
+      allowedSubjectIds = new Set(assigned.map((a) => Number(a.subject_id)));
+      if (allowedSubjectIds.size === 0) {
+        res.status(403).json({ error: 'You are not assigned to any subject in this class.' });
+        return;
+      }
+      for (const item of entryList) {
+        const subId = Number(item.subjectId);
+        if (subId && !allowedSubjectIds.has(subId)) {
+          res.status(403).json({ error: `You are not assigned to teach subject #${subId} in this class.` });
+          return;
+        }
+      }
+      for (const subId of requestedSubjIds) {
+        if (!allowedSubjectIds.has(subId)) {
+          res.status(403).json({ error: `You are not assigned to teach subject #${subId} in this class.` });
+          return;
+        }
+      }
+    }
+
+    const targetStatus = submitNow ? 'SUBMITTED' : 'DRAFT';
+    const touchedSubjectCounts = new Map<number, number>();
+    let savedCount = 0;
+
+    try {
+      await db.transaction(async () => {
+        // 1) Upsert all provided mark entries
+        for (const item of entryList) {
+          const studentId = Number(item.studentId);
+          const subId = Number(item.subjectId);
+          if (!studentId || !subId) continue;
+
+          const student = await db
+            .prepare(`SELECT id, class_id FROM students WHERE id = ? AND school_id = ?`)
+            .get<{ id: number; class_id: number | null }>(studentId, sid);
+          if (!student) throw new Error(`Student #${studentId} was not found in this school.`);
+
+          if (Number(student.class_id) !== cid) {
+            const crossEnrol = await db
+              .prepare(
+                `SELECT id FROM student_subject_enrolments
+                 WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND subject_id = ? AND class_id = ? AND status = 'ACTIVE' LIMIT 1`
+              )
+              .get(sid, studentId, ayId, subId, cid);
+            if (!crossEnrol) {
+              throw new Error(`Student #${studentId} is not enrolled in subject #${subId} for this class.`);
+            }
+          }
+
+          const existing = await db
+            .prepare(
+              `SELECT * FROM academic_results
+               WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND subject_id = ? AND term = ?`
+            )
+            .get<Record<string, unknown>>(sid, studentId, ayId, subId, termStr);
+
+          if (
+            req.user!.role === 'teacher' &&
+            existing &&
+            ['APPROVED', 'PUBLISHED'].includes(String(existing.submission_status || ''))
+          ) {
+            // Skip locked entries during multi-subject bulk saves so other subjects still save cleanly
+            continue;
+          }
+
+          const subjectRow = await db
+            .prepare(`SELECT id, name, coefficient FROM subjects WHERE id = ? AND school_id = ?`)
+            .get<{ id: number; name: string; coefficient: number }>(subId, sid);
+          if (!subjectRow) throw new Error(`Subject #${subId} not found.`);
+
+          const assignMeta = await db
+            .prepare(
+              `SELECT ca_weight_pct, practical_weight_pct, exam_weight_pct, max_score, coefficient
+               FROM class_subject_assignments
+               WHERE school_id = ? AND academic_year_id = ? AND subject_id = ? AND (class_id = ? OR class_id IS NULL)
+               ORDER BY CASE WHEN class_id = ? THEN 0 ELSE 1 END LIMIT 1`
+            )
+            .get<{ ca_weight_pct: number; practical_weight_pct: number; exam_weight_pct: number; max_score: number; coefficient: number }>(
+              sid,
+              ayId,
+              subId,
+              cid,
+              cid
+            );
+
+          const enrolment = await db
+            .prepare(
+              `SELECT * FROM student_subject_enrolments
+               WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND subject_id = ? AND status = 'ACTIVE'`
+            )
+            .get<Record<string, unknown>>(sid, studentId, ayId, subId);
+
+          const maxScore = Math.max(1, Number(item.maxScore ?? existing?.max_score ?? assignMeta?.max_score ?? 20));
+          const assessmentDate = String(item.assessmentDate || existing?.assessment_date || new Date().toISOString().slice(0, 10)).trim();
+          const remarks = String(item.remarks ?? existing?.remarks ?? '').trim();
+
+          const caScore = item.caScore !== undefined ? Number(item.caScore) : Number(existing?.ca_score ?? 0);
+          const classTestScore = item.classTestScore !== undefined ? Number(item.classTestScore) : Number(existing?.class_test_score ?? 0);
+          const assignmentScore = item.assignmentScore !== undefined ? Number(item.assignmentScore) : Number(existing?.assignment_score ?? 0);
+          const practicalScore = item.practicalScore !== undefined ? Number(item.practicalScore) : Number(existing?.practical_score ?? 0);
+          const examScore = item.examScore !== undefined ? Number(item.examScore) : Number(existing?.exam_score ?? 0);
+
+          for (const v of [caScore, classTestScore, assignmentScore, practicalScore, examScore]) {
+            if (!Number.isFinite(v) || v < 0 || v > maxScore) {
+              throw new Error(`Scores for student #${studentId} (subject #${subId}) must be between 0 and ${maxScore}.`);
+            }
+          }
+
+          let caW = Number(existing?.ca_weight_pct ?? enrolment?.ca_weight_pct ?? assignMeta?.ca_weight_pct ?? 30);
+          let pracW = Number(existing?.practical_weight_pct ?? enrolment?.practical_weight_pct ?? assignMeta?.practical_weight_pct ?? 0);
+          let examW = Number(existing?.exam_weight_pct ?? enrolment?.exam_weight_pct ?? assignMeta?.exam_weight_pct ?? 70);
+          if (Math.round(caW + pracW + examW) !== 100) {
+            caW = 30;
+            pracW = 0;
+            examW = 70;
+          }
+
+          const formativeParts: number[] = [];
+          if (caScore > 0 || (classTestScore === 0 && assignmentScore === 0)) formativeParts.push(caScore);
+          if (classTestScore > 0) formativeParts.push(classTestScore);
+          if (assignmentScore > 0) formativeParts.push(assignmentScore);
+          const effectiveCa =
+            formativeParts.length > 0 ? formativeParts.reduce((a, b) => a + b, 0) / formativeParts.length : 0;
+
+          const totalScore = Number(((effectiveCa * caW + practicalScore * pracW + examScore * examW) / 100).toFixed(2));
+          const percentage = Number(((totalScore / maxScore) * 100).toFixed(1));
+          const gradeLetter = gradeFromPct(percentage);
+          const coef = Number(existing?.coefficient_snapshot ?? enrolment?.coefficient_snapshot ?? assignMeta?.coefficient ?? subjectRow.coefficient ?? 1);
+          const weightedScore = Number((totalScore * coef).toFixed(2));
+          const subjNameSnap = String(existing?.subject_name_snapshot || enrolment?.subject_name_snapshot || subjectRow.name);
+          const versionId = existing?.curriculum_version_id ?? enrolment?.curriculum_version_id ?? null;
+
+          // On submitNow, keep status as DRAFT until completeness check passes below (or update directly if allowPartial or checked after)
+          const upsertStatus = submitNow ? 'DRAFT' : targetStatus;
+
+          await db
+            .prepare(
+              `INSERT INTO academic_results (
+                school_id, student_id, academic_year_id, class_id, subject_id, term,
+                assessment_type, ca_score, class_test_score, assignment_score, practical_score, exam_score,
+                total_score, max_score, percentage, coefficient_snapshot, weighted_score,
+                curriculum_version_id, subject_name_snapshot, ca_weight_pct, practical_weight_pct, exam_weight_pct,
+                grade_letter, remarks, assessment_date, submission_status, submitted_at, is_published, recorded_by, updated_at
+              ) VALUES (?, ?, ?, ?, ?, ?, 'TERM_COMPOSITE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, datetime('now'))
+              ON CONFLICT(school_id, student_id, academic_year_id, subject_id, term) DO UPDATE SET
+                ca_score = excluded.ca_score,
+                class_test_score = excluded.class_test_score,
+                assignment_score = excluded.assignment_score,
+                practical_score = excluded.practical_score,
+                exam_score = excluded.exam_score,
+                total_score = excluded.total_score,
+                max_score = excluded.max_score,
+                percentage = excluded.percentage,
+                coefficient_snapshot = excluded.coefficient_snapshot,
+                weighted_score = excluded.weighted_score,
+                ca_weight_pct = excluded.ca_weight_pct,
+                practical_weight_pct = excluded.practical_weight_pct,
+                exam_weight_pct = excluded.exam_weight_pct,
+                grade_letter = excluded.grade_letter,
+                remarks = excluded.remarks,
+                assessment_date = excluded.assessment_date,
+                submission_status = CASE WHEN academic_results.submission_status IN ('SUBMITTED','APPROVED','PUBLISHED') THEN academic_results.submission_status ELSE excluded.submission_status END,
+                is_published = CASE WHEN academic_results.submission_status IN ('APPROVED','PUBLISHED') THEN academic_results.is_published ELSE 0 END,
+                recorded_by = excluded.recorded_by,
+                updated_at = datetime('now')`
+            )
+            .run(
+              sid,
+              studentId,
+              ayId,
+              cid,
+              subId,
+              termStr,
+              caScore,
+              classTestScore,
+              assignmentScore,
+              practicalScore,
+              examScore,
+              totalScore,
+              maxScore,
+              percentage,
+              coef,
+              weightedScore,
+              versionId ? Number(versionId) : null,
+              subjNameSnap,
+              caW,
+              pracW,
+              examW,
+              gradeLetter,
+              remarks,
+              assessmentDate,
+              upsertStatus,
+              null,
+              req.user!.id
+            );
+
+          savedCount += 1;
+          touchedSubjectCounts.set(subId, (touchedSubjectCounts.get(subId) || 0) + 1);
+        }
+      });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+      return;
+    }
+
+    // Recompute readiness after saving entries so completeness guardrail reflects latest saved marks
+    const matrixOut = await computeClassMarksMatrix({
+      schoolId: sid,
+      classId: cid,
+      academicYearId: ayId,
+      term: termStr,
+      userId: req.user!.id,
+      userRole: req.user!.role,
+    });
+    if ('error' in matrixOut) {
+      res.status(matrixOut.status).json({ error: matrixOut.error });
+      return;
+    }
+
+    const matrix = matrixOut.data;
+
+    if (!submitNow) {
+      // Write draft logs per touched subject
+      for (const [subId, count] of touchedSubjectCounts.entries()) {
+        await db
+          .prepare(
+            `INSERT INTO marks_submission_logs (
+              school_id, teacher_user_id, academic_year_id, class_id, subject_id, term,
+              action, entries_count, status_snapshot, note, actor_user_id
+            ) VALUES (?, ?, ?, ?, ?, ?, 'SAVED_DRAFT', ?, 'DRAFT', ?, ?)`
+          )
+          .run(
+            sid,
+            req.user!.id,
+            ayId,
+            cid,
+            subId,
+            termStr,
+            count,
+            String(submissionNote || 'Saved multi-subject marks draft').trim(),
+            req.user!.id
+          );
+      }
+
+      await logAudit({
+        schoolId: sid,
+        actorUserId: req.user!.id,
+        entityType: 'marks_submission',
+        entityId: `${cid}:MULTI:${termStr}`,
+        action: 'MARKS_MULTI_SAVED',
+        details: {
+          savedCount,
+          subjectsCount: touchedSubjectCounts.size,
+        },
+        ipAddress: req.ip,
+      });
+
+      res.status(201).json({
+        ok: true,
+        savedCount,
+        submissionStatus: 'DRAFT',
+        readiness: matrix.readiness,
+      });
+      return;
+    }
+
+    // Enforce completeness guardrail unless allowPartial is explicitly true
+    if (!allowPartial && !matrix.readiness.allAssignedComplete) {
+      res.status(400).json({
+        error: `Please fill all marks for every student across all your assigned subjects before submitting (${matrix.readiness.missingEditableCells} missing entries across ${matrix.readiness.incompleteSummary.length} subject${matrix.readiness.incompleteSummary.length === 1 ? '' : 's'}). Draft entries were saved safely.`,
+        code: 'INCOMPLETE_MARKS',
+        savedCount,
+        readiness: matrix.readiness,
+      });
+      return;
+    }
+
+    // Determine which subjects to promote to SUBMITTED
+    const targetSubjectIds =
+      requestedSubjIds.length > 0
+        ? requestedSubjIds
+        : matrix.assignedSubjectIds;
+
+    if (targetSubjectIds.length === 0) {
+      res.status(400).json({ error: 'No assigned subjects available to submit for this class.' });
+      return;
+    }
+
+    let totalSubmittedEntries = 0;
+    const subjectLines: Array<{
+      subjectId: number;
+      subjectName: string;
+      subjectCode: string;
+      entriesCount: number;
+      averageScore: number | null;
+      maxScore: number;
+      passRate: number | null;
+      missingCount: number;
+    }> = [];
+
+    await db.transaction(async () => {
+      for (const subId of targetSubjectIds) {
+        const upd = await db
+          .prepare(
+            `UPDATE academic_results SET
+              submission_status = 'SUBMITTED',
+              submitted_at = datetime('now'),
+              updated_at = datetime('now')
+             WHERE school_id = ? AND class_id = ? AND subject_id = ? AND academic_year_id = ? AND term = ?
+               AND COALESCE(submission_status, 'DRAFT') IN ('DRAFT', 'RETURNED_FOR_CORRECTION')`
+          )
+          .run(sid, cid, subId, ayId, termStr);
+
+        await db
+          .prepare(
+            `UPDATE student_assessments SET
+              submission_status = 'SUBMITTED',
+              submitted_at = datetime('now'),
+              updated_at = datetime('now')
+             WHERE school_id = ? AND class_id = ? AND subject_id = ? AND academic_year_id = ? AND term = ?
+               AND submission_status IN ('DRAFT', 'RETURNED_FOR_CORRECTION')`
+          )
+          .run(sid, cid, subId, ayId, termStr);
+
+        const sMeta = matrix.subjects.find((s) => s.id === subId);
+        if (upd.changes > 0 && sMeta) {
+          totalSubmittedEntries += upd.changes;
+          subjectLines.push({
+            subjectId: subId,
+            subjectName: sMeta.name,
+            subjectCode: sMeta.code,
+            entriesCount: upd.changes,
+            averageScore: sMeta.averageScore,
+            maxScore: sMeta.maxScore,
+            passRate: sMeta.passRate,
+            missingCount: sMeta.missingCount,
+          });
+        }
+      }
+    });
+
+    if (totalSubmittedEntries === 0) {
+      res.status(400).json({
+        error: 'No draft or returned marks found to submit across your assigned subjects.',
+        readiness: matrix.readiness,
+      });
+      return;
+    }
+
+    const dispatch = await dispatchConsolidatedMarksNotice({
+      schoolId: sid,
+      senderUserId: req.user!.id,
+      senderName: req.user!.full_name,
+      classId: cid,
+      className: cls.name,
+      term: termStr,
+      subjectLines,
+      totalEntries: totalSubmittedEntries,
+      requestedRecipientIds: Array.isArray(recipientUserIds) ? recipientUserIds : undefined,
+      coverNote: String(submissionNote || '').trim(),
+      allAssignedComplete: matrix.readiness.allAssignedComplete,
+      allReportCardSubjectsComplete: matrix.readiness.allReportCardSubjectsComplete,
+    });
+
+    for (const sl of subjectLines) {
+      await db
+        .prepare(
+          `INSERT INTO marks_submission_logs (
+            school_id, teacher_user_id, academic_year_id, class_id, subject_id, term,
+            action, entries_count, status_snapshot, note, actor_user_id
+          ) VALUES (?, ?, ?, ?, ?, ?, 'SUBMITTED', ?, 'SUBMITTED', ?, ?)`
+        )
+        .run(sid, req.user!.id, ayId, cid, sl.subjectId, termStr, sl.entriesCount, dispatch.routingNote, req.user!.id);
+    }
+
+    await logAudit({
+      schoolId: sid,
+      actorUserId: req.user!.id,
+      entityType: 'marks_submission',
+      entityId: `${cid}:MULTI:${termStr}`,
+      action: 'MARKS_MULTI_SUBMITTED',
+      details: {
+        savedCount,
+        totalSubmittedEntries,
+        submittedSubjects: subjectLines.map((s) => s.subjectName),
+        allowPartial: Boolean(allowPartial),
+        recipientIds: dispatch.recipients.map((r) => r.id),
+      },
+      ipAddress: req.ip,
+    });
+
+    res.status(200).json({
+      ok: true,
+      savedCount,
+      submittedSubjects: subjectLines.length,
+      totalSubmittedEntries,
+      submissionStatus: 'SUBMITTED',
+      recipients: dispatch.recipients,
+      readiness: matrix.readiness,
+    });
+  }
+);
+
 teacherPortalRouter.get(
   '/school/classes/:id/report-cards',
   authenticate,

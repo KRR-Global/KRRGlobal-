@@ -88,12 +88,14 @@ export async function initializeDatabase(): Promise<void> {
                   (SELECT 1 FROM schema_migrations WHERE version = '013_super_admin_allowlist_seed_v2' LIMIT 1) AS has_013,
                   (SELECT 1 FROM schema_migrations WHERE version = '015_pwa_and_editorial_guides_seed' LIMIT 1) AS has_015,
                   (SELECT 1 FROM schema_migrations WHERE version = '016_whatsapp_ai_seed' LIMIT 1) AS has_016,
-                  (SELECT 1 FROM schema_migrations WHERE version = '017_education_levels_seed' LIMIT 1) AS has_017
+                  (SELECT 1 FROM schema_migrations WHERE version = '017_education_levels_seed' LIMIT 1) AS has_017,
+                  (SELECT 1 FROM schema_migrations WHERE version = '018_permanent_cloud_and_infra_configs' LIMIT 1) AS has_018,
+                  (SELECT 1 FROM schema_migrations WHERE version = '019_virtual_classroom' LIMIT 1) AS has_019
            FROM system_configurations sc
            WHERE sc.key = 'schema_bootstrap_fingerprint'
            LIMIT 1`
         )
-        .get()) as { fingerprint?: string; has_014?: number | null; has_013?: number | null; has_015?: number | null; has_016?: number | null; has_017?: number | null } | undefined;
+        .get()) as { fingerprint?: string; has_014?: number | null; has_013?: number | null; has_015?: number | null; has_016?: number | null; has_017?: number | null; has_018?: number | null; has_019?: number | null } | undefined;
 
       if (
         stamp?.fingerprint === targetFingerprint &&
@@ -101,9 +103,16 @@ export async function initializeDatabase(): Promise<void> {
         Number(stamp.has_013) === 1 &&
         Number(stamp.has_015) === 1 &&
         Number(stamp.has_016) === 1 &&
-        Number(stamp.has_017) === 1
+        Number(stamp.has_017) === 1 &&
+        Number(stamp.has_018) === 1 &&
+        Number(stamp.has_019) === 1
       ) {
-        await Promise.all([refreshSuperAdminAllowlistCache(), refreshDomainConfigCache()]);
+        const { refreshCloudCredentialsCache } = await import('./services/storageService.ts');
+        await Promise.all([
+          refreshSuperAdminAllowlistCache(),
+          refreshDomainConfigCache(),
+          refreshCloudCredentialsCache(),
+        ]);
         console.info(`[KRR GLOBAL] Database initialized (fast-path) in ${Date.now() - startedAt}ms.`);
         return;
       }
@@ -923,10 +932,34 @@ export async function initializeDatabase(): Promise<void> {
     );
   }
 
+  // Record permanent encrypted cloud/secret configuration columns migration
+  const seeded018 = await db
+    .prepare(`SELECT version FROM schema_migrations WHERE version = ?`)
+    .get('018_permanent_cloud_and_infra_configs');
+  if (!seeded018) {
+    await db.prepare(recMigSql).run(
+      '018_permanent_cloud_and_infra_configs',
+      'Add permanent encrypted Supabase, Cloudinary, Gemini, and Cron override columns on infrastructure_settings with hosting env fallback'
+    );
+  }
+
+  // Record Advanced Virtual Classroom & Live Online Teaching System migration
+  const seeded019 = await db
+    .prepare(`SELECT version FROM schema_migrations WHERE version = ?`)
+    .get('019_virtual_classroom');
+  if (!seeded019) {
+    await db.prepare(recMigSql).run(
+      '019_virtual_classroom',
+      'Create virtual classroom platform/school configs, rooms, participants, collaborative whiteboards, chat, polls, materials, submissions, recordings, breakouts, guardian consents, and event logs'
+    );
+  }
+
   // Seed platform currencies, enterprise RBAC catalog & caches in parallel where independent
+  const { refreshCloudCredentialsCache } = await import('./services/storageService.ts');
   await Promise.all([
     refreshSuperAdminAllowlistCache(),
     refreshDomainConfigCache(),
+    refreshCloudCredentialsCache(),
     seedPlatformCurrencies(),
     seedRbacCatalog(),
   ]);

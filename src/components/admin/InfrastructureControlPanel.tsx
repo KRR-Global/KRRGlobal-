@@ -59,6 +59,21 @@ interface InfraSettings {
   smtp_pass_configured: boolean;
   smtp_from_override: string;
   smtp_sender_name: string;
+  supabase_url_override?: string;
+  supabase_key_masked?: string;
+  supabase_key_configured?: boolean;
+  supabase_source?: string;
+  cloudinary_cloud_name_override?: string;
+  cloudinary_api_key_override?: string;
+  cloudinary_api_secret_masked?: string;
+  cloudinary_api_secret_configured?: boolean;
+  cloudinary_source?: string;
+  gemini_api_key_masked?: string;
+  gemini_api_key_configured?: boolean;
+  gemini_source?: string;
+  cron_secret_masked?: string;
+  cron_secret_configured?: boolean;
+  cron_source?: string;
   primary_domain_url: string;
   allowed_origins: string[];
   api_base_url_override: string;
@@ -208,6 +223,10 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
   const [overview, setOverview] = useState<InfraOverviewResponse | null>(null);
   const [settingsForm, setSettingsForm] = useState<InfraSettings | null>(null);
   const [smtpPasswordInput, setSmtpPasswordInput] = useState('');
+  const [supabaseKeyInput, setSupabaseKeyInput] = useState('');
+  const [cloudinarySecretInput, setCloudinarySecretInput] = useState('');
+  const [geminiKeyInput, setGeminiKeyInput] = useState('');
+  const [cronSecretInput, setCronSecretInput] = useState('');
   const [allowedOriginsInput, setAllowedOriginsInput] = useState('');
 
   // Database tab state
@@ -259,6 +278,15 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
   const [emailTestOutput, setEmailTestOutput] = useState<{
     verify?: { status: string; detail: string };
     send?: { sent: boolean; status: string; detail: string } | null;
+  } | null>(null);
+
+  // Live individual service testers (WhatsApp / Payment Gateways / Gemini)
+  const [diagBusy, setDiagBusy] = useState<'whatsapp' | 'payments' | 'gemini' | null>(null);
+  const [diagResult, setDiagResult] = useState<{
+    service: string;
+    status: string;
+    detail: string;
+    extra?: Array<{ label: string; status: string; detail: string }>;
   } | null>(null);
 
   // Errors & Audit/Backups tab state
@@ -368,6 +396,10 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
       setSettingsForm(res.settings);
       setAllowedOriginsInput((res.settings.allowed_origins || []).join('\n'));
       setSmtpPasswordInput('');
+      setSupabaseKeyInput('');
+      setCloudinarySecretInput('');
+      setGeminiKeyInput('');
+      setCronSecretInput('');
       await loadOverview();
       onNotify('success', successMsg);
     } catch (err) {
@@ -586,7 +618,7 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
         '/api/infrastructure/secrets-status?probe=1'
       );
       setSecretsAudit(res);
-      onNotify('success', 'Live infrastructure & secrets readiness probes completed.');
+      onNotify('success', 'All live connection checks completed.');
     } catch (err) {
       onNotify('error', (err as Error).message);
     } finally {
@@ -594,15 +626,79 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
     }
   }
 
+  async function handleRunSingleDiagnostic(target: 'whatsapp' | 'payments' | 'gemini') {
+    setDiagBusy(target);
+    try {
+      if (target === 'whatsapp') {
+        const res = await apiJson<{ status: string; detail: string; source?: string; verifiedName?: string }>(
+          '/api/infrastructure/whatsapp/test',
+          { method: 'POST' }
+        );
+        setDiagResult({
+          service: 'WhatsApp Cloud API',
+          status: res.status,
+          detail: `${res.detail}${res.verifiedName ? ` (Verified name: ${res.verifiedName})` : ''}${res.source ? ` · Source: ${sourceLabel(res.source === 'DB' ? 'INFRA_SETTINGS' : res.source)}` : ''}`,
+        });
+        onNotify(res.status === 'OPERATIONAL' ? 'success' : 'error', res.detail);
+      } else if (target === 'payments') {
+        const res = await apiJson<{
+          status: string;
+          detail: string;
+          channels: Array<{ label: string; status: string; detail: string }>;
+        }>('/api/infrastructure/payment-gateway/test', { method: 'POST' });
+        setDiagResult({
+          service: 'Payment Gateways (MTN MoMo & Orange Money)',
+          status: res.status,
+          detail: res.detail,
+          extra: res.channels,
+        });
+        onNotify(res.status === 'OPERATIONAL' ? 'success' : 'error', res.detail);
+      } else {
+        const res = await apiJson<{ status: string; detail: string; source?: string }>(
+          '/api/infrastructure/gemini/test',
+          { method: 'POST' }
+        );
+        setDiagResult({
+          service: 'Gemini API Key',
+          status: res.status,
+          detail: `${res.detail}${res.source ? ` · Source: ${sourceLabel(res.source)}` : ''}`,
+        });
+        onNotify(res.status === 'OPERATIONAL' ? 'success' : 'error', res.detail);
+      }
+      await refreshAll('secrets');
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setDiagBusy(null);
+    }
+  }
+
+  const sourceLabel = (src?: string) => {
+    if (src === 'INFRA_SETTINGS' || src === 'DB') return 'Saved permanently in Database';
+    if (src === 'INFRA_SETTINGS + ENV' || src === 'MIXED') return 'Database + Hosting Environment';
+    if (src === 'ENV') return 'From Hosting Environment';
+    return 'Not set up yet';
+  };
+
+  const friendlyStatusLabel = (status: string) => {
+    if (status === 'OPERATIONAL' || status === 'ACTIVE') return 'Active & Working';
+    if (status === 'CONFIGURED') return 'Saved (Untested)';
+    if (status === 'WARNING') return 'Needs Attention';
+    if (status === 'INVALID') return 'Invalid Credential';
+    if (status === 'FAILED' || status === 'CONNECTION_FAILED') return 'Connection Failed';
+    if (status === 'AWAITING_CREDENTIALS' || status === 'NOT_CONFIGURED') return 'Not Set Up Yet';
+    return status.replace(/_/g, ' ');
+  };
+
   const tabs: Array<{ id: InfraSubTab; label: string; icon: typeof Server }> = [
-    { id: 'overview', label: 'Overview & Health', icon: Activity },
-    { id: 'database', label: 'Neon DB & Migration', icon: Database },
-    { id: 'storage', label: 'Supabase & Cloudinary', icon: Cloud },
-    { id: 'auth', label: 'Auth, Security & Users', icon: Lock },
-    { id: 'email', label: 'SMTP Email Server', icon: Mail },
-    { id: 'api_errors', label: 'Domains, API & Maintenance', icon: ShieldAlert },
-    { id: 'backups', label: 'Verified Backups & Audit', icon: History },
-    { id: 'secrets', label: 'Secrets & Env Audit', icon: KeyRound },
+    { id: 'overview', label: 'Overview', icon: Activity },
+    { id: 'database', label: 'Database', icon: Database },
+    { id: 'storage', label: 'Cloud Storage', icon: Cloud },
+    { id: 'auth', label: 'Users & Security', icon: Lock },
+    { id: 'email', label: 'Email (SMTP)', icon: Mail },
+    { id: 'api_errors', label: 'Website & API', icon: ShieldAlert },
+    { id: 'backups', label: 'Backups & Logs', icon: History },
+    { id: 'secrets', label: 'Keys & Secrets', icon: KeyRound },
   ];
 
   return (
@@ -610,28 +706,28 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            Platform Super Admin Only · KRR GLOBAL Cloud Control
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
+            <ShieldCheck className="w-4 h-4" />
+            Super Admin Settings
           </span>
-          <h1 className="font-display text-2xl font-bold mt-1">Infrastructure &amp; Cloud Control Centre</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-            Manage Neon PostgreSQL, Drizzle migrations, Supabase buckets, Cloudinary media, authentication security, SMTP-only contact delivery, live domains, and backups.
+          <h1 className="font-display text-2xl sm:text-3xl font-bold mt-1">Cloud, Email &amp; Platform Settings</h1>
+          <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 mt-1 max-w-3xl">
+            Everything you save here is encrypted and stored permanently in your live Neon database. If a setting is left blank, the platform uses your hosting provider&apos;s environment variables.
           </p>
         </div>
         <button
           type="button"
           disabled={loading || busy}
           onClick={() => refreshAll(subTab)}
-          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 hover:opacity-95 disabled:opacity-60"
+          className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] text-sm font-semibold rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 hover:opacity-95 disabled:opacity-60"
         >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh Infrastructure State
+          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          Refresh Status
         </button>
       </div>
 
       {/* Sub-tab bar */}
-      <div className="flex flex-wrap gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
         {tabs.map((item) => {
           const Icon = item.icon;
           const active = subTab === item.id;
@@ -640,13 +736,13 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
               key={item.id}
               type="button"
               onClick={() => setSubTab(item.id)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
+              className={`inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-lg text-sm font-semibold transition-colors whitespace-nowrap ${
                 active
                   ? 'bg-[#0F2942] text-white dark:bg-amber-600'
                   : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-4 h-4" />
               {item.label}
             </button>
           );
@@ -865,9 +961,155 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
       {/* 3. SUPABASE & CLOUDINARY STORAGE */}
       {subTab === 'storage' && overview && settingsForm && (
         <div className="space-y-6">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-5">
+            <div>
+              <h2 className="font-display text-lg font-bold">Permanent Cloud Storage Connections (Saved in Database)</h2>
+              <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                Keys entered here are encrypted and saved permanently to your live Neon database. Leaving a field blank automatically falls back to your hosting provider&apos;s environment variables.
+              </p>
+            </div>
+
+            <div className="grid lg:grid-cols-2 gap-6">
+              <div className="space-y-3 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Supabase Storage</h3>
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                    Source: {sourceLabel(settingsForm.supabase_source)}
+                  </span>
+                </div>
+                <div className="space-y-3 text-sm">
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Supabase Project URL</label>
+                    <input
+                      type="url"
+                      placeholder="https://your-project.supabase.co"
+                      value={settingsForm.supabase_url_override || ''}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, supabase_url_override: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Supabase Service Role Key {settingsForm.supabase_key_configured ? '(Saved)' : ''}
+                    </label>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder={settingsForm.supabase_key_masked || 'Enter service role key to store encrypted'}
+                      value={supabaseKeyInput}
+                      onChange={(e) => setSupabaseKeyInput(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      saveSettings(
+                        {
+                          supabase_url_override: settingsForm.supabase_url_override || '',
+                          supabase_service_role_key_override: supabaseKeyInput || undefined,
+                        },
+                        'Supabase connection saved permanently to the database.'
+                      )
+                    }
+                    className="px-4 py-2.5 min-h-[42px] text-sm font-semibold rounded-lg bg-[#0F2942] text-white dark:bg-amber-600"
+                  >
+                    Save Supabase Settings
+                  </button>
+                  {settingsForm.supabase_key_masked && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => saveSettings({ clearSupabaseKey: true }, 'Saved Supabase key cleared (env fallback active).')}
+                      className="px-3.5 py-2.5 min-h-[42px] text-sm font-semibold rounded-lg border border-rose-300 text-rose-700 dark:text-rose-400"
+                    >
+                      Clear Saved Key
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-3 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">Cloudinary Images &amp; Media</h3>
+                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                    Source: {sourceLabel(settingsForm.cloudinary_source)}
+                  </span>
+                </div>
+                <div className="space-y-3 text-sm">
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Cloudinary Cloud Name</label>
+                    <input
+                      placeholder="e.g. my-school-cloud"
+                      value={settingsForm.cloudinary_cloud_name_override || ''}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, cloudinary_cloud_name_override: e.target.value })}
+                      className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">API Key</label>
+                      <input
+                        placeholder="e.g. 1234567890"
+                        value={settingsForm.cloudinary_api_key_override || ''}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, cloudinary_api_key_override: e.target.value })}
+                        className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        API Secret {settingsForm.cloudinary_api_secret_configured ? '(Saved)' : ''}
+                      </label>
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        placeholder={settingsForm.cloudinary_api_secret_masked || 'Enter API secret'}
+                        value={cloudinarySecretInput}
+                        onChange={(e) => setCloudinarySecretInput(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      saveSettings(
+                        {
+                          cloudinary_cloud_name_override: settingsForm.cloudinary_cloud_name_override || '',
+                          cloudinary_api_key_override: settingsForm.cloudinary_api_key_override || '',
+                          cloudinary_api_secret_override: cloudinarySecretInput || undefined,
+                        },
+                        'Cloudinary connection saved permanently to the database.'
+                      )
+                    }
+                    className="px-4 py-2.5 min-h-[42px] text-sm font-semibold rounded-lg bg-[#0F2942] text-white dark:bg-amber-600"
+                  >
+                    Save Cloudinary Settings
+                  </button>
+                  {settingsForm.cloudinary_api_secret_masked && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => saveSettings({ clearCloudinarySecret: true }, 'Saved Cloudinary secret cleared (env fallback active).')}
+                      className="px-3.5 py-2.5 min-h-[42px] text-sm font-semibold rounded-lg border border-rose-300 text-rose-700 dark:text-rose-400"
+                    >
+                      Clear Saved Secret
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+
           <div className="grid lg:grid-cols-2 gap-6">
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h2 className="font-display text-lg font-bold">Storage Provider &amp; Security Policy</h2>
                 <div className="flex gap-2">
                   <button
@@ -1310,9 +1552,9 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
         <div className="grid lg:grid-cols-2 gap-6">
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
             <div>
-              <h2 className="font-display text-lg font-bold">Transactional SMTP Override</h2>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                Active Source: <strong>{overview.email.source}</strong> · Passwords are AES-256-GCM encrypted at rest and never exposed after saving.
+              <h2 className="font-display text-lg font-bold">Email Server Settings (SMTP)</h2>
+              <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                Active source: <strong>{sourceLabel(overview.email.source)}</strong>. Settings saved here are encrypted and stored permanently in your live Neon database.
               </p>
             </div>
             <div className="grid sm:grid-cols-2 gap-3 text-xs">
@@ -1418,11 +1660,11 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
               >
                 Save SMTP Settings
               </button>
-              {settingsForm.smtp_pass_configured && (
+              {settingsForm.smtp_pass_masked && (
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => saveSettings({ clearSmtpPassword: true }, 'Stored SMTP password override cleared.')}
+                  onClick={() => saveSettings({ clearSmtpPassword: true }, 'Stored SMTP password override cleared (hosting environment fallback active).')}
                   className="px-3 py-2 text-xs font-semibold rounded-lg border border-rose-300 text-rose-600"
                 >
                   Clear Stored Password
@@ -1777,16 +2019,148 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
                 </p>
               )}
             </div>
-            <button
-              type="button"
-              disabled={probingSecrets}
-              onClick={handleRunSecretsProbe}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 text-xs font-semibold hover:opacity-95 disabled:opacity-60"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${probingSecrets ? 'animate-spin' : ''}`} />
-              {probingSecrets ? 'Probing Live Services...' : 'Run Live Probes'}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={diagBusy !== null}
+                onClick={() => handleRunSingleDiagnostic('whatsapp')}
+                className="inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[42px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-60"
+              >
+                {diagBusy === 'whatsapp' ? 'Testing WhatsApp...' : 'Test WhatsApp API'}
+              </button>
+              <button
+                type="button"
+                disabled={diagBusy !== null}
+                onClick={() => handleRunSingleDiagnostic('payments')}
+                className="inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[42px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-60"
+              >
+                {diagBusy === 'payments' ? 'Checking MoMo...' : 'Test Payment Gateways'}
+              </button>
+              <button
+                type="button"
+                disabled={diagBusy !== null}
+                onClick={() => handleRunSingleDiagnostic('gemini')}
+                className="inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[42px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-60"
+              >
+                {diagBusy === 'gemini' ? 'Validating Gemini...' : 'Validate Gemini Key'}
+              </button>
+              <button
+                type="button"
+                disabled={probingSecrets}
+                onClick={handleRunSecretsProbe}
+                className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[42px] rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 text-sm font-semibold hover:opacity-95 disabled:opacity-60"
+              >
+                <RefreshCw className={`w-4 h-4 ${probingSecrets ? 'animate-spin' : ''}`} />
+                {probingSecrets ? 'Checking Connections...' : 'Test All Connections'}
+              </button>
+            </div>
           </div>
+
+          {diagResult && (
+            <div
+              className={`rounded-xl border p-5 space-y-2 text-sm ${
+                diagResult.status === 'OPERATIONAL' || diagResult.status === 'ACTIVE'
+                  ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-950 dark:text-emerald-100'
+                  : diagResult.status === 'WARNING'
+                    ? 'border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 text-amber-950 dark:text-amber-100'
+                    : 'border-rose-300 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 text-rose-950 dark:text-rose-100'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-bold">
+                  {diagResult.service} — {friendlyStatusLabel(diagResult.status)}
+                </p>
+                <button type="button" onClick={() => setDiagResult(null)} className="text-xs font-semibold underline">
+                  Dismiss
+                </button>
+              </div>
+              <p>{diagResult.detail}</p>
+              {diagResult.extra && diagResult.extra.length > 0 && (
+                <div className="pt-2 space-y-1 text-xs border-t border-current/15">
+                  {diagResult.extra.map((ch) => (
+                    <p key={ch.label}>
+                      <strong>{ch.label}:</strong> {friendlyStatusLabel(ch.status)} — {ch.detail}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {settingsForm && (
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+              <div>
+                <h3 className="font-display text-base font-bold">Optional Platform Keys (Saved Permanently in Database)</h3>
+                <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+                  These keys are encrypted in your live Neon database and fall back to your hosting provider&apos;s environment variables if left empty.
+                </p>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-4 text-sm">
+                <div className="space-y-2">
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                    Gemini API Key (AI Scanner &amp; WhatsApp Assistant) · <span className="font-normal text-slate-500">{sourceLabel(settingsForm.gemini_source)}</span>
+                  </label>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder={settingsForm.gemini_api_key_masked || 'Enter Gemini API key to store encrypted'}
+                    value={geminiKeyInput}
+                    onChange={(e) => setGeminiKeyInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                  {settingsForm.gemini_api_key_masked && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => saveSettings({ clearGeminiKey: true }, 'Saved Gemini key cleared (env fallback active).')}
+                      className="text-xs font-semibold text-rose-600 hover:underline"
+                    >
+                      Clear saved Gemini key
+                    </button>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                    Scheduled Reminders Secret (Cron) · <span className="font-normal text-slate-500">{sourceLabel(settingsForm.cron_source)}</span>
+                  </label>
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder={settingsForm.cron_secret_masked || 'Enter cron secret token to store encrypted'}
+                    value={cronSecretInput}
+                    onChange={(e) => setCronSecretInput(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                  />
+                  {settingsForm.cron_secret_masked && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => saveSettings({ clearCronSecret: true }, 'Saved Cron secret cleared (env fallback active).')}
+                      className="text-xs font-semibold text-rose-600 hover:underline"
+                    >
+                      Clear saved Cron secret
+                    </button>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={busy || (!geminiKeyInput.trim() && !cronSecretInput.trim())}
+                onClick={() =>
+                  saveSettings(
+                    {
+                      gemini_api_key_override: geminiKeyInput.trim() || undefined,
+                      cron_secret_override: cronSecretInput.trim() || undefined,
+                    },
+                    'Platform keys saved permanently to the live database.'
+                  )
+                }
+                className="px-5 py-2.5 min-h-[42px] rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 text-sm font-semibold disabled:opacity-50"
+              >
+                Save Keys Permanently
+              </button>
+            </div>
+          )}
 
           {!secretsAudit ? (
             <div className="p-8 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center text-xs text-slate-500">
@@ -1807,24 +2181,24 @@ export function InfrastructureControlPanel({ onNotify }: InfrastructureControlPa
                       <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white mt-0.5">{item.label}</h3>
                     </div>
                     <span
-                      className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded shrink-0 ${
-                        item.probeStatus === 'OPERATIONAL'
-                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
-                          : item.probeStatus === 'FAILED'
-                            ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300'
+                      className={`text-xs font-semibold shrink-0 ${
+                        item.probeStatus === 'OPERATIONAL' || item.probeStatus === 'ACTIVE'
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : item.probeStatus === 'FAILED' || item.probeStatus === 'INVALID'
+                            ? 'text-rose-700 dark:text-rose-400'
                             : item.probeStatus === 'CONFIGURED'
-                              ? 'bg-sky-100 text-sky-800 dark:bg-sky-900/50 dark:text-sky-300'
-                              : 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
+                              ? 'text-sky-700 dark:text-sky-400'
+                              : 'text-amber-700 dark:text-amber-400'
                       }`}
                     >
-                      {item.probeStatus}
+                      {friendlyStatusLabel(item.probeStatus)}
                     </span>
                   </div>
                   <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{item.detail}</p>
-                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-slate-500">
-                    <span>Configured: {item.configured ? 'YES' : 'NO'}</span>
-                    <span>Source: {item.source}</span>
-                    {item.probeLatencyMs !== null && <span className="tabular-nums">{item.probeLatencyMs} ms</span>}
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                    <span>Saved: {item.configured ? 'Yes' : 'No'}</span>
+                    <span>Source: {sourceLabel(item.source)}</span>
+                    {item.probeLatencyMs !== null && <span className="font-mono tabular-nums">{item.probeLatencyMs} ms</span>}
                   </div>
                 </div>
               ))}

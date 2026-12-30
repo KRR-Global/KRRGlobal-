@@ -6,6 +6,7 @@ import { attachErrorHandler, createExpressApp, ensureAppInitialized } from './se
 import { db } from './server/db.ts';
 import { processDueReminders } from './server/services/notificationService.ts';
 import { processWhatsappQueueBatch } from './server/services/whatsappService.ts';
+import { attachVirtualClassroomWebSocket } from './server/services/virtualClassroomWs.ts';
 
 async function startServer() {
   const app = createExpressApp({ attachErrorHandlerImmediately: false });
@@ -123,6 +124,7 @@ export function createHotContext() {
   const server = app.listen(PORT, '0.0.0.0', () => {
     console.log(`KRR GLOBAL server listening on http://0.0.0.0:${PORT}`);
   });
+  attachVirtualClassroomWebSocket(server);
 
   let reminderTimer: NodeJS.Timeout | null = null;
 

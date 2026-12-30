@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { GoogleGenAI } from '@google/genai';
 import { db } from '../db.ts';
 import { DEFAULT_WHATSAPP_AI_CONFIG } from '../defaults/whatsappDefaults.ts';
+import { getResolvedGeminiConfig } from './storageService.ts';
 
 export const ALLOWED_WHATSAPP_AI_MODELS = [
   'gemini-helium',
@@ -44,7 +45,7 @@ export interface OperatingHoursConfig {
 }
 
 export function isGeminiApiKeyConfigured(): boolean {
-  return Boolean(process.env.GEMINI_API_KEY?.trim());
+  return getResolvedGeminiConfig().configured;
 }
 
 export function normalizeAiModel(model: string | undefined): AllowedWhatsappAiModel {
@@ -378,7 +379,7 @@ export async function testGeminiAiConnection(modelOverride?: string): Promise<{
   const started = Date.now();
   const cfg = await getWhatsappAiConfig();
   const model = normalizeAiModel(modelOverride || cfg.model_name);
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || '';
+  const apiKey = getResolvedGeminiConfig().apiKey;
   if (!apiKey) {
     return {
       ok: false,
@@ -484,7 +485,7 @@ export async function generateWhatsappAiReply(params: {
     };
   }
 
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || '';
+  const apiKey = getResolvedGeminiConfig().apiKey;
   if (!apiKey) {
     const fallback =
       lang === 'fr'

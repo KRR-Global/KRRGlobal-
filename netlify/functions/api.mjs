@@ -16,7 +16,7 @@ var __export = (target, all) => {
 // server/db/schema.ts
 import { sql } from "drizzle-orm";
 import { doublePrecision, index, integer, pgTable, serial, text, uniqueIndex } from "drizzle-orm/pg-core";
-var schools, users, education_streams, technical_trades, education_pathways, academic_years, classes, curriculum_versions, parents, admissions, documents, students, academic_history, subjects, academic_results, school_branding_assets, administrator_signatures, announcements, attendance, boarding_allocations, subject_elective_groups, class_subject_assignments, contact_inquiries, departments, developer_accounts, developer_api_plans, developer_api_orders, developer_api_subscriptions, developer_applications, developer_api_keys, developer_api_products, developer_webhooks, developer_webhook_deliveries, developer_api_usage_logs, developer_sessions, disciplinary_records, education_systems, email_logs, fee_discounts, student_invoices, fee_adjustments, school_fee_schedules, fee_structures, installment_policies, installment_plans, installment_schedules, payment_submissions, payment_transactions, financial_ledger, leave_requests, library_books, library_loans, marks_submission_logs, notification_preferences, ocr_extractions, official_receipts, password_reset_tokens, payment_allocations, payment_audit_logs, payment_proofs, payment_verifications, portal_messages, practical_assessments, receipt_signature_records, receipt_verifications, refund_records, report_card_records, report_card_scanner_configs, report_card_scans, saas_subscription_plans, saas_school_applications, saas_application_documents, saas_payment_submissions, saas_platform_settings, saas_subscription_history, scheduled_reminders, schema_migrations, school_events, school_module_settings, school_payment_accounts, school_public_pages, school_resources, school_subscriptions, sessions, staff_attendance, staff_profiles, student_assessments, student_fee_snapshots, student_subject_enrolments, system_configurations, teacher_assignments, timetable_slots, transport_routes, transport_allocations, website_advertising_settings, whatsapp_logs, cloud_storage_objects, infrastructure_settings, infrastructure_audit_logs, system_error_logs, cloud_backup_records, user_login_history, account_verification_tokens, rbac_roles, rbac_permissions, rbac_role_permissions, duty_posts, user_role_assignments, portal_configurations, portal_config_alerts, approval_workflows, approval_requests, school_expenses, staff_payroll_records, inventory_suppliers, inventory_items, inventory_stock_movements, purchase_requests, security_visitors, security_incidents, security_patrols, student_pickups, official_correspondence, issued_certificates, executive_tasks, management_meetings, student_welfare_records, student_lifecycle_events, parent_meeting_requests, audit_logs, platform_currencies, exchange_rates, translation_overrides, grading_scales, grading_scale_bands, competency_remarks, performance_level_descriptions, teacher_comment_categories, teacher_comment_bank, report_card_templates, report_card_template_versions, report_card_grade_overrides, subscription_notifications, student_conduct_evaluations, report_card_versions, super_admin_allowlist, parent_student_link_requests, whatsapp_platform_configs, whatsapp_ai_configs, whatsapp_school_configs, whatsapp_templates, whatsapp_notification_rules, whatsapp_knowledge_base, whatsapp_recipient_groups, whatsapp_conversations, whatsapp_campaigns, whatsapp_messages, whatsapp_delivery_events, whatsapp_support_tickets, whatsapp_consents, education_levels, school_education_levels, education_level_terms, nursery_learning_areas, nursery_assessment_scales, nursery_assessments, nursery_report_cards, nursery_collection_logs, student_extended_profiles, primary_assessment_weights, primary_lesson_plans, primary_homework, student_promotions, role_education_level_scopes, ALL_TABLES_IN_FK_ORDER, TABLES_WITHOUT_ID, schema;
+var schools, users, education_streams, technical_trades, education_pathways, academic_years, classes, curriculum_versions, parents, admissions, documents, students, academic_history, subjects, academic_results, school_branding_assets, administrator_signatures, announcements, attendance, boarding_allocations, subject_elective_groups, class_subject_assignments, contact_inquiries, departments, developer_accounts, developer_api_plans, developer_api_orders, developer_api_subscriptions, developer_applications, developer_api_keys, developer_api_products, developer_webhooks, developer_webhook_deliveries, developer_api_usage_logs, developer_sessions, disciplinary_records, education_systems, email_logs, fee_discounts, student_invoices, fee_adjustments, school_fee_schedules, fee_structures, installment_policies, installment_plans, installment_schedules, payment_submissions, payment_transactions, financial_ledger, leave_requests, library_books, library_loans, marks_submission_logs, notification_preferences, ocr_extractions, official_receipts, password_reset_tokens, payment_allocations, payment_audit_logs, payment_proofs, payment_verifications, portal_messages, practical_assessments, receipt_signature_records, receipt_verifications, refund_records, report_card_records, report_card_scanner_configs, report_card_scans, saas_subscription_plans, saas_school_applications, saas_application_documents, saas_payment_submissions, saas_platform_settings, saas_subscription_history, scheduled_reminders, schema_migrations, school_events, school_module_settings, school_payment_accounts, school_public_pages, school_resources, school_subscriptions, sessions, staff_attendance, staff_profiles, student_assessments, student_fee_snapshots, student_subject_enrolments, system_configurations, teacher_assignments, timetable_slots, transport_routes, transport_allocations, website_advertising_settings, whatsapp_logs, cloud_storage_objects, infrastructure_settings, infrastructure_audit_logs, system_error_logs, cloud_backup_records, user_login_history, account_verification_tokens, rbac_roles, rbac_permissions, rbac_role_permissions, duty_posts, user_role_assignments, portal_configurations, portal_config_alerts, approval_workflows, approval_requests, school_expenses, staff_payroll_records, inventory_suppliers, inventory_items, inventory_stock_movements, purchase_requests, security_visitors, security_incidents, security_patrols, student_pickups, official_correspondence, issued_certificates, executive_tasks, management_meetings, student_welfare_records, student_lifecycle_events, parent_meeting_requests, audit_logs, platform_currencies, exchange_rates, translation_overrides, grading_scales, grading_scale_bands, competency_remarks, performance_level_descriptions, teacher_comment_categories, teacher_comment_bank, report_card_templates, report_card_template_versions, report_card_grade_overrides, subscription_notifications, student_conduct_evaluations, report_card_versions, super_admin_allowlist, parent_student_link_requests, whatsapp_platform_configs, whatsapp_ai_configs, whatsapp_school_configs, whatsapp_templates, whatsapp_notification_rules, whatsapp_knowledge_base, whatsapp_recipient_groups, whatsapp_conversations, whatsapp_campaigns, whatsapp_messages, whatsapp_delivery_events, whatsapp_support_tickets, whatsapp_consents, education_levels, school_education_levels, education_level_terms, nursery_learning_areas, nursery_assessment_scales, nursery_assessments, nursery_report_cards, nursery_collection_logs, student_extended_profiles, primary_assessment_weights, primary_lesson_plans, primary_homework, student_promotions, role_education_level_scopes, virtual_classroom_platform_configs, virtual_classroom_school_configs, virtual_classrooms, virtual_classroom_participants, virtual_classroom_whiteboards, virtual_classroom_messages, virtual_classroom_polls, virtual_classroom_poll_responses, virtual_classroom_materials, virtual_classroom_submissions, virtual_classroom_recordings, virtual_classroom_breakout_rooms, virtual_classroom_consents, virtual_classroom_events_log, ALL_TABLES_IN_FK_ORDER, TABLES_WITHOUT_ID, schema;
 var init_schema = __esm({
   "server/db/schema.ts"() {
     schools = pgTable("schools", {
@@ -1932,6 +1932,13 @@ var init_schema = __esm({
       smtp_pass_encrypted: text("smtp_pass_encrypted").notNull().default(""),
       smtp_from_override: text("smtp_from_override").notNull().default(""),
       smtp_sender_name: text("smtp_sender_name").notNull().default("KRR GLOBAL"),
+      supabase_url_override: text("supabase_url_override").notNull().default(""),
+      supabase_service_role_key_encrypted: text("supabase_service_role_key_encrypted").notNull().default(""),
+      cloudinary_cloud_name_override: text("cloudinary_cloud_name_override").notNull().default(""),
+      cloudinary_api_key_override: text("cloudinary_api_key_override").notNull().default(""),
+      cloudinary_api_secret_encrypted: text("cloudinary_api_secret_encrypted").notNull().default(""),
+      gemini_api_key_encrypted: text("gemini_api_key_encrypted").notNull().default(""),
+      cron_secret_encrypted: text("cron_secret_encrypted").notNull().default(""),
       primary_domain_url: text("primary_domain_url").notNull().default(""),
       allowed_origins_json: text("allowed_origins_json").notNull().default("[]"),
       api_base_url_override: text("api_base_url_override").notNull().default(""),
@@ -3255,7 +3262,248 @@ var init_schema = __esm({
       created_by: integer("created_by").references(() => users.id, { onDelete: "set null" }),
       created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
     });
-    ALL_TABLES_IN_FK_ORDER = ["schools", "users", "super_admin_allowlist", "platform_currencies", "exchange_rates", "translation_overrides", "grading_scales", "grading_scale_bands", "competency_remarks", "performance_level_descriptions", "teacher_comment_categories", "teacher_comment_bank", "report_card_templates", "report_card_template_versions", "education_levels", "school_education_levels", "education_streams", "technical_trades", "education_pathways", "academic_years", "education_level_terms", "classes", "curriculum_versions", "parents", "admissions", "documents", "students", "student_extended_profiles", "parent_student_link_requests", "academic_history", "subjects", "academic_results", "school_branding_assets", "administrator_signatures", "announcements", "attendance", "nursery_learning_areas", "nursery_assessment_scales", "nursery_assessments", "nursery_report_cards", "nursery_collection_logs", "primary_assessment_weights", "primary_lesson_plans", "primary_homework", "student_promotions", "role_education_level_scopes", "boarding_allocations", "subject_elective_groups", "class_subject_assignments", "contact_inquiries", "departments", "developer_accounts", "developer_applications", "developer_api_plans", "developer_api_products", "developer_api_orders", "developer_api_subscriptions", "developer_api_keys", "developer_api_usage_logs", "developer_sessions", "developer_webhooks", "developer_webhook_deliveries", "disciplinary_records", "education_systems", "email_logs", "fee_discounts", "student_invoices", "fee_adjustments", "school_fee_schedules", "fee_structures", "installment_policies", "installment_plans", "installment_schedules", "payment_submissions", "payment_transactions", "financial_ledger", "leave_requests", "library_books", "library_loans", "marks_submission_logs", "notification_preferences", "ocr_extractions", "official_receipts", "password_reset_tokens", "payment_allocations", "payment_audit_logs", "payment_proofs", "payment_verifications", "portal_messages", "practical_assessments", "receipt_signature_records", "receipt_verifications", "refund_records", "report_card_records", "report_card_versions", "report_card_grade_overrides", "student_conduct_evaluations", "report_card_scanner_configs", "report_card_scans", "saas_subscription_plans", "saas_school_applications", "saas_application_documents", "saas_payment_submissions", "saas_platform_settings", "saas_subscription_history", "scheduled_reminders", "schema_migrations", "school_events", "school_module_settings", "school_payment_accounts", "school_public_pages", "school_resources", "school_subscriptions", "subscription_notifications", "sessions", "staff_attendance", "staff_profiles", "student_assessments", "student_fee_snapshots", "student_subject_enrolments", "system_configurations", "teacher_assignments", "timetable_slots", "transport_routes", "transport_allocations", "website_advertising_settings", "whatsapp_logs", "whatsapp_platform_configs", "whatsapp_ai_configs", "whatsapp_school_configs", "whatsapp_templates", "whatsapp_notification_rules", "whatsapp_knowledge_base", "whatsapp_recipient_groups", "whatsapp_conversations", "whatsapp_campaigns", "whatsapp_messages", "whatsapp_delivery_events", "whatsapp_support_tickets", "whatsapp_consents", "cloud_storage_objects", "infrastructure_settings", "infrastructure_audit_logs", "system_error_logs", "cloud_backup_records", "user_login_history", "account_verification_tokens", "rbac_roles", "rbac_permissions", "rbac_role_permissions", "duty_posts", "user_role_assignments", "portal_configurations", "portal_config_alerts", "approval_workflows", "approval_requests", "school_expenses", "staff_payroll_records", "inventory_suppliers", "inventory_items", "inventory_stock_movements", "purchase_requests", "security_visitors", "security_incidents", "security_patrols", "student_pickups", "official_correspondence", "issued_certificates", "executive_tasks", "management_meetings", "student_welfare_records", "student_lifecycle_events", "parent_meeting_requests", "audit_logs"];
+    virtual_classroom_platform_configs = pgTable("virtual_classroom_platform_configs", {
+      id: integer("id").primaryKey(),
+      enabled_globally: integer("enabled_globally").notNull().default(1),
+      provider: text("provider").notNull().default("WEBRTC_DIRECT"),
+      livekit_url: text("livekit_url").notNull().default(""),
+      livekit_api_key: text("livekit_api_key").notNull().default(""),
+      livekit_api_secret_encrypted: text("livekit_api_secret_encrypted").notNull().default(""),
+      stun_servers_json: text("stun_servers_json").notNull().default('["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302"]'),
+      turn_url: text("turn_url").notNull().default(""),
+      turn_username: text("turn_username").notNull().default(""),
+      turn_credential_encrypted: text("turn_credential_encrypted").notNull().default(""),
+      default_max_participants: integer("default_max_participants").notNull().default(60),
+      max_lesson_duration_minutes: integer("max_lesson_duration_minutes").notNull().default(120),
+      max_concurrent_rooms_per_school: integer("max_concurrent_rooms_per_school").notNull().default(10),
+      allow_recording_global: integer("allow_recording_global").notNull().default(1),
+      recording_retention_days: integer("recording_retention_days").notNull().default(90),
+      require_guardian_consent: integer("require_guardian_consent").notNull().default(1),
+      default_video_quality: text("default_video_quality").notNull().default("AUTO"),
+      waiting_room_default: integer("waiting_room_default").notNull().default(1),
+      allow_chat_default: integer("allow_chat_default").notNull().default(1),
+      allow_whiteboard_default: integer("allow_whiteboard_default").notNull().default(1),
+      min_attendance_percent: integer("min_attendance_percent").notNull().default(60),
+      nursery_enabled: integer("nursery_enabled").notNull().default(1),
+      primary_enabled: integer("primary_enabled").notNull().default(1),
+      secondary_enabled: integer("secondary_enabled").notNull().default(1),
+      last_tested_at: text("last_tested_at"),
+      last_test_status: text("last_test_status").notNull().default("UNTESTED"),
+      last_test_message: text("last_test_message").notNull().default(""),
+      updated_by: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    virtual_classroom_school_configs = pgTable("virtual_classroom_school_configs", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().unique().references(() => schools.id, { onDelete: "cascade" }),
+      enabled: integer("enabled").notNull().default(1),
+      allow_recording: integer("allow_recording").notNull().default(1),
+      require_guardian_consent: integer("require_guardian_consent").notNull().default(1),
+      max_participants: integer("max_participants").notNull().default(60),
+      max_concurrent_rooms: integer("max_concurrent_rooms").notNull().default(10),
+      waiting_room_default: integer("waiting_room_default").notNull().default(1),
+      min_attendance_minutes: integer("min_attendance_minutes").notNull().default(15),
+      default_video_quality: text("default_video_quality").notNull().default("AUTO"),
+      allowed_levels_json: text("allowed_levels_json").notNull().default('["NURSERY","PRIMARY","SECONDARY"]'),
+      teacher_can_create: integer("teacher_can_create").notNull().default(1),
+      teacher_can_record: integer("teacher_can_record").notNull().default(1),
+      updated_by: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    virtual_classrooms = pgTable("virtual_classrooms", {
+      id: serial("id").primaryKey(),
+      room_uuid: text("room_uuid").notNull().unique(),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      academic_year_id: integer("academic_year_id"),
+      term_label: text("term_label").notNull().default("Term 1"),
+      department_id: integer("department_id"),
+      class_id: integer("class_id").references(() => classes.id, { onDelete: "set null" }),
+      subject_id: integer("subject_id").references(() => subjects.id, { onDelete: "set null" }),
+      education_level_code: text("education_level_code").notNull().default("SECONDARY"),
+      teacher_user_id: integer("teacher_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+      co_teacher_user_ids_json: text("co_teacher_user_ids_json").notNull().default("[]"),
+      title: text("title").notNull(),
+      description: text("description").notNull().default(""),
+      objectives: text("objectives").notNull().default(""),
+      required_materials: text("required_materials").notNull().default(""),
+      scheduled_start: text("scheduled_start").notNull(),
+      scheduled_end: text("scheduled_end").notNull(),
+      timezone: text("timezone").notNull().default("Africa/Douala"),
+      recurrence_rule: text("recurrence_rule").notNull().default("NONE"),
+      status: text("status").notNull().default("SCHEDULED"),
+      started_at: text("started_at"),
+      ended_at: text("ended_at"),
+      max_participants: integer("max_participants").notNull().default(60),
+      waiting_room_enabled: integer("waiting_room_enabled").notNull().default(1),
+      room_locked: integer("room_locked").notNull().default(0),
+      chat_enabled: integer("chat_enabled").notNull().default(1),
+      student_mic_allowed: integer("student_mic_allowed").notNull().default(1),
+      student_cam_allowed: integer("student_cam_allowed").notNull().default(1),
+      student_screen_allowed: integer("student_screen_allowed").notNull().default(0),
+      recording_enabled: integer("recording_enabled").notNull().default(1),
+      recording_active: integer("recording_active").notNull().default(0),
+      min_attendance_minutes: integer("min_attendance_minutes").notNull().default(15),
+      language: text("language").notNull().default("en"),
+      settings_json: text("settings_json").notNull().default("{}"),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    virtual_classroom_participants = pgTable("virtual_classroom_participants", {
+      id: serial("id").primaryKey(),
+      classroom_id: integer("classroom_id").notNull().references(() => virtual_classrooms.id, { onDelete: "cascade" }),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      user_id: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+      role_in_room: text("role_in_room").notNull().default("STUDENT"),
+      admission_status: text("admission_status").notNull().default("ADMITTED"),
+      is_muted_by_host: integer("is_muted_by_host").notNull().default(0),
+      can_draw_whiteboard: integer("can_draw_whiteboard").notNull().default(0),
+      can_share_screen: integer("can_share_screen").notNull().default(0),
+      hand_raised: integer("hand_raised").notNull().default(0),
+      hand_raised_at: text("hand_raised_at"),
+      joined_at: text("joined_at"),
+      left_at: text("left_at"),
+      last_seen_at: text("last_seen_at"),
+      total_duration_seconds: integer("total_duration_seconds").notNull().default(0),
+      reconnect_count: integer("reconnect_count").notNull().default(0),
+      attendance_status: text("attendance_status").notNull().default("ABSENT"),
+      attendance_override: integer("attendance_override").notNull().default(0),
+      guardian_consent_verified: integer("guardian_consent_verified").notNull().default(0),
+      connection_quality: text("connection_quality").notNull().default("GOOD"),
+      engagement_events_count: integer("engagement_events_count").notNull().default(0),
+      notes: text("notes").notNull().default("")
+    });
+    virtual_classroom_whiteboards = pgTable("virtual_classroom_whiteboards", {
+      id: serial("id").primaryKey(),
+      classroom_id: integer("classroom_id").notNull().unique().references(() => virtual_classrooms.id, { onDelete: "cascade" }),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      title: text("title").notNull().default("Main Whiteboard"),
+      pages_json: text("pages_json").notNull().default('[{"id":"page-1","name":"Page 1","background":"plain","strokes":[]}]'),
+      active_page_index: integer("active_page_index").notNull().default(0),
+      version: integer("version").notNull().default(1),
+      updated_by: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    virtual_classroom_messages = pgTable("virtual_classroom_messages", {
+      id: serial("id").primaryKey(),
+      classroom_id: integer("classroom_id").notNull().references(() => virtual_classrooms.id, { onDelete: "cascade" }),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      breakout_room_id: integer("breakout_room_id"),
+      sender_user_id: integer("sender_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+      recipient_user_id: integer("recipient_user_id").references(() => users.id, { onDelete: "set null" }),
+      sender_name: text("sender_name").notNull().default(""),
+      sender_role: text("sender_role").notNull().default("STUDENT"),
+      body: text("body").notNull(),
+      attachment_file_uuid: text("attachment_file_uuid").notNull().default(""),
+      attachment_name: text("attachment_name").notNull().default(""),
+      reactions_json: text("reactions_json").notNull().default("{}"),
+      is_deleted: integer("is_deleted").notNull().default(0),
+      deleted_by: integer("deleted_by").references(() => users.id, { onDelete: "set null" }),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    virtual_classroom_polls = pgTable("virtual_classroom_polls", {
+      id: serial("id").primaryKey(),
+      classroom_id: integer("classroom_id").notNull().references(() => virtual_classrooms.id, { onDelete: "cascade" }),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      created_by: integer("created_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+      title: text("title").notNull(),
+      poll_type: text("poll_type").notNull().default("MCQ"),
+      options_json: text("options_json").notNull().default("[]"),
+      correct_answer: text("correct_answer").notNull().default(""),
+      time_limit_seconds: integer("time_limit_seconds").notNull().default(0),
+      status: text("status").notNull().default("DRAFT"),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      closed_at: text("closed_at")
+    });
+    virtual_classroom_poll_responses = pgTable("virtual_classroom_poll_responses", {
+      id: serial("id").primaryKey(),
+      poll_id: integer("poll_id").notNull().references(() => virtual_classroom_polls.id, { onDelete: "cascade" }),
+      classroom_id: integer("classroom_id").notNull().references(() => virtual_classrooms.id, { onDelete: "cascade" }),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      user_id: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+      answer_text: text("answer_text").notNull().default(""),
+      is_correct: integer("is_correct"),
+      teacher_score: integer("teacher_score"),
+      teacher_feedback: text("teacher_feedback").notNull().default(""),
+      submitted_at: text("submitted_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    virtual_classroom_materials = pgTable("virtual_classroom_materials", {
+      id: serial("id").primaryKey(),
+      classroom_id: integer("classroom_id").notNull().references(() => virtual_classrooms.id, { onDelete: "cascade" }),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      uploaded_by: integer("uploaded_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+      title: text("title").notNull(),
+      description: text("description").notNull().default(""),
+      material_type: text("material_type").notNull().default("NOTE"),
+      file_uuid: text("file_uuid").notNull().default(""),
+      external_url: text("external_url").notNull().default(""),
+      due_date: text("due_date"),
+      max_score: integer("max_score").notNull().default(20),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    virtual_classroom_submissions = pgTable("virtual_classroom_submissions", {
+      id: serial("id").primaryKey(),
+      material_id: integer("material_id").notNull().references(() => virtual_classroom_materials.id, { onDelete: "cascade" }),
+      classroom_id: integer("classroom_id").notNull().references(() => virtual_classrooms.id, { onDelete: "cascade" }),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      student_user_id: integer("student_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+      notes: text("notes").notNull().default(""),
+      file_uuid: text("file_uuid").notNull().default(""),
+      status: text("status").notNull().default("SUBMITTED"),
+      score: integer("score"),
+      feedback: text("feedback").notNull().default(""),
+      submitted_at: text("submitted_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      graded_at: text("graded_at"),
+      graded_by: integer("graded_by").references(() => users.id, { onDelete: "set null" })
+    });
+    virtual_classroom_recordings = pgTable("virtual_classroom_recordings", {
+      id: serial("id").primaryKey(),
+      classroom_id: integer("classroom_id").notNull().references(() => virtual_classrooms.id, { onDelete: "cascade" }),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      title: text("title").notNull(),
+      provider: text("provider").notNull().default("CLOUD_UPLOAD"),
+      file_uuid: text("file_uuid").notNull().default(""),
+      egress_id: text("egress_id").notNull().default(""),
+      duration_seconds: integer("duration_seconds").notNull().default(0),
+      size_bytes: integer("size_bytes").notNull().default(0),
+      status: text("status").notNull().default("RECORDING"),
+      available_to_students: integer("available_to_students").notNull().default(1),
+      expires_at: text("expires_at"),
+      started_by: integer("started_by").references(() => users.id, { onDelete: "set null" }),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    virtual_classroom_breakout_rooms = pgTable("virtual_classroom_breakout_rooms", {
+      id: serial("id").primaryKey(),
+      classroom_id: integer("classroom_id").notNull().references(() => virtual_classrooms.id, { onDelete: "cascade" }),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      name: text("name").notNull(),
+      assigned_user_ids_json: text("assigned_user_ids_json").notNull().default("[]"),
+      duration_minutes: integer("duration_minutes").notNull().default(15),
+      ends_at: text("ends_at"),
+      status: text("status").notNull().default("OPEN"),
+      created_by: integer("created_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    virtual_classroom_consents = pgTable("virtual_classroom_consents", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      student_user_id: integer("student_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+      parent_user_id: integer("parent_user_id").references(() => users.id, { onDelete: "set null" }),
+      recording_consent: integer("recording_consent").notNull().default(0),
+      live_video_consent: integer("live_video_consent").notNull().default(1),
+      notes: text("notes").notNull().default(""),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    virtual_classroom_events_log = pgTable("virtual_classroom_events_log", {
+      id: serial("id").primaryKey(),
+      classroom_id: integer("classroom_id").references(() => virtual_classrooms.id, { onDelete: "cascade" }),
+      school_id: integer("school_id").references(() => schools.id, { onDelete: "cascade" }),
+      actor_user_id: integer("actor_user_id").references(() => users.id, { onDelete: "set null" }),
+      event_type: text("event_type").notNull(),
+      details_json: text("details_json").notNull().default("{}"),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    ALL_TABLES_IN_FK_ORDER = ["schools", "users", "super_admin_allowlist", "platform_currencies", "exchange_rates", "translation_overrides", "grading_scales", "grading_scale_bands", "competency_remarks", "performance_level_descriptions", "teacher_comment_categories", "teacher_comment_bank", "report_card_templates", "report_card_template_versions", "education_levels", "school_education_levels", "education_streams", "technical_trades", "education_pathways", "academic_years", "education_level_terms", "classes", "curriculum_versions", "parents", "admissions", "documents", "students", "student_extended_profiles", "parent_student_link_requests", "academic_history", "subjects", "academic_results", "school_branding_assets", "administrator_signatures", "announcements", "attendance", "nursery_learning_areas", "nursery_assessment_scales", "nursery_assessments", "nursery_report_cards", "nursery_collection_logs", "primary_assessment_weights", "primary_lesson_plans", "primary_homework", "student_promotions", "role_education_level_scopes", "boarding_allocations", "subject_elective_groups", "class_subject_assignments", "contact_inquiries", "departments", "developer_accounts", "developer_applications", "developer_api_plans", "developer_api_products", "developer_api_orders", "developer_api_subscriptions", "developer_api_keys", "developer_api_usage_logs", "developer_sessions", "developer_webhooks", "developer_webhook_deliveries", "disciplinary_records", "education_systems", "email_logs", "fee_discounts", "student_invoices", "fee_adjustments", "school_fee_schedules", "fee_structures", "installment_policies", "installment_plans", "installment_schedules", "payment_submissions", "payment_transactions", "financial_ledger", "leave_requests", "library_books", "library_loans", "marks_submission_logs", "notification_preferences", "ocr_extractions", "official_receipts", "password_reset_tokens", "payment_allocations", "payment_audit_logs", "payment_proofs", "payment_verifications", "portal_messages", "practical_assessments", "receipt_signature_records", "receipt_verifications", "refund_records", "report_card_records", "report_card_versions", "report_card_grade_overrides", "student_conduct_evaluations", "report_card_scanner_configs", "report_card_scans", "saas_subscription_plans", "saas_school_applications", "saas_application_documents", "saas_payment_submissions", "saas_platform_settings", "saas_subscription_history", "scheduled_reminders", "schema_migrations", "school_events", "school_module_settings", "school_payment_accounts", "school_public_pages", "school_resources", "school_subscriptions", "subscription_notifications", "sessions", "staff_attendance", "staff_profiles", "student_assessments", "student_fee_snapshots", "student_subject_enrolments", "system_configurations", "teacher_assignments", "timetable_slots", "transport_routes", "transport_allocations", "website_advertising_settings", "whatsapp_logs", "whatsapp_platform_configs", "whatsapp_ai_configs", "whatsapp_school_configs", "whatsapp_templates", "whatsapp_notification_rules", "whatsapp_knowledge_base", "whatsapp_recipient_groups", "whatsapp_conversations", "whatsapp_campaigns", "whatsapp_messages", "whatsapp_delivery_events", "whatsapp_support_tickets", "whatsapp_consents", "cloud_storage_objects", "infrastructure_settings", "infrastructure_audit_logs", "system_error_logs", "cloud_backup_records", "user_login_history", "account_verification_tokens", "rbac_roles", "rbac_permissions", "rbac_role_permissions", "duty_posts", "user_role_assignments", "portal_configurations", "portal_config_alerts", "approval_workflows", "approval_requests", "school_expenses", "staff_payroll_records", "inventory_suppliers", "inventory_items", "inventory_stock_movements", "purchase_requests", "security_visitors", "security_incidents", "security_patrols", "student_pickups", "official_correspondence", "issued_certificates", "executive_tasks", "management_meetings", "student_welfare_records", "student_lifecycle_events", "parent_meeting_requests", "audit_logs", "virtual_classroom_platform_configs", "virtual_classroom_school_configs", "virtual_classrooms", "virtual_classroom_participants", "virtual_classroom_whiteboards", "virtual_classroom_messages", "virtual_classroom_polls", "virtual_classroom_poll_responses", "virtual_classroom_materials", "virtual_classroom_submissions", "virtual_classroom_recordings", "virtual_classroom_breakout_rooms", "virtual_classroom_consents", "virtual_classroom_events_log"];
     TABLES_WITHOUT_ID = /* @__PURE__ */ new Set([
       "developer_sessions",
       "report_card_scanner_configs",
@@ -3438,7 +3686,21 @@ var init_schema = __esm({
       primary_homework,
       student_promotions,
       role_education_level_scopes,
-      audit_logs
+      audit_logs,
+      virtual_classroom_platform_configs,
+      virtual_classroom_school_configs,
+      virtual_classrooms,
+      virtual_classroom_participants,
+      virtual_classroom_whiteboards,
+      virtual_classroom_messages,
+      virtual_classroom_polls,
+      virtual_classroom_poll_responses,
+      virtual_classroom_materials,
+      virtual_classroom_submissions,
+      virtual_classroom_recordings,
+      virtual_classroom_breakout_rooms,
+      virtual_classroom_consents,
+      virtual_classroom_events_log
     };
   }
 });
@@ -7119,6 +7381,650 @@ var init_domainConfigService = __esm({
   }
 });
 
+// server/services/storageService.ts
+var storageService_exports = {};
+__export(storageService_exports, {
+  CLOUD_STORAGE_BUCKETS: () => CLOUD_STORAGE_BUCKETS,
+  createSignedDownloadUrl: () => createSignedDownloadUrl,
+  deleteCloudObject: () => deleteCloudObject,
+  ensureSupabaseBucket: () => ensureSupabaseBucket,
+  findCloudObjectByObjectKeyOrFilename: () => findCloudObjectByObjectKeyOrFilename,
+  getCloudObjectByUuid: () => getCloudObjectByUuid,
+  getResolvedCloudinaryConfig: () => getResolvedCloudinaryConfig,
+  getResolvedCronConfig: () => getResolvedCronConfig,
+  getResolvedGeminiConfig: () => getResolvedGeminiConfig,
+  getResolvedSupabaseConfig: () => getResolvedSupabaseConfig,
+  getStorageConfig: () => getStorageConfig,
+  getSupabaseAdminClient: () => getSupabaseAdminClient,
+  initializeAllSupabaseBuckets: () => initializeAllSupabaseBuckets,
+  isCloudinaryConfigured: () => isCloudinaryConfigured,
+  isStrictCloudStorageRequired: () => isStrictCloudStorageRequired,
+  isSupabaseConfigured: () => isSupabaseConfigured,
+  readCloudObjectBuffer: () => readCloudObjectBuffer,
+  readLegacyOrCloudBuffer: () => readLegacyOrCloudBuffer,
+  refreshCloudCredentialsCache: () => refreshCloudCredentialsCache,
+  testCloudStorageConnectivity: () => testCloudStorageConnectivity,
+  uploadCloudObject: () => uploadCloudObject
+});
+import { createClient } from "@supabase/supabase-js";
+import { v2 as cloudinary } from "cloudinary";
+import crypto4 from "crypto";
+import fs2 from "fs";
+import path3 from "path";
+function isStrictCloudStorageRequired() {
+  if (process.env.FORCE_STRICT_CLOUD_STORAGE === "1") return true;
+  if (process.env.FORCE_STRICT_CLOUD_STORAGE === "0") return false;
+  return isProductionDatabaseRequired();
+}
+async function refreshCloudCredentialsCache() {
+  try {
+    const row = await db.prepare(
+      `SELECT supabase_url_override, supabase_service_role_key_encrypted,
+                cloudinary_cloud_name_override, cloudinary_api_key_override,
+                cloudinary_api_secret_encrypted, gemini_api_key_encrypted,
+                cron_secret_encrypted
+         FROM infrastructure_settings WHERE id = 1`
+    ).get();
+    cloudOverridesCache = {
+      supabaseUrl: String(row?.supabase_url_override || "").trim(),
+      supabaseServiceKey: row?.supabase_service_role_key_encrypted ? decryptInfraSecret(String(row.supabase_service_role_key_encrypted)) : "",
+      cloudinaryCloudName: String(row?.cloudinary_cloud_name_override || "").trim(),
+      cloudinaryApiKey: String(row?.cloudinary_api_key_override || "").trim(),
+      cloudinaryApiSecret: row?.cloudinary_api_secret_encrypted ? decryptInfraSecret(String(row.cloudinary_api_secret_encrypted)) : "",
+      geminiApiKey: row?.gemini_api_key_encrypted ? decryptInfraSecret(String(row.gemini_api_key_encrypted)) : "",
+      cronSecret: row?.cron_secret_encrypted ? decryptInfraSecret(String(row.cron_secret_encrypted)) : ""
+    };
+    cachedSupabase = null;
+    verifiedBuckets.clear();
+  } catch {
+  }
+  return cloudOverridesCache;
+}
+function getResolvedSupabaseConfig() {
+  const dbUrl = cloudOverridesCache.supabaseUrl;
+  const dbKey = cloudOverridesCache.supabaseServiceKey;
+  const envUrl = process.env.SUPABASE_URL?.trim() || "";
+  const envKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || "";
+  const url = dbUrl || envUrl;
+  const key = dbKey || envKey;
+  const configured = Boolean(url && key);
+  const source = !configured ? "UNCONFIGURED" : dbUrl || dbKey ? "INFRA_SETTINGS" : "ENV";
+  return { configured, url, key, source };
+}
+function getResolvedCloudinaryConfig() {
+  const dbCloud = cloudOverridesCache.cloudinaryCloudName;
+  const dbKey = cloudOverridesCache.cloudinaryApiKey;
+  const dbSecret = cloudOverridesCache.cloudinaryApiSecret;
+  const envCloud = process.env.CLOUDINARY_CLOUD_NAME?.trim() || "";
+  const envKey = process.env.CLOUDINARY_API_KEY?.trim() || "";
+  const envSecret = process.env.CLOUDINARY_API_SECRET?.trim() || "";
+  const cloudName = dbCloud || envCloud;
+  const apiKey = dbKey || envKey;
+  const apiSecret = dbSecret || envSecret;
+  const configured = Boolean(cloudName && apiKey && apiSecret);
+  const source = !configured ? "UNCONFIGURED" : dbCloud || dbKey || dbSecret ? "INFRA_SETTINGS" : "ENV";
+  return { configured, cloudName, apiKey, apiSecret, source };
+}
+function getResolvedGeminiConfig() {
+  const dbKey = cloudOverridesCache.geminiApiKey;
+  const envKey = process.env.GEMINI_API_KEY?.trim() || "";
+  const apiKey = dbKey || envKey;
+  return {
+    configured: Boolean(apiKey),
+    apiKey,
+    source: !apiKey ? "UNCONFIGURED" : dbKey ? "INFRA_SETTINGS" : "ENV"
+  };
+}
+function getResolvedCronConfig() {
+  const dbSecret = cloudOverridesCache.cronSecret;
+  const envSecret = process.env.CRON_SECRET?.trim() || "";
+  const secret = dbSecret || envSecret;
+  return {
+    configured: Boolean(secret),
+    secret,
+    source: !secret ? "UNCONFIGURED" : dbSecret ? "INFRA_SETTINGS" : "ENV"
+  };
+}
+function isSupabaseConfigured() {
+  return getResolvedSupabaseConfig().configured;
+}
+function isCloudinaryConfigured() {
+  return getResolvedCloudinaryConfig().configured;
+}
+function getSupabaseAdminClient() {
+  const cfg = getResolvedSupabaseConfig();
+  if (!cfg.configured) return null;
+  if (!cachedSupabase || cachedSupabase.url !== cfg.url || cachedSupabase.key !== cfg.key) {
+    cachedSupabase = {
+      url: cfg.url,
+      key: cfg.key,
+      client: createClient(cfg.url, cfg.key, {
+        auth: { persistSession: false, autoRefreshToken: false }
+      })
+    };
+  }
+  return cachedSupabase.client;
+}
+function configureCloudinary() {
+  const cfg = getResolvedCloudinaryConfig();
+  if (!cfg.configured) return false;
+  cloudinary.config({
+    cloud_name: cfg.cloudName,
+    api_key: cfg.apiKey,
+    api_secret: cfg.apiSecret,
+    secure: true
+  });
+  return true;
+}
+async function getStorageConfig() {
+  const row = await db.prepare(
+    `SELECT active_storage_provider, cloudinary_enabled, signed_url_expiry_seconds,
+              max_upload_size_mb, allowed_mime_types_json, allowed_extensions_json,
+              retention_days, bucket_privacy_json
+       FROM infrastructure_settings WHERE id = 1`
+  ).get();
+  const parseArray = (raw, fallback) => {
+    try {
+      const parsed = JSON.parse(raw || "[]");
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : fallback;
+    } catch {
+      return fallback;
+    }
+  };
+  let bucketPrivacy = { ...DEFAULT_BUCKET_PRIVACY };
+  if (row?.bucket_privacy_json) {
+    try {
+      bucketPrivacy = { ...bucketPrivacy, ...JSON.parse(row.bucket_privacy_json) };
+    } catch {
+    }
+  }
+  return {
+    active_storage_provider: row?.active_storage_provider || "AUTO",
+    cloudinary_enabled: row?.cloudinary_enabled ?? 1,
+    signed_url_expiry_seconds: Math.max(60, Math.min(86400, Number(row?.signed_url_expiry_seconds ?? 300))),
+    max_upload_size_mb: Math.max(1, Math.min(50, Number(row?.max_upload_size_mb ?? 15))),
+    allowed_mime_types: parseArray(row?.allowed_mime_types_json, [
+      "application/pdf",
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "application/vnd.ms-excel",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "text/csv",
+      "application/vnd.ms-powerpoint",
+      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      "text/plain",
+      "application/rtf",
+      "application/zip"
+    ]),
+    allowed_extensions: parseArray(row?.allowed_extensions_json, [
+      ".pdf",
+      ".jpg",
+      ".jpeg",
+      ".png",
+      ".webp",
+      ".doc",
+      ".docx",
+      ".xls",
+      ".xlsx",
+      ".csv",
+      ".ppt",
+      ".pptx",
+      ".txt",
+      ".rtf",
+      ".zip"
+    ]),
+    retention_days: Number(row?.retention_days ?? 1825),
+    bucket_privacy: bucketPrivacy
+  };
+}
+async function ensureSupabaseBucket(client, bucket, isPublic = false) {
+  if (verifiedBuckets.has(`${bucket}:${isPublic ? "pub" : "priv"}`)) return;
+  const { data: existing, error: listErr } = await client.storage.listBuckets();
+  if (listErr) {
+    throw new Error(`Supabase listBuckets failed: ${listErr.message}`);
+  }
+  const found = (existing || []).find((b) => b.name === bucket);
+  if (!found) {
+    const { error: createErr } = await client.storage.createBucket(bucket, {
+      public: isPublic,
+      fileSizeLimit: 25 * 1024 * 1024
+    });
+    if (createErr && !/already exists/i.test(createErr.message)) {
+      throw new Error(`Supabase createBucket(${bucket}) failed: ${createErr.message}`);
+    }
+  }
+  verifiedBuckets.add(`${bucket}:${isPublic ? "pub" : "priv"}`);
+}
+function getLocalBucketDir(bucket) {
+  const safeBucket = bucket.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const dir = path3.join(STORAGE_BASE_DIR, "buckets", safeBucket);
+  if (!fs2.existsSync(dir)) {
+    fs2.mkdirSync(dir, { recursive: true });
+  }
+  return dir;
+}
+function sanitizeKeySegment(seg) {
+  return seg.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/\.{2,}/g, "_");
+}
+async function uploadCloudObject(params) {
+  const cfg = await getStorageConfig();
+  if (params.schoolId && params.bucket !== "system-backups") {
+    const subRow = await db.prepare(
+      `SELECT ss.storage_limit_mb, p.storage_limit_mb AS plan_storage_mb
+         FROM school_subscriptions ss
+         LEFT JOIN saas_subscription_plans p ON p.id = ss.plan_id
+         WHERE ss.school_id = ?
+         ORDER BY ss.id DESC LIMIT 1`
+    ).get(params.schoolId);
+    const limitMb = Math.max(1, Number(subRow?.storage_limit_mb || subRow?.plan_storage_mb || 0));
+    if (subRow && limitMb > 0) {
+      const usedRow = await db.prepare(
+        `SELECT COALESCE(SUM(size_bytes), 0) AS total_bytes
+           FROM cloud_storage_objects
+           WHERE school_id = ? AND storage_bucket <> 'system-backups'`
+      ).get(params.schoolId);
+      const usedBytes = Number(usedRow?.total_bytes ?? 0);
+      if (usedBytes + params.buffer.length > limitMb * 1024 * 1024) {
+        const err = new Error(
+          `School storage limit exceeded (${(usedBytes / (1024 * 1024)).toFixed(1)} MB used of ${limitMb} MB allowed on your active subscription plan). Upgrade your plan to upload more files.`
+        );
+        err.status = 402;
+        err.code = "STORAGE_QUOTA_EXCEEDED";
+        throw err;
+      }
+    }
+  }
+  const sha256 = crypto4.createHash("sha256").update(params.buffer).digest("hex");
+  const fileUuid = crypto4.randomUUID();
+  const safeExt = params.ext.startsWith(".") ? params.ext.toLowerCase() : `.${params.ext.toLowerCase()}`;
+  const accessLevel = params.accessLevel || (cfg.bucket_privacy[params.bucket] === "PUBLIC" ? "PUBLIC" : "PRIVATE");
+  const schoolSegment = params.schoolId ? `school_${params.schoolId}` : "platform";
+  const safeFilename = params.legacyStoredFilename ? path3.basename(params.legacyStoredFilename) : `${Date.now()}_${crypto4.randomBytes(6).toString("hex")}${safeExt}`;
+  const objectKey = params.customObjectKey ? params.customObjectKey : `${schoolSegment}/${sanitizeKeySegment(params.entityType)}/${sanitizeKeySegment(safeFilename)}`;
+  let storageProvider = "LOCAL_PRIVATE";
+  let cloudinaryPublicId = "";
+  let cloudinaryUrl = "";
+  const strictCloud = isStrictCloudStorageRequired();
+  if (strictCloud && cfg.active_storage_provider === "LOCAL_PRIVATE") {
+    throw new Error(
+      "LOCAL_PRIVATE disk storage is disabled in production. Switch Active Storage Provider to SUPABASE or AUTO and ensure Supabase Storage / Cloudinary environment variables are configured."
+    );
+  }
+  const isRasterImage = [".jpg", ".jpeg", ".png", ".webp"].includes(safeExt);
+  const canUseCloudinary = Boolean(params.isImageMedia) && isRasterImage && cfg.cloudinary_enabled === 1 && isCloudinaryConfigured() && cfg.active_storage_provider !== "LOCAL_PRIVATE";
+  if (canUseCloudinary && configureCloudinary()) {
+    const folder = `krr_global/${params.bucket}/${schoolSegment}`;
+    const dataUri = `data:${params.mimeType};base64,${params.buffer.toString("base64")}`;
+    const uploaded = await cloudinary.uploader.upload(dataUri, {
+      folder,
+      public_id: path3.parse(safeFilename).name,
+      resource_type: "image",
+      type: accessLevel === "PUBLIC" ? "upload" : "authenticated",
+      overwrite: true
+    });
+    storageProvider = "CLOUDINARY";
+    cloudinaryPublicId = uploaded.public_id;
+    cloudinaryUrl = uploaded.secure_url || "";
+  } else {
+    const supabase = cfg.active_storage_provider === "LOCAL_PRIVATE" ? null : getSupabaseAdminClient();
+    if (supabase) {
+      await ensureSupabaseBucket(supabase, params.bucket, accessLevel === "PUBLIC");
+      const { error: uploadErr } = await supabase.storage.from(params.bucket).upload(objectKey, params.buffer, {
+        contentType: params.mimeType,
+        upsert: true
+      });
+      if (uploadErr) {
+        throw new Error(`Supabase upload failed (${params.bucket}/${objectKey}): ${uploadErr.message}`);
+      }
+      storageProvider = "SUPABASE";
+    } else if (cfg.active_storage_provider === "SUPABASE" || strictCloud) {
+      const missing = [];
+      if (!isSupabaseConfigured()) missing.push("SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY");
+      if (Boolean(params.isImageMedia) && isRasterImage && !isCloudinaryConfigured()) {
+        missing.push("CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET");
+      }
+      throw new Error(
+        `Live cloud storage upload required in production \u2014 refusing ephemeral local disk fallback. Missing configuration: ${missing.length > 0 ? missing.join(" and ") : "Supabase Storage credentials"}.`
+      );
+    } else {
+      const localBucketDir = getLocalBucketDir(params.bucket);
+      const localTarget = path3.resolve(localBucketDir, objectKey.replace(/\//g, "__"));
+      if (!localTarget.startsWith(localBucketDir + path3.sep)) {
+        throw new Error("Blocked unsafe local storage object path.");
+      }
+      fs2.writeFileSync(localTarget, params.buffer);
+      storageProvider = "LOCAL_PRIVATE";
+    }
+  }
+  if (!strictCloud && params.legacyMirrorDir && params.legacyStoredFilename) {
+    try {
+      const legacyPath = resolveSafePrivatePath(params.legacyMirrorDir, params.legacyStoredFilename);
+      fs2.writeFileSync(legacyPath, params.buffer);
+    } catch {
+    }
+  }
+  const insertRes = await db.prepare(
+    `INSERT INTO cloud_storage_objects (
+        file_uuid, school_id, owner_user_id, entity_type, entity_id,
+        original_filename, storage_provider, storage_bucket, object_key,
+        cloudinary_public_id, cloudinary_url, mime_type, file_ext,
+        size_bytes, sha256, access_level, verification_status, retention_status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'VERIFIED', 'ACTIVE')`
+  ).run(
+    fileUuid,
+    params.schoolId,
+    params.ownerUserId,
+    params.entityType,
+    String(params.entityId ?? ""),
+    params.originalFilename.slice(0, 240),
+    storageProvider,
+    params.bucket,
+    objectKey,
+    cloudinaryPublicId,
+    cloudinaryUrl,
+    params.mimeType,
+    safeExt,
+    params.buffer.length,
+    sha256,
+    accessLevel
+  );
+  const saved = await db.prepare(`SELECT * FROM cloud_storage_objects WHERE id = ?`).get(insertRes.lastInsertRowid);
+  if (!saved) {
+    throw new Error("Failed to persist cloud storage object metadata.");
+  }
+  return saved;
+}
+async function getCloudObjectByUuid(fileUuid) {
+  return db.prepare(`SELECT * FROM cloud_storage_objects WHERE file_uuid = ? AND retention_status != 'DELETED'`).get(fileUuid);
+}
+async function findCloudObjectByObjectKeyOrFilename(keyOrFilename, schoolId) {
+  const base = path3.basename(keyOrFilename);
+  if (schoolId) {
+    const scoped = await db.prepare(
+      `SELECT * FROM cloud_storage_objects
+         WHERE (object_key = ? OR object_key LIKE ?) AND school_id = ? AND retention_status != 'DELETED'
+         ORDER BY id DESC LIMIT 1`
+    ).get(keyOrFilename, `%/${base}`, schoolId);
+    if (scoped) return scoped;
+  }
+  return db.prepare(
+    `SELECT * FROM cloud_storage_objects
+       WHERE (object_key = ? OR object_key LIKE ?) AND retention_status != 'DELETED'
+       ORDER BY id DESC LIMIT 1`
+  ).get(keyOrFilename, `%/${base}`);
+}
+async function readCloudObjectBuffer(obj, legacyFallbackPath) {
+  if (obj.storage_provider === "SUPABASE") {
+    const supabase = getSupabaseAdminClient();
+    if (!supabase) {
+      throw new Error("Supabase credentials missing to download stored object.");
+    }
+    const { data, error } = await supabase.storage.from(obj.storage_bucket).download(obj.object_key);
+    if (error || !data) {
+      throw new Error(`Supabase download failed: ${error?.message || "empty payload"}`);
+    }
+    const arr = await data.arrayBuffer();
+    return Buffer.from(arr);
+  }
+  if (obj.storage_provider === "CLOUDINARY") {
+    let downloadUrl = obj.cloudinary_url;
+    if (obj.access_level === "PRIVATE" && configureCloudinary() && obj.cloudinary_public_id) {
+      downloadUrl = cloudinary.url(obj.cloudinary_public_id, {
+        secure: true,
+        type: "authenticated",
+        sign_url: true
+      });
+    }
+    const resp = await fetch(downloadUrl);
+    if (!resp.ok) {
+      throw new Error(`Cloudinary download failed with status ${resp.status}`);
+    }
+    return Buffer.from(await resp.arrayBuffer());
+  }
+  const localBucketDir = getLocalBucketDir(obj.storage_bucket);
+  const localPath = path3.resolve(localBucketDir, obj.object_key.replace(/\//g, "__"));
+  if (localPath.startsWith(localBucketDir + path3.sep) && fs2.existsSync(localPath)) {
+    return fs2.readFileSync(localPath);
+  }
+  if (legacyFallbackPath && fs2.existsSync(legacyFallbackPath)) {
+    return fs2.readFileSync(legacyFallbackPath);
+  }
+  throw new Error("Stored file payload could not be located on disk or cloud storage.");
+}
+async function readLegacyOrCloudBuffer(params) {
+  const cloudObj = await findCloudObjectByObjectKeyOrFilename(params.storedFilename, params.schoolId);
+  const legacyPath = resolveSafePrivatePath(params.legacyDir, params.storedFilename);
+  if (cloudObj) {
+    try {
+      const buffer = await readCloudObjectBuffer(cloudObj, legacyPath);
+      return {
+        buffer,
+        mimeType: cloudObj.mime_type,
+        originalFilename: cloudObj.original_filename
+      };
+    } catch (err) {
+      if (!isStrictCloudStorageRequired() && cloudObj.storage_provider === "LOCAL_PRIVATE" && fs2.existsSync(legacyPath)) {
+        return { buffer: fs2.readFileSync(legacyPath), mimeType: cloudObj.mime_type, originalFilename: cloudObj.original_filename };
+      }
+      throw err;
+    }
+  }
+  if (fs2.existsSync(legacyPath)) {
+    return { buffer: fs2.readFileSync(legacyPath) };
+  }
+  throw new Error("Requested file does not exist.");
+}
+async function createSignedDownloadUrl(obj, expiresInSeconds) {
+  const cfg = await getStorageConfig();
+  const ttl = Math.max(30, Math.min(86400, expiresInSeconds || cfg.signed_url_expiry_seconds));
+  if (obj.storage_provider === "SUPABASE") {
+    const supabase = getSupabaseAdminClient();
+    if (!supabase) {
+      throw new Error("Supabase client is not configured.");
+    }
+    const { data, error } = await supabase.storage.from(obj.storage_bucket).createSignedUrl(obj.object_key, ttl);
+    if (error || !data?.signedUrl) {
+      throw new Error(`Failed to sign Supabase URL: ${error?.message || "unknown error"}`);
+    }
+    return {
+      provider: "SUPABASE",
+      signedUrl: data.signedUrl,
+      expiresInSeconds: ttl,
+      isInternalProxy: false
+    };
+  }
+  if (obj.storage_provider === "CLOUDINARY" && configureCloudinary()) {
+    const url = cloudinary.url(obj.cloudinary_public_id, {
+      secure: true,
+      type: obj.access_level === "PUBLIC" ? "upload" : "authenticated",
+      sign_url: obj.access_level !== "PUBLIC",
+      fetch_format: "auto",
+      quality: "auto"
+    });
+    return {
+      provider: "CLOUDINARY",
+      signedUrl: url,
+      expiresInSeconds: ttl,
+      isInternalProxy: false
+    };
+  }
+  return {
+    provider: "LOCAL_PRIVATE",
+    signedUrl: `/api/files/${obj.file_uuid}/download`,
+    expiresInSeconds: ttl,
+    isInternalProxy: true
+  };
+}
+async function deleteCloudObject(obj) {
+  const strictCloud = isStrictCloudStorageRequired();
+  if (obj.storage_provider === "SUPABASE") {
+    const supabase = getSupabaseAdminClient();
+    if (!supabase) {
+      if (strictCloud) {
+        throw new Error("Supabase credentials missing to delete cloud object.");
+      }
+    } else {
+      const { error: rmErr } = await supabase.storage.from(obj.storage_bucket).remove([obj.object_key]);
+      if (rmErr) {
+        throw new Error(`Supabase delete failed (${obj.storage_bucket}/${obj.object_key}): ${rmErr.message}`);
+      }
+    }
+  } else if (obj.storage_provider === "CLOUDINARY") {
+    if (!configureCloudinary()) {
+      if (strictCloud) {
+        throw new Error("Cloudinary credentials missing to delete cloud media object.");
+      }
+    } else if (obj.cloudinary_public_id) {
+      await cloudinary.uploader.destroy(obj.cloudinary_public_id, {
+        type: obj.access_level === "PUBLIC" ? "upload" : "authenticated",
+        invalidate: true
+      });
+    }
+  } else {
+    const localBucketDir = getLocalBucketDir(obj.storage_bucket);
+    const localPath = path3.resolve(localBucketDir, obj.object_key.replace(/\//g, "__"));
+    if (localPath.startsWith(localBucketDir + path3.sep) && fs2.existsSync(localPath)) {
+      fs2.unlinkSync(localPath);
+    }
+  }
+  await db.prepare(
+    `UPDATE cloud_storage_objects
+       SET retention_status = 'DELETED', updated_at = datetime('now')
+       WHERE id = ?`
+  ).run(obj.id);
+}
+async function testCloudStorageConnectivity() {
+  const supabaseResult = {
+    configured: isSupabaseConfigured(),
+    connected: false,
+    bucketCount: 0,
+    buckets: []
+  };
+  if (supabaseResult.configured) {
+    try {
+      const client = getSupabaseAdminClient();
+      const { data, error } = await client.storage.listBuckets();
+      if (error) {
+        supabaseResult.error = error.message;
+      } else {
+        supabaseResult.connected = true;
+        supabaseResult.buckets = (data || []).map((b) => b.name);
+        supabaseResult.bucketCount = supabaseResult.buckets.length;
+      }
+    } catch (err) {
+      supabaseResult.error = err.message;
+    }
+  } else {
+    supabaseResult.error = "SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not configured.";
+  }
+  const resolvedCloudinary = getResolvedCloudinaryConfig();
+  const cloudinaryResult = {
+    configured: resolvedCloudinary.configured,
+    connected: false,
+    cloudName: resolvedCloudinary.cloudName
+  };
+  if (cloudinaryResult.configured && configureCloudinary()) {
+    try {
+      await cloudinary.api.ping();
+      cloudinaryResult.connected = true;
+    } catch (err) {
+      cloudinaryResult.error = err.message;
+    }
+  } else {
+    cloudinaryResult.error = "Cloudinary credentials are not configured (set in Database or hosting environment).";
+  }
+  return { supabase: supabaseResult, cloudinary: cloudinaryResult };
+}
+async function initializeAllSupabaseBuckets() {
+  const client = getSupabaseAdminClient();
+  if (!client) {
+    return {
+      ok: false,
+      createdOrVerified: [],
+      created: [],
+      existing: [],
+      error: "Supabase environment variables are not configured."
+    };
+  }
+  const cfg = await getStorageConfig();
+  const createdOrVerified = [];
+  const created = [];
+  const existing = [];
+  try {
+    const { data: listed, error: listErr } = await client.storage.listBuckets();
+    if (listErr) {
+      throw new Error(`Supabase listBuckets failed: ${listErr.message}`);
+    }
+    const existingNames = new Set((listed || []).map((b) => b.name));
+    for (const bucket of CLOUD_STORAGE_BUCKETS) {
+      const isPublic = cfg.bucket_privacy[bucket] === "PUBLIC";
+      const alreadyThere = existingNames.has(bucket);
+      await ensureSupabaseBucket(client, bucket, isPublic);
+      createdOrVerified.push(bucket);
+      if (alreadyThere) {
+        existing.push(bucket);
+      } else {
+        created.push(bucket);
+      }
+    }
+    return { ok: true, createdOrVerified, created, existing };
+  } catch (err) {
+    return { ok: false, createdOrVerified, created, existing, error: err.message };
+  }
+}
+var CLOUD_STORAGE_BUCKETS, DEFAULT_BUCKET_PRIVACY, cachedSupabase, verifiedBuckets, cloudOverridesCache;
+var init_storageService = __esm({
+  "server/services/storageService.ts"() {
+    init_db();
+    init_adapter();
+    init_security();
+    CLOUD_STORAGE_BUCKETS = [
+      "student-documents",
+      "teacher-documents",
+      "parent-documents",
+      "school-documents",
+      "certificates",
+      "examination-documents",
+      "financial-documents",
+      "reports",
+      "generated-pdfs",
+      "profile-images",
+      "school-media",
+      "general-attachments",
+      "system-backups"
+    ];
+    DEFAULT_BUCKET_PRIVACY = {
+      "student-documents": "PRIVATE",
+      "teacher-documents": "PRIVATE",
+      "parent-documents": "PRIVATE",
+      "school-documents": "PRIVATE",
+      certificates: "PRIVATE",
+      "examination-documents": "PRIVATE",
+      "financial-documents": "PRIVATE",
+      reports: "PRIVATE",
+      "generated-pdfs": "PRIVATE",
+      "profile-images": "PRIVATE",
+      "school-media": "PUBLIC",
+      "general-attachments": "PRIVATE",
+      "system-backups": "PRIVATE"
+    };
+    cachedSupabase = null;
+    verifiedBuckets = /* @__PURE__ */ new Set();
+    cloudOverridesCache = {
+      supabaseUrl: "",
+      supabaseServiceKey: "",
+      cloudinaryCloudName: "",
+      cloudinaryApiKey: "",
+      cloudinaryApiSecret: "",
+      geminiApiKey: "",
+      cronSecret: ""
+    };
+  }
+});
+
 // server/defaults/portalContentDefaults.ts
 var portalContentDefaults_exports = {};
 __export(portalContentDefaults_exports, {
@@ -7735,7 +8641,7 @@ __export(feeSnapshotService_exports, {
   resolveApplicableFeesForClass: () => resolveApplicableFeesForClass,
   seedEducationPreset: () => seedEducationPreset
 });
-import crypto4 from "crypto";
+import crypto5 from "crypto";
 import PDFDocument from "pdfkit";
 async function seedEducationPreset(params) {
   const { schoolId, academicYearId, presetKey } = params;
@@ -7914,7 +8820,7 @@ async function createStudentFeeSnapshotAndInvoices(params) {
   const billedItems = [];
   const schoolCurrency = await getSchoolCurrencyConfig(schoolId);
   for (const fee of fees) {
-    const invNo = `INV-${schoolId}-${studentId}-${fee.id}-${crypto4.randomBytes(2).toString("hex").toUpperCase()}`;
+    const invNo = `INV-${schoolId}-${studentId}-${fee.id}-${crypto5.randomBytes(2).toString("hex").toUpperCase()}`;
     const snapCode = String(fee.currency || schoolCurrency.currency || "XAF").toUpperCase();
     const snapLabel = snapCode === schoolCurrency.currency ? schoolCurrency.symbol : snapCode;
     await db.prepare(
@@ -8116,13 +9022,20 @@ async function initializeDatabase() {
                   (SELECT 1 FROM schema_migrations WHERE version = '013_super_admin_allowlist_seed_v2' LIMIT 1) AS has_013,
                   (SELECT 1 FROM schema_migrations WHERE version = '015_pwa_and_editorial_guides_seed' LIMIT 1) AS has_015,
                   (SELECT 1 FROM schema_migrations WHERE version = '016_whatsapp_ai_seed' LIMIT 1) AS has_016,
-                  (SELECT 1 FROM schema_migrations WHERE version = '017_education_levels_seed' LIMIT 1) AS has_017
+                  (SELECT 1 FROM schema_migrations WHERE version = '017_education_levels_seed' LIMIT 1) AS has_017,
+                  (SELECT 1 FROM schema_migrations WHERE version = '018_permanent_cloud_and_infra_configs' LIMIT 1) AS has_018,
+                  (SELECT 1 FROM schema_migrations WHERE version = '019_virtual_classroom' LIMIT 1) AS has_019
            FROM system_configurations sc
            WHERE sc.key = 'schema_bootstrap_fingerprint'
            LIMIT 1`
       ).get();
-      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1 && Number(stamp.has_015) === 1 && Number(stamp.has_016) === 1 && Number(stamp.has_017) === 1) {
-        await Promise.all([refreshSuperAdminAllowlistCache2(), refreshDomainConfigCache2()]);
+      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1 && Number(stamp.has_015) === 1 && Number(stamp.has_016) === 1 && Number(stamp.has_017) === 1 && Number(stamp.has_018) === 1 && Number(stamp.has_019) === 1) {
+        const { refreshCloudCredentialsCache: refreshCloudCredentialsCache3 } = await Promise.resolve().then(() => (init_storageService(), storageService_exports));
+        await Promise.all([
+          refreshSuperAdminAllowlistCache2(),
+          refreshDomainConfigCache2(),
+          refreshCloudCredentialsCache3()
+        ]);
         console.info(`[KRR GLOBAL] Database initialized (fast-path) in ${Date.now() - startedAt}ms.`);
         return;
       }
@@ -8844,9 +9757,25 @@ async function initializeDatabase() {
       "Seed Nursery, Primary, Secondary education levels, default learning areas and qualitative scales, and backfill existing secondary schools and records"
     );
   }
+  const seeded018 = await db.prepare(`SELECT version FROM schema_migrations WHERE version = ?`).get("018_permanent_cloud_and_infra_configs");
+  if (!seeded018) {
+    await db.prepare(recMigSql).run(
+      "018_permanent_cloud_and_infra_configs",
+      "Add permanent encrypted Supabase, Cloudinary, Gemini, and Cron override columns on infrastructure_settings with hosting env fallback"
+    );
+  }
+  const seeded019 = await db.prepare(`SELECT version FROM schema_migrations WHERE version = ?`).get("019_virtual_classroom");
+  if (!seeded019) {
+    await db.prepare(recMigSql).run(
+      "019_virtual_classroom",
+      "Create virtual classroom platform/school configs, rooms, participants, collaborative whiteboards, chat, polls, materials, submissions, recordings, breakouts, guardian consents, and event logs"
+    );
+  }
+  const { refreshCloudCredentialsCache: refreshCloudCredentialsCache2 } = await Promise.resolve().then(() => (init_storageService(), storageService_exports));
   await Promise.all([
     refreshSuperAdminAllowlistCache2(),
     refreshDomainConfigCache2(),
+    refreshCloudCredentialsCache2(),
     seedPlatformCurrencies(),
     seedRbacCatalog()
   ]);
@@ -9005,555 +9934,10 @@ var init_db = __esm({
   }
 });
 
-// server/services/storageService.ts
-import { createClient } from "@supabase/supabase-js";
-import { v2 as cloudinary } from "cloudinary";
-import crypto5 from "crypto";
-import fs2 from "fs";
-import path3 from "path";
-function isStrictCloudStorageRequired() {
-  if (process.env.FORCE_STRICT_CLOUD_STORAGE === "1") return true;
-  if (process.env.FORCE_STRICT_CLOUD_STORAGE === "0") return false;
-  return isProductionDatabaseRequired();
-}
-function isSupabaseConfigured() {
-  return Boolean(
-    process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-  );
-}
-function isCloudinaryConfigured() {
-  return Boolean(
-    process.env.CLOUDINARY_CLOUD_NAME?.trim() && process.env.CLOUDINARY_API_KEY?.trim() && process.env.CLOUDINARY_API_SECRET?.trim()
-  );
-}
-function getSupabaseAdminClient() {
-  const url = process.env.SUPABASE_URL?.trim() || "";
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || "";
-  if (!url || !key) return null;
-  if (!cachedSupabase || cachedSupabase.url !== url || cachedSupabase.key !== key) {
-    cachedSupabase = {
-      url,
-      key,
-      client: createClient(url, key, {
-        auth: { persistSession: false, autoRefreshToken: false }
-      })
-    };
-  }
-  return cachedSupabase.client;
-}
-function configureCloudinary() {
-  if (!isCloudinaryConfigured()) return false;
-  cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME?.trim(),
-    api_key: process.env.CLOUDINARY_API_KEY?.trim(),
-    api_secret: process.env.CLOUDINARY_API_SECRET?.trim(),
-    secure: true
-  });
-  return true;
-}
-async function getStorageConfig() {
-  const row = await db.prepare(
-    `SELECT active_storage_provider, cloudinary_enabled, signed_url_expiry_seconds,
-              max_upload_size_mb, allowed_mime_types_json, allowed_extensions_json,
-              retention_days, bucket_privacy_json
-       FROM infrastructure_settings WHERE id = 1`
-  ).get();
-  const parseArray = (raw, fallback) => {
-    try {
-      const parsed = JSON.parse(raw || "[]");
-      return Array.isArray(parsed) && parsed.length > 0 ? parsed : fallback;
-    } catch {
-      return fallback;
-    }
-  };
-  let bucketPrivacy = { ...DEFAULT_BUCKET_PRIVACY };
-  if (row?.bucket_privacy_json) {
-    try {
-      bucketPrivacy = { ...bucketPrivacy, ...JSON.parse(row.bucket_privacy_json) };
-    } catch {
-    }
-  }
-  return {
-    active_storage_provider: row?.active_storage_provider || "AUTO",
-    cloudinary_enabled: row?.cloudinary_enabled ?? 1,
-    signed_url_expiry_seconds: Math.max(60, Math.min(86400, Number(row?.signed_url_expiry_seconds ?? 300))),
-    max_upload_size_mb: Math.max(1, Math.min(50, Number(row?.max_upload_size_mb ?? 15))),
-    allowed_mime_types: parseArray(row?.allowed_mime_types_json, [
-      "application/pdf",
-      "image/jpeg",
-      "image/png",
-      "image/webp",
-      "application/msword",
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "application/vnd.ms-excel",
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "text/csv",
-      "application/vnd.ms-powerpoint",
-      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-      "text/plain",
-      "application/rtf",
-      "application/zip"
-    ]),
-    allowed_extensions: parseArray(row?.allowed_extensions_json, [
-      ".pdf",
-      ".jpg",
-      ".jpeg",
-      ".png",
-      ".webp",
-      ".doc",
-      ".docx",
-      ".xls",
-      ".xlsx",
-      ".csv",
-      ".ppt",
-      ".pptx",
-      ".txt",
-      ".rtf",
-      ".zip"
-    ]),
-    retention_days: Number(row?.retention_days ?? 1825),
-    bucket_privacy: bucketPrivacy
-  };
-}
-async function ensureSupabaseBucket(client, bucket, isPublic = false) {
-  if (verifiedBuckets.has(`${bucket}:${isPublic ? "pub" : "priv"}`)) return;
-  const { data: existing, error: listErr } = await client.storage.listBuckets();
-  if (listErr) {
-    throw new Error(`Supabase listBuckets failed: ${listErr.message}`);
-  }
-  const found = (existing || []).find((b) => b.name === bucket);
-  if (!found) {
-    const { error: createErr } = await client.storage.createBucket(bucket, {
-      public: isPublic,
-      fileSizeLimit: 25 * 1024 * 1024
-    });
-    if (createErr && !/already exists/i.test(createErr.message)) {
-      throw new Error(`Supabase createBucket(${bucket}) failed: ${createErr.message}`);
-    }
-  }
-  verifiedBuckets.add(`${bucket}:${isPublic ? "pub" : "priv"}`);
-}
-function getLocalBucketDir(bucket) {
-  const safeBucket = bucket.replace(/[^a-zA-Z0-9_-]/g, "_");
-  const dir = path3.join(STORAGE_BASE_DIR, "buckets", safeBucket);
-  if (!fs2.existsSync(dir)) {
-    fs2.mkdirSync(dir, { recursive: true });
-  }
-  return dir;
-}
-function sanitizeKeySegment(seg) {
-  return seg.replace(/[^a-zA-Z0-9._-]/g, "_").replace(/\.{2,}/g, "_");
-}
-async function uploadCloudObject(params) {
-  const cfg = await getStorageConfig();
-  if (params.schoolId && params.bucket !== "system-backups") {
-    const subRow = await db.prepare(
-      `SELECT ss.storage_limit_mb, p.storage_limit_mb AS plan_storage_mb
-         FROM school_subscriptions ss
-         LEFT JOIN saas_subscription_plans p ON p.id = ss.plan_id
-         WHERE ss.school_id = ?
-         ORDER BY ss.id DESC LIMIT 1`
-    ).get(params.schoolId);
-    const limitMb = Math.max(1, Number(subRow?.storage_limit_mb || subRow?.plan_storage_mb || 0));
-    if (subRow && limitMb > 0) {
-      const usedRow = await db.prepare(
-        `SELECT COALESCE(SUM(size_bytes), 0) AS total_bytes
-           FROM cloud_storage_objects
-           WHERE school_id = ? AND storage_bucket <> 'system-backups'`
-      ).get(params.schoolId);
-      const usedBytes = Number(usedRow?.total_bytes ?? 0);
-      if (usedBytes + params.buffer.length > limitMb * 1024 * 1024) {
-        const err = new Error(
-          `School storage limit exceeded (${(usedBytes / (1024 * 1024)).toFixed(1)} MB used of ${limitMb} MB allowed on your active subscription plan). Upgrade your plan to upload more files.`
-        );
-        err.status = 402;
-        err.code = "STORAGE_QUOTA_EXCEEDED";
-        throw err;
-      }
-    }
-  }
-  const sha256 = crypto5.createHash("sha256").update(params.buffer).digest("hex");
-  const fileUuid = crypto5.randomUUID();
-  const safeExt = params.ext.startsWith(".") ? params.ext.toLowerCase() : `.${params.ext.toLowerCase()}`;
-  const accessLevel = params.accessLevel || (cfg.bucket_privacy[params.bucket] === "PUBLIC" ? "PUBLIC" : "PRIVATE");
-  const schoolSegment = params.schoolId ? `school_${params.schoolId}` : "platform";
-  const safeFilename = params.legacyStoredFilename ? path3.basename(params.legacyStoredFilename) : `${Date.now()}_${crypto5.randomBytes(6).toString("hex")}${safeExt}`;
-  const objectKey = params.customObjectKey ? params.customObjectKey : `${schoolSegment}/${sanitizeKeySegment(params.entityType)}/${sanitizeKeySegment(safeFilename)}`;
-  let storageProvider = "LOCAL_PRIVATE";
-  let cloudinaryPublicId = "";
-  let cloudinaryUrl = "";
-  const strictCloud = isStrictCloudStorageRequired();
-  if (strictCloud && cfg.active_storage_provider === "LOCAL_PRIVATE") {
-    throw new Error(
-      "LOCAL_PRIVATE disk storage is disabled in production. Switch Active Storage Provider to SUPABASE or AUTO and ensure Supabase Storage / Cloudinary environment variables are configured."
-    );
-  }
-  const isRasterImage = [".jpg", ".jpeg", ".png", ".webp"].includes(safeExt);
-  const canUseCloudinary = Boolean(params.isImageMedia) && isRasterImage && cfg.cloudinary_enabled === 1 && isCloudinaryConfigured() && cfg.active_storage_provider !== "LOCAL_PRIVATE";
-  if (canUseCloudinary && configureCloudinary()) {
-    const folder = `krr_global/${params.bucket}/${schoolSegment}`;
-    const dataUri = `data:${params.mimeType};base64,${params.buffer.toString("base64")}`;
-    const uploaded = await cloudinary.uploader.upload(dataUri, {
-      folder,
-      public_id: path3.parse(safeFilename).name,
-      resource_type: "image",
-      type: accessLevel === "PUBLIC" ? "upload" : "authenticated",
-      overwrite: true
-    });
-    storageProvider = "CLOUDINARY";
-    cloudinaryPublicId = uploaded.public_id;
-    cloudinaryUrl = uploaded.secure_url || "";
-  } else {
-    const supabase = cfg.active_storage_provider === "LOCAL_PRIVATE" ? null : getSupabaseAdminClient();
-    if (supabase) {
-      await ensureSupabaseBucket(supabase, params.bucket, accessLevel === "PUBLIC");
-      const { error: uploadErr } = await supabase.storage.from(params.bucket).upload(objectKey, params.buffer, {
-        contentType: params.mimeType,
-        upsert: true
-      });
-      if (uploadErr) {
-        throw new Error(`Supabase upload failed (${params.bucket}/${objectKey}): ${uploadErr.message}`);
-      }
-      storageProvider = "SUPABASE";
-    } else if (cfg.active_storage_provider === "SUPABASE" || strictCloud) {
-      const missing = [];
-      if (!isSupabaseConfigured()) missing.push("SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY");
-      if (Boolean(params.isImageMedia) && isRasterImage && !isCloudinaryConfigured()) {
-        missing.push("CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET");
-      }
-      throw new Error(
-        `Live cloud storage upload required in production \u2014 refusing ephemeral local disk fallback. Missing configuration: ${missing.length > 0 ? missing.join(" and ") : "Supabase Storage credentials"}.`
-      );
-    } else {
-      const localBucketDir = getLocalBucketDir(params.bucket);
-      const localTarget = path3.resolve(localBucketDir, objectKey.replace(/\//g, "__"));
-      if (!localTarget.startsWith(localBucketDir + path3.sep)) {
-        throw new Error("Blocked unsafe local storage object path.");
-      }
-      fs2.writeFileSync(localTarget, params.buffer);
-      storageProvider = "LOCAL_PRIVATE";
-    }
-  }
-  if (!strictCloud && params.legacyMirrorDir && params.legacyStoredFilename) {
-    try {
-      const legacyPath = resolveSafePrivatePath(params.legacyMirrorDir, params.legacyStoredFilename);
-      fs2.writeFileSync(legacyPath, params.buffer);
-    } catch {
-    }
-  }
-  const insertRes = await db.prepare(
-    `INSERT INTO cloud_storage_objects (
-        file_uuid, school_id, owner_user_id, entity_type, entity_id,
-        original_filename, storage_provider, storage_bucket, object_key,
-        cloudinary_public_id, cloudinary_url, mime_type, file_ext,
-        size_bytes, sha256, access_level, verification_status, retention_status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'VERIFIED', 'ACTIVE')`
-  ).run(
-    fileUuid,
-    params.schoolId,
-    params.ownerUserId,
-    params.entityType,
-    String(params.entityId ?? ""),
-    params.originalFilename.slice(0, 240),
-    storageProvider,
-    params.bucket,
-    objectKey,
-    cloudinaryPublicId,
-    cloudinaryUrl,
-    params.mimeType,
-    safeExt,
-    params.buffer.length,
-    sha256,
-    accessLevel
-  );
-  const saved = await db.prepare(`SELECT * FROM cloud_storage_objects WHERE id = ?`).get(insertRes.lastInsertRowid);
-  if (!saved) {
-    throw new Error("Failed to persist cloud storage object metadata.");
-  }
-  return saved;
-}
-async function getCloudObjectByUuid(fileUuid) {
-  return db.prepare(`SELECT * FROM cloud_storage_objects WHERE file_uuid = ? AND retention_status != 'DELETED'`).get(fileUuid);
-}
-async function findCloudObjectByObjectKeyOrFilename(keyOrFilename, schoolId) {
-  const base = path3.basename(keyOrFilename);
-  if (schoolId) {
-    const scoped = await db.prepare(
-      `SELECT * FROM cloud_storage_objects
-         WHERE (object_key = ? OR object_key LIKE ?) AND school_id = ? AND retention_status != 'DELETED'
-         ORDER BY id DESC LIMIT 1`
-    ).get(keyOrFilename, `%/${base}`, schoolId);
-    if (scoped) return scoped;
-  }
-  return db.prepare(
-    `SELECT * FROM cloud_storage_objects
-       WHERE (object_key = ? OR object_key LIKE ?) AND retention_status != 'DELETED'
-       ORDER BY id DESC LIMIT 1`
-  ).get(keyOrFilename, `%/${base}`);
-}
-async function readCloudObjectBuffer(obj, legacyFallbackPath) {
-  if (obj.storage_provider === "SUPABASE") {
-    const supabase = getSupabaseAdminClient();
-    if (!supabase) {
-      throw new Error("Supabase credentials missing to download stored object.");
-    }
-    const { data, error } = await supabase.storage.from(obj.storage_bucket).download(obj.object_key);
-    if (error || !data) {
-      throw new Error(`Supabase download failed: ${error?.message || "empty payload"}`);
-    }
-    const arr = await data.arrayBuffer();
-    return Buffer.from(arr);
-  }
-  if (obj.storage_provider === "CLOUDINARY") {
-    let downloadUrl = obj.cloudinary_url;
-    if (obj.access_level === "PRIVATE" && configureCloudinary() && obj.cloudinary_public_id) {
-      downloadUrl = cloudinary.url(obj.cloudinary_public_id, {
-        secure: true,
-        type: "authenticated",
-        sign_url: true
-      });
-    }
-    const resp = await fetch(downloadUrl);
-    if (!resp.ok) {
-      throw new Error(`Cloudinary download failed with status ${resp.status}`);
-    }
-    return Buffer.from(await resp.arrayBuffer());
-  }
-  const localBucketDir = getLocalBucketDir(obj.storage_bucket);
-  const localPath = path3.resolve(localBucketDir, obj.object_key.replace(/\//g, "__"));
-  if (localPath.startsWith(localBucketDir + path3.sep) && fs2.existsSync(localPath)) {
-    return fs2.readFileSync(localPath);
-  }
-  if (legacyFallbackPath && fs2.existsSync(legacyFallbackPath)) {
-    return fs2.readFileSync(legacyFallbackPath);
-  }
-  throw new Error("Stored file payload could not be located on disk or cloud storage.");
-}
-async function readLegacyOrCloudBuffer(params) {
-  const cloudObj = await findCloudObjectByObjectKeyOrFilename(params.storedFilename, params.schoolId);
-  const legacyPath = resolveSafePrivatePath(params.legacyDir, params.storedFilename);
-  if (cloudObj) {
-    try {
-      const buffer = await readCloudObjectBuffer(cloudObj, legacyPath);
-      return {
-        buffer,
-        mimeType: cloudObj.mime_type,
-        originalFilename: cloudObj.original_filename
-      };
-    } catch (err) {
-      if (!isStrictCloudStorageRequired() && cloudObj.storage_provider === "LOCAL_PRIVATE" && fs2.existsSync(legacyPath)) {
-        return { buffer: fs2.readFileSync(legacyPath), mimeType: cloudObj.mime_type, originalFilename: cloudObj.original_filename };
-      }
-      throw err;
-    }
-  }
-  if (fs2.existsSync(legacyPath)) {
-    return { buffer: fs2.readFileSync(legacyPath) };
-  }
-  throw new Error("Requested file does not exist.");
-}
-async function createSignedDownloadUrl(obj, expiresInSeconds) {
-  const cfg = await getStorageConfig();
-  const ttl = Math.max(30, Math.min(86400, expiresInSeconds || cfg.signed_url_expiry_seconds));
-  if (obj.storage_provider === "SUPABASE") {
-    const supabase = getSupabaseAdminClient();
-    if (!supabase) {
-      throw new Error("Supabase client is not configured.");
-    }
-    const { data, error } = await supabase.storage.from(obj.storage_bucket).createSignedUrl(obj.object_key, ttl);
-    if (error || !data?.signedUrl) {
-      throw new Error(`Failed to sign Supabase URL: ${error?.message || "unknown error"}`);
-    }
-    return {
-      provider: "SUPABASE",
-      signedUrl: data.signedUrl,
-      expiresInSeconds: ttl,
-      isInternalProxy: false
-    };
-  }
-  if (obj.storage_provider === "CLOUDINARY" && configureCloudinary()) {
-    const url = cloudinary.url(obj.cloudinary_public_id, {
-      secure: true,
-      type: obj.access_level === "PUBLIC" ? "upload" : "authenticated",
-      sign_url: obj.access_level !== "PUBLIC",
-      fetch_format: "auto",
-      quality: "auto"
-    });
-    return {
-      provider: "CLOUDINARY",
-      signedUrl: url,
-      expiresInSeconds: ttl,
-      isInternalProxy: false
-    };
-  }
-  return {
-    provider: "LOCAL_PRIVATE",
-    signedUrl: `/api/files/${obj.file_uuid}/download`,
-    expiresInSeconds: ttl,
-    isInternalProxy: true
-  };
-}
-async function deleteCloudObject(obj) {
-  const strictCloud = isStrictCloudStorageRequired();
-  if (obj.storage_provider === "SUPABASE") {
-    const supabase = getSupabaseAdminClient();
-    if (!supabase) {
-      if (strictCloud) {
-        throw new Error("Supabase credentials missing to delete cloud object.");
-      }
-    } else {
-      const { error: rmErr } = await supabase.storage.from(obj.storage_bucket).remove([obj.object_key]);
-      if (rmErr) {
-        throw new Error(`Supabase delete failed (${obj.storage_bucket}/${obj.object_key}): ${rmErr.message}`);
-      }
-    }
-  } else if (obj.storage_provider === "CLOUDINARY") {
-    if (!configureCloudinary()) {
-      if (strictCloud) {
-        throw new Error("Cloudinary credentials missing to delete cloud media object.");
-      }
-    } else if (obj.cloudinary_public_id) {
-      await cloudinary.uploader.destroy(obj.cloudinary_public_id, {
-        type: obj.access_level === "PUBLIC" ? "upload" : "authenticated",
-        invalidate: true
-      });
-    }
-  } else {
-    const localBucketDir = getLocalBucketDir(obj.storage_bucket);
-    const localPath = path3.resolve(localBucketDir, obj.object_key.replace(/\//g, "__"));
-    if (localPath.startsWith(localBucketDir + path3.sep) && fs2.existsSync(localPath)) {
-      fs2.unlinkSync(localPath);
-    }
-  }
-  await db.prepare(
-    `UPDATE cloud_storage_objects
-       SET retention_status = 'DELETED', updated_at = datetime('now')
-       WHERE id = ?`
-  ).run(obj.id);
-}
-async function testCloudStorageConnectivity() {
-  const supabaseResult = {
-    configured: isSupabaseConfigured(),
-    connected: false,
-    bucketCount: 0,
-    buckets: []
-  };
-  if (supabaseResult.configured) {
-    try {
-      const client = getSupabaseAdminClient();
-      const { data, error } = await client.storage.listBuckets();
-      if (error) {
-        supabaseResult.error = error.message;
-      } else {
-        supabaseResult.connected = true;
-        supabaseResult.buckets = (data || []).map((b) => b.name);
-        supabaseResult.bucketCount = supabaseResult.buckets.length;
-      }
-    } catch (err) {
-      supabaseResult.error = err.message;
-    }
-  } else {
-    supabaseResult.error = "SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not configured.";
-  }
-  const cloudinaryResult = {
-    configured: isCloudinaryConfigured(),
-    connected: false,
-    cloudName: process.env.CLOUDINARY_CLOUD_NAME?.trim() || ""
-  };
-  if (cloudinaryResult.configured && configureCloudinary()) {
-    try {
-      await cloudinary.api.ping();
-      cloudinaryResult.connected = true;
-    } catch (err) {
-      cloudinaryResult.error = err.message;
-    }
-  } else {
-    cloudinaryResult.error = "CLOUDINARY_CLOUD_NAME / API_KEY / API_SECRET not configured.";
-  }
-  return { supabase: supabaseResult, cloudinary: cloudinaryResult };
-}
-async function initializeAllSupabaseBuckets() {
-  const client = getSupabaseAdminClient();
-  if (!client) {
-    return {
-      ok: false,
-      createdOrVerified: [],
-      created: [],
-      existing: [],
-      error: "Supabase environment variables are not configured."
-    };
-  }
-  const cfg = await getStorageConfig();
-  const createdOrVerified = [];
-  const created = [];
-  const existing = [];
-  try {
-    const { data: listed, error: listErr } = await client.storage.listBuckets();
-    if (listErr) {
-      throw new Error(`Supabase listBuckets failed: ${listErr.message}`);
-    }
-    const existingNames = new Set((listed || []).map((b) => b.name));
-    for (const bucket of CLOUD_STORAGE_BUCKETS) {
-      const isPublic = cfg.bucket_privacy[bucket] === "PUBLIC";
-      const alreadyThere = existingNames.has(bucket);
-      await ensureSupabaseBucket(client, bucket, isPublic);
-      createdOrVerified.push(bucket);
-      if (alreadyThere) {
-        existing.push(bucket);
-      } else {
-        created.push(bucket);
-      }
-    }
-    return { ok: true, createdOrVerified, created, existing };
-  } catch (err) {
-    return { ok: false, createdOrVerified, created, existing, error: err.message };
-  }
-}
-var CLOUD_STORAGE_BUCKETS, DEFAULT_BUCKET_PRIVACY, cachedSupabase, verifiedBuckets;
-var init_storageService = __esm({
-  "server/services/storageService.ts"() {
-    init_db();
-    init_adapter();
-    init_security();
-    CLOUD_STORAGE_BUCKETS = [
-      "student-documents",
-      "teacher-documents",
-      "parent-documents",
-      "school-documents",
-      "certificates",
-      "examination-documents",
-      "financial-documents",
-      "reports",
-      "generated-pdfs",
-      "profile-images",
-      "school-media",
-      "general-attachments",
-      "system-backups"
-    ];
-    DEFAULT_BUCKET_PRIVACY = {
-      "student-documents": "PRIVATE",
-      "teacher-documents": "PRIVATE",
-      "parent-documents": "PRIVATE",
-      "school-documents": "PRIVATE",
-      certificates: "PRIVATE",
-      "examination-documents": "PRIVATE",
-      "financial-documents": "PRIVATE",
-      reports: "PRIVATE",
-      "generated-pdfs": "PRIVATE",
-      "profile-images": "PRIVATE",
-      "school-media": "PUBLIC",
-      "general-attachments": "PRIVATE",
-      "system-backups": "PRIVATE"
-    };
-    cachedSupabase = null;
-    verifiedBuckets = /* @__PURE__ */ new Set();
-  }
-});
-
 // server/services/ocrService.ts
 import { GoogleGenAI as GoogleGenAI2, Type } from "@google/genai";
 function isGeminiOcrConfigured() {
-  const key = process.env.GEMINI_API_KEY?.trim();
+  const key = getResolvedGeminiConfig().apiKey;
   return Boolean(key && key !== "MY_GEMINI_API_KEY");
 }
 async function runReportCardOcr(params) {
@@ -9581,7 +9965,7 @@ async function runReportCardOcr(params) {
   }
   const base64Data = fileBytes.toString("base64");
   const ai = new GoogleGenAI2({
-    apiKey: process.env.GEMINI_API_KEY,
+    apiKey: getResolvedGeminiConfig().apiKey,
     httpOptions: {
       headers: {
         "User-Agent": "aistudio-build"
@@ -11779,7 +12163,7 @@ async function runGeminiReportCardForensics(fileBuffer, mimeType) {
     };
   }
   const ai = new GoogleGenAI3({
-    apiKey: process.env.GEMINI_API_KEY,
+    apiKey: getResolvedGeminiConfig().apiKey,
     httpOptions: {
       timeout: GEMINI_SCAN_TIMEOUT_MS,
       headers: {
@@ -12324,6 +12708,7 @@ var init_reportCardScannerService = __esm({
     init_db();
     init_security();
     init_ocrService();
+    init_storageService();
     init_storageService();
     GEMINI_SCAN_TIMEOUT_MS = 2e4;
   }
@@ -14693,7 +15078,7 @@ import serverless from "serverless-http";
 // server/app.ts
 init_db();
 import dotenv from "dotenv";
-import express from "express";
+import express2 from "express";
 import fs7 from "fs";
 
 // server/routes/academicAndConfig.ts
@@ -16762,6 +17147,7 @@ import crypto8 from "crypto";
 // server/services/whatsappAiService.ts
 init_db();
 init_whatsappDefaults();
+init_storageService();
 import crypto7 from "crypto";
 import { GoogleGenAI } from "@google/genai";
 var ALLOWED_WHATSAPP_AI_MODELS = [
@@ -16771,7 +17157,7 @@ var ALLOWED_WHATSAPP_AI_MODELS = [
 ];
 var ALLOWED_THINKING_LEVELS = ["minimal", "low", "medium", "high"];
 function isGeminiApiKeyConfigured() {
-  return Boolean(process.env.GEMINI_API_KEY?.trim());
+  return getResolvedGeminiConfig().configured;
 }
 function normalizeAiModel(model) {
   const clean = String(model || "").trim();
@@ -17015,7 +17401,7 @@ async function testGeminiAiConnection(modelOverride) {
   const started = Date.now();
   const cfg = await getWhatsappAiConfig();
   const model = normalizeAiModel(modelOverride || cfg.model_name);
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || "";
+  const apiKey = getResolvedGeminiConfig().apiKey;
   if (!apiKey) {
     return {
       ok: false,
@@ -17093,7 +17479,7 @@ async function generateWhatsappAiReply(params) {
       model
     };
   }
-  const apiKey = process.env.GEMINI_API_KEY?.trim() || "";
+  const apiKey = getResolvedGeminiConfig().apiKey;
   if (!apiKey) {
     const fallback = lang === "fr" ? cfg.fallback_message_fr || DEFAULT_WHATSAPP_AI_CONFIG.fallback_message_fr : cfg.fallback_message_en || DEFAULT_WHATSAPP_AI_CONFIG.fallback_message_en;
     return {
@@ -26763,6 +27149,22 @@ departmentalOperationsRouter.post(
       res.status(400).json({ error: "Task title is required." });
       return;
     }
+    const assignedId = assignedToUserId ? Number(assignedToUserId) : null;
+    if (assignedId !== null) {
+      const targetUser = await db.prepare(`SELECT id FROM users WHERE id = ? AND school_id = ? AND is_active = 1`).get(assignedId, sid);
+      if (!targetUser) {
+        res.status(400).json({ error: "Assigned staff member does not belong to this school tenant." });
+        return;
+      }
+    }
+    const deptId = departmentId ? Number(departmentId) : null;
+    if (deptId !== null) {
+      const targetDept = await db.prepare(`SELECT id FROM departments WHERE id = ? AND school_id = ?`).get(deptId, sid);
+      if (!targetDept) {
+        res.status(400).json({ error: "Selected department does not belong to this school tenant." });
+        return;
+      }
+    }
     const ins = await db.prepare(
       `INSERT INTO executive_tasks (
           school_id, title, description, priority, due_date, assigned_to_user_id, department_id, status, created_by
@@ -26773,10 +27175,22 @@ departmentalOperationsRouter.post(
       String(description || "").trim(),
       String(priority || "MEDIUM").toUpperCase(),
       String(dueDate || "").slice(0, 10),
-      assignedToUserId ? Number(assignedToUserId) : null,
-      departmentId ? Number(departmentId) : null,
+      assignedId,
+      deptId,
       req.user.id
     );
+    await writeEnterpriseAuditLog({
+      schoolId: sid,
+      actorUserId: req.user.id,
+      actorEmail: req.user.email,
+      actorRole: req.user.role,
+      moduleKey: "tasks",
+      action: "EXECUTIVE_TASK_CREATED",
+      entityType: "executive_task",
+      entityId: Number(ins.lastInsertRowid),
+      after: { title: String(title).trim(), assignedToUserId: assignedId, departmentId: deptId },
+      ipAddress: req.ip
+    });
     res.status(201).json({ id: Number(ins.lastInsertRowid) });
   }
 );
@@ -26908,6 +27322,11 @@ departmentalOperationsRouter.post(
     const { studentId, recordDate, category, isConfidential, summary, interventionPlan, followUpDate } = req.body ?? {};
     if (!studentId || !summary) {
       res.status(400).json({ error: "Student and welfare summary are required." });
+      return;
+    }
+    const ownedStudent = await db.prepare(`SELECT id FROM students WHERE id = ? AND school_id = ?`).get(Number(studentId), sid);
+    if (!ownedStudent) {
+      res.status(404).json({ error: "Student record not found in this school tenant." });
       return;
     }
     const ins = await db.prepare(
@@ -29350,11 +29769,542 @@ import { Router as Router8 } from "express";
 import multer5 from "multer";
 import path9 from "path";
 
+// server/services/virtualClassroomService.ts
+init_db();
+init_security();
+import crypto19 from "crypto";
+import { AccessToken, EncodedFileOutput, EncodedFileType, EgressClient, RoomServiceClient } from "livekit-server-sdk";
+function safeJsonParse(raw, fallback) {
+  if (typeof raw !== "string" || !raw.trim()) return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+function nowUtcSql() {
+  return (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
+}
+function generateRoomUuid() {
+  return `krr-vc-${crypto19.randomUUID().replace(/-/g, "")}`;
+}
+function isSchoolAdminRole(user) {
+  return hasUserRole(
+    user,
+    "platform_super_admin",
+    "school_owner",
+    "principal",
+    "school_administrator",
+    "vice_principal",
+    "head_teacher",
+    "academic_coordinator",
+    "nursery_coordinator",
+    "primary_coordinator"
+  );
+}
+function isTeacherOrCoordinatorRole(user) {
+  return isSchoolAdminRole(user) || hasUserRole(user, "teacher", "nursery_teacher", "primary_teacher", "hod", "exam_officer");
+}
+function normalizeHttpUrlForLiveKit(wsUrl) {
+  const clean = wsUrl.trim().replace(/\/+$/, "");
+  if (clean.startsWith("wss://")) return `https://${clean.slice(6)}`;
+  if (clean.startsWith("ws://")) return `http://${clean.slice(5)}`;
+  return clean;
+}
+async function getVirtualClassroomPlatformConfig() {
+  await db.prepare(`INSERT INTO virtual_classroom_platform_configs (id) VALUES (1) ON CONFLICT (id) DO NOTHING`).run();
+  const row = await db.prepare(`SELECT * FROM virtual_classroom_platform_configs WHERE id = 1`).get();
+  const dbLkUrl = String(row?.livekit_url || "").trim();
+  const dbLkKey = String(row?.livekit_api_key || "").trim();
+  const dbLkSecret = row?.livekit_api_secret_encrypted ? decryptInfraSecret(String(row.livekit_api_secret_encrypted)) : "";
+  const envLkUrl = String(process.env.LIVEKIT_URL || "").trim();
+  const envLkKey = String(process.env.LIVEKIT_API_KEY || "").trim();
+  const envLkSecret = String(process.env.LIVEKIT_API_SECRET || "").trim();
+  const livekitUrl = dbLkUrl || envLkUrl;
+  const livekitApiKey = dbLkKey || envLkKey;
+  const livekitApiSecret = dbLkSecret || envLkSecret;
+  let livekitSource = "NONE";
+  if (dbLkUrl && dbLkKey && dbLkSecret) livekitSource = "DB";
+  else if (livekitUrl && livekitApiKey && livekitApiSecret) livekitSource = "ENV";
+  const dbTurnCred = row?.turn_credential_encrypted ? decryptInfraSecret(String(row.turn_credential_encrypted)) : "";
+  const turnUrl = String(row?.turn_url || process.env.WEBRTC_TURN_URL || "").trim();
+  const turnUsername = String(row?.turn_username || process.env.WEBRTC_TURN_USERNAME || "").trim();
+  const turnCredential = dbTurnCred || String(process.env.WEBRTC_TURN_CREDENTIAL || "").trim();
+  const requestedProvider = String(row?.provider || "WEBRTC_DIRECT") === "LIVEKIT" ? "LIVEKIT" : "WEBRTC_DIRECT";
+  const hasLiveKit = Boolean(livekitUrl && livekitApiKey && livekitApiSecret);
+  const effectiveProvider = requestedProvider === "LIVEKIT" && hasLiveKit ? "LIVEKIT" : hasLiveKit && livekitSource !== "NONE" && requestedProvider === "LIVEKIT" ? "LIVEKIT" : "WEBRTC_DIRECT";
+  const stunRaw = safeJsonParse(
+    row?.stun_servers_json,
+    ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"]
+  );
+  const stunServers = Array.isArray(stunRaw) ? stunRaw.map((s) => String(s || "").trim()).filter((s) => /^stuns?:/i.test(s)) : ["stun:stun.l.google.com:19302"];
+  const qRaw = String(row?.default_video_quality || "AUTO").toUpperCase();
+  const defaultQuality = qRaw === "LOW" || qRaw === "AUDIO_ONLY" || qRaw === "HD" ? qRaw : "AUTO";
+  return {
+    enabled_globally: Number(row?.enabled_globally ?? 1) ? 1 : 0,
+    provider: requestedProvider,
+    effective_provider: effectiveProvider,
+    livekit_url: livekitUrl,
+    livekit_api_key: livekitApiKey,
+    livekit_api_secret: livekitApiSecret,
+    livekit_source: livekitSource,
+    stun_servers: stunServers.length ? stunServers : ["stun:stun.l.google.com:19302"],
+    turn_url: turnUrl,
+    turn_username: turnUsername,
+    turn_credential: turnCredential,
+    default_max_participants: Math.max(2, Math.min(500, Number(row?.default_max_participants ?? 60))),
+    max_lesson_duration_minutes: Math.max(15, Math.min(480, Number(row?.max_lesson_duration_minutes ?? 120))),
+    max_concurrent_rooms_per_school: Math.max(1, Math.min(100, Number(row?.max_concurrent_rooms_per_school ?? 10))),
+    allow_recording_global: Number(row?.allow_recording_global ?? 1) ? 1 : 0,
+    recording_retention_days: Math.max(7, Math.min(730, Number(row?.recording_retention_days ?? 90))),
+    require_guardian_consent: Number(row?.require_guardian_consent ?? 1) ? 1 : 0,
+    default_video_quality: defaultQuality,
+    waiting_room_default: Number(row?.waiting_room_default ?? 1) ? 1 : 0,
+    allow_chat_default: Number(row?.allow_chat_default ?? 1) ? 1 : 0,
+    allow_whiteboard_default: Number(row?.allow_whiteboard_default ?? 1) ? 1 : 0,
+    min_attendance_percent: Math.max(10, Math.min(100, Number(row?.min_attendance_percent ?? 60))),
+    nursery_enabled: Number(row?.nursery_enabled ?? 1) ? 1 : 0,
+    primary_enabled: Number(row?.primary_enabled ?? 1) ? 1 : 0,
+    secondary_enabled: Number(row?.secondary_enabled ?? 1) ? 1 : 0,
+    last_tested_at: row?.last_tested_at ? String(row.last_tested_at) : null,
+    last_test_status: String(row?.last_test_status || "UNTESTED"),
+    last_test_message: String(row?.last_test_message || ""),
+    updated_at: String(row?.updated_at || nowUtcSql())
+  };
+}
+async function getMaskedVirtualClassroomPlatformConfig() {
+  const cfg = await getVirtualClassroomPlatformConfig();
+  return {
+    enabled_globally: cfg.enabled_globally,
+    provider: cfg.provider,
+    effective_provider: cfg.effective_provider,
+    livekit_configured: Boolean(cfg.livekit_url && cfg.livekit_api_key && cfg.livekit_api_secret),
+    livekit_source: cfg.livekit_source,
+    livekit_url: cfg.livekit_url,
+    livekit_api_key: cfg.livekit_api_key,
+    livekit_api_secret_masked: cfg.livekit_api_secret ? maskSecret(cfg.livekit_api_secret) : "",
+    stun_servers: cfg.stun_servers,
+    turn_url: cfg.turn_url,
+    turn_username: cfg.turn_username,
+    turn_credential_configured: Boolean(cfg.turn_credential),
+    turn_credential_masked: cfg.turn_credential ? maskSecret(cfg.turn_credential) : "",
+    default_max_participants: cfg.default_max_participants,
+    max_lesson_duration_minutes: cfg.max_lesson_duration_minutes,
+    max_concurrent_rooms_per_school: cfg.max_concurrent_rooms_per_school,
+    allow_recording_global: cfg.allow_recording_global,
+    recording_retention_days: cfg.recording_retention_days,
+    require_guardian_consent: cfg.require_guardian_consent,
+    default_video_quality: cfg.default_video_quality,
+    waiting_room_default: cfg.waiting_room_default,
+    allow_chat_default: cfg.allow_chat_default,
+    allow_whiteboard_default: cfg.allow_whiteboard_default,
+    min_attendance_percent: cfg.min_attendance_percent,
+    nursery_enabled: cfg.nursery_enabled,
+    primary_enabled: cfg.primary_enabled,
+    secondary_enabled: cfg.secondary_enabled,
+    last_tested_at: cfg.last_tested_at,
+    last_test_status: cfg.last_test_status,
+    last_test_message: cfg.last_test_message,
+    updated_at: cfg.updated_at
+  };
+}
+async function saveVirtualClassroomPlatformConfig(payload, actorUserId) {
+  await db.prepare(`INSERT INTO virtual_classroom_platform_configs (id) VALUES (1) ON CONFLICT (id) DO NOTHING`).run();
+  const existing = await db.prepare(`SELECT * FROM virtual_classroom_platform_configs WHERE id = 1`).get();
+  const livekitSecretEncrypted = payload.clear_livekit_secret ? "" : typeof payload.livekit_api_secret === "string" && payload.livekit_api_secret.trim() ? encryptInfraSecret(payload.livekit_api_secret.trim()) : String(existing.livekit_api_secret_encrypted || "");
+  const turnCredentialEncrypted = payload.clear_turn_credential ? "" : typeof payload.turn_credential === "string" && payload.turn_credential.trim() ? encryptInfraSecret(payload.turn_credential.trim()) : String(existing.turn_credential_encrypted || "");
+  const stunServers = Array.isArray(payload.stun_servers) ? payload.stun_servers.map((s) => String(s || "").trim()).filter((s) => /^stuns?:/i.test(s)) : typeof payload.stun_servers_json === "string" ? safeJsonParse(payload.stun_servers_json, []) : safeJsonParse(existing.stun_servers_json, ["stun:stun.l.google.com:19302"]);
+  const provider = payload.provider === "LIVEKIT" || payload.provider === "WEBRTC_DIRECT" ? payload.provider : String(existing.provider || "WEBRTC_DIRECT");
+  const qualityRaw = String(payload.default_video_quality ?? existing.default_video_quality ?? "AUTO").toUpperCase();
+  const defaultVideoQuality = qualityRaw === "LOW" || qualityRaw === "AUDIO_ONLY" || qualityRaw === "HD" ? qualityRaw : "AUTO";
+  const toBit = (val, fallback) => val === void 0 ? Number(fallback ?? 0) ? 1 : 0 : val === true || val === 1 || val === "1" ? 1 : 0;
+  await db.prepare(
+    `UPDATE virtual_classroom_platform_configs SET
+        enabled_globally = ?,
+        provider = ?,
+        livekit_url = ?,
+        livekit_api_key = ?,
+        livekit_api_secret_encrypted = ?,
+        stun_servers_json = ?,
+        turn_url = ?,
+        turn_username = ?,
+        turn_credential_encrypted = ?,
+        default_max_participants = ?,
+        max_lesson_duration_minutes = ?,
+        max_concurrent_rooms_per_school = ?,
+        allow_recording_global = ?,
+        recording_retention_days = ?,
+        require_guardian_consent = ?,
+        default_video_quality = ?,
+        waiting_room_default = ?,
+        allow_chat_default = ?,
+        allow_whiteboard_default = ?,
+        min_attendance_percent = ?,
+        nursery_enabled = ?,
+        primary_enabled = ?,
+        secondary_enabled = ?,
+        updated_by = ?,
+        updated_at = ?
+       WHERE id = 1`
+  ).run(
+    toBit(payload.enabled_globally, existing.enabled_globally),
+    provider,
+    payload.livekit_url !== void 0 ? String(payload.livekit_url).trim() : String(existing.livekit_url || ""),
+    payload.livekit_api_key !== void 0 ? String(payload.livekit_api_key).trim() : String(existing.livekit_api_key || ""),
+    livekitSecretEncrypted,
+    JSON.stringify(stunServers.length ? stunServers : ["stun:stun.l.google.com:19302"]),
+    payload.turn_url !== void 0 ? String(payload.turn_url).trim() : String(existing.turn_url || ""),
+    payload.turn_username !== void 0 ? String(payload.turn_username).trim() : String(existing.turn_username || ""),
+    turnCredentialEncrypted,
+    Math.max(2, Math.min(500, Number(payload.default_max_participants ?? existing.default_max_participants ?? 60))),
+    Math.max(15, Math.min(480, Number(payload.max_lesson_duration_minutes ?? existing.max_lesson_duration_minutes ?? 120))),
+    Math.max(1, Math.min(100, Number(payload.max_concurrent_rooms_per_school ?? existing.max_concurrent_rooms_per_school ?? 10))),
+    toBit(payload.allow_recording_global, existing.allow_recording_global),
+    Math.max(7, Math.min(730, Number(payload.recording_retention_days ?? existing.recording_retention_days ?? 90))),
+    toBit(payload.require_guardian_consent, existing.require_guardian_consent),
+    defaultVideoQuality,
+    toBit(payload.waiting_room_default, existing.waiting_room_default),
+    toBit(payload.allow_chat_default, existing.allow_chat_default),
+    toBit(payload.allow_whiteboard_default, existing.allow_whiteboard_default),
+    Math.max(10, Math.min(100, Number(payload.min_attendance_percent ?? existing.min_attendance_percent ?? 60))),
+    toBit(payload.nursery_enabled, existing.nursery_enabled),
+    toBit(payload.primary_enabled, existing.primary_enabled),
+    toBit(payload.secondary_enabled, existing.secondary_enabled),
+    actorUserId,
+    nowUtcSql()
+  );
+  return getMaskedVirtualClassroomPlatformConfig();
+}
+async function testLiveKitConnection() {
+  const cfg = await getVirtualClassroomPlatformConfig();
+  const checkedAt = nowUtcSql();
+  if (!cfg.livekit_url || !cfg.livekit_api_key || !cfg.livekit_api_secret) {
+    const msg = "LiveKit SFU credentials are not configured yet. Built-in Direct WebRTC + WebSocket classroom mode remains active.";
+    await db.prepare(
+      `UPDATE virtual_classroom_platform_configs
+         SET last_tested_at = ?, last_test_status = 'FALLBACK_ACTIVE', last_test_message = ?
+         WHERE id = 1`
+    ).run(checkedAt, msg);
+    return { ok: true, provider: "WEBRTC_DIRECT", status: "FALLBACK_ACTIVE", message: msg };
+  }
+  try {
+    const httpUrl = normalizeHttpUrlForLiveKit(cfg.livekit_url);
+    const client = new RoomServiceClient(httpUrl, cfg.livekit_api_key, cfg.livekit_api_secret);
+    const rooms = await client.listRooms();
+    const msg = `Connected to LiveKit SFU (${rooms.length} active room${rooms.length === 1 ? "" : "s"}).`;
+    await db.prepare(
+      `UPDATE virtual_classroom_platform_configs
+         SET last_tested_at = ?, last_test_status = 'OK', last_test_message = ?
+         WHERE id = 1`
+    ).run(checkedAt, msg);
+    return { ok: true, provider: "LIVEKIT", status: "OK", message: msg, roomCount: rooms.length };
+  } catch (err) {
+    const detail = err.message || "Unable to reach LiveKit server.";
+    const msg = `LiveKit probe failed: ${detail.slice(0, 260)}`;
+    await db.prepare(
+      `UPDATE virtual_classroom_platform_configs
+         SET last_tested_at = ?, last_test_status = 'FAILED', last_test_message = ?
+         WHERE id = 1`
+    ).run(checkedAt, msg);
+    return { ok: false, provider: "LIVEKIT", status: "FAILED", message: msg };
+  }
+}
+async function getSchoolVirtualClassroomConfig(schoolId) {
+  const plat = await getVirtualClassroomPlatformConfig();
+  const row = await db.prepare(`SELECT * FROM virtual_classroom_school_configs WHERE school_id = ?`).get(schoolId);
+  const allowedLevelsRaw = safeJsonParse(
+    row?.allowed_levels_json,
+    ["NURSERY", "PRIMARY", "SECONDARY"]
+  );
+  const allowedLevels = (Array.isArray(allowedLevelsRaw) ? allowedLevelsRaw : ["NURSERY", "PRIMARY", "SECONDARY"]).map((l) => String(l).toUpperCase()).filter((l) => l === "NURSERY" || l === "PRIMARY" || l === "SECONDARY");
+  const qRaw = String(row?.default_video_quality || plat.default_video_quality || "AUTO").toUpperCase();
+  const quality = qRaw === "LOW" || qRaw === "AUDIO_ONLY" || qRaw === "HD" ? qRaw : "AUTO";
+  return {
+    school_id: schoolId,
+    enabled: row ? Number(row.enabled) ? 1 : 0 : 1,
+    allow_recording: row ? Number(row.allow_recording) ? 1 : 0 : plat.allow_recording_global,
+    require_guardian_consent: row ? Number(row.require_guardian_consent) ? 1 : 0 : plat.require_guardian_consent,
+    max_participants: Math.min(
+      plat.default_max_participants,
+      Math.max(2, Number(row?.max_participants ?? plat.default_max_participants))
+    ),
+    max_concurrent_rooms: Math.min(
+      plat.max_concurrent_rooms_per_school,
+      Math.max(1, Number(row?.max_concurrent_rooms ?? plat.max_concurrent_rooms_per_school))
+    ),
+    waiting_room_default: row ? Number(row.waiting_room_default) ? 1 : 0 : plat.waiting_room_default,
+    min_attendance_minutes: Math.max(1, Math.min(180, Number(row?.min_attendance_minutes ?? 15))),
+    default_video_quality: quality,
+    allowed_levels: allowedLevels.length ? allowedLevels : ["NURSERY", "PRIMARY", "SECONDARY"],
+    teacher_can_create: row ? Number(row.teacher_can_create) ? 1 : 0 : 1,
+    teacher_can_record: row ? Number(row.teacher_can_record) ? 1 : 0 : 1,
+    updated_at: row?.updated_at ? String(row.updated_at) : void 0
+  };
+}
+function isLevelEnabledByPlatform(plat, level) {
+  const code = String(level || "SECONDARY").toUpperCase();
+  if (code === "NURSERY") return plat.nursery_enabled === 1;
+  if (code === "PRIMARY") return plat.primary_enabled === 1;
+  return plat.secondary_enabled === 1;
+}
+function buildIceServersList(plat) {
+  const servers = [
+    { urls: plat.stun_servers.length ? plat.stun_servers : ["stun:stun.l.google.com:19302"] }
+  ];
+  if (plat.turn_url) {
+    servers.push({
+      urls: plat.turn_url,
+      ...plat.turn_username ? { username: plat.turn_username } : {},
+      ...plat.turn_credential ? { credential: plat.turn_credential } : {}
+    });
+  }
+  return servers;
+}
+async function createLiveKitRoomToken(params) {
+  const plat = await getVirtualClassroomPlatformConfig();
+  if (plat.effective_provider !== "LIVEKIT" || !plat.livekit_url || !plat.livekit_api_key || !plat.livekit_api_secret) {
+    return null;
+  }
+  const at = new AccessToken(plat.livekit_api_key, plat.livekit_api_secret, {
+    identity: `user-${params.userId}`,
+    name: params.userName,
+    ttl: params.ttlSeconds ?? 3600,
+    metadata: JSON.stringify({ userId: params.userId, role: params.roleInRoom })
+  });
+  at.addGrant({
+    roomJoin: true,
+    room: params.roomUuid,
+    canPublish: params.canPublish,
+    canSubscribe: true,
+    canPublishData: params.canPublishData,
+    roomAdmin: params.roleInRoom === "TEACHER" || params.roleInRoom === "CO_TEACHER"
+  });
+  const token = await at.toJwt();
+  return { token, url: plat.livekit_url };
+}
+async function tryStartLiveKitEgress(roomUuid, filePrefix) {
+  const plat = await getVirtualClassroomPlatformConfig();
+  if (plat.effective_provider !== "LIVEKIT" || !plat.livekit_url || !plat.livekit_api_key || !plat.livekit_api_secret) {
+    return null;
+  }
+  try {
+    const httpUrl = normalizeHttpUrlForLiveKit(plat.livekit_url);
+    const client = new EgressClient(httpUrl, plat.livekit_api_key, plat.livekit_api_secret);
+    const output = new EncodedFileOutput({
+      fileType: EncodedFileType.MP4,
+      filepath: `${filePrefix}.mp4`
+    });
+    const info = await client.startRoomCompositeEgress(roomUuid, { file: output });
+    return info.egressId || null;
+  } catch (err) {
+    console.warn("[VirtualClassroom] LiveKit egress unavailable, falling back to browser recording:", err.message);
+    return null;
+  }
+}
+async function tryStopLiveKitEgress(egressId) {
+  if (!egressId) return false;
+  const plat = await getVirtualClassroomPlatformConfig();
+  if (plat.effective_provider !== "LIVEKIT" || !plat.livekit_url || !plat.livekit_api_key || !plat.livekit_api_secret) {
+    return false;
+  }
+  try {
+    const httpUrl = normalizeHttpUrlForLiveKit(plat.livekit_url);
+    const client = new EgressClient(httpUrl, plat.livekit_api_key, plat.livekit_api_secret);
+    await client.stopEgress(egressId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function getClassroomById(classroomId) {
+  return await db.prepare(`SELECT * FROM virtual_classrooms WHERE id = ?`).get(classroomId);
+}
+function isClassroomModerator(user, room) {
+  if (user.role === "platform_super_admin") return true;
+  if (user.school_id !== room.school_id) return false;
+  if (room.teacher_user_id === user.id) return true;
+  const coTeachers = safeJsonParse(room.co_teacher_user_ids_json, []);
+  if (Array.isArray(coTeachers) && coTeachers.includes(user.id)) return true;
+  return isSchoolAdminRole(user);
+}
+async function resolveStudentClassIdsForUser(schoolId, userId) {
+  const rows = await db.prepare(
+    `SELECT DISTINCT s.class_id
+       FROM students s
+       WHERE s.school_id = ? AND s.user_id = ? AND s.class_id IS NOT NULL`
+  ).all(schoolId, userId);
+  return rows.map((r) => Number(r.class_id)).filter((n) => Number.isFinite(n));
+}
+async function canUserAccessClassroom(user, room) {
+  if (user.role === "platform_super_admin") {
+    return { allowed: true, roleInRoom: "OBSERVER" };
+  }
+  if (user.school_id !== room.school_id) {
+    return { allowed: false, roleInRoom: "STUDENT", reason: "Cross-school access denied." };
+  }
+  if (room.teacher_user_id === user.id) {
+    return { allowed: true, roleInRoom: "TEACHER" };
+  }
+  const coTeachers = safeJsonParse(room.co_teacher_user_ids_json, []);
+  if (Array.isArray(coTeachers) && coTeachers.includes(user.id)) {
+    return { allowed: true, roleInRoom: "CO_TEACHER" };
+  }
+  if (isSchoolAdminRole(user)) {
+    return { allowed: true, roleInRoom: "OBSERVER" };
+  }
+  if (hasUserRole(user, "student")) {
+    if (!room.class_id) {
+      return { allowed: true, roleInRoom: "STUDENT" };
+    }
+    const classIds = await resolveStudentClassIdsForUser(room.school_id, user.id);
+    if (classIds.includes(Number(room.class_id))) {
+      return { allowed: true, roleInRoom: "STUDENT" };
+    }
+    const invited = await db.prepare(`SELECT id FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`).get(room.id, user.id);
+    if (invited) {
+      return { allowed: true, roleInRoom: "STUDENT" };
+    }
+    return { allowed: false, roleInRoom: "STUDENT", reason: "You are not enrolled in this class." };
+  }
+  if (hasUserRole(user, "teacher", "nursery_teacher", "primary_teacher", "hod", "exam_officer")) {
+    const invited = await db.prepare(`SELECT id, role_in_room FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`).get(room.id, user.id);
+    if (invited) return { allowed: true, roleInRoom: invited.role_in_room || "CO_TEACHER" };
+    if (room.class_id) {
+      const ta = await db.prepare(`SELECT id FROM teacher_assignments WHERE school_id = ? AND teacher_user_id = ? AND class_id = ? LIMIT 1`).get(room.school_id, user.id, room.class_id);
+      if (ta) return { allowed: true, roleInRoom: "OBSERVER" };
+    }
+  }
+  return { allowed: false, roleInRoom: "STUDENT", reason: "Not authorized for this virtual classroom." };
+}
+async function logClassroomEvent(params) {
+  try {
+    await db.prepare(
+      `INSERT INTO virtual_classroom_events_log (classroom_id, school_id, actor_user_id, event_type, details_json)
+         VALUES (?, ?, ?, ?, ?)`
+    ).run(
+      params.classroomId,
+      params.schoolId,
+      params.actorUserId,
+      params.eventType,
+      JSON.stringify(params.details ?? {})
+    );
+  } catch (err) {
+    console.warn("[VirtualClassroom] Event log warning:", err.message);
+  }
+}
+async function ensureDefaultWhiteboard(classroomId, schoolId, userId) {
+  await db.prepare(
+    `INSERT INTO virtual_classroom_whiteboards (classroom_id, school_id, title, pages_json, active_page_index, version, updated_by)
+       VALUES (?, ?, 'Main Whiteboard', ?, 0, 1, ?)
+       ON CONFLICT (classroom_id) DO NOTHING`
+  ).run(
+    classroomId,
+    schoolId,
+    JSON.stringify([{ id: "page-1", name: "Page 1", background: "plain", strokes: [] }]),
+    userId
+  );
+  return await db.prepare(`SELECT * FROM virtual_classroom_whiteboards WHERE classroom_id = ?`).get(classroomId);
+}
+async function inviteClassStudentsToRoom(room) {
+  if (!room.class_id) return 0;
+  const students2 = await db.prepare(
+    `SELECT DISTINCT s.user_id
+       FROM students s
+       WHERE s.school_id = ? AND s.class_id = ? AND s.user_id IS NOT NULL`
+  ).all(room.school_id, room.class_id);
+  let added = 0;
+  for (const st of students2) {
+    const uid = Number(st.user_id);
+    if (!uid) continue;
+    const consent = await db.prepare(
+      `SELECT recording_consent FROM virtual_classroom_consents WHERE school_id = ? AND student_user_id = ?`
+    ).get(room.school_id, uid);
+    const r = await db.prepare(
+      `INSERT INTO virtual_classroom_participants (
+           classroom_id, school_id, user_id, role_in_room, admission_status,
+           guardian_consent_verified, attendance_status
+         ) VALUES (?, ?, ?, 'STUDENT', ?, ?, 'ABSENT')
+         ON CONFLICT (classroom_id, user_id) DO NOTHING`
+    ).run(
+      room.id,
+      room.school_id,
+      uid,
+      room.waiting_room_enabled ? "WAITING" : "ADMITTED",
+      Number(consent?.recording_consent ?? 0) ? 1 : 0
+    );
+    if (Number(r.changes ?? 0) > 0) added++;
+  }
+  return added;
+}
+async function getVirtualClassroomAnalytics(schoolId) {
+  const where = schoolId ? `WHERE school_id = ?` : "";
+  const params = schoolId ? [schoolId] : [];
+  const counts = await db.prepare(
+    `SELECT
+         COUNT(*) AS total_classes,
+         SUM(CASE WHEN status = 'SCHEDULED' THEN 1 ELSE 0 END) AS upcoming_classes,
+         SUM(CASE WHEN status = 'LIVE' THEN 1 ELSE 0 END) AS active_classes,
+         SUM(CASE WHEN status = 'PAUSED' THEN 1 ELSE 0 END) AS paused_classes,
+         SUM(CASE WHEN status = 'ENDED' THEN 1 ELSE 0 END) AS completed_classes,
+         SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelled_classes
+       FROM virtual_classrooms ${where}`
+  ).get(...params);
+  const attendance2 = await db.prepare(
+    `SELECT
+         COUNT(*) AS total_records,
+         COALESCE(SUM(total_duration_seconds), 0) AS total_seconds,
+         SUM(CASE WHEN attendance_status = 'PRESENT' THEN 1 ELSE 0 END) AS present_count,
+         SUM(CASE WHEN attendance_status = 'LATE' THEN 1 ELSE 0 END) AS late_count,
+         SUM(CASE WHEN attendance_status = 'PARTIAL' THEN 1 ELSE 0 END) AS partial_count,
+         SUM(CASE WHEN attendance_status = 'ABSENT' THEN 1 ELSE 0 END) AS absent_count,
+         COALESCE(SUM(engagement_events_count), 0) AS engagement_events
+       FROM virtual_classroom_participants ${where}`
+  ).get(...params);
+  const recordings = await db.prepare(
+    `SELECT
+         COUNT(*) AS total_recordings,
+         COALESCE(SUM(size_bytes), 0) AS total_bytes,
+         SUM(CASE WHEN status = 'FAILED' THEN 1 ELSE 0 END) AS failed_recordings
+       FROM virtual_classroom_recordings ${where}`
+  ).get(...params);
+  const levelBreakdown = await db.prepare(
+    `SELECT education_level_code, COUNT(*) AS cnt
+       FROM virtual_classrooms ${where}
+       GROUP BY education_level_code`
+  ).all(...params);
+  const totalHours = Math.round(Number(attendance2?.total_seconds ?? 0) / 3600 * 10) / 10;
+  const totalAtt = Number(attendance2?.total_records ?? 0);
+  const attended = Number(attendance2?.present_count ?? 0) + Number(attendance2?.late_count ?? 0);
+  const attendanceRate = totalAtt > 0 ? Math.round(attended / totalAtt * 100) : 0;
+  return {
+    totalClasses: Number(counts?.total_classes ?? 0),
+    upcomingClasses: Number(counts?.upcoming_classes ?? 0),
+    activeClasses: Number(counts?.active_classes ?? 0),
+    pausedClasses: Number(counts?.paused_classes ?? 0),
+    completedClasses: Number(counts?.completed_classes ?? 0),
+    cancelledClasses: Number(counts?.cancelled_classes ?? 0),
+    totalParticipantHours: totalHours,
+    attendanceRate,
+    presentCount: Number(attendance2?.present_count ?? 0),
+    lateCount: Number(attendance2?.late_count ?? 0),
+    partialCount: Number(attendance2?.partial_count ?? 0),
+    absentCount: Number(attendance2?.absent_count ?? 0),
+    engagementEvents: Number(attendance2?.engagement_events ?? 0),
+    totalRecordings: Number(recordings?.total_recordings ?? 0),
+    recordingStorageMb: Math.round(Number(recordings?.total_bytes ?? 0) / (1024 * 1024) * 10) / 10,
+    failedRecordings: Number(recordings?.failed_recordings ?? 0),
+    byEducationLevel: levelBreakdown.map((r) => ({
+      level: String(r.education_level_code || "SECONDARY"),
+      count: Number(r.cnt ?? 0)
+    }))
+  };
+}
+
 // server/services/backupService.ts
 init_db();
 init_schema();
 init_storageService();
-import crypto19 from "crypto";
+import crypto20 from "crypto";
 import fs3 from "fs";
 import path7 from "path";
 function quoteIdent(ident) {
@@ -29364,7 +30314,7 @@ function quoteIdent(ident) {
   return `"${ident}"`;
 }
 async function createVerifiedSnapshotBackup(params) {
-  const backupId = `bkp_${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}_${crypto19.randomBytes(3).toString("hex")}`;
+  const backupId = `bkp_${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}_${crypto20.randomBytes(3).toString("hex")}`;
   const adapter = getDatabaseAdapter();
   const tablesData = {};
   let totalRows = 0;
@@ -29387,7 +30337,7 @@ async function createVerifiedSnapshotBackup(params) {
     tables: tablesData
   };
   const jsonBuffer = Buffer.from(JSON.stringify(payload, null, 2), "utf8");
-  const checksumSha256 = crypto19.createHash("sha256").update(jsonBuffer).digest("hex");
+  const checksumSha256 = crypto20.createHash("sha256").update(jsonBuffer).digest("hex");
   const objectKey = `snapshots/${backupId}.json`;
   const strictCloud = isStrictCloudStorageRequired();
   let storageProvider = "LOCAL_PRIVATE";
@@ -29408,7 +30358,7 @@ async function createVerifiedSnapshotBackup(params) {
       throw new Error(`Backup uploaded to Supabase but verification read-back failed: ${dlErr?.message}`);
     }
     const dlBuf = Buffer.from(await dlData.arrayBuffer());
-    const dlHash = crypto19.createHash("sha256").update(dlBuf).digest("hex");
+    const dlHash = crypto20.createHash("sha256").update(dlBuf).digest("hex");
     if (dlHash !== checksumSha256) {
       status = "FAILED_VERIFICATION";
       throw new Error("Backup checksum mismatch on Supabase verification read-back.");
@@ -29426,7 +30376,7 @@ async function createVerifiedSnapshotBackup(params) {
       }
       const localFile = path7.join(BACKUPS_DIR, `${backupId}.json`);
       fs3.writeFileSync(localFile, jsonBuffer);
-      const readBackHash = crypto19.createHash("sha256").update(fs3.readFileSync(localFile)).digest("hex");
+      const readBackHash = crypto20.createHash("sha256").update(fs3.readFileSync(localFile)).digest("hex");
       if (readBackHash !== checksumSha256) {
         throw new Error("Local backup checksum verification failed.");
       }
@@ -29687,6 +30637,42 @@ async function authorizeObjectAccess(fileUuid, user, effectiveSchoolId) {
   }
   if (user.role === "parent" || user.role === "student") {
     if (obj.owner_user_id !== user.id) {
+      if (obj.entity_type === "virtual_classroom_recording" || obj.entity_type === "virtual_classroom_material") {
+        const roomId = Number(obj.entity_id || 0);
+        const room = roomId > 0 ? await getClassroomById(roomId) : null;
+        if (room && room.school_id === effectiveSchoolId) {
+          let allowed = false;
+          if (hasUserRole(user, "student")) {
+            const access = await canUserAccessClassroom(user, room);
+            allowed = access.allowed;
+          } else if (hasUserRole(user, "parent")) {
+            const parentRow = await db.prepare(`SELECT id FROM parents WHERE school_id = ? AND user_id = ? LIMIT 1`).get(room.school_id, user.id);
+            if (parentRow && room.class_id) {
+              const linked = await db.prepare(`SELECT id FROM students WHERE school_id = ? AND parent_id = ? AND class_id = ? LIMIT 1`).get(room.school_id, parentRow.id, room.class_id);
+              allowed = Boolean(linked);
+            } else if (parentRow) {
+              const linkedPart = await db.prepare(
+                `SELECT p.id FROM virtual_classroom_participants p
+                   JOIN students s ON s.user_id = p.user_id AND s.school_id = p.school_id
+                   WHERE p.classroom_id = ? AND s.parent_id = ? LIMIT 1`
+              ).get(room.id, parentRow.id);
+              allowed = Boolean(linkedPart);
+            }
+          }
+          if (allowed) {
+            if (obj.entity_type === "virtual_classroom_recording" && !isClassroomModerator(user, room)) {
+              const rec = await db.prepare(
+                `SELECT id FROM virtual_classroom_recordings
+                   WHERE classroom_id = ? AND file_uuid = ? AND status = 'READY' AND available_to_students = 1
+                   LIMIT 1`
+              ).get(room.id, obj.file_uuid);
+              if (rec) return { status: 200, obj };
+            } else {
+              return { status: 200, obj };
+            }
+          }
+        }
+      }
       return { status: 403, error: "Access denied to this private file." };
     }
   }
@@ -29716,11 +30702,27 @@ infrastructureAndFilesRouter.get("/files/:uuid/download", authenticate, async (r
   }
   try {
     const buffer = await readCloudObjectBuffer(authz.obj);
+    const total = buffer.length;
+    const safeName = authz.obj.original_filename.replace(/"/g, "").replace(/[\r\n]/g, "");
     res.setHeader("Content-Type", authz.obj.mime_type || "application/octet-stream");
-    res.setHeader(
-      "Content-Disposition",
-      `inline; filename="${authz.obj.original_filename.replace(/"/g, "")}"`
-    );
+    res.setHeader("Content-Disposition", `inline; filename="${safeName}"`);
+    res.setHeader("Accept-Ranges", "bytes");
+    const range = req.headers.range;
+    if (range && typeof range === "string") {
+      const m = /bytes=(\d+)-(\d*)/.exec(range);
+      if (m) {
+        const start = Number(m[1]);
+        const end = m[2] ? Math.min(Number(m[2]), total - 1) : total - 1;
+        if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && start <= end && start < total) {
+          res.status(206);
+          res.setHeader("Content-Range", `bytes ${start}-${end}/${total}`);
+          res.setHeader("Content-Length", String(end - start + 1));
+          res.send(buffer.subarray(start, end + 1));
+          return;
+        }
+      }
+    }
+    res.setHeader("Content-Length", String(total));
     res.send(buffer);
   } catch (err) {
     res.status(404).json({ error: err.message || "File payload could not be downloaded." });
@@ -29771,6 +30773,14 @@ function maskInfraSettings(row) {
   const r = row || {};
   const hasStoredPass = Boolean(String(r.smtp_pass_encrypted || "").trim());
   const hasEnvPass = Boolean(process.env.SMTP_PASS?.trim());
+  const hasStoredSupaKey = Boolean(String(r.supabase_service_role_key_encrypted || "").trim());
+  const hasStoredCloudSecret = Boolean(String(r.cloudinary_api_secret_encrypted || "").trim());
+  const hasStoredGeminiKey = Boolean(String(r.gemini_api_key_encrypted || "").trim());
+  const hasStoredCronSecret = Boolean(String(r.cron_secret_encrypted || "").trim());
+  const supaResolved = getResolvedSupabaseConfig();
+  const cloudResolved = getResolvedCloudinaryConfig();
+  const geminiResolved = getResolvedGeminiConfig();
+  const cronResolved = getResolvedCronConfig();
   return {
     active_storage_provider: String(r.active_storage_provider || "AUTO"),
     cloudinary_enabled: Number(r.cloudinary_enabled ?? 1),
@@ -29794,6 +30804,21 @@ function maskInfraSettings(row) {
     smtp_pass_configured: hasStoredPass || hasEnvPass,
     smtp_from_override: String(r.smtp_from_override || ""),
     smtp_sender_name: String(r.smtp_sender_name || "KRR GLOBAL"),
+    supabase_url_override: String(r.supabase_url_override || ""),
+    supabase_key_masked: hasStoredSupaKey ? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" : "",
+    supabase_key_configured: hasStoredSupaKey || Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()),
+    supabase_source: supaResolved.source,
+    cloudinary_cloud_name_override: String(r.cloudinary_cloud_name_override || ""),
+    cloudinary_api_key_override: String(r.cloudinary_api_key_override || ""),
+    cloudinary_api_secret_masked: hasStoredCloudSecret ? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" : "",
+    cloudinary_api_secret_configured: hasStoredCloudSecret || Boolean(process.env.CLOUDINARY_API_SECRET?.trim()),
+    cloudinary_source: cloudResolved.source,
+    gemini_api_key_masked: hasStoredGeminiKey ? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" : "",
+    gemini_api_key_configured: geminiResolved.configured,
+    gemini_source: geminiResolved.source,
+    cron_secret_masked: hasStoredCronSecret ? "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022" : "",
+    cron_secret_configured: cronResolved.configured,
+    cron_source: cronResolved.source,
     primary_domain_url: String(r.primary_domain_url || ""),
     allowed_origins: safeParseJson2(r.allowed_origins_json, []),
     api_base_url_override: String(r.api_base_url_override || ""),
@@ -29815,6 +30840,7 @@ infrastructureAndFilesRouter.get(
     const dbConn = await testDatabaseConnection();
     const schemaMigrations = await getSchemaMigrationsLedger();
     const recentMigrations = listRecentMigrationReports(5);
+    await refreshCloudCredentialsCache();
     await ensureInfrastructureSettingsRow();
     const settingsRow = await db.prepare(`SELECT * FROM infrastructure_settings WHERE id = 1`).get();
     const settings = maskInfraSettings(settingsRow);
@@ -29919,6 +30945,49 @@ infrastructureAndFilesRouter.put(
     } else if (typeof body.smtp_pass_override === "string" && body.smtp_pass_override.trim() !== "" && body.smtp_pass_override.trim() !== "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022") {
       nextPassEncrypted = encryptInfraSecret(body.smtp_pass_override.trim());
     }
+    let nextSupaKeyEncrypted = String(prevRow?.supabase_service_role_key_encrypted || "");
+    if (body.clearSupabaseKey === true) {
+      nextSupaKeyEncrypted = "";
+    } else if (typeof body.supabase_service_role_key_override === "string" && body.supabase_service_role_key_override.trim() !== "" && body.supabase_service_role_key_override.trim() !== "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022") {
+      nextSupaKeyEncrypted = encryptInfraSecret(body.supabase_service_role_key_override.trim());
+    }
+    let nextCloudinarySecretEncrypted = String(prevRow?.cloudinary_api_secret_encrypted || "");
+    if (body.clearCloudinarySecret === true) {
+      nextCloudinarySecretEncrypted = "";
+    } else if (typeof body.cloudinary_api_secret_override === "string" && body.cloudinary_api_secret_override.trim() !== "" && body.cloudinary_api_secret_override.trim() !== "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022") {
+      nextCloudinarySecretEncrypted = encryptInfraSecret(body.cloudinary_api_secret_override.trim());
+    }
+    let nextGeminiKeyEncrypted = String(prevRow?.gemini_api_key_encrypted || "");
+    if (body.clearGeminiKey === true) {
+      nextGeminiKeyEncrypted = "";
+    } else if (typeof body.gemini_api_key_override === "string" && body.gemini_api_key_override.trim() !== "" && body.gemini_api_key_override.trim() !== "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022") {
+      nextGeminiKeyEncrypted = encryptInfraSecret(body.gemini_api_key_override.trim());
+    }
+    let nextCronSecretEncrypted = String(prevRow?.cron_secret_encrypted || "");
+    if (body.clearCronSecret === true) {
+      nextCronSecretEncrypted = "";
+    } else if (typeof body.cron_secret_override === "string" && body.cron_secret_override.trim() !== "" && body.cron_secret_override.trim() !== "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022") {
+      nextCronSecretEncrypted = encryptInfraSecret(body.cron_secret_override.trim());
+    }
+    let nextSupabaseUrl = String(prevRow?.supabase_url_override || "");
+    if (body.supabase_url_override !== void 0) {
+      const rawSupaUrl = String(body.supabase_url_override || "").trim();
+      if (!rawSupaUrl) {
+        nextSupabaseUrl = "";
+      } else {
+        try {
+          const parsed = new URL(rawSupaUrl);
+          if (!["https:", "http:"].includes(parsed.protocol)) {
+            res.status(400).json({ error: "Supabase URL must start with https:// or http://." });
+            return;
+          }
+          nextSupabaseUrl = rawSupaUrl.replace(/\/+$/, "");
+        } catch {
+          res.status(400).json({ error: "Please enter a valid Supabase URL (example: https://xyz.supabase.co)." });
+          return;
+        }
+      }
+    }
     if (body.active_storage_provider === "LOCAL_PRIVATE" && isStrictCloudStorageRequired()) {
       res.status(400).json({
         error: "LOCAL_PRIVATE disk storage cannot be enabled in production. Use SUPABASE or AUTO backed by live Supabase Storage and Cloudinary."
@@ -30006,6 +31075,13 @@ infrastructureAndFilesRouter.put(
           smtp_pass_encrypted = ?,
           smtp_from_override = ?,
           smtp_sender_name = ?,
+          supabase_url_override = ?,
+          supabase_service_role_key_encrypted = ?,
+          cloudinary_cloud_name_override = ?,
+          cloudinary_api_key_override = ?,
+          cloudinary_api_secret_encrypted = ?,
+          gemini_api_key_encrypted = ?,
+          cron_secret_encrypted = ?,
           primary_domain_url = ?,
           allowed_origins_json = ?,
           api_base_url_override = ?,
@@ -30039,6 +31115,13 @@ infrastructureAndFilesRouter.put(
       nextPassEncrypted,
       body.smtp_from_override !== void 0 ? String(body.smtp_from_override ?? "").trim() : String(prevRow?.smtp_from_override || ""),
       body.smtp_sender_name !== void 0 ? String(body.smtp_sender_name ?? "").trim() || "KRR GLOBAL" : String(prevRow?.smtp_sender_name || "KRR GLOBAL"),
+      nextSupabaseUrl,
+      nextSupaKeyEncrypted,
+      body.cloudinary_cloud_name_override !== void 0 ? String(body.cloudinary_cloud_name_override ?? "").trim() : String(prevRow?.cloudinary_cloud_name_override || ""),
+      body.cloudinary_api_key_override !== void 0 ? String(body.cloudinary_api_key_override ?? "").trim() : String(prevRow?.cloudinary_api_key_override || ""),
+      nextCloudinarySecretEncrypted,
+      nextGeminiKeyEncrypted,
+      nextCronSecretEncrypted,
       nextPrimaryDomain,
       nextAllowedOriginsJson,
       nextApiBaseUrl,
@@ -30052,7 +31135,7 @@ infrastructureAndFilesRouter.put(
     if (upd.changes === 0) {
       throw new Error("Failed to persist infrastructure settings to PostgreSQL (row id=1 was not updated).");
     }
-    await refreshDomainConfigCache();
+    await Promise.all([refreshDomainConfigCache(), refreshCloudCredentialsCache()]);
     const nextRow = await db.prepare(`SELECT * FROM infrastructure_settings WHERE id = 1`).get();
     await logInfrastructureAudit({
       actorUserId: req.user.id,
@@ -30102,6 +31185,7 @@ infrastructureAndFilesRouter.post(
   authenticate,
   requireRoles("platform_super_admin"),
   async (_req, res) => {
+    await refreshCloudCredentialsCache();
     const connectivity = await testCloudStorageConnectivity();
     res.json({ connectivity });
   }
@@ -30256,6 +31340,236 @@ infrastructureAndFilesRouter.post(
     res.json({ verify: verifyRes, send: sendRes });
   }
 );
+async function probeGeminiApiKey(apiKey) {
+  const cleanKey = apiKey.trim();
+  if (!cleanKey) {
+    return { status: "NOT_CONFIGURED", detail: "No Gemini API key is saved in the database or hosting environment." };
+  }
+  const started = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8e3);
+  try {
+    const resp = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=20", {
+      headers: { "x-goog-api-key": cleanKey },
+      signal: controller.signal
+    });
+    const latencyMs = Date.now() - started;
+    if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
+      return {
+        status: "INVALID",
+        detail: `Gemini API rejected the configured key (HTTP ${resp.status}). Verify the key is active and permitted for the Generative Language API.`,
+        latencyMs
+      };
+    }
+    if (!resp.ok) {
+      return {
+        status: "FAILED",
+        detail: `Gemini API returned HTTP ${resp.status}. Please retry in a moment.`,
+        latencyMs
+      };
+    }
+    const payload = await resp.json().catch(() => ({}));
+    const modelCount = Array.isArray(payload.models) ? payload.models.length : 0;
+    return {
+      status: "OPERATIONAL",
+      detail: `Gemini API key validated (${modelCount} model(s) reachable).`,
+      modelCount,
+      latencyMs
+    };
+  } catch (err) {
+    return {
+      status: "FAILED",
+      detail: `Unable to reach Gemini API: ${err.message}`,
+      latencyMs: Date.now() - started
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function evaluatePaymentGatewaysHealth() {
+  const settings = await getPlatformSettings();
+  const PLACEHOLDER_NUMBERS = /* @__PURE__ */ new Set(["237670000100", "237690000200", "237600000000"]);
+  const checkChannel = (key, label, enabled, phoneRaw, accountNameRaw) => {
+    const digits = String(phoneRaw || "").replace(/\D/g, "");
+    const phoneConfigured = digits.length > 0;
+    const isPlaceholder = PLACEHOLDER_NUMBERS.has(digits);
+    const validFormat = digits.length >= 9 && digits.length <= 15;
+    const accountNameConfigured = Boolean(String(accountNameRaw || "").trim());
+    if (!enabled) {
+      return {
+        key,
+        label,
+        enabled: false,
+        phoneConfigured,
+        isPlaceholder,
+        validFormat,
+        accountNameConfigured,
+        status: "DISABLED",
+        detail: `${label} is turned off in platform settings.`
+      };
+    }
+    if (!phoneConfigured || !validFormat) {
+      return {
+        key,
+        label,
+        enabled: true,
+        phoneConfigured,
+        isPlaceholder,
+        validFormat,
+        accountNameConfigured,
+        status: "INVALID",
+        detail: `${label} is enabled but does not have a valid phone number (9\u201315 digits).`
+      };
+    }
+    if (isPlaceholder) {
+      return {
+        key,
+        label,
+        enabled: true,
+        phoneConfigured,
+        isPlaceholder,
+        validFormat,
+        accountNameConfigured,
+        status: "WARNING",
+        detail: `${label} is still using the default placeholder number. Replace it with your live collection account.`
+      };
+    }
+    if (!accountNameConfigured) {
+      return {
+        key,
+        label,
+        enabled: true,
+        phoneConfigured,
+        isPlaceholder,
+        validFormat,
+        accountNameConfigured,
+        status: "WARNING",
+        detail: `${label} number is valid, but account holder name is blank.`
+      };
+    }
+    return {
+      key,
+      label,
+      enabled: true,
+      phoneConfigured,
+      isPlaceholder,
+      validFormat,
+      accountNameConfigured,
+      status: "ACTIVE",
+      detail: `${label} is active and ready to receive subscription proofs.`
+    };
+  };
+  const mtn = checkChannel(
+    "MTN_MOMO",
+    "MTN Mobile Money",
+    Boolean(settings.mtn_momo_enabled),
+    settings.mtn_momo_number,
+    settings.mtn_momo_account_name
+  );
+  const om = checkChannel(
+    "ORANGE_MONEY",
+    "Orange Money",
+    Boolean(settings.orange_money_enabled),
+    settings.orange_money_number,
+    settings.orange_money_account_name
+  );
+  const channels = [mtn, om];
+  const enabledChannels = channels.filter((c) => c.enabled);
+  if (enabledChannels.length === 0) {
+    return {
+      status: "NOT_CONFIGURED",
+      detail: "Both MTN Mobile Money and Orange Money are currently disabled.",
+      channels
+    };
+  }
+  if (enabledChannels.some((c) => c.status === "INVALID")) {
+    return {
+      status: "INVALID",
+      detail: enabledChannels.filter((c) => c.status === "INVALID").map((c) => c.detail).join(" "),
+      channels
+    };
+  }
+  if (enabledChannels.some((c) => c.status === "WARNING")) {
+    return {
+      status: "WARNING",
+      detail: enabledChannels.filter((c) => c.status === "WARNING").map((c) => c.detail).join(" "),
+      channels
+    };
+  }
+  return {
+    status: "OPERATIONAL",
+    detail: `${enabledChannels.length} Mobile Money collection channel(s) active and valid.`,
+    channels
+  };
+}
+infrastructureAndFilesRouter.post(
+  "/infrastructure/whatsapp/test",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const cfg = await getResolvedWhatsappConfig();
+    const result = await testWhatsAppConnection();
+    await logInfrastructureAudit({
+      actorUserId: req.user.id,
+      actorEmail: req.user.email,
+      category: "WHATSAPP_CLOUD",
+      configKey: "whatsapp_test",
+      newValue: { status: result.status, source: cfg.source, enabled: cfg.enabled },
+      status: result.status === "OPERATIONAL" ? "SUCCESS" : "FAILED",
+      reason: result.detail,
+      ipAddress: req.ip
+    });
+    res.json({
+      source: cfg.source,
+      enabled: cfg.enabled,
+      configured: cfg.configured,
+      ...result
+    });
+  }
+);
+infrastructureAndFilesRouter.post(
+  "/infrastructure/payment-gateway/test",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const result = await evaluatePaymentGatewaysHealth();
+    await logInfrastructureAudit({
+      actorUserId: req.user.id,
+      actorEmail: req.user.email,
+      category: "PAYMENT_GATEWAY",
+      configKey: "momo_channels_test",
+      newValue: {
+        status: result.status,
+        channels: result.channels.map((c) => ({ key: c.key, status: c.status, enabled: c.enabled }))
+      },
+      status: result.status === "OPERATIONAL" ? "SUCCESS" : "FAILED",
+      reason: result.detail,
+      ipAddress: req.ip
+    });
+    res.json(result);
+  }
+);
+infrastructureAndFilesRouter.post(
+  "/infrastructure/gemini/test",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    await refreshCloudCredentialsCache();
+    const cfg = getResolvedGeminiConfig();
+    const result = await probeGeminiApiKey(cfg.apiKey);
+    await logInfrastructureAudit({
+      actorUserId: req.user.id,
+      actorEmail: req.user.email,
+      category: "AI_INTEGRATION",
+      configKey: "gemini_api_key_test",
+      newValue: { status: result.status, source: cfg.source, modelCount: result.modelCount ?? null },
+      status: result.status === "OPERATIONAL" ? "SUCCESS" : "FAILED",
+      reason: result.detail,
+      ipAddress: req.ip
+    });
+    res.json({ source: cfg.source, configured: cfg.configured, ...result });
+  }
+);
 infrastructureAndFilesRouter.get(
   "/infrastructure/errors",
   authenticate,
@@ -30333,12 +31647,21 @@ infrastructureAndFilesRouter.get(
   async (req, res) => {
     const runProbe = String(req.query.probe || "") === "1";
     const checkedAt = (/* @__PURE__ */ new Date()).toISOString();
+    await refreshCloudCredentialsCache();
     const dbSummary = getDatabaseDiagnosticsSummary();
     const dbConn = await testDatabaseConnection();
     const smtpCfg = await getResolvedSmtpConfig();
+    const supaCfg = getResolvedSupabaseConfig();
+    const cloudCfg = getResolvedCloudinaryConfig();
+    const geminiCfg = getResolvedGeminiConfig();
+    const cronCfg = getResolvedCronConfig();
     const storageProbe = runProbe ? await testCloudStorageConnectivity() : null;
     const smtpProbe = runProbe ? await testSmtpConnection() : null;
+    const waCfg = await getResolvedWhatsappConfig();
     const whatsappProbe = runProbe ? await testWhatsAppConnection() : null;
+    const geminiProbe = runProbe && geminiCfg.configured ? await probeGeminiApiKey(geminiCfg.apiKey) : null;
+    const paymentHealth = await evaluatePaymentGatewaysHealth();
+    const waSourceLabel = waCfg.source === "DB" ? "INFRA_SETTINGS" : waCfg.source === "MIXED" ? "INFRA_SETTINGS + ENV" : waCfg.source;
     const secrets = [
       {
         key: "DATABASE_URL",
@@ -30355,22 +31678,22 @@ infrastructureAndFilesRouter.get(
         key: "SUPABASE_STORAGE",
         label: "Supabase Storage (URL & Service Role Key)",
         category: "STORAGE",
-        configured: isSupabaseConfigured(),
-        source: isSupabaseConfigured() ? "ENV" : "UNCONFIGURED",
-        probeStatus: storageProbe ? !storageProbe.supabase.configured ? "NOT_CONFIGURED" : storageProbe.supabase.connected ? "OPERATIONAL" : "FAILED" : isSupabaseConfigured() ? "CONFIGURED" : "NOT_CONFIGURED",
+        configured: supaCfg.configured,
+        source: supaCfg.source,
+        probeStatus: storageProbe ? !storageProbe.supabase.configured ? "NOT_CONFIGURED" : storageProbe.supabase.connected ? "OPERATIONAL" : "FAILED" : supaCfg.configured ? "CONFIGURED" : "NOT_CONFIGURED",
         probeLatencyMs: null,
-        detail: storageProbe ? storageProbe.supabase.connected ? `Connected (${storageProbe.supabase.bucketCount} bucket(s) accessible).` : storageProbe.supabase.error || "Supabase credentials not configured." : isSupabaseConfigured() ? "Supabase credentials configured; click Run Live Probes to verify bucket API." : "SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not configured.",
+        detail: storageProbe ? storageProbe.supabase.connected ? `Connected (${storageProbe.supabase.bucketCount} bucket(s) accessible).` : storageProbe.supabase.error || "Supabase credentials not configured." : supaCfg.configured ? `Supabase credentials active (${supaCfg.source === "INFRA_SETTINGS" ? "Saved in Database" : "Hosting Environment"}). Click Run Live Probes to verify bucket API.` : "SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not configured.",
         lastCheckedAt: checkedAt
       },
       {
         key: "CLOUDINARY",
         label: "Cloudinary Media Optimization",
         category: "STORAGE",
-        configured: isCloudinaryConfigured(),
-        source: isCloudinaryConfigured() ? "ENV" : "UNCONFIGURED",
-        probeStatus: storageProbe ? !storageProbe.cloudinary.configured ? "NOT_CONFIGURED" : storageProbe.cloudinary.connected ? "OPERATIONAL" : "FAILED" : isCloudinaryConfigured() ? "CONFIGURED" : "NOT_CONFIGURED",
+        configured: cloudCfg.configured,
+        source: cloudCfg.source,
+        probeStatus: storageProbe ? !storageProbe.cloudinary.configured ? "NOT_CONFIGURED" : storageProbe.cloudinary.connected ? "OPERATIONAL" : "FAILED" : cloudCfg.configured ? "CONFIGURED" : "NOT_CONFIGURED",
         probeLatencyMs: null,
-        detail: storageProbe ? storageProbe.cloudinary.connected ? `Connected (cloud: ${storageProbe.cloudinary.cloudName}).` : storageProbe.cloudinary.error || "Cloudinary credentials not configured." : isCloudinaryConfigured() ? "Cloudinary cloud name & API credentials present." : "CLOUDINARY_CLOUD_NAME / API_KEY / API_SECRET not configured.",
+        detail: storageProbe ? storageProbe.cloudinary.connected ? `Connected (cloud: ${storageProbe.cloudinary.cloudName}).` : storageProbe.cloudinary.error || "Cloudinary credentials not configured." : cloudCfg.configured ? `Cloudinary active (${cloudCfg.source === "INFRA_SETTINGS" ? "Saved in Database" : "Hosting Environment"}).` : "CLOUDINARY_CLOUD_NAME / API_KEY / API_SECRET not configured.",
         lastCheckedAt: checkedAt
       },
       {
@@ -30388,11 +31711,22 @@ infrastructureAndFilesRouter.get(
         key: "WHATSAPP_CLOUD",
         label: "WhatsApp Business Cloud API",
         category: "MESSAGING",
-        configured: isWhatsAppConfigured(),
-        source: isWhatsAppConfigured() ? "ENV" : "UNCONFIGURED",
-        probeStatus: whatsappProbe ? whatsappProbe.status : isWhatsAppConfigured() ? "CONFIGURED" : "AWAITING_CREDENTIALS",
+        configured: waCfg.configured,
+        source: waSourceLabel,
+        probeStatus: whatsappProbe ? whatsappProbe.status : waCfg.configured ? waCfg.enabled ? "CONFIGURED" : "WARNING" : "AWAITING_CREDENTIALS",
         probeLatencyMs: null,
-        detail: whatsappProbe ? whatsappProbe.detail : isWhatsAppConfigured() ? "WhatsApp Phone ID and Access Token configured." : "WHATSAPP_PHONE_NUMBER_ID or WHATSAPP_ACCESS_TOKEN missing.",
+        detail: whatsappProbe ? whatsappProbe.detail : waCfg.configured ? waCfg.enabled ? `WhatsApp credentials active (${waCfg.source === "DB" ? "Saved in Database" : waCfg.source === "MIXED" ? "Database + Environment" : "Hosting Environment"}).` : "Credentials are saved, but WhatsApp sending is currently turned off in WhatsApp settings." : "WhatsApp Phone Number ID or Access Token missing.",
+        lastCheckedAt: checkedAt
+      },
+      {
+        key: "PAYMENT_GATEWAYS",
+        label: "Payment Gateways (MTN MoMo & Orange Money)",
+        category: "PAYMENTS",
+        configured: paymentHealth.channels.some((c) => c.enabled && c.validFormat),
+        source: "INFRA_SETTINGS",
+        probeStatus: paymentHealth.status,
+        probeLatencyMs: null,
+        detail: paymentHealth.detail,
         lastCheckedAt: checkedAt
       },
       {
@@ -30410,22 +31744,22 @@ infrastructureAndFilesRouter.get(
         key: "CRON_SECRET",
         label: "Scheduled Reminders Cron Bearer Secret",
         category: "SECURITY",
-        configured: Boolean(process.env.CRON_SECRET?.trim()),
-        source: process.env.CRON_SECRET?.trim() ? "ENV" : "UNCONFIGURED",
-        probeStatus: process.env.CRON_SECRET?.trim() ? "OPERATIONAL" : "NOT_CONFIGURED",
+        configured: cronCfg.configured,
+        source: cronCfg.source,
+        probeStatus: cronCfg.configured ? "OPERATIONAL" : "NOT_CONFIGURED",
         probeLatencyMs: null,
-        detail: process.env.CRON_SECRET?.trim() ? "Bearer token protecting /api/cron/reminders is configured." : "CRON_SECRET missing; /api/cron/reminders rejects unauthenticated runs.",
+        detail: cronCfg.configured ? `Bearer token protecting /api/cron/reminders is configured (${cronCfg.source === "INFRA_SETTINGS" ? "Saved in Database" : "Hosting Environment"}).` : "CRON_SECRET missing; /api/cron/reminders rejects unauthenticated runs.",
         lastCheckedAt: checkedAt
       },
       {
         key: "GEMINI_API_KEY",
         label: "Gemini Document Vision / Scanner Key",
         category: "AI",
-        configured: Boolean(process.env.GEMINI_API_KEY?.trim()),
-        source: process.env.GEMINI_API_KEY?.trim() ? "ENV" : "OPTIONAL",
-        probeStatus: process.env.GEMINI_API_KEY?.trim() ? "CONFIGURED" : "NOT_CONFIGURED",
-        probeLatencyMs: null,
-        detail: process.env.GEMINI_API_KEY?.trim() ? "Server-side GEMINI_API_KEY configured." : "Optional GEMINI_API_KEY not configured.",
+        configured: geminiCfg.configured,
+        source: geminiCfg.source,
+        probeStatus: geminiProbe ? geminiProbe.status : geminiCfg.configured ? "CONFIGURED" : "NOT_CONFIGURED",
+        probeLatencyMs: geminiProbe?.latencyMs ?? null,
+        detail: geminiProbe ? geminiProbe.detail : geminiCfg.configured ? `Gemini API key configured (${geminiCfg.source === "INFRA_SETTINGS" ? "Saved in Database" : "Hosting Environment"}). Click Test All Connections to validate.` : "Optional GEMINI_API_KEY not configured.",
         lastCheckedAt: checkedAt
       }
     ];
@@ -30440,7 +31774,7 @@ infrastructureAndFilesRouter.get(
 // server/routes/operationsAndPortal.ts
 init_db();
 init_security();
-import crypto20 from "crypto";
+import crypto21 from "crypto";
 import { Router as Router9 } from "express";
 init_rbacService();
 var operationsAndPortalRouter = wrapRouterAsync(Router9());
@@ -30516,7 +31850,7 @@ operationsAndPortalRouter.post("/auth/forgot-password", rateLimit(10, 6e4), asyn
   );
   if (userRow && userRow.is_active) {
     const policy = await getAuthPolicySettings();
-    const rawToken = crypto20.randomBytes(24).toString("hex");
+    const rawToken = crypto21.randomBytes(24).toString("hex");
     const tokenHash = hashToken(rawToken);
     const expiresAt = new Date(Date.now() + policy.auth_reset_expiry_minutes * 60 * 1e3).toISOString();
     await db.prepare(`INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)`).run(userRow.id, tokenHash, expiresAt);
@@ -32009,7 +33343,7 @@ operationsAndPortalRouter.post(
 // server/routes/paymentsAndReceipts.ts
 init_db();
 init_security();
-import crypto22 from "crypto";
+import crypto23 from "crypto";
 import { Router as Router10 } from "express";
 import fs6 from "fs";
 import multer6 from "multer";
@@ -32019,7 +33353,7 @@ init_ocrService();
 // server/services/pdfReceiptService.ts
 init_db();
 init_storageService();
-import crypto21 from "crypto";
+import crypto22 from "crypto";
 import fs5 from "fs";
 import PDFDocument4 from "pdfkit";
 import QRCode4 from "qrcode";
@@ -32125,7 +33459,7 @@ function resolveEmbeddableImageBuffer(buf, filePath) {
   return isPng || isJpg ? target : null;
 }
 async function generateOfficialPdfReceipt(input) {
-  const storedFilename = `receipt_${crypto21.randomUUID()}.pdf`;
+  const storedFilename = `receipt_${crypto22.randomUUID()}.pdf`;
   const qrBuffer = await QRCode4.toBuffer(input.verificationUrl, {
     width: 110,
     margin: 1,
@@ -32834,10 +34168,10 @@ paymentsAndReceiptsRouter.post(
       });
       return;
     }
-    const storedName = `proof_${crypto22.randomUUID()}${check.ext}`;
+    const storedName = `proof_${crypto23.randomUUID()}${check.ext}`;
     const originalClean = path10.basename(req.file.originalname).slice(0, 180);
-    const sha256 = crypto22.createHash("sha256").update(req.file.buffer).digest("hex");
-    const submissionRef = `SUB-${req.effectiveSchoolId}-${Date.now().toString(36).toUpperCase()}-${crypto22.randomBytes(2).toString("hex").toUpperCase()}`;
+    const sha256 = crypto23.createHash("sha256").update(req.file.buffer).digest("hex");
+    const submissionRef = `SUB-${req.effectiveSchoolId}-${Date.now().toString(36).toUpperCase()}-${crypto23.randomBytes(2).toString("hex").toUpperCase()}`;
     await uploadCloudObject({
       schoolId: req.effectiveSchoolId,
       ownerUserId: req.user.id,
@@ -33170,7 +34504,7 @@ paymentsAndReceiptsRouter.post(
         const recRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM official_receipts WHERE school_id = ?`).get(req.effectiveSchoolId);
         const recSeq = Number(recRow?.cnt ?? 0) + 1;
         receiptNumber = `RCP-${req.effectiveSchoolId}-${(/* @__PURE__ */ new Date()).getFullYear()}-${String(recSeq).padStart(5, "0")}`;
-        verificationCode = `KRRV-${crypto22.randomBytes(6).toString("hex").toUpperCase()}`;
+        verificationCode = `KRRV-${crypto23.randomBytes(6).toString("hex").toUpperCase()}`;
         return { txId, receiptNumber, verificationCode };
       });
       txId = txResult.txId;
@@ -33268,7 +34602,7 @@ paymentsAndReceiptsRouter.post(
       schoolId: req.effectiveSchoolId,
       legacyDir: RECEIPTS_DIR
     });
-    const documentSha256 = crypto22.createHash("sha256").update(generatedPdfBuf).digest("hex");
+    const documentSha256 = crypto23.createHash("sha256").update(generatedPdfBuf).digest("hex");
     const curSnapRec = await buildCurrencySnapshotFields(req.effectiveSchoolId);
     receiptId = await db.transaction(async () => {
       const recInsert = await db.prepare(
@@ -33743,7 +35077,7 @@ paymentsAndReceiptsRouter.get(
 // server/routes/rbacAndProvisioning.ts
 init_db();
 init_security();
-import crypto23 from "crypto";
+import crypto24 from "crypto";
 import { Router as Router11 } from "express";
 init_rbacService();
 var rbacAndProvisioningRouter = wrapRouterAsync(Router11());
@@ -34467,8 +35801,8 @@ rbacAndProvisioningRouter.post(
     if (!extraRoleIds.includes(validRole.id)) {
       extraRoleIds.unshift(validRole.id);
     }
-    const unguessableBootstrap = crypto23.randomBytes(32).toString("hex");
-    const rawActivationToken = useActivationLink ? crypto23.randomBytes(24).toString("hex") : "";
+    const unguessableBootstrap = crypto24.randomBytes(32).toString("hex");
+    const rawActivationToken = useActivationLink ? crypto24.randomBytes(24).toString("hex") : "";
     const activationExpiresAt = useActivationLink ? new Date(Date.now() + 24 * 60 * 60 * 1e3).toISOString() : null;
     const userId = await db.transaction(async () => {
       const ins = await db.prepare(
@@ -34697,7 +36031,7 @@ rbacAndProvisioningRouter.post(
       res.status(400).json({ error: `Password must be at least ${policy.auth_min_password_length} characters.` });
       return;
     }
-    const rawResetToken = useResetLink ? crypto23.randomBytes(24).toString("hex") : "";
+    const rawResetToken = useResetLink ? crypto24.randomBytes(24).toString("hex") : "";
     const resetExpiresAt = useResetLink ? new Date(Date.now() + policy.auth_reset_expiry_minutes * 60 * 1e3).toISOString() : null;
     await db.transaction(async () => {
       if (useResetLink && rawResetToken && resetExpiresAt) {
@@ -35355,7 +36689,7 @@ reportCardScannerRouter.get("/public/verify-report-card/:code", async (req, res)
 init_db();
 init_security();
 init_domainConfigService();
-import crypto24 from "crypto";
+import crypto25 from "crypto";
 import { Router as Router13 } from "express";
 import multer8 from "multer";
 import path11 from "path";
@@ -35802,8 +37136,8 @@ saasControlRouter.post(
       res.status(400).json({ error: check.error });
       return;
     }
-    const storedName = `saas_doc_${crypto24.randomUUID()}${check.ext}`;
-    const sha256 = crypto24.createHash("sha256").update(req.file.buffer).digest("hex");
+    const storedName = `saas_doc_${crypto25.randomUUID()}${check.ext}`;
+    const sha256 = crypto25.createHash("sha256").update(req.file.buffer).digest("hex");
     await uploadCloudObject({
       schoolId: null,
       ownerUserId: null,
@@ -35896,11 +37230,11 @@ saasControlRouter.post(
         res.status(400).json({ error: check.error });
         return;
       }
-      storedFilename = `saas_proof_${crypto24.randomUUID()}${check.ext}`;
+      storedFilename = `saas_proof_${crypto25.randomUUID()}${check.ext}`;
       origFilename = path11.basename(req.file.originalname).slice(0, 180);
       mimeType = check.detectedMime;
       sizeBytes = req.file.buffer.length;
-      sha256 = crypto24.createHash("sha256").update(req.file.buffer).digest("hex");
+      sha256 = crypto25.createHash("sha256").update(req.file.buffer).digest("hex");
       await uploadCloudObject({
         schoolId: null,
         ownerUserId: null,
@@ -36110,11 +37444,11 @@ saasControlRouter.post(
         res.status(400).json({ error: check.error });
         return;
       }
-      storedFilename = `saas_renew_${crypto24.randomUUID()}${check.ext}`;
+      storedFilename = `saas_renew_${crypto25.randomUUID()}${check.ext}`;
       origFilename = path11.basename(req.file.originalname).slice(0, 180);
       mimeType = check.detectedMime;
       sizeBytes = req.file.buffer.length;
-      sha256 = crypto24.createHash("sha256").update(req.file.buffer).digest("hex");
+      sha256 = crypto25.createHash("sha256").update(req.file.buffer).digest("hex");
       await uploadCloudObject({
         schoolId: sid,
         ownerUserId: req.user.id,
@@ -37172,7 +38506,7 @@ saasControlRouter.post(
       return;
     }
     const verifiedNow = Boolean(skipVerification) ? 1 : 0;
-    const rawToken = verifiedNow === 1 ? "" : crypto24.randomBytes(24).toString("hex");
+    const rawToken = verifiedNow === 1 ? "" : crypto25.randomBytes(24).toString("hex");
     const expiresAt = verifiedNow === 1 ? null : new Date(Date.now() + 24 * 60 * 60 * 1e3).toISOString();
     const ins = await db.prepare(
       `INSERT INTO super_admin_allowlist (
@@ -37431,7 +38765,7 @@ saasControlRouter.post("/public/contact", rateLimit(10, 6e4), async (req, res) =
   }
   const rawType = String(inquiryType || "GENERAL_SUPPORT").toUpperCase();
   const validType = INQUIRY_TYPES.includes(rawType) ? rawType : "GENERAL_SUPPORT";
-  const refCode = `INQ-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto24.randomBytes(3).toString("hex").toUpperCase()}`;
+  const refCode = `INQ-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto25.randomBytes(3).toString("hex").toUpperCase()}`;
   const emailResult = await sendEmailNotification({
     schoolId: null,
     to: recipientEmail,
@@ -37538,7 +38872,7 @@ saasControlRouter.patch(
 // server/routes/teacherPortal.ts
 init_db();
 init_security();
-import crypto25 from "crypto";
+import crypto26 from "crypto";
 import { Router as Router14 } from "express";
 var teacherPortalRouter = wrapRouterAsync(Router14());
 var VALID_ASSESSMENT_TYPES = /* @__PURE__ */ new Set([
@@ -38100,7 +39434,7 @@ teacherPortalRouter.post(
       res.status(404).json({ error: "Teacher account not found in this school." });
       return;
     }
-    const rawResetToken = useResetLink ? crypto25.randomBytes(24).toString("hex") : "";
+    const rawResetToken = useResetLink ? crypto26.randomBytes(24).toString("hex") : "";
     const resetExpiresAt = useResetLink ? new Date(Date.now() + policy.auth_reset_expiry_minutes * 60 * 1e3).toISOString() : null;
     await db.transaction(async () => {
       if (useResetLink && rawResetToken && resetExpiresAt) {
@@ -39449,6 +40783,784 @@ teacherPortalRouter.post(
     res.json({ ok: true, submitted, submissionStatus: "SUBMITTED", recipients: dispatch.recipients });
   }
 );
+async function computeClassMarksMatrix(opts) {
+  const { schoolId: sid, classId, academicYearId: ayId, term, userId, userRole } = opts;
+  const cls = await db.prepare(`SELECT id, name, academic_year_id FROM classes WHERE id = ? AND school_id = ?`).get(classId, sid);
+  if (!cls) return { error: "Class not found in this school.", status: 404 };
+  const allTeacherAssigns = await db.prepare(
+    `SELECT ta.subject_id, ta.teacher_user_id, u.full_name AS teacher_name
+       FROM teacher_assignments ta
+       JOIN users u ON u.id = ta.teacher_user_id
+       WHERE ta.school_id = ? AND ta.class_id = ? AND COALESCE(ta.is_active, 1) = 1
+         AND (ta.academic_year_id = ? OR ta.academic_year_id IS NULL)`
+  ).all(sid, classId, ayId);
+  const myAssignedSubjectIds = userRole === "teacher" ? Array.from(
+    new Set(allTeacherAssigns.filter((a) => Number(a.teacher_user_id) === userId).map((a) => Number(a.subject_id)))
+  ) : null;
+  if (userRole === "teacher" && (!myAssignedSubjectIds || myAssignedSubjectIds.length === 0)) {
+    return { error: "You are not assigned to any subject in this class.", status: 403 };
+  }
+  const classSubjMeta = await db.prepare(
+    `SELECT csa.subject_id, csa.ca_weight_pct, csa.practical_weight_pct, csa.exam_weight_pct,
+              csa.max_score, csa.coefficient, csa.curriculum_version_id
+       FROM class_subject_assignments csa
+       WHERE csa.school_id = ? AND csa.academic_year_id = ? AND COALESCE(csa.is_active, 1) = 1
+         AND (csa.class_id = ? OR csa.class_id IS NULL)
+       ORDER BY CASE WHEN csa.class_id = ? THEN 0 ELSE 1 END`
+  ).all(sid, ayId, classId, classId);
+  const classSubjMetaMap = /* @__PURE__ */ new Map();
+  for (const m of classSubjMeta) {
+    const subId = Number(m.subject_id);
+    if (!classSubjMetaMap.has(subId)) classSubjMetaMap.set(subId, m);
+  }
+  const teacherBySubject = /* @__PURE__ */ new Map();
+  for (const a of allTeacherAssigns) {
+    const subId = Number(a.subject_id);
+    if (Number(a.teacher_user_id) === userId || !teacherBySubject.has(subId)) {
+      teacherBySubject.set(subId, a.teacher_name);
+    }
+  }
+  const myAssignFilterIds = myAssignedSubjectIds && myAssignedSubjectIds.length > 0 ? myAssignedSubjectIds : null;
+  const studentRows = await db.prepare(
+    `SELECT DISTINCT st.id, st.student_reg_no, st.full_name, st.class_id AS home_class_id
+       FROM students st
+       LEFT JOIN student_subject_enrolments sse
+         ON sse.school_id = st.school_id
+         AND sse.student_id = st.id
+         AND sse.academic_year_id = ?
+         AND sse.class_id = ?
+         AND sse.status = 'ACTIVE'
+       WHERE st.school_id = ? AND st.status = 'ACTIVE'
+         AND (st.class_id = ? OR sse.id IS NOT NULL)
+       ORDER BY st.full_name ASC`
+  ).all(ayId, classId, sid, classId);
+  const studentIds = studentRows.map((s) => Number(s.id));
+  const studentIdPlaceholders = studentIds.map(() => "?").join(",");
+  const enrolRows = studentIds.length > 0 ? await db.prepare(
+    `SELECT student_id, subject_id, class_id, coefficient_snapshot, ca_weight_pct,
+                    practical_weight_pct, exam_weight_pct, curriculum_version_id, subject_name_snapshot
+             FROM student_subject_enrolments
+             WHERE school_id = ? AND academic_year_id = ? AND status = 'ACTIVE'
+               AND student_id IN (${studentIdPlaceholders})`
+  ).all(sid, ayId, ...studentIds) : [];
+  const resultRows = studentIds.length > 0 ? await db.prepare(
+    `SELECT * FROM academic_results
+             WHERE school_id = ? AND academic_year_id = ? AND term = ?
+               AND student_id IN (${studentIdPlaceholders})`
+  ).all(sid, ayId, term, ...studentIds) : [];
+  const enrolByStudent = /* @__PURE__ */ new Map();
+  for (const e of enrolRows) {
+    const stId = Number(e.student_id);
+    if (!enrolByStudent.has(stId)) enrolByStudent.set(stId, /* @__PURE__ */ new Map());
+    enrolByStudent.get(stId).set(Number(e.subject_id), e);
+  }
+  const resultByStudentSubj = /* @__PURE__ */ new Map();
+  for (const r of resultRows) {
+    resultByStudentSubj.set(`${Number(r.student_id)}:${Number(r.subject_id)}`, r);
+  }
+  const allSubjectIdsSet = /* @__PURE__ */ new Set();
+  for (const a of allTeacherAssigns) allSubjectIdsSet.add(Number(a.subject_id));
+  for (const m of classSubjMeta) allSubjectIdsSet.add(Number(m.subject_id));
+  for (const e of enrolRows) allSubjectIdsSet.add(Number(e.subject_id));
+  for (const r of resultRows) allSubjectIdsSet.add(Number(r.subject_id));
+  const allSubjectIds = Array.from(allSubjectIdsSet);
+  const subjectInfoMap = /* @__PURE__ */ new Map();
+  if (allSubjectIds.length > 0) {
+    const sPlaceholders = allSubjectIds.map(() => "?").join(",");
+    const subjRows = await db.prepare(
+      `SELECT id, name, code, coefficient FROM subjects
+         WHERE school_id = ? AND id IN (${sPlaceholders})
+         ORDER BY name ASC`
+    ).all(sid, ...allSubjectIds);
+    for (const s of subjRows) {
+      subjectInfoMap.set(Number(s.id), {
+        id: Number(s.id),
+        name: s.name,
+        code: s.code || "",
+        coefficient: Number(s.coefficient || 1)
+      });
+    }
+  }
+  const assignedSubjectIdsResolved = myAssignedSubjectIds !== null ? myAssignedSubjectIds.filter((id) => subjectInfoMap.has(id)) : Array.from(subjectInfoMap.keys());
+  const canEditSubject = (subId) => myAssignedSubjectIds === null ? true : myAssignedSubjectIds.includes(subId);
+  const visibleStudents = studentRows.filter((st) => {
+    const isHome = Number(st.home_class_id) === classId;
+    if (isHome) return true;
+    const stEnrols = enrolByStudent.get(Number(st.id));
+    if (!stEnrols) return false;
+    for (const [subId, en] of stEnrols.entries()) {
+      if (Number(en.class_id) === classId && (myAssignFilterIds === null || myAssignFilterIds.includes(subId))) {
+        return true;
+      }
+    }
+    return false;
+  });
+  const subjStatsMap = /* @__PURE__ */ new Map();
+  const ensureSubjStats = (subId) => {
+    if (!subjStatsMap.has(subId)) {
+      subjStatsMap.set(subId, {
+        expectedStudents: 0,
+        savedCount: 0,
+        draftCount: 0,
+        submittedCount: 0,
+        approvedCount: 0,
+        returnedCount: 0,
+        publishedCount: 0,
+        missingCount: 0,
+        scores: [],
+        passes: 0,
+        missingStudents: []
+      });
+    }
+    return subjStatsMap.get(subId);
+  };
+  const studentsMatrix = visibleStudents.map((st) => {
+    const stId = Number(st.id);
+    const isCrossClass = Number(st.home_class_id) !== classId;
+    const stEnrols = enrolByStudent.get(stId) || /* @__PURE__ */ new Map();
+    const offeredIds = /* @__PURE__ */ new Set();
+    if (isCrossClass) {
+      for (const [subId, en] of stEnrols.entries()) {
+        if (Number(en.class_id) === classId && subjectInfoMap.has(subId)) {
+          offeredIds.add(subId);
+        }
+      }
+    } else {
+      for (const subId of stEnrols.keys()) {
+        if (subjectInfoMap.has(subId)) offeredIds.add(subId);
+      }
+      for (const m of classSubjMeta) {
+        if (subjectInfoMap.has(Number(m.subject_id))) offeredIds.add(Number(m.subject_id));
+      }
+      for (const a of allTeacherAssigns) {
+        if (subjectInfoMap.has(Number(a.subject_id))) offeredIds.add(Number(a.subject_id));
+      }
+      for (const r of resultRows) {
+        if (Number(r.student_id) === stId && subjectInfoMap.has(Number(r.subject_id))) {
+          offeredIds.add(Number(r.subject_id));
+        }
+      }
+    }
+    const offeredSubjects = Array.from(offeredIds).map((subId) => {
+      const sub = subjectInfoMap.get(subId);
+      const en = stEnrols.get(subId);
+      const meta = classSubjMetaMap.get(subId);
+      const existing = resultByStudentSubj.get(`${stId}:${subId}`);
+      const editable = canEditSubject(subId);
+      const caWeight = Number(existing?.ca_weight_pct ?? en?.ca_weight_pct ?? meta?.ca_weight_pct ?? 30);
+      const pracWeight = Number(existing?.practical_weight_pct ?? en?.practical_weight_pct ?? meta?.practical_weight_pct ?? 0);
+      const examWeight = Number(existing?.exam_weight_pct ?? en?.exam_weight_pct ?? meta?.exam_weight_pct ?? 70);
+      const maxScore = Number(existing?.max_score ?? meta?.max_score ?? 20) || 20;
+      const coef = Number(existing?.coefficient_snapshot ?? en?.coefficient_snapshot ?? meta?.coefficient ?? sub.coefficient ?? 1) || 1;
+      const totalScore = Number(existing?.total_score ?? 0);
+      const percentage = existing ? Number(existing.percentage ?? (totalScore / maxScore * 100).toFixed(1)) : 0;
+      const weightedScore = existing ? Number(existing.weighted_score ?? (totalScore * coef).toFixed(2)) : 0;
+      const status = existing ? String(existing.submission_status || (existing.is_published ? "PUBLISHED" : "DRAFT")) : "DRAFT";
+      const stats = ensureSubjStats(subId);
+      stats.expectedStudents += 1;
+      if (existing) {
+        stats.savedCount += 1;
+        stats.scores.push(totalScore);
+        if (percentage >= 50) stats.passes += 1;
+        if (status === "PUBLISHED" || Number(existing.is_published || 0) === 1) stats.publishedCount += 1;
+        else if (status === "APPROVED") stats.approvedCount += 1;
+        else if (status === "SUBMITTED") stats.submittedCount += 1;
+        else if (status === "RETURNED_FOR_CORRECTION") stats.returnedCount += 1;
+        else stats.draftCount += 1;
+      } else {
+        stats.missingCount += 1;
+        stats.missingStudents.push({ studentId: stId, studentName: st.full_name, studentRegNo: st.student_reg_no });
+      }
+      return {
+        subjectId: subId,
+        subjectName: sub.name,
+        subjectCode: sub.code,
+        coefficient: coef,
+        canEdit: editable,
+        assignedTeacherName: teacherBySubject.get(subId) || null,
+        weights: { caWeight, pracWeight, examWeight },
+        maxScore,
+        resultId: existing ? Number(existing.id) : null,
+        caScore: Number(existing?.ca_score ?? 0),
+        classTestScore: Number(existing?.class_test_score ?? 0),
+        assignmentScore: Number(existing?.assignment_score ?? 0),
+        practicalScore: Number(existing?.practical_score ?? 0),
+        examScore: Number(existing?.exam_score ?? 0),
+        totalScore,
+        percentage,
+        weightedScore,
+        gradeLetter: String(existing?.grade_letter || ""),
+        remarks: String(existing?.remarks || ""),
+        submissionStatus: status,
+        reviewNote: String(existing?.review_note || "")
+      };
+    }).sort((a, b) => {
+      if (a.canEdit !== b.canEdit) return a.canEdit ? -1 : 1;
+      return a.subjectName.localeCompare(b.subjectName);
+    });
+    const editableList = offeredSubjects.filter((s) => s.canEdit);
+    const editableFilled = editableList.filter((s) => s.resultId !== null).length;
+    const totalFilled = offeredSubjects.filter((s) => s.resultId !== null).length;
+    const savedForAvg = offeredSubjects.filter((s) => s.resultId !== null);
+    const totalCoef = savedForAvg.reduce((acc, s) => acc + s.coefficient, 0);
+    const weightedAvg20 = totalCoef > 0 ? Number((savedForAvg.reduce((acc, s) => acc + s.totalScore / s.maxScore * 20 * s.coefficient, 0) / totalCoef).toFixed(2)) : 0;
+    return {
+      studentId: stId,
+      studentRegNo: st.student_reg_no,
+      studentName: st.full_name,
+      homeClassId: st.home_class_id ? Number(st.home_class_id) : null,
+      isCrossClass,
+      offeredSubjects,
+      summary: {
+        totalOffered: offeredSubjects.length,
+        editableTotal: editableList.length,
+        editableFilled,
+        totalFilled,
+        missingEditableCount: editableList.length - editableFilled,
+        missingAllCount: offeredSubjects.length - totalFilled,
+        weightedAverage: weightedAvg20,
+        percentage: Number((weightedAvg20 / 20 * 100).toFixed(1)),
+        readyForReportCard: offeredSubjects.length > 0 && totalFilled === offeredSubjects.length
+      }
+    };
+  });
+  const subjectsSummary = Array.from(subjectInfoMap.values()).filter((s) => subjStatsMap.has(s.id) || assignedSubjectIdsResolved.includes(s.id)).map((s) => {
+    const meta = classSubjMetaMap.get(s.id);
+    const st = ensureSubjStats(s.id);
+    const avg = st.scores.length > 0 ? Number((st.scores.reduce((a, b) => a + b, 0) / st.scores.length).toFixed(2)) : null;
+    const passRate = st.scores.length > 0 ? Number((st.passes / st.scores.length * 100).toFixed(1)) : null;
+    return {
+      id: s.id,
+      name: s.name,
+      code: s.code,
+      coefficient: Number(meta?.coefficient ?? s.coefficient ?? 1),
+      maxScore: Number(meta?.max_score ?? 20) || 20,
+      weights: {
+        caWeight: Number(meta?.ca_weight_pct ?? 30),
+        pracWeight: Number(meta?.practical_weight_pct ?? 0),
+        examWeight: Number(meta?.exam_weight_pct ?? 70)
+      },
+      canEdit: canEditSubject(s.id),
+      assignedTeacherName: teacherBySubject.get(s.id) || null,
+      expectedStudents: st.expectedStudents,
+      savedCount: st.savedCount,
+      draftCount: st.draftCount,
+      submittedCount: st.submittedCount,
+      approvedCount: st.approvedCount,
+      returnedCount: st.returnedCount,
+      publishedCount: st.publishedCount,
+      missingCount: st.missingCount,
+      averageScore: avg,
+      passRate
+    };
+  }).sort((a, b) => {
+    if (a.canEdit !== b.canEdit) return a.canEdit ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+  const editableSubjects = subjectsSummary.filter((s) => s.canEdit);
+  const otherSubjects = subjectsSummary.filter((s) => !s.canEdit);
+  const totalEditableCells = studentsMatrix.reduce((acc, s) => acc + s.summary.editableTotal, 0);
+  const filledEditableCells = studentsMatrix.reduce((acc, s) => acc + s.summary.editableFilled, 0);
+  const totalOfferedCells = studentsMatrix.reduce((acc, s) => acc + s.summary.totalOffered, 0);
+  const filledOfferedCells = studentsMatrix.reduce((acc, s) => acc + s.summary.totalFilled, 0);
+  const incompleteSummary = editableSubjects.map((s) => ({
+    subjectId: s.id,
+    subjectName: s.name,
+    subjectCode: s.code,
+    missingStudents: ensureSubjStats(s.id).missingStudents
+  })).filter((item) => item.missingStudents.length > 0);
+  const otherTeachersPendingSubjects = otherSubjects.filter((s) => s.missingCount > 0).map((s) => ({
+    subjectId: s.id,
+    subjectName: s.name,
+    subjectCode: s.code,
+    assignedTeacherName: s.assignedTeacherName,
+    missingCount: s.missingCount
+  }));
+  return {
+    status: 200,
+    data: {
+      classInfo: cls,
+      academicYearId: ayId,
+      term,
+      assignedSubjectIds: assignedSubjectIdsResolved,
+      subjects: subjectsSummary,
+      students: studentsMatrix,
+      readiness: {
+        totalEditableCells,
+        filledEditableCells,
+        missingEditableCells: totalEditableCells - filledEditableCells,
+        totalOfferedCells,
+        filledOfferedCells,
+        allAssignedComplete: totalEditableCells > 0 && filledEditableCells === totalEditableCells,
+        allReportCardSubjectsComplete: totalOfferedCells > 0 && filledOfferedCells === totalOfferedCells,
+        readySubjectsCount: editableSubjects.filter((s) => s.expectedStudents > 0 && s.missingCount === 0).length,
+        totalAssignedSubjectsCount: editableSubjects.length,
+        draftEditableCount: editableSubjects.reduce((acc, s) => acc + s.draftCount, 0),
+        submittedEditableCount: editableSubjects.reduce((acc, s) => acc + s.submittedCount, 0),
+        approvedEditableCount: editableSubjects.reduce((acc, s) => acc + s.approvedCount + s.publishedCount, 0),
+        returnedEditableCount: editableSubjects.reduce((acc, s) => acc + s.returnedCount, 0),
+        incompleteSummary,
+        otherTeachersPendingSubjects
+      }
+    }
+  };
+}
+async function dispatchConsolidatedMarksNotice(opts) {
+  const available = await listSchoolMarksRecipients(opts.schoolId);
+  const cleanReqIds = Array.isArray(opts.requestedRecipientIds) ? Array.from(new Set(opts.requestedRecipientIds.map(Number).filter((n) => Number.isFinite(n) && n > 0))) : [];
+  let chosen = [];
+  if (cleanReqIds.length > 0) {
+    chosen = available.filter((r) => cleanReqIds.includes(r.id));
+  } else {
+    chosen = available.filter((r) => ["VP", "SECRETARY", "EXAM_OFFICER", "PRINCIPAL"].includes(r.category));
+    if (chosen.length === 0) chosen = available;
+  }
+  const teacherMeta = await db.prepare(`SELECT staff_code FROM staff_profiles WHERE user_id = ? AND school_id = ?`).get(opts.senderUserId, opts.schoolId);
+  const cleanCover = String(opts.coverNote || "").trim();
+  const recipientSummary = chosen.map((r) => `${r.full_name} (${r.role_label})`).join(", ");
+  const routingNote = [
+    chosen.length > 0 ? `Submitted to: ${recipientSummary}` : "Submitted to: School Administration",
+    `Multi-subject dossier (${opts.subjectLines.length} subject${opts.subjectLines.length === 1 ? "" : "s"})`,
+    cleanCover || ""
+  ].filter(Boolean).join(" \u2014 ");
+  if (chosen.length > 0) {
+    const msgSubject = `Complete Marks Dossier: ${opts.className} \xB7 ${opts.subjectLines.length} Subjects (${opts.term})`;
+    const lines = [
+      `Teacher: ${opts.senderName}${teacherMeta?.staff_code ? ` (${teacherMeta.staff_code})` : ""}`,
+      `Class: ${opts.className}`,
+      `Term: ${opts.term}`,
+      `Total Student-Subject Entries Submitted: ${opts.totalEntries}`,
+      `Assigned Subjects Complete: ${opts.allAssignedComplete ? "Yes (100%)" : "Partial submission"}`,
+      `Full Report Card Readiness: ${opts.allReportCardSubjectsComplete ? "All offered subjects filled \u2014 ready to generate report cards" : "Pending remaining subjects from colleagues or teacher"}`,
+      "",
+      "Subjects Included:",
+      ...opts.subjectLines.map((sl) => {
+        const label = sl.subjectCode ? `${sl.subjectCode} \u2014 ${sl.subjectName}` : sl.subjectName;
+        const avgStr = sl.averageScore !== null ? `Avg ${sl.averageScore.toFixed(2)}/${sl.maxScore}` : "Avg N/A";
+        const passStr = sl.passRate !== null ? `Pass ${sl.passRate.toFixed(1)}%` : "";
+        const missStr = sl.missingCount > 0 ? `${sl.missingCount} missing` : "Complete";
+        return `\u2022 ${label}: ${sl.entriesCount} entries (${[avgStr, passStr, missStr].filter(Boolean).join(", ")})`;
+      })
+    ];
+    if (cleanCover) {
+      lines.push("", `Note from Teacher: ${cleanCover}`);
+    }
+    lines.push("", 'Open "Teachers & Marks Review" / "Submitted Marks & Roster" to review and generate official report cards.');
+    const bodyText = lines.join("\n");
+    const insMsg = db.prepare(
+      `INSERT INTO portal_messages (school_id, sender_user_id, recipient_user_id, subject, body, is_read)
+       VALUES (?, ?, ?, ?, ?, 0)`
+    );
+    for (const r of chosen) {
+      if (r.id === opts.senderUserId && chosen.length > 1) continue;
+      await insMsg.run(opts.schoolId, opts.senderUserId, r.id, msgSubject, bodyText);
+    }
+  }
+  return { recipients: chosen, routingNote };
+}
+teacherPortalRouter.get(
+  "/teacher/marks/matrix",
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(["marks:enter", "marks:review"]),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId;
+    const classId = Number(req.query.classId);
+    const term = String(req.query.term || "Term 1").trim();
+    if (!classId) {
+      res.status(400).json({ error: "classId is required." });
+      return;
+    }
+    const cls = await db.prepare(`SELECT academic_year_id FROM classes WHERE id = ? AND school_id = ?`).get(classId, sid);
+    if (!cls) {
+      res.status(404).json({ error: "Class not found in this school." });
+      return;
+    }
+    const ayId = Number(req.query.academicYearId || cls.academic_year_id);
+    const out = await computeClassMarksMatrix({
+      schoolId: sid,
+      classId,
+      academicYearId: ayId,
+      term,
+      userId: req.user.id,
+      userRole: req.user.role
+    });
+    if ("error" in out) {
+      res.status(out.status).json({ error: out.error });
+      return;
+    }
+    res.json(out.data);
+  }
+);
+teacherPortalRouter.post(
+  "/teacher/marks/batch-multi",
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(["marks:enter", "marks:review"]),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId;
+    try {
+      await assertTenantQuota(sid, { kind: "mutation" });
+    } catch (err) {
+      if (handleQuotaError(res, err)) return;
+      throw err;
+    }
+    const {
+      classId,
+      academicYearId,
+      term,
+      submitNow,
+      allowPartial,
+      recipientUserIds,
+      submissionNote,
+      entries,
+      subjectIds
+    } = req.body ?? {};
+    const cid = Number(classId);
+    const termStr = String(term || "Term 1").trim();
+    const entryList = Array.isArray(entries) ? entries : [];
+    const requestedSubjIds = Array.isArray(subjectIds) ? Array.from(new Set(subjectIds.map(Number).filter((n) => Number.isFinite(n) && n > 0))) : [];
+    if (!cid || !termStr) {
+      res.status(400).json({ error: "classId and term are required." });
+      return;
+    }
+    if (!submitNow && entryList.length === 0) {
+      res.status(400).json({ error: "At least one student-subject mark entry is required." });
+      return;
+    }
+    const cls = await db.prepare(`SELECT id, name, academic_year_id FROM classes WHERE id = ? AND school_id = ?`).get(cid, sid);
+    if (!cls) {
+      res.status(404).json({ error: "Class not found in this school." });
+      return;
+    }
+    const ayId = Number(academicYearId || cls.academic_year_id);
+    let allowedSubjectIds = null;
+    if (req.user.role === "teacher") {
+      const assigned = await db.prepare(
+        `SELECT subject_id FROM teacher_assignments
+           WHERE school_id = ? AND teacher_user_id = ? AND class_id = ? AND COALESCE(is_active, 1) = 1`
+      ).all(sid, req.user.id, cid);
+      allowedSubjectIds = new Set(assigned.map((a) => Number(a.subject_id)));
+      if (allowedSubjectIds.size === 0) {
+        res.status(403).json({ error: "You are not assigned to any subject in this class." });
+        return;
+      }
+      for (const item of entryList) {
+        const subId = Number(item.subjectId);
+        if (subId && !allowedSubjectIds.has(subId)) {
+          res.status(403).json({ error: `You are not assigned to teach subject #${subId} in this class.` });
+          return;
+        }
+      }
+      for (const subId of requestedSubjIds) {
+        if (!allowedSubjectIds.has(subId)) {
+          res.status(403).json({ error: `You are not assigned to teach subject #${subId} in this class.` });
+          return;
+        }
+      }
+    }
+    const targetStatus = submitNow ? "SUBMITTED" : "DRAFT";
+    const touchedSubjectCounts = /* @__PURE__ */ new Map();
+    let savedCount = 0;
+    try {
+      await db.transaction(async () => {
+        for (const item of entryList) {
+          const studentId = Number(item.studentId);
+          const subId = Number(item.subjectId);
+          if (!studentId || !subId) continue;
+          const student = await db.prepare(`SELECT id, class_id FROM students WHERE id = ? AND school_id = ?`).get(studentId, sid);
+          if (!student) throw new Error(`Student #${studentId} was not found in this school.`);
+          if (Number(student.class_id) !== cid) {
+            const crossEnrol = await db.prepare(
+              `SELECT id FROM student_subject_enrolments
+                 WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND subject_id = ? AND class_id = ? AND status = 'ACTIVE' LIMIT 1`
+            ).get(sid, studentId, ayId, subId, cid);
+            if (!crossEnrol) {
+              throw new Error(`Student #${studentId} is not enrolled in subject #${subId} for this class.`);
+            }
+          }
+          const existing = await db.prepare(
+            `SELECT * FROM academic_results
+               WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND subject_id = ? AND term = ?`
+          ).get(sid, studentId, ayId, subId, termStr);
+          if (req.user.role === "teacher" && existing && ["APPROVED", "PUBLISHED"].includes(String(existing.submission_status || ""))) {
+            continue;
+          }
+          const subjectRow = await db.prepare(`SELECT id, name, coefficient FROM subjects WHERE id = ? AND school_id = ?`).get(subId, sid);
+          if (!subjectRow) throw new Error(`Subject #${subId} not found.`);
+          const assignMeta = await db.prepare(
+            `SELECT ca_weight_pct, practical_weight_pct, exam_weight_pct, max_score, coefficient
+               FROM class_subject_assignments
+               WHERE school_id = ? AND academic_year_id = ? AND subject_id = ? AND (class_id = ? OR class_id IS NULL)
+               ORDER BY CASE WHEN class_id = ? THEN 0 ELSE 1 END LIMIT 1`
+          ).get(
+            sid,
+            ayId,
+            subId,
+            cid,
+            cid
+          );
+          const enrolment = await db.prepare(
+            `SELECT * FROM student_subject_enrolments
+               WHERE school_id = ? AND student_id = ? AND academic_year_id = ? AND subject_id = ? AND status = 'ACTIVE'`
+          ).get(sid, studentId, ayId, subId);
+          const maxScore = Math.max(1, Number(item.maxScore ?? existing?.max_score ?? assignMeta?.max_score ?? 20));
+          const assessmentDate = String(item.assessmentDate || existing?.assessment_date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10)).trim();
+          const remarks = String(item.remarks ?? existing?.remarks ?? "").trim();
+          const caScore = item.caScore !== void 0 ? Number(item.caScore) : Number(existing?.ca_score ?? 0);
+          const classTestScore = item.classTestScore !== void 0 ? Number(item.classTestScore) : Number(existing?.class_test_score ?? 0);
+          const assignmentScore = item.assignmentScore !== void 0 ? Number(item.assignmentScore) : Number(existing?.assignment_score ?? 0);
+          const practicalScore = item.practicalScore !== void 0 ? Number(item.practicalScore) : Number(existing?.practical_score ?? 0);
+          const examScore = item.examScore !== void 0 ? Number(item.examScore) : Number(existing?.exam_score ?? 0);
+          for (const v of [caScore, classTestScore, assignmentScore, practicalScore, examScore]) {
+            if (!Number.isFinite(v) || v < 0 || v > maxScore) {
+              throw new Error(`Scores for student #${studentId} (subject #${subId}) must be between 0 and ${maxScore}.`);
+            }
+          }
+          let caW = Number(existing?.ca_weight_pct ?? enrolment?.ca_weight_pct ?? assignMeta?.ca_weight_pct ?? 30);
+          let pracW = Number(existing?.practical_weight_pct ?? enrolment?.practical_weight_pct ?? assignMeta?.practical_weight_pct ?? 0);
+          let examW = Number(existing?.exam_weight_pct ?? enrolment?.exam_weight_pct ?? assignMeta?.exam_weight_pct ?? 70);
+          if (Math.round(caW + pracW + examW) !== 100) {
+            caW = 30;
+            pracW = 0;
+            examW = 70;
+          }
+          const formativeParts = [];
+          if (caScore > 0 || classTestScore === 0 && assignmentScore === 0) formativeParts.push(caScore);
+          if (classTestScore > 0) formativeParts.push(classTestScore);
+          if (assignmentScore > 0) formativeParts.push(assignmentScore);
+          const effectiveCa = formativeParts.length > 0 ? formativeParts.reduce((a, b) => a + b, 0) / formativeParts.length : 0;
+          const totalScore = Number(((effectiveCa * caW + practicalScore * pracW + examScore * examW) / 100).toFixed(2));
+          const percentage = Number((totalScore / maxScore * 100).toFixed(1));
+          const gradeLetter = gradeFromPct(percentage);
+          const coef = Number(existing?.coefficient_snapshot ?? enrolment?.coefficient_snapshot ?? assignMeta?.coefficient ?? subjectRow.coefficient ?? 1);
+          const weightedScore = Number((totalScore * coef).toFixed(2));
+          const subjNameSnap = String(existing?.subject_name_snapshot || enrolment?.subject_name_snapshot || subjectRow.name);
+          const versionId = existing?.curriculum_version_id ?? enrolment?.curriculum_version_id ?? null;
+          const upsertStatus = submitNow ? "DRAFT" : targetStatus;
+          await db.prepare(
+            `INSERT INTO academic_results (
+                school_id, student_id, academic_year_id, class_id, subject_id, term,
+                assessment_type, ca_score, class_test_score, assignment_score, practical_score, exam_score,
+                total_score, max_score, percentage, coefficient_snapshot, weighted_score,
+                curriculum_version_id, subject_name_snapshot, ca_weight_pct, practical_weight_pct, exam_weight_pct,
+                grade_letter, remarks, assessment_date, submission_status, submitted_at, is_published, recorded_by, updated_at
+              ) VALUES (?, ?, ?, ?, ?, ?, 'TERM_COMPOSITE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, datetime('now'))
+              ON CONFLICT(school_id, student_id, academic_year_id, subject_id, term) DO UPDATE SET
+                ca_score = excluded.ca_score,
+                class_test_score = excluded.class_test_score,
+                assignment_score = excluded.assignment_score,
+                practical_score = excluded.practical_score,
+                exam_score = excluded.exam_score,
+                total_score = excluded.total_score,
+                max_score = excluded.max_score,
+                percentage = excluded.percentage,
+                coefficient_snapshot = excluded.coefficient_snapshot,
+                weighted_score = excluded.weighted_score,
+                ca_weight_pct = excluded.ca_weight_pct,
+                practical_weight_pct = excluded.practical_weight_pct,
+                exam_weight_pct = excluded.exam_weight_pct,
+                grade_letter = excluded.grade_letter,
+                remarks = excluded.remarks,
+                assessment_date = excluded.assessment_date,
+                submission_status = CASE WHEN academic_results.submission_status IN ('SUBMITTED','APPROVED','PUBLISHED') THEN academic_results.submission_status ELSE excluded.submission_status END,
+                is_published = CASE WHEN academic_results.submission_status IN ('APPROVED','PUBLISHED') THEN academic_results.is_published ELSE 0 END,
+                recorded_by = excluded.recorded_by,
+                updated_at = datetime('now')`
+          ).run(
+            sid,
+            studentId,
+            ayId,
+            cid,
+            subId,
+            termStr,
+            caScore,
+            classTestScore,
+            assignmentScore,
+            practicalScore,
+            examScore,
+            totalScore,
+            maxScore,
+            percentage,
+            coef,
+            weightedScore,
+            versionId ? Number(versionId) : null,
+            subjNameSnap,
+            caW,
+            pracW,
+            examW,
+            gradeLetter,
+            remarks,
+            assessmentDate,
+            upsertStatus,
+            null,
+            req.user.id
+          );
+          savedCount += 1;
+          touchedSubjectCounts.set(subId, (touchedSubjectCounts.get(subId) || 0) + 1);
+        }
+      });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+      return;
+    }
+    const matrixOut = await computeClassMarksMatrix({
+      schoolId: sid,
+      classId: cid,
+      academicYearId: ayId,
+      term: termStr,
+      userId: req.user.id,
+      userRole: req.user.role
+    });
+    if ("error" in matrixOut) {
+      res.status(matrixOut.status).json({ error: matrixOut.error });
+      return;
+    }
+    const matrix = matrixOut.data;
+    if (!submitNow) {
+      for (const [subId, count] of touchedSubjectCounts.entries()) {
+        await db.prepare(
+          `INSERT INTO marks_submission_logs (
+              school_id, teacher_user_id, academic_year_id, class_id, subject_id, term,
+              action, entries_count, status_snapshot, note, actor_user_id
+            ) VALUES (?, ?, ?, ?, ?, ?, 'SAVED_DRAFT', ?, 'DRAFT', ?, ?)`
+        ).run(
+          sid,
+          req.user.id,
+          ayId,
+          cid,
+          subId,
+          termStr,
+          count,
+          String(submissionNote || "Saved multi-subject marks draft").trim(),
+          req.user.id
+        );
+      }
+      await logAudit({
+        schoolId: sid,
+        actorUserId: req.user.id,
+        entityType: "marks_submission",
+        entityId: `${cid}:MULTI:${termStr}`,
+        action: "MARKS_MULTI_SAVED",
+        details: {
+          savedCount,
+          subjectsCount: touchedSubjectCounts.size
+        },
+        ipAddress: req.ip
+      });
+      res.status(201).json({
+        ok: true,
+        savedCount,
+        submissionStatus: "DRAFT",
+        readiness: matrix.readiness
+      });
+      return;
+    }
+    if (!allowPartial && !matrix.readiness.allAssignedComplete) {
+      res.status(400).json({
+        error: `Please fill all marks for every student across all your assigned subjects before submitting (${matrix.readiness.missingEditableCells} missing entries across ${matrix.readiness.incompleteSummary.length} subject${matrix.readiness.incompleteSummary.length === 1 ? "" : "s"}). Draft entries were saved safely.`,
+        code: "INCOMPLETE_MARKS",
+        savedCount,
+        readiness: matrix.readiness
+      });
+      return;
+    }
+    const targetSubjectIds = requestedSubjIds.length > 0 ? requestedSubjIds : matrix.assignedSubjectIds;
+    if (targetSubjectIds.length === 0) {
+      res.status(400).json({ error: "No assigned subjects available to submit for this class." });
+      return;
+    }
+    let totalSubmittedEntries = 0;
+    const subjectLines = [];
+    await db.transaction(async () => {
+      for (const subId of targetSubjectIds) {
+        const upd = await db.prepare(
+          `UPDATE academic_results SET
+              submission_status = 'SUBMITTED',
+              submitted_at = datetime('now'),
+              updated_at = datetime('now')
+             WHERE school_id = ? AND class_id = ? AND subject_id = ? AND academic_year_id = ? AND term = ?
+               AND COALESCE(submission_status, 'DRAFT') IN ('DRAFT', 'RETURNED_FOR_CORRECTION')`
+        ).run(sid, cid, subId, ayId, termStr);
+        await db.prepare(
+          `UPDATE student_assessments SET
+              submission_status = 'SUBMITTED',
+              submitted_at = datetime('now'),
+              updated_at = datetime('now')
+             WHERE school_id = ? AND class_id = ? AND subject_id = ? AND academic_year_id = ? AND term = ?
+               AND submission_status IN ('DRAFT', 'RETURNED_FOR_CORRECTION')`
+        ).run(sid, cid, subId, ayId, termStr);
+        const sMeta = matrix.subjects.find((s) => s.id === subId);
+        if (upd.changes > 0 && sMeta) {
+          totalSubmittedEntries += upd.changes;
+          subjectLines.push({
+            subjectId: subId,
+            subjectName: sMeta.name,
+            subjectCode: sMeta.code,
+            entriesCount: upd.changes,
+            averageScore: sMeta.averageScore,
+            maxScore: sMeta.maxScore,
+            passRate: sMeta.passRate,
+            missingCount: sMeta.missingCount
+          });
+        }
+      }
+    });
+    if (totalSubmittedEntries === 0) {
+      res.status(400).json({
+        error: "No draft or returned marks found to submit across your assigned subjects.",
+        readiness: matrix.readiness
+      });
+      return;
+    }
+    const dispatch = await dispatchConsolidatedMarksNotice({
+      schoolId: sid,
+      senderUserId: req.user.id,
+      senderName: req.user.full_name,
+      classId: cid,
+      className: cls.name,
+      term: termStr,
+      subjectLines,
+      totalEntries: totalSubmittedEntries,
+      requestedRecipientIds: Array.isArray(recipientUserIds) ? recipientUserIds : void 0,
+      coverNote: String(submissionNote || "").trim(),
+      allAssignedComplete: matrix.readiness.allAssignedComplete,
+      allReportCardSubjectsComplete: matrix.readiness.allReportCardSubjectsComplete
+    });
+    for (const sl of subjectLines) {
+      await db.prepare(
+        `INSERT INTO marks_submission_logs (
+            school_id, teacher_user_id, academic_year_id, class_id, subject_id, term,
+            action, entries_count, status_snapshot, note, actor_user_id
+          ) VALUES (?, ?, ?, ?, ?, ?, 'SUBMITTED', ?, 'SUBMITTED', ?, ?)`
+      ).run(sid, req.user.id, ayId, cid, sl.subjectId, termStr, sl.entriesCount, dispatch.routingNote, req.user.id);
+    }
+    await logAudit({
+      schoolId: sid,
+      actorUserId: req.user.id,
+      entityType: "marks_submission",
+      entityId: `${cid}:MULTI:${termStr}`,
+      action: "MARKS_MULTI_SUBMITTED",
+      details: {
+        savedCount,
+        totalSubmittedEntries,
+        submittedSubjects: subjectLines.map((s) => s.subjectName),
+        allowPartial: Boolean(allowPartial),
+        recipientIds: dispatch.recipients.map((r) => r.id)
+      },
+      ipAddress: req.ip
+    });
+    res.status(200).json({
+      ok: true,
+      savedCount,
+      submittedSubjects: subjectLines.length,
+      totalSubmittedEntries,
+      submissionStatus: "SUBMITTED",
+      recipients: dispatch.recipients,
+      readiness: matrix.readiness
+    });
+  }
+);
 teacherPortalRouter.get(
   "/school/classes/:id/report-cards",
   authenticate,
@@ -39519,7 +41631,7 @@ init_whatsappDefaults();
 init_security();
 init_domainConfigService();
 init_storageService();
-import crypto26 from "crypto";
+import crypto27 from "crypto";
 import { Router as Router15 } from "express";
 import multer9 from "multer";
 import path12 from "path";
@@ -39576,7 +41688,7 @@ function timingSafeStringEqual(a, b) {
   const ba = Buffer.from(a, "utf8");
   const bb = Buffer.from(b, "utf8");
   if (ba.length !== bb.length) return false;
-  return crypto26.timingSafeEqual(ba, bb);
+  return crypto27.timingSafeEqual(ba, bb);
 }
 whatsappRouter.get("/webhooks/whatsapp", async (req, res) => {
   const mode = String(req.query["hub.mode"] || "");
@@ -40621,14 +42733,14 @@ whatsappRouter.put("/school/whatsapp/consents", ...schoolWa, async (req, res) =>
 init_db();
 init_educationLevelDefaults();
 init_security();
-import crypto28 from "crypto";
+import crypto29 from "crypto";
 import { Router as Router16 } from "express";
 
 // server/services/educationLevelService.ts
 init_db();
 init_educationLevelDefaults();
 init_security();
-import crypto27 from "crypto";
+import crypto28 from "crypto";
 var HttpError = class extends Error {
   constructor(status, message, code) {
     super(message);
@@ -40636,7 +42748,7 @@ var HttpError = class extends Error {
     this.code = code;
   }
 };
-function safeJsonParse(raw, fallback) {
+function safeJsonParse2(raw, fallback) {
   if (typeof raw !== "string" || !raw.trim()) return fallback;
   try {
     return JSON.parse(raw);
@@ -40745,7 +42857,7 @@ async function getCurrentAcademicYearId(schoolId) {
 async function generateUniqueAdmissionNo(schoolId, levelCode) {
   const prefix = levelCode.toUpperCase().slice(0, 3) || "STU";
   const year = String((/* @__PURE__ */ new Date()).getUTCFullYear()).slice(-2);
-  const rand = crypto27.randomBytes(3).toString("hex").toUpperCase();
+  const rand = crypto28.randomBytes(3).toString("hex").toUpperCase();
   const countRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM students WHERE school_id = ?`).get(schoolId);
   const seq = String(Number(countRow?.cnt ?? 0) + 1).padStart(4, "0");
   return `${prefix}-${year}-${seq}-${rand.slice(0, 3)}`;
@@ -41294,11 +43406,11 @@ educationLevelsRouter.get(
     res.json({
       levels: levels.map((l) => ({
         ...l,
-        admission_requirements: safeJsonParse(l.admission_requirements_json, []),
-        default_attendance_policy: safeJsonParse(l.default_attendance_policy_json, {}),
-        default_promotion_policy: safeJsonParse(l.default_promotion_policy_json, {}),
-        default_timetable_settings: safeJsonParse(l.default_timetable_settings_json, {}),
-        default_modules: safeJsonParse(l.default_modules_json, [])
+        admission_requirements: safeJsonParse2(l.admission_requirements_json, []),
+        default_attendance_policy: safeJsonParse2(l.default_attendance_policy_json, {}),
+        default_promotion_policy: safeJsonParse2(l.default_promotion_policy_json, {}),
+        default_timetable_settings: safeJsonParse2(l.default_timetable_settings_json, {}),
+        default_modules: safeJsonParse2(l.default_modules_json, [])
       })),
       schools: schools2.map((s) => ({
         ...s,
@@ -41437,14 +43549,14 @@ educationLevelsRouter.get(
       schoolId,
       assignedLevels: levels.map((l) => ({
         ...l,
-        promotion_policy: safeJsonParse(l.promotion_policy_json, {}),
-        attendance_policy: safeJsonParse(l.attendance_policy_json, {}),
-        admission_requirements: safeJsonParse(l.admission_requirements_json, []),
-        timetable_settings: safeJsonParse(l.timetable_settings_json, {}),
-        fee_policy: safeJsonParse(l.fee_policy_json, {}),
-        exam_system: safeJsonParse(l.exam_system_json, {}),
-        enabled_modules: safeJsonParse(l.enabled_modules_json, []),
-        role_permissions: safeJsonParse(l.role_permissions_json, {})
+        promotion_policy: safeJsonParse2(l.promotion_policy_json, {}),
+        attendance_policy: safeJsonParse2(l.attendance_policy_json, {}),
+        admission_requirements: safeJsonParse2(l.admission_requirements_json, []),
+        timetable_settings: safeJsonParse2(l.timetable_settings_json, {}),
+        fee_policy: safeJsonParse2(l.fee_policy_json, {}),
+        exam_system: safeJsonParse2(l.exam_system_json, {}),
+        enabled_modules: safeJsonParse2(l.enabled_modules_json, []),
+        role_permissions: safeJsonParse2(l.role_permissions_json, {})
       })),
       terms
     });
@@ -41613,13 +43725,13 @@ educationLevelsRouter.get("/school/education/levels", authenticate, requireSchoo
   res.json({
     levels: levels.map((l) => ({
       ...l,
-      promotion_policy: safeJsonParse(l.promotion_policy_json, {}),
-      attendance_policy: safeJsonParse(l.attendance_policy_json, {}),
-      admission_requirements: safeJsonParse(l.admission_requirements_json, []),
-      timetable_settings: safeJsonParse(l.timetable_settings_json, {}),
-      fee_policy: safeJsonParse(l.fee_policy_json, {}),
-      exam_system: safeJsonParse(l.exam_system_json, {}),
-      enabled_modules: safeJsonParse(l.enabled_modules_json, [])
+      promotion_policy: safeJsonParse2(l.promotion_policy_json, {}),
+      attendance_policy: safeJsonParse2(l.attendance_policy_json, {}),
+      admission_requirements: safeJsonParse2(l.admission_requirements_json, []),
+      timetable_settings: safeJsonParse2(l.timetable_settings_json, {}),
+      fee_policy: safeJsonParse2(l.fee_policy_json, {}),
+      exam_system: safeJsonParse2(l.exam_system_json, {}),
+      enabled_modules: safeJsonParse2(l.enabled_modules_json, [])
     }))
   });
 });
@@ -41891,8 +44003,8 @@ educationLevelsRouter.get("/school/education/students", authenticate, requireSch
       parent_name: r.parent_name || "",
       parent_phone: r.parent_phone || r.guardian_phone || "",
       parent_email: r.parent_email || "",
-      emergency_contacts: safeJsonParse(r.emergency_contacts_json, []),
-      authorized_collectors: safeJsonParse(r.authorized_collectors_json, []),
+      emergency_contacts: safeJsonParse2(r.emergency_contacts_json, []),
+      authorized_collectors: safeJsonParse2(r.authorized_collectors_json, []),
       blood_group: allowMedical ? String(r.blood_group || "") : "[RESTRICTED]",
       medical_allergies: allowMedical ? decryptSensitiveNote(String(r.medical_allergies_enc || "")) : "[RESTRICTED]",
       special_needs_note: allowMedical ? decryptSensitiveNote(String(r.special_needs_note_enc || "")) : "[RESTRICTED]",
@@ -41923,13 +44035,13 @@ async function registerSingleStudentForLevel(params) {
     if (!existingParent) throw new HttpError(404, "Selected parent account not found in this school.");
     parentId = Number(existingParent.id);
   } else {
-    const safeEmail = parentEmailRaw || `guardian.${crypto28.randomBytes(4).toString("hex")}@school.local`;
+    const safeEmail = parentEmailRaw || `guardian.${crypto29.randomBytes(4).toString("hex")}@school.local`;
     const existingUser = await db.prepare(`SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1`).get(safeEmail);
     let userId;
     if (existingUser) {
       userId = Number(existingUser.id);
     } else {
-      const tempPass = crypto28.randomBytes(12).toString("base64url");
+      const tempPass = crypto29.randomBytes(12).toString("base64url");
       const userIns = await db.prepare(
         `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language, is_active, must_change_password)
            VALUES (?, ?, ?, ?, ?, 'parent', 'en', 1, 1)`
@@ -42474,7 +44586,7 @@ educationLevelsRouter.post("/school/education/nursery/report-cards/generate", au
        ORDER BY la.sort_order ASC`
   ).all(schoolId, studentId, student.academic_year_id, termLabel);
   const attendance2 = await getStudentAttendanceSummary(schoolId, studentId);
-  const verificationCode = `NUR-${crypto28.randomBytes(5).toString("hex").toUpperCase()}`;
+  const verificationCode = `NUR-${crypto29.randomBytes(5).toString("hex").toUpperCase()}`;
   const ins = await db.prepare(
     `INSERT INTO nursery_report_cards (
         school_id, student_id, class_id, academic_year_id, term_label,
@@ -42532,8 +44644,8 @@ educationLevelsRouter.get("/school/education/nursery/report-cards/:id/pdf", auth
     verificationCode: String(rc.verification_code),
     issuedAt: String(rc.issued_at),
     language,
-    attendance: safeJsonParse(String(rc.attendance_summary_json || "{}"), { total: 0, present: 0, absent: 0, late: 0, excused: 0, ratePct: 100 }),
-    items: safeJsonParse(String(rc.items_snapshot_json || "[]"), []),
+    attendance: safeJsonParse2(String(rc.attendance_summary_json || "{}"), { total: 0, present: 0, absent: 0, late: 0, excused: 0, ratePct: 100 }),
+    items: safeJsonParse2(String(rc.items_snapshot_json || "[]"), []),
     teacherComment: String(rc.teacher_comment || ""),
     headTeacherComment: String(rc.head_teacher_comment || ""),
     teacherSignatureName: String(rc.teacher_signature_name || ""),
@@ -43009,7 +45121,7 @@ educationLevelsRouter.get("/school/education/promotions/candidates", authenticat
            WHERE s.school_id = ? AND s.education_level_id = ? AND s.status = 'ACTIVE'
            ORDER BY c.sort_order ASC, s.full_name ASC`
   ).all(schoolId, sel.education_level_id);
-  const policy = safeJsonParse(sel.promotion_policy_json, {});
+  const policy = safeJsonParse2(sel.promotion_policy_json, {});
   const minAtt = Number(policy.min_attendance_pct ?? 75);
   const candidates = [];
   for (const stu of students2) {
@@ -43208,7 +45320,7 @@ educationLevelsRouter.get("/portal/children/:studentId/details", authenticate, r
     stream_label: student.stream_label,
     level_code: levelCode,
     academic_year_name: student.academic_year_name,
-    authorized_collectors: safeJsonParse(String(student.authorized_collectors_json || "[]"), []),
+    authorized_collectors: safeJsonParse2(String(student.authorized_collectors_json || "[]"), []),
     blood_group: allowMedical ? String(student.blood_group || "") : "[RESTRICTED]",
     medical_allergies: allowMedical ? decryptSensitiveNote(String(student.medical_allergies_enc || "")) : "[RESTRICTED]"
   };
@@ -43275,10 +45387,2374 @@ educationLevelsRouter.get("/portal/children/:studentId/primary-report-pdf", auth
   res.send(buffer);
 });
 
+// server/routes/virtualClassroom.ts
+init_db();
+init_security();
+init_storageService();
+import express from "express";
+import multer10 from "multer";
+import path13 from "path";
+
+// server/services/virtualClassroomWs.ts
+init_db();
+init_security();
+init_rbacService();
+import { WebSocket, WebSocketServer } from "ws";
+var roomClients = /* @__PURE__ */ new Map();
+function sendJson(ws, payload) {
+  if (ws.readyState === WebSocket.OPEN) {
+    try {
+      ws.send(JSON.stringify(payload));
+    } catch {
+    }
+  }
+}
+function broadcastToClassroom(classroomId, event, options) {
+  const set = roomClients.get(classroomId);
+  if (!set || set.size === 0) return;
+  const serialized = JSON.stringify(event);
+  for (const client of set) {
+    if (client.ws.readyState !== WebSocket.OPEN) continue;
+    if (options?.excludeUserId && client.userId === options.excludeUserId) continue;
+    if (options?.moderatorsOnly && !client.isModerator) continue;
+    if (options?.targetUserIds && !options.targetUserIds.includes(client.userId)) continue;
+    try {
+      client.ws.send(serialized);
+    } catch {
+    }
+  }
+}
+function getOnlineUserIds(classroomId) {
+  const set = roomClients.get(classroomId);
+  if (!set) return [];
+  return Array.from(new Set(Array.from(set).map((c) => c.userId)));
+}
+function disconnectUserFromClassroom(classroomId, userId, reason) {
+  const set = roomClients.get(classroomId);
+  if (!set) return;
+  for (const client of set) {
+    if (client.userId === userId) {
+      sendJson(client.ws, { type: "room:kicked", reason });
+      try {
+        client.ws.close(4003, reason.slice(0, 100));
+      } catch {
+      }
+    }
+  }
+}
+
+// server/routes/virtualClassroom.ts
+var virtualClassroomRouter = wrapRouterAsync(express.Router());
+var uploadMemory = multer10({
+  storage: multer10.memoryStorage(),
+  limits: { fileSize: 50 * 1024 * 1024 }
+});
+function csvCell(val) {
+  const s = String(val ?? "").replace(/\r?\n/g, " ");
+  return `"${s.replace(/"/g, '""')}"`;
+}
+function getSafeExt(originalName) {
+  const ext = path13.extname(originalName || "").replace(/^\./, "").toLowerCase();
+  if (/^[a-z0-9]{1,8}$/.test(ext)) return ext;
+  return "bin";
+}
+function isAllowedMaterialExt(ext) {
+  return ["pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "png", "jpg", "jpeg", "webp", "txt", "csv", "mp4", "webm", "mp3", "wav", "zip"].includes(ext);
+}
+function isAllowedRecordingMime(mime) {
+  const m = mime.toLowerCase();
+  return m.startsWith("video/") || m.startsWith("audio/") || m === "application/octet-stream";
+}
+async function resolveSchoolEducationLevelForClass(schoolId, classId) {
+  if (!classId) return "SECONDARY";
+  const row = await db.prepare(
+    `SELECT el.code
+       FROM classes c
+       LEFT JOIN education_levels el ON el.id = c.education_level_id
+       WHERE c.id = ? AND c.school_id = ?
+       LIMIT 1`
+  ).get(classId, schoolId);
+  const code = String(row?.code || "SECONDARY").toUpperCase();
+  if (code === "NURSERY" || code === "PRIMARY" || code === "SECONDARY") return code;
+  return "SECONDARY";
+}
+virtualClassroomRouter.get(
+  "/super-admin/virtual-classroom/config",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (_req, res) => {
+    const config = await getMaskedVirtualClassroomPlatformConfig();
+    res.json({ config });
+  }
+);
+virtualClassroomRouter.put(
+  "/super-admin/virtual-classroom/config",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const before = await getMaskedVirtualClassroomPlatformConfig();
+    const updated = await saveVirtualClassroomPlatformConfig(
+      req.body ?? {},
+      req.user.id
+    );
+    await logInfrastructureAudit({
+      actorUserId: req.user.id,
+      actorEmail: req.user.email,
+      category: "VIRTUAL_CLASSROOM",
+      configKey: "platform_config",
+      previousValue: { provider: before.provider, enabled_globally: before.enabled_globally },
+      newValue: {
+        provider: updated.provider,
+        enabled_globally: updated.enabled_globally,
+        livekit_url: updated.livekit_url,
+        livekit_configured: updated.livekit_configured
+      },
+      status: "SUCCESS",
+      ipAddress: req.ip || ""
+    });
+    res.json({ config: updated });
+  }
+);
+virtualClassroomRouter.post(
+  "/super-admin/virtual-classroom/config/test",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (_req, res) => {
+    const result = await testLiveKitConnection();
+    res.json(result);
+  }
+);
+virtualClassroomRouter.get(
+  "/super-admin/virtual-classroom/schools",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (_req, res) => {
+    const schools2 = await db.prepare(
+      `SELECT s.id, s.name, s.slug, s.subscription_status,
+                COALESCE(c.enabled, 1) AS vc_enabled,
+                COALESCE(c.allow_recording, 1) AS allow_recording,
+                COALESCE(c.max_participants, 60) AS max_participants,
+                COALESCE(c.max_concurrent_rooms, 10) AS max_concurrent_rooms,
+                (SELECT COUNT(*) FROM virtual_classrooms vc WHERE vc.school_id = s.id) AS total_classes,
+                (SELECT COUNT(*) FROM virtual_classrooms vc WHERE vc.school_id = s.id AND vc.status = 'LIVE') AS live_classes
+         FROM schools s
+         LEFT JOIN virtual_classroom_school_configs c ON c.school_id = s.id
+         ORDER BY s.name ASC`
+    ).all();
+    res.json({ schools: schools2 });
+  }
+);
+virtualClassroomRouter.get(
+  "/super-admin/virtual-classroom/schools/:schoolId",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const schoolId = Number(req.params.schoolId);
+    if (!Number.isFinite(schoolId) || schoolId <= 0) {
+      res.status(400).json({ error: "Invalid school ID." });
+      return;
+    }
+    const config = await getSchoolVirtualClassroomConfig(schoolId);
+    res.json({ config });
+  }
+);
+virtualClassroomRouter.put(
+  "/super-admin/virtual-classroom/schools/:schoolId",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const schoolId = Number(req.params.schoolId);
+    const school = await db.prepare(`SELECT id FROM schools WHERE id = ?`).get(schoolId);
+    if (!school) {
+      res.status(404).json({ error: "School not found." });
+      return;
+    }
+    const body = req.body ?? {};
+    const existing = await getSchoolVirtualClassroomConfig(schoolId);
+    const allowedLevels = Array.isArray(body.allowed_levels) ? body.allowed_levels.map((l) => String(l).toUpperCase()).filter((l) => ["NURSERY", "PRIMARY", "SECONDARY"].includes(l)) : existing.allowed_levels;
+    const toBit = (v, fb) => v === void 0 ? fb : v === true || v === 1 || v === "1" ? 1 : 0;
+    await db.prepare(
+      `INSERT INTO virtual_classroom_school_configs (
+           school_id, enabled, allow_recording, require_guardian_consent,
+           max_participants, max_concurrent_rooms, waiting_room_default,
+           min_attendance_minutes, default_video_quality, allowed_levels_json,
+           teacher_can_create, teacher_can_record, updated_by, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (school_id) DO UPDATE SET
+           enabled = EXCLUDED.enabled,
+           allow_recording = EXCLUDED.allow_recording,
+           require_guardian_consent = EXCLUDED.require_guardian_consent,
+           max_participants = EXCLUDED.max_participants,
+           max_concurrent_rooms = EXCLUDED.max_concurrent_rooms,
+           waiting_room_default = EXCLUDED.waiting_room_default,
+           min_attendance_minutes = EXCLUDED.min_attendance_minutes,
+           default_video_quality = EXCLUDED.default_video_quality,
+           allowed_levels_json = EXCLUDED.allowed_levels_json,
+           teacher_can_create = EXCLUDED.teacher_can_create,
+           teacher_can_record = EXCLUDED.teacher_can_record,
+           updated_by = EXCLUDED.updated_by,
+           updated_at = EXCLUDED.updated_at`
+    ).run(
+      schoolId,
+      toBit(body.enabled, existing.enabled),
+      toBit(body.allow_recording, existing.allow_recording),
+      toBit(body.require_guardian_consent, existing.require_guardian_consent),
+      Math.max(2, Math.min(500, Number(body.max_participants ?? existing.max_participants))),
+      Math.max(1, Math.min(100, Number(body.max_concurrent_rooms ?? existing.max_concurrent_rooms))),
+      toBit(body.waiting_room_default, existing.waiting_room_default),
+      Math.max(1, Math.min(180, Number(body.min_attendance_minutes ?? existing.min_attendance_minutes))),
+      ["AUTO", "LOW", "AUDIO_ONLY", "HD"].includes(String(body.default_video_quality || "").toUpperCase()) ? String(body.default_video_quality).toUpperCase() : existing.default_video_quality,
+      JSON.stringify(allowedLevels.length ? allowedLevels : ["NURSERY", "PRIMARY", "SECONDARY"]),
+      toBit(body.teacher_can_create, existing.teacher_can_create),
+      toBit(body.teacher_can_record, existing.teacher_can_record),
+      req.user.id,
+      nowUtcSql()
+    );
+    await logAudit({
+      schoolId,
+      actorUserId: req.user.id,
+      entityType: "VIRTUAL_CLASSROOM_CONFIG",
+      entityId: schoolId,
+      action: "SUPER_ADMIN_UPDATE_SCHOOL_VC_CONFIG",
+      details: { enabled: toBit(body.enabled, existing.enabled) },
+      ipAddress: req.ip || ""
+    });
+    res.json({ config: await getSchoolVirtualClassroomConfig(schoolId) });
+  }
+);
+virtualClassroomRouter.get(
+  "/super-admin/virtual-classroom/analytics",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (_req, res) => {
+    const analytics = await getVirtualClassroomAnalytics(null);
+    res.json({ analytics });
+  }
+);
+virtualClassroomRouter.get(
+  "/school/virtual-classroom/config",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    const schoolId = req.effectiveSchoolId;
+    const plat = await getVirtualClassroomPlatformConfig();
+    const config = await getSchoolVirtualClassroomConfig(schoolId);
+    res.json({
+      config,
+      platform: {
+        enabled_globally: plat.enabled_globally,
+        effective_provider: plat.effective_provider,
+        livekit_configured: Boolean(plat.livekit_url && plat.livekit_api_key && plat.livekit_api_secret),
+        allow_recording_global: plat.allow_recording_global,
+        nursery_enabled: plat.nursery_enabled,
+        primary_enabled: plat.primary_enabled,
+        secondary_enabled: plat.secondary_enabled,
+        default_max_participants: plat.default_max_participants,
+        max_concurrent_rooms_per_school: plat.max_concurrent_rooms_per_school,
+        max_lesson_duration_minutes: plat.max_lesson_duration_minutes,
+        recording_retention_days: plat.recording_retention_days
+      }
+    });
+  }
+);
+virtualClassroomRouter.put(
+  "/school/virtual-classroom/config",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    if (!isSchoolAdminRole(req.user)) {
+      res.status(403).json({ error: "Only school administrators can update Virtual Classroom settings." });
+      return;
+    }
+    const schoolId = req.effectiveSchoolId;
+    const plat = await getVirtualClassroomPlatformConfig();
+    const existing = await getSchoolVirtualClassroomConfig(schoolId);
+    const body = req.body ?? {};
+    const toBit = (v, fb) => v === void 0 ? fb : v === true || v === 1 || v === "1" ? 1 : 0;
+    const allowedLevels = Array.isArray(body.allowed_levels) ? body.allowed_levels.map((l) => String(l).toUpperCase()).filter((l) => ["NURSERY", "PRIMARY", "SECONDARY"].includes(l)) : existing.allowed_levels;
+    await db.prepare(
+      `INSERT INTO virtual_classroom_school_configs (
+           school_id, enabled, allow_recording, require_guardian_consent,
+           max_participants, max_concurrent_rooms, waiting_room_default,
+           min_attendance_minutes, default_video_quality, allowed_levels_json,
+           teacher_can_create, teacher_can_record, updated_by, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (school_id) DO UPDATE SET
+           enabled = EXCLUDED.enabled,
+           allow_recording = EXCLUDED.allow_recording,
+           require_guardian_consent = EXCLUDED.require_guardian_consent,
+           max_participants = EXCLUDED.max_participants,
+           max_concurrent_rooms = EXCLUDED.max_concurrent_rooms,
+           waiting_room_default = EXCLUDED.waiting_room_default,
+           min_attendance_minutes = EXCLUDED.min_attendance_minutes,
+           default_video_quality = EXCLUDED.default_video_quality,
+           allowed_levels_json = EXCLUDED.allowed_levels_json,
+           teacher_can_create = EXCLUDED.teacher_can_create,
+           teacher_can_record = EXCLUDED.teacher_can_record,
+           updated_by = EXCLUDED.updated_by,
+           updated_at = EXCLUDED.updated_at`
+    ).run(
+      schoolId,
+      toBit(body.enabled, existing.enabled),
+      plat.allow_recording_global ? toBit(body.allow_recording, existing.allow_recording) : 0,
+      plat.require_guardian_consent ? 1 : toBit(body.require_guardian_consent, existing.require_guardian_consent),
+      Math.min(plat.default_max_participants, Math.max(2, Number(body.max_participants ?? existing.max_participants))),
+      Math.min(plat.max_concurrent_rooms_per_school, Math.max(1, Number(body.max_concurrent_rooms ?? existing.max_concurrent_rooms))),
+      toBit(body.waiting_room_default, existing.waiting_room_default),
+      Math.max(1, Math.min(180, Number(body.min_attendance_minutes ?? existing.min_attendance_minutes))),
+      ["AUTO", "LOW", "AUDIO_ONLY", "HD"].includes(String(body.default_video_quality || "").toUpperCase()) ? String(body.default_video_quality).toUpperCase() : existing.default_video_quality,
+      JSON.stringify(allowedLevels.length ? allowedLevels : ["NURSERY", "PRIMARY", "SECONDARY"]),
+      toBit(body.teacher_can_create, existing.teacher_can_create),
+      toBit(body.teacher_can_record, existing.teacher_can_record),
+      req.user.id,
+      nowUtcSql()
+    );
+    await logAudit({
+      schoolId,
+      actorUserId: req.user.id,
+      entityType: "VIRTUAL_CLASSROOM_CONFIG",
+      entityId: schoolId,
+      action: "SCHOOL_ADMIN_UPDATE_VC_CONFIG",
+      details: body,
+      ipAddress: req.ip || ""
+    });
+    res.json({ config: await getSchoolVirtualClassroomConfig(schoolId) });
+  }
+);
+virtualClassroomRouter.get(
+  "/school/virtual-classroom/analytics",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    if (!isSchoolAdminRole(req.user) && req.user.role !== "platform_super_admin") {
+      res.status(403).json({ error: "Administrator access required." });
+      return;
+    }
+    const analytics = await getVirtualClassroomAnalytics(req.effectiveSchoolId);
+    res.json({ analytics });
+  }
+);
+virtualClassroomRouter.get(
+  "/school/virtual-classroom/meta",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    const schoolId = req.effectiveSchoolId;
+    const isAdmin = isSchoolAdminRole(req.user);
+    const classes2 = isAdmin ? await db.prepare(
+      `SELECT c.id, c.name, COALESCE(el.code, 'SECONDARY') AS education_level_code
+             FROM classes c
+             LEFT JOIN education_levels el ON el.id = c.education_level_id
+             WHERE c.school_id = ?
+             ORDER BY c.name ASC`
+    ).all(schoolId) : await db.prepare(
+      `SELECT DISTINCT c.id, c.name, COALESCE(el.code, 'SECONDARY') AS education_level_code
+             FROM teacher_assignments ta
+             JOIN classes c ON c.id = ta.class_id
+             LEFT JOIN education_levels el ON el.id = c.education_level_id
+             WHERE ta.school_id = ? AND ta.teacher_user_id = ?
+             ORDER BY c.name ASC`
+    ).all(schoolId, req.user.id);
+    const effectiveClasses = classes2.length > 0 ? classes2 : await db.prepare(
+      `SELECT c.id, c.name, COALESCE(el.code, 'SECONDARY') AS education_level_code
+               FROM classes c
+               LEFT JOIN education_levels el ON el.id = c.education_level_id
+               WHERE c.school_id = ?
+               ORDER BY c.name ASC`
+    ).all(schoolId);
+    const subjects2 = await db.prepare(`SELECT id, name, code FROM subjects WHERE school_id = ? ORDER BY name ASC`).all(schoolId);
+    const teachers = await db.prepare(
+      `SELECT id, full_name, email, role FROM users
+         WHERE school_id = ? AND is_active = 1
+           AND role IN ('teacher','nursery_teacher','primary_teacher','hod','vice_principal','principal','academic_coordinator','nursery_coordinator','primary_coordinator')
+         ORDER BY full_name ASC`
+    ).all(schoolId);
+    res.json({ classes: effectiveClasses, subjects: subjects2, teachers });
+  }
+);
+virtualClassroomRouter.get(
+  "/school/virtual-classroom/report.csv",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    if (!isSchoolAdminRole(req.user) && req.user.role !== "platform_super_admin") {
+      res.status(403).json({ error: "Administrator access required." });
+      return;
+    }
+    const schoolId = req.effectiveSchoolId;
+    const rows = await db.prepare(
+      `SELECT vc.id, vc.title, vc.education_level_code, vc.status, vc.scheduled_start, vc.scheduled_end,
+                vc.started_at, vc.ended_at, c.name AS class_name, s.name AS subject_name, u.full_name AS teacher_name,
+                (SELECT COUNT(*) FROM virtual_classroom_participants p WHERE p.classroom_id = vc.id AND p.role_in_room = 'STUDENT' AND p.attendance_status IN ('PRESENT','LATE')) AS attended_count,
+                (SELECT COUNT(*) FROM virtual_classroom_participants p WHERE p.classroom_id = vc.id AND p.role_in_room = 'STUDENT') AS total_invited
+         FROM virtual_classrooms vc
+         LEFT JOIN classes c ON c.id = vc.class_id
+         LEFT JOIN subjects s ON s.id = vc.subject_id
+         LEFT JOIN users u ON u.id = vc.teacher_user_id
+         WHERE vc.school_id = ?
+         ORDER BY vc.scheduled_start DESC`
+    ).all(schoolId);
+    const headers = ["ID", "Title", "Level", "Class", "Subject", "Teacher", "Status", "Scheduled Start", "Scheduled End", "Started At", "Ended At", "Attended", "Invited"];
+    const lines = [
+      headers.map(csvCell).join(","),
+      ...rows.map(
+        (r) => [
+          r.id,
+          r.title,
+          r.education_level_code,
+          r.class_name || "",
+          r.subject_name || "",
+          r.teacher_name || "",
+          r.status,
+          r.scheduled_start,
+          r.scheduled_end,
+          r.started_at || "",
+          r.ended_at || "",
+          r.attended_count || 0,
+          r.total_invited || 0
+        ].map(csvCell).join(",")
+      )
+    ];
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="virtual-classroom-report.csv"');
+    res.send(lines.join("\n"));
+  }
+);
+virtualClassroomRouter.get(
+  "/virtual-classrooms",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    const schoolId = req.effectiveSchoolId;
+    const user = req.user;
+    const statusFilter = String(req.query.status || "").toUpperCase();
+    const levelFilter = String(req.query.level || "").toUpperCase();
+    const isAdmin = isSchoolAdminRole(user);
+    const conditions = ["vc.school_id = ?"];
+    const params = [schoolId];
+    if (["SCHEDULED", "LIVE", "PAUSED", "ENDED", "CANCELLED"].includes(statusFilter)) {
+      conditions.push("vc.status = ?");
+      params.push(statusFilter);
+    }
+    if (["NURSERY", "PRIMARY", "SECONDARY"].includes(levelFilter)) {
+      conditions.push("vc.education_level_code = ?");
+      params.push(levelFilter);
+    }
+    if (hasUserRole(user, "student")) {
+      const classIds = await resolveStudentClassIdsForUser(schoolId, user.id);
+      if (classIds.length > 0) {
+        conditions.push(
+          `(vc.class_id IN (${classIds.map(() => "?").join(",")}) OR vc.class_id IS NULL OR EXISTS (SELECT 1 FROM virtual_classroom_participants vp WHERE vp.classroom_id = vc.id AND vp.user_id = ?))`
+        );
+        params.push(...classIds, user.id);
+      } else {
+        conditions.push(
+          `(vc.class_id IS NULL OR EXISTS (SELECT 1 FROM virtual_classroom_participants vp WHERE vp.classroom_id = vc.id AND vp.user_id = ?))`
+        );
+        params.push(user.id);
+      }
+    } else if (!isAdmin) {
+      conditions.push(
+        `(vc.teacher_user_id = ? OR vc.co_teacher_user_ids_json LIKE ? OR EXISTS (SELECT 1 FROM virtual_classroom_participants vp WHERE vp.classroom_id = vc.id AND vp.user_id = ?))`
+      );
+      params.push(user.id, `%${user.id}%`, user.id);
+    }
+    const rows = await db.prepare(
+      `SELECT vc.*,
+                c.name AS class_name,
+                s.name AS subject_name,
+                u.full_name AS teacher_name,
+                (SELECT COUNT(*) FROM virtual_classroom_participants p WHERE p.classroom_id = vc.id) AS participant_count,
+                (SELECT COUNT(*) FROM virtual_classroom_recordings r WHERE r.classroom_id = vc.id AND r.status = 'READY' ${hasUserRole(user, "student") ? "AND r.available_to_students = 1" : ""}) AS recording_count,
+                (SELECT COUNT(*) FROM virtual_classroom_materials m WHERE m.classroom_id = vc.id) AS material_count
+         FROM virtual_classrooms vc
+         LEFT JOIN classes c ON c.id = vc.class_id
+         LEFT JOIN subjects s ON s.id = vc.subject_id
+         LEFT JOIN users u ON u.id = vc.teacher_user_id
+         WHERE ${conditions.join(" AND ")}
+         ORDER BY
+           CASE vc.status WHEN 'LIVE' THEN 0 WHEN 'PAUSED' THEN 1 WHEN 'SCHEDULED' THEN 2 WHEN 'ENDED' THEN 3 ELSE 4 END,
+           vc.scheduled_start DESC
+         LIMIT 200`
+    ).all(...params);
+    const enriched = rows.map((r) => ({
+      ...r,
+      online_count: getOnlineUserIds(Number(r.id)).length
+    }));
+    const plat = await getVirtualClassroomPlatformConfig();
+    const schoolCfg = await getSchoolVirtualClassroomConfig(schoolId);
+    res.json({
+      classrooms: enriched,
+      config: {
+        enabled: plat.enabled_globally === 1 && schoolCfg.enabled === 1,
+        effective_provider: plat.effective_provider,
+        teacher_can_create: schoolCfg.teacher_can_create === 1,
+        allow_recording: plat.allow_recording_global === 1 && schoolCfg.allow_recording === 1,
+        allowed_levels: schoolCfg.allowed_levels
+      }
+    });
+  }
+);
+virtualClassroomRouter.post(
+  "/virtual-classrooms",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    const schoolId = req.effectiveSchoolId;
+    const user = req.user;
+    if (!isTeacherOrCoordinatorRole(user)) {
+      res.status(403).json({ error: "Only teachers and administrators can create virtual classrooms." });
+      return;
+    }
+    const plat = await getVirtualClassroomPlatformConfig();
+    const schoolCfg = await getSchoolVirtualClassroomConfig(schoolId);
+    if (!plat.enabled_globally || !schoolCfg.enabled) {
+      res.status(403).json({ error: "Virtual Classroom is currently disabled for this school." });
+      return;
+    }
+    if (!isSchoolAdminRole(user) && !schoolCfg.teacher_can_create) {
+      res.status(403).json({ error: "Teachers do not currently have permission to create virtual classrooms." });
+      return;
+    }
+    const body = req.body ?? {};
+    const title = String(body.title || "").trim().slice(0, 180);
+    if (!title) {
+      res.status(400).json({ error: "Class title is required." });
+      return;
+    }
+    const classId = body.class_id ? Number(body.class_id) : null;
+    if (classId) {
+      const cls = await db.prepare(`SELECT id FROM classes WHERE id = ? AND school_id = ?`).get(classId, schoolId);
+      if (!cls) {
+        res.status(400).json({ error: "Selected class does not belong to this school." });
+        return;
+      }
+    }
+    const subjectId = body.subject_id ? Number(body.subject_id) : null;
+    if (subjectId) {
+      const subj = await db.prepare(`SELECT id FROM subjects WHERE id = ? AND school_id = ?`).get(subjectId, schoolId);
+      if (!subj) {
+        res.status(400).json({ error: "Selected subject does not belong to this school." });
+        return;
+      }
+    }
+    const levelCodeRaw = String(body.education_level_code || "").toUpperCase();
+    const levelCode = levelCodeRaw === "NURSERY" || levelCodeRaw === "PRIMARY" || levelCodeRaw === "SECONDARY" ? levelCodeRaw : await resolveSchoolEducationLevelForClass(schoolId, classId);
+    if (!isLevelEnabledByPlatform(plat, levelCode) || !schoolCfg.allowed_levels.includes(levelCode)) {
+      res.status(403).json({ error: `Virtual Classroom is disabled for ${levelCode} education.` });
+      return;
+    }
+    const startNow = body.start_now === true || body.start_now === 1;
+    if (startNow) {
+      const liveCnt = await db.prepare(`SELECT COUNT(*) AS cnt FROM virtual_classrooms WHERE school_id = ? AND status = 'LIVE'`).get(schoolId);
+      if (Number(liveCnt?.cnt ?? 0) >= schoolCfg.max_concurrent_rooms) {
+        res.status(409).json({
+          error: `Maximum concurrent live classes (${schoolCfg.max_concurrent_rooms}) reached for your school.`
+        });
+        return;
+      }
+    }
+    const teacherUserId = isSchoolAdminRole(user) && body.teacher_user_id ? Number(body.teacher_user_id) : user.id;
+    const teacherCheck = await db.prepare(`SELECT id FROM users WHERE id = ? AND (school_id = ? OR role = 'platform_super_admin')`).get(teacherUserId, schoolId);
+    if (!teacherCheck) {
+      res.status(400).json({ error: "Selected teacher does not belong to this school." });
+      return;
+    }
+    const nowIso = /* @__PURE__ */ new Date();
+    const scheduledStart = startNow ? nowIso.toISOString() : String(body.scheduled_start || nowIso.toISOString());
+    const defaultEnd = new Date(nowIso.getTime() + 60 * 60 * 1e3).toISOString();
+    const scheduledEnd = startNow ? defaultEnd : String(body.scheduled_end || defaultEnd);
+    const maxParticipants = Math.min(
+      schoolCfg.max_participants,
+      Math.max(2, Number(body.max_participants ?? schoolCfg.max_participants))
+    );
+    const roomUuid = generateRoomUuid();
+    const status = startNow ? "LIVE" : "SCHEDULED";
+    const created = await db.prepare(
+      `INSERT INTO virtual_classrooms (
+           room_uuid, school_id, academic_year_id, term_label, department_id,
+           class_id, subject_id, education_level_code, teacher_user_id, co_teacher_user_ids_json,
+           title, description, objectives, required_materials,
+           scheduled_start, scheduled_end, timezone, recurrence_rule,
+           status, started_at, max_participants, waiting_room_enabled, room_locked,
+           chat_enabled, student_mic_allowed, student_cam_allowed, student_screen_allowed,
+           recording_enabled, min_attendance_minutes, language
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
+         RETURNING *`
+    ).get(
+      roomUuid,
+      schoolId,
+      body.academic_year_id ? Number(body.academic_year_id) : null,
+      String(body.term_label || "Term 1").slice(0, 40),
+      body.department_id ? Number(body.department_id) : null,
+      classId,
+      subjectId,
+      levelCode,
+      teacherUserId,
+      JSON.stringify(Array.isArray(body.co_teacher_user_ids) ? body.co_teacher_user_ids.map(Number).filter(Boolean) : []),
+      title,
+      String(body.description || "").slice(0, 2e3),
+      String(body.objectives || "").slice(0, 1500),
+      String(body.required_materials || "").slice(0, 1e3),
+      scheduledStart,
+      scheduledEnd,
+      String(body.timezone || "Africa/Douala"),
+      ["NONE", "DAILY", "WEEKLY"].includes(String(body.recurrence_rule || "").toUpperCase()) ? String(body.recurrence_rule).toUpperCase() : "NONE",
+      status,
+      startNow ? nowUtcSql() : null,
+      maxParticipants,
+      body.waiting_room_enabled === void 0 ? schoolCfg.waiting_room_default : body.waiting_room_enabled ? 1 : 0,
+      body.chat_enabled === void 0 ? plat.allow_chat_default : body.chat_enabled ? 1 : 0,
+      body.student_mic_allowed === void 0 ? 1 : body.student_mic_allowed ? 1 : 0,
+      body.student_cam_allowed === void 0 ? 1 : body.student_cam_allowed ? 1 : 0,
+      body.student_screen_allowed ? 1 : 0,
+      plat.allow_recording_global && schoolCfg.allow_recording && body.recording_enabled !== false ? 1 : 0,
+      Math.max(1, Math.min(180, Number(body.min_attendance_minutes ?? schoolCfg.min_attendance_minutes))),
+      body.language === "fr" ? "fr" : "en"
+    );
+    const classroomId = Number(created.id);
+    await db.prepare(
+      `INSERT INTO virtual_classroom_participants (
+           classroom_id, school_id, user_id, role_in_room, admission_status,
+           can_draw_whiteboard, can_share_screen, attendance_status
+         ) VALUES (?, ?, ?, 'TEACHER', 'ADMITTED', 1, 1, 'PRESENT')
+         ON CONFLICT (classroom_id, user_id) DO NOTHING`
+    ).run(classroomId, schoolId, teacherUserId);
+    await ensureDefaultWhiteboard(classroomId, schoolId, teacherUserId);
+    const invitedCount = await inviteClassStudentsToRoom(created);
+    await logClassroomEvent({
+      classroomId,
+      schoolId,
+      actorUserId: user.id,
+      eventType: startNow ? "CLASS_STARTED_INSTANT" : "CLASS_SCHEDULED",
+      details: { title, invitedCount, levelCode }
+    });
+    res.status(201).json({ classroom: created, invitedCount });
+  }
+);
+virtualClassroomRouter.get(
+  "/virtual-classrooms/:id",
+  authenticate,
+  async (req, res) => {
+    const id = Number(req.params.id);
+    const room = await getClassroomById(id);
+    if (!room) {
+      res.status(404).json({ error: "Virtual classroom not found." });
+      return;
+    }
+    const access = await canUserAccessClassroom(req.user, room);
+    if (!access.allowed) {
+      res.status(403).json({ error: access.reason || "Access denied." });
+      return;
+    }
+    const meta = await db.prepare(
+      `SELECT c.name AS class_name, s.name AS subject_name, u.full_name AS teacher_name
+         FROM virtual_classrooms vc
+         LEFT JOIN classes c ON c.id = vc.class_id
+         LEFT JOIN subjects s ON s.id = vc.subject_id
+         LEFT JOIN users u ON u.id = vc.teacher_user_id
+         WHERE vc.id = ?`
+    ).get(room.id);
+    const participants = await db.prepare(
+      `SELECT p.*, u.full_name, u.email, u.role
+         FROM virtual_classroom_participants p
+         JOIN users u ON u.id = p.user_id
+         WHERE p.classroom_id = ?
+         ORDER BY CASE p.role_in_room WHEN 'TEACHER' THEN 0 WHEN 'CO_TEACHER' THEN 1 ELSE 2 END, u.full_name ASC`
+    ).all(room.id);
+    const onlineSet = new Set(getOnlineUserIds(room.id));
+    res.json({
+      classroom: { ...room, ...meta },
+      roleInRoom: access.roleInRoom,
+      isModerator: isClassroomModerator(req.user, room),
+      onlineUserIds: Array.from(onlineSet),
+      participants: participants.map((p) => ({ ...p, is_online: onlineSet.has(Number(p.user_id)) }))
+    });
+  }
+);
+virtualClassroomRouter.patch(
+  "/virtual-classrooms/:id",
+  authenticate,
+  async (req, res) => {
+    const id = Number(req.params.id);
+    const room = await getClassroomById(id);
+    if (!room) {
+      res.status(404).json({ error: "Virtual classroom not found." });
+      return;
+    }
+    if (!isClassroomModerator(req.user, room)) {
+      res.status(403).json({ error: "Only the class host or administrator can edit this lesson." });
+      return;
+    }
+    const body = req.body ?? {};
+    await db.prepare(
+      `UPDATE virtual_classrooms SET
+           title = ?,
+           description = ?,
+           objectives = ?,
+           required_materials = ?,
+           scheduled_start = ?,
+           scheduled_end = ?,
+           updated_at = ?
+         WHERE id = ?`
+    ).run(
+      body.title !== void 0 ? String(body.title).trim().slice(0, 180) : room.title,
+      body.description !== void 0 ? String(body.description).slice(0, 2e3) : room.description,
+      body.objectives !== void 0 ? String(body.objectives).slice(0, 1500) : room.objectives,
+      body.required_materials !== void 0 ? String(body.required_materials).slice(0, 1e3) : room.required_materials,
+      body.scheduled_start !== void 0 ? String(body.scheduled_start) : room.scheduled_start,
+      body.scheduled_end !== void 0 ? String(body.scheduled_end) : room.scheduled_end,
+      nowUtcSql(),
+      room.id
+    );
+    const updated = await getClassroomById(room.id);
+    broadcastToClassroom(room.id, { type: "room:updated", classroom: updated });
+    res.json({ classroom: updated });
+  }
+);
+virtualClassroomRouter.post("/virtual-classrooms/:id/start", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Virtual classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the teacher or administrator can start this class." });
+    return;
+  }
+  const schoolCfg = await getSchoolVirtualClassroomConfig(room.school_id);
+  const liveCnt = await db.prepare(`SELECT COUNT(*) AS cnt FROM virtual_classrooms WHERE school_id = ? AND status = 'LIVE' AND id <> ?`).get(room.school_id, room.id);
+  if (Number(liveCnt?.cnt ?? 0) >= schoolCfg.max_concurrent_rooms) {
+    res.status(409).json({
+      error: `Maximum concurrent live classes (${schoolCfg.max_concurrent_rooms}) reached.`
+    });
+    return;
+  }
+  const startedAt = room.started_at || nowUtcSql();
+  await db.prepare(`UPDATE virtual_classrooms SET status = 'LIVE', started_at = ?, updated_at = ? WHERE id = ?`).run(startedAt, nowUtcSql(), room.id);
+  await inviteClassStudentsToRoom(room);
+  const updated = await getClassroomById(room.id);
+  broadcastToClassroom(room.id, { type: "room:status", status: "LIVE", classroom: updated });
+  await logClassroomEvent({
+    classroomId: room.id,
+    schoolId: room.school_id,
+    actorUserId: req.user.id,
+    eventType: "CLASS_STARTED"
+  });
+  res.json({ classroom: updated });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/pause", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Virtual classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the host can pause this class." });
+    return;
+  }
+  await db.prepare(`UPDATE virtual_classrooms SET status = 'PAUSED', updated_at = ? WHERE id = ?`).run(nowUtcSql(), room.id);
+  const updated = await getClassroomById(room.id);
+  broadcastToClassroom(room.id, { type: "room:status", status: "PAUSED", classroom: updated });
+  res.json({ classroom: updated });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/end", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Virtual classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the host can end this class." });
+    return;
+  }
+  const endedAt = nowUtcSql();
+  await db.prepare(`UPDATE virtual_classrooms SET status = 'ENDED', ended_at = ?, recording_active = 0, updated_at = ? WHERE id = ?`).run(endedAt, endedAt, room.id);
+  const updated = await getClassroomById(room.id);
+  broadcastToClassroom(room.id, { type: "room:status", status: "ENDED", classroom: updated });
+  await logClassroomEvent({
+    classroomId: room.id,
+    schoolId: room.school_id,
+    actorUserId: req.user.id,
+    eventType: "CLASS_ENDED"
+  });
+  res.json({ classroom: updated });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/cancel", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Virtual classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the host can cancel this class." });
+    return;
+  }
+  await db.prepare(`UPDATE virtual_classrooms SET status = 'CANCELLED', updated_at = ? WHERE id = ?`).run(nowUtcSql(), room.id);
+  const updated = await getClassroomById(room.id);
+  broadcastToClassroom(room.id, { type: "room:status", status: "CANCELLED", classroom: updated });
+  res.json({ classroom: updated });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/join-token", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Virtual classroom not found." });
+    return;
+  }
+  const user = req.user;
+  const access = await canUserAccessClassroom(user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: access.reason || "Access denied." });
+    return;
+  }
+  const plat = await getVirtualClassroomPlatformConfig();
+  const schoolCfg = await getSchoolVirtualClassroomConfig(room.school_id);
+  if (!plat.enabled_globally || !schoolCfg.enabled) {
+    res.status(403).json({ error: "Virtual Classroom is currently disabled." });
+    return;
+  }
+  const isMod = isClassroomModerator(user, room);
+  if (room.status === "CANCELLED") {
+    res.status(409).json({ error: "This class has been cancelled." });
+    return;
+  }
+  if (!isMod && room.status === "ENDED") {
+    res.status(409).json({ error: "This class has already ended. Review materials or recordings instead." });
+    return;
+  }
+  const existingPart = await db.prepare(`SELECT * FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`).get(room.id, user.id);
+  if (!isMod && (existingPart?.admission_status === "BANNED" || existingPart?.admission_status === "REMOVED")) {
+    res.status(403).json({ error: "You have been removed from this classroom by the teacher." });
+    return;
+  }
+  if (!isMod && room.room_locked === 1 && existingPart?.admission_status !== "ADMITTED") {
+    res.status(423).json({ error: "This classroom is currently locked by the teacher." });
+    return;
+  }
+  const onlineCount = getOnlineUserIds(room.id).length;
+  if (!isMod && onlineCount >= room.max_participants && !getOnlineUserIds(room.id).includes(user.id)) {
+    res.status(429).json({ error: "Classroom has reached its maximum participant capacity." });
+    return;
+  }
+  const admissionStatus = isMod ? "ADMITTED" : existingPart?.admission_status === "ADMITTED" ? "ADMITTED" : room.waiting_room_enabled === 1 ? "WAITING" : "ADMITTED";
+  await db.prepare(
+    `INSERT INTO virtual_classroom_participants (
+         classroom_id, school_id, user_id, role_in_room, admission_status,
+         can_draw_whiteboard, can_share_screen, joined_at, last_seen_at, attendance_status
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (classroom_id, user_id) DO UPDATE SET
+         last_seen_at = EXCLUDED.last_seen_at,
+         role_in_room = EXCLUDED.role_in_room,
+         can_draw_whiteboard = GREATEST(virtual_classroom_participants.can_draw_whiteboard, EXCLUDED.can_draw_whiteboard)`
+  ).run(
+    room.id,
+    room.school_id,
+    user.id,
+    access.roleInRoom,
+    admissionStatus,
+    isMod ? 1 : 0,
+    isMod ? 1 : 0,
+    admissionStatus === "ADMITTED" ? nowUtcSql() : null,
+    nowUtcSql(),
+    admissionStatus === "ADMITTED" ? "PARTIAL" : "ABSENT"
+  );
+  const canPublish = isMod || admissionStatus === "ADMITTED" && (room.student_mic_allowed === 1 || room.student_cam_allowed === 1);
+  const livekit = admissionStatus === "ADMITTED" ? await createLiveKitRoomToken({
+    roomUuid: room.room_uuid,
+    userId: user.id,
+    userName: user.full_name,
+    roleInRoom: access.roleInRoom,
+    canPublish,
+    canPublishData: admissionStatus === "ADMITTED",
+    ttlSeconds: Math.min(4 * 3600, plat.max_lesson_duration_minutes * 60 + 1800)
+  }) : null;
+  const myPart = await db.prepare(`SELECT * FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`).get(room.id, user.id);
+  res.json({
+    mode: livekit ? "LIVEKIT" : "WEBRTC_DIRECT",
+    classroom: room,
+    roleInRoom: access.roleInRoom,
+    isModerator: isMod,
+    admissionStatus,
+    permissions: {
+      canDrawWhiteboard: isMod || Number(myPart?.can_draw_whiteboard ?? 0) === 1,
+      canShareScreen: isMod || Number(myPart?.can_share_screen ?? 0) === 1 || room.student_screen_allowed === 1,
+      canChat: isMod || room.chat_enabled === 1,
+      isMutedByHost: Number(myPart?.is_muted_by_host ?? 0) === 1,
+      studentMicAllowed: room.student_mic_allowed === 1,
+      studentCamAllowed: room.student_cam_allowed === 1,
+      canRecord: isMod && plat.allow_recording_global === 1 && schoolCfg.allow_recording === 1 && (isSchoolAdminRole(user) || schoolCfg.teacher_can_record === 1)
+    },
+    livekit: livekit ? { url: livekit.url, token: livekit.token } : null,
+    iceServers: buildIceServersList(plat),
+    defaultVideoQuality: schoolCfg.default_video_quality || plat.default_video_quality,
+    wsPath: `/ws/virtual-classroom?classroomId=${room.id}`
+  });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/moderation", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Virtual classroom not found." });
+    return;
+  }
+  const body = req.body ?? {};
+  const action = String(body.action || "").toUpperCase();
+  if (action === "REPORT_ABUSE") {
+    const access = await canUserAccessClassroom(req.user, room);
+    if (!access.allowed) {
+      res.status(403).json({ error: "Access denied." });
+      return;
+    }
+    await logClassroomEvent({
+      classroomId: room.id,
+      schoolId: room.school_id,
+      actorUserId: req.user.id,
+      eventType: "ABUSE_REPORT",
+      details: {
+        targetUserId: body.target_user_id ? Number(body.target_user_id) : null,
+        reason: String(body.reason || "").slice(0, 500)
+      }
+    });
+    res.json({ ok: true, message: "Report submitted to school administration." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the host or co-teacher can perform moderation actions." });
+    return;
+  }
+  const targetUserId = body.target_user_id ? Number(body.target_user_id) : 0;
+  switch (action) {
+    case "LOCK_ROOM":
+      await db.prepare(`UPDATE virtual_classrooms SET room_locked = 1, updated_at = ? WHERE id = ?`).run(nowUtcSql(), room.id);
+      break;
+    case "UNLOCK_ROOM":
+      await db.prepare(`UPDATE virtual_classrooms SET room_locked = 0, updated_at = ? WHERE id = ?`).run(nowUtcSql(), room.id);
+      break;
+    case "TOGGLE_CHAT":
+      await db.prepare(`UPDATE virtual_classrooms SET chat_enabled = ?, updated_at = ? WHERE id = ?`).run(body.enabled ? 1 : 0, nowUtcSql(), room.id);
+      break;
+    case "TOGGLE_WAITING_ROOM":
+      await db.prepare(`UPDATE virtual_classrooms SET waiting_room_enabled = ?, updated_at = ? WHERE id = ?`).run(body.enabled ? 1 : 0, nowUtcSql(), room.id);
+      break;
+    case "TOGGLE_STUDENT_MIC":
+      await db.prepare(`UPDATE virtual_classrooms SET student_mic_allowed = ?, updated_at = ? WHERE id = ?`).run(body.enabled ? 1 : 0, nowUtcSql(), room.id);
+      break;
+    case "TOGGLE_STUDENT_CAM":
+      await db.prepare(`UPDATE virtual_classrooms SET student_cam_allowed = ?, updated_at = ? WHERE id = ?`).run(body.enabled ? 1 : 0, nowUtcSql(), room.id);
+      break;
+    case "TOGGLE_STUDENT_SCREEN":
+      await db.prepare(`UPDATE virtual_classrooms SET student_screen_allowed = ?, updated_at = ? WHERE id = ?`).run(body.enabled ? 1 : 0, nowUtcSql(), room.id);
+      break;
+    case "MUTE_ALL":
+      await db.prepare(
+        `UPDATE virtual_classroom_participants SET is_muted_by_host = 1
+           WHERE classroom_id = ? AND role_in_room = 'STUDENT'`
+      ).run(room.id);
+      break;
+    case "UNMUTE_ALL":
+      await db.prepare(`UPDATE virtual_classroom_participants SET is_muted_by_host = 0 WHERE classroom_id = ?`).run(room.id);
+      break;
+    case "MUTE_USER":
+      if (!targetUserId) {
+        res.status(400).json({ error: "target_user_id required." });
+        return;
+      }
+      await db.prepare(`UPDATE virtual_classroom_participants SET is_muted_by_host = 1 WHERE classroom_id = ? AND user_id = ?`).run(room.id, targetUserId);
+      break;
+    case "UNMUTE_USER":
+      if (!targetUserId) {
+        res.status(400).json({ error: "target_user_id required." });
+        return;
+      }
+      await db.prepare(`UPDATE virtual_classroom_participants SET is_muted_by_host = 0 WHERE classroom_id = ? AND user_id = ?`).run(room.id, targetUserId);
+      break;
+    case "ADMIT_USER":
+      if (!targetUserId) {
+        res.status(400).json({ error: "target_user_id required." });
+        return;
+      }
+      await db.prepare(
+        `UPDATE virtual_classroom_participants
+           SET admission_status = 'ADMITTED', joined_at = COALESCE(joined_at, ?), attendance_status = CASE WHEN attendance_status = 'ABSENT' THEN 'PARTIAL' ELSE attendance_status END
+           WHERE classroom_id = ? AND user_id = ?`
+      ).run(nowUtcSql(), room.id, targetUserId);
+      break;
+    case "ADMIT_ALL":
+      await db.prepare(
+        `UPDATE virtual_classroom_participants
+           SET admission_status = 'ADMITTED', joined_at = COALESCE(joined_at, ?), attendance_status = CASE WHEN attendance_status = 'ABSENT' THEN 'PARTIAL' ELSE attendance_status END
+           WHERE classroom_id = ? AND admission_status = 'WAITING'`
+      ).run(nowUtcSql(), room.id);
+      break;
+    case "REMOVE_USER":
+      if (!targetUserId) {
+        res.status(400).json({ error: "target_user_id required." });
+        return;
+      }
+      await db.prepare(`UPDATE virtual_classroom_participants SET admission_status = 'REMOVED' WHERE classroom_id = ? AND user_id = ?`).run(room.id, targetUserId);
+      disconnectUserFromClassroom(room.id, targetUserId, "Removed by teacher");
+      break;
+    case "BAN_USER":
+      if (!targetUserId) {
+        res.status(400).json({ error: "target_user_id required." });
+        return;
+      }
+      await db.prepare(`UPDATE virtual_classroom_participants SET admission_status = 'BANNED' WHERE classroom_id = ? AND user_id = ?`).run(room.id, targetUserId);
+      disconnectUserFromClassroom(room.id, targetUserId, "Banned from this classroom");
+      break;
+    case "GRANT_WHITEBOARD":
+      if (!targetUserId) {
+        res.status(400).json({ error: "target_user_id required." });
+        return;
+      }
+      await db.prepare(`UPDATE virtual_classroom_participants SET can_draw_whiteboard = 1 WHERE classroom_id = ? AND user_id = ?`).run(room.id, targetUserId);
+      break;
+    case "REVOKE_WHITEBOARD":
+      if (!targetUserId) {
+        res.status(400).json({ error: "target_user_id required." });
+        return;
+      }
+      await db.prepare(`UPDATE virtual_classroom_participants SET can_draw_whiteboard = 0 WHERE classroom_id = ? AND user_id = ?`).run(room.id, targetUserId);
+      break;
+    case "LOWER_HAND":
+      if (targetUserId) {
+        await db.prepare(`UPDATE virtual_classroom_participants SET hand_raised = 0, hand_raised_at = NULL WHERE classroom_id = ? AND user_id = ?`).run(room.id, targetUserId);
+      } else {
+        await db.prepare(`UPDATE virtual_classroom_participants SET hand_raised = 0, hand_raised_at = NULL WHERE classroom_id = ?`).run(room.id);
+      }
+      break;
+    case "ASSIGN_CO_TEACHER": {
+      if (!targetUserId) {
+        res.status(400).json({ error: "target_user_id required." });
+        return;
+      }
+      const u = await db.prepare(`SELECT id FROM users WHERE id = ? AND school_id = ?`).get(targetUserId, room.school_id);
+      if (!u) {
+        res.status(404).json({ error: "User not found in this school." });
+        return;
+      }
+      const co = new Set(safeJsonParse(room.co_teacher_user_ids_json, []));
+      co.add(targetUserId);
+      await db.prepare(`UPDATE virtual_classrooms SET co_teacher_user_ids_json = ?, updated_at = ? WHERE id = ?`).run(JSON.stringify(Array.from(co)), nowUtcSql(), room.id);
+      await db.prepare(
+        `INSERT INTO virtual_classroom_participants (classroom_id, school_id, user_id, role_in_room, admission_status, can_draw_whiteboard, can_share_screen)
+           VALUES (?, ?, ?, 'CO_TEACHER', 'ADMITTED', 1, 1)
+           ON CONFLICT (classroom_id, user_id) DO UPDATE SET role_in_room = 'CO_TEACHER', admission_status = 'ADMITTED', can_draw_whiteboard = 1, can_share_screen = 1`
+      ).run(room.id, room.school_id, targetUserId);
+      break;
+    }
+    default:
+      res.status(400).json({ error: `Unknown moderation action: ${action}` });
+      return;
+  }
+  const updatedRoom = await getClassroomById(room.id);
+  const participants = await db.prepare(
+    `SELECT p.*, u.full_name, u.email, u.role
+       FROM virtual_classroom_participants p
+       JOIN users u ON u.id = p.user_id
+       WHERE p.classroom_id = ?`
+  ).all(room.id);
+  broadcastToClassroom(room.id, {
+    type: "moderation:updated",
+    action,
+    targetUserId: targetUserId || null,
+    classroom: updatedRoom,
+    participants
+  });
+  await logClassroomEvent({
+    classroomId: room.id,
+    schoolId: room.school_id,
+    actorUserId: req.user.id,
+    eventType: `MOD_${action}`,
+    details: { targetUserId: targetUserId || null }
+  });
+  res.json({ ok: true, classroom: updatedRoom, participants });
+});
+virtualClassroomRouter.get("/virtual-classrooms/:id/whiteboard", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user.id);
+  res.json({
+    whiteboard: {
+      ...wb,
+      pages: safeJsonParse(wb.pages_json, [{ id: "page-1", name: "Page 1", background: "plain", strokes: [] }])
+    }
+  });
+});
+virtualClassroomRouter.put("/virtual-classrooms/:id/whiteboard", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const isMod = isClassroomModerator(req.user, room);
+  if (!isMod) {
+    const p = await db.prepare(`SELECT can_draw_whiteboard FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`).get(room.id, req.user.id);
+    if (Number(p?.can_draw_whiteboard ?? 0) !== 1) {
+      res.status(403).json({ error: "Whiteboard editing is locked for students." });
+      return;
+    }
+  }
+  const body = req.body ?? {};
+  const pages = Array.isArray(body.pages) ? body.pages.slice(0, 20) : [];
+  const activeIdx = Math.max(0, Math.min(Math.max(0, pages.length - 1), Number(body.activePageIndex ?? 0)));
+  await ensureDefaultWhiteboard(room.id, room.school_id, req.user.id);
+  await db.prepare(
+    `UPDATE virtual_classroom_whiteboards
+       SET pages_json = ?, active_page_index = ?, title = COALESCE(?, title),
+           version = version + 1, updated_by = ?, updated_at = ?
+       WHERE classroom_id = ?`
+  ).run(JSON.stringify(pages), activeIdx, body.title ? String(body.title).slice(0, 120) : null, req.user.id, nowUtcSql(), room.id);
+  broadcastToClassroom(room.id, { type: "whiteboard:state", pages, activePageIndex: activeIdx }, { excludeUserId: req.user.id });
+  res.json({ ok: true, activePageIndex: activeIdx });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/whiteboard/stroke", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const isMod = isClassroomModerator(req.user, room);
+  if (!isMod) {
+    const p = await db.prepare(`SELECT can_draw_whiteboard FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`).get(room.id, req.user.id);
+    if (Number(p?.can_draw_whiteboard ?? 0) !== 1) {
+      res.status(403).json({ error: "You do not have permission to draw on this whiteboard." });
+      return;
+    }
+  }
+  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user.id);
+  const pages = safeJsonParse(
+    wb.pages_json,
+    [{ id: "page-1", name: "Page 1", background: "plain", strokes: [] }]
+  );
+  const idx = Math.max(0, Math.min(pages.length - 1, Number(req.body?.pageIndex ?? wb.active_page_index ?? 0)));
+  if (req.body?.stroke && typeof req.body.stroke === "object") {
+    pages[idx].strokes = [...(pages[idx].strokes || []).slice(-1500), req.body.stroke];
+    await db.prepare(
+      `UPDATE virtual_classroom_whiteboards SET pages_json = ?, version = version + 1, updated_by = ?, updated_at = ? WHERE classroom_id = ?`
+    ).run(JSON.stringify(pages), req.user.id, nowUtcSql(), room.id);
+    broadcastToClassroom(room.id, { type: "whiteboard:stroke", pageIndex: idx, stroke: req.body.stroke }, { excludeUserId: req.user.id });
+  }
+  res.json({ ok: true });
+});
+virtualClassroomRouter.get("/virtual-classrooms/:id/messages", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const isMod = isClassroomModerator(req.user, room);
+  const rows = await db.prepare(
+    isMod ? `SELECT * FROM virtual_classroom_messages WHERE classroom_id = ? ORDER BY id ASC LIMIT 300` : `SELECT * FROM virtual_classroom_messages
+           WHERE classroom_id = ? AND (recipient_user_id IS NULL OR sender_user_id = ? OR recipient_user_id = ?)
+           ORDER BY id ASC LIMIT 300`
+  ).all(...isMod ? [room.id] : [room.id, req.user.id, req.user.id]);
+  res.json({
+    messages: rows.map((m) => ({
+      ...m,
+      body: Number(m.is_deleted) === 1 ? "Message removed by host." : m.body,
+      reactions: safeJsonParse(m.reactions_json, {})
+    }))
+  });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/messages", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const isMod = isClassroomModerator(req.user, room);
+  if (!isMod && room.chat_enabled !== 1) {
+    res.status(403).json({ error: "Chat is currently disabled by the teacher." });
+    return;
+  }
+  const body = String(req.body?.body || "").trim().slice(0, 2e3);
+  if (!body) {
+    res.status(400).json({ error: "Message body is required." });
+    return;
+  }
+  const recipientUserId = req.body?.recipient_user_id ? Number(req.body.recipient_user_id) : null;
+  const inserted = await db.prepare(
+    `INSERT INTO virtual_classroom_messages (
+         classroom_id, school_id, sender_user_id, recipient_user_id,
+         sender_name, sender_role, body
+       ) VALUES (?, ?, ?, ?, ?, ?, ?)
+       RETURNING *`
+  ).get(room.id, room.school_id, req.user.id, recipientUserId, req.user.full_name, access.roleInRoom, body);
+  const msg = { ...inserted, reactions: {} };
+  if (recipientUserId) {
+    broadcastToClassroom(room.id, { type: "chat:message", message: msg }, { targetUserIds: [req.user.id, recipientUserId, room.teacher_user_id] });
+  } else {
+    broadcastToClassroom(room.id, { type: "chat:message", message: msg });
+  }
+  res.status(201).json({ message: msg });
+});
+virtualClassroomRouter.delete("/virtual-classrooms/:id/messages/:msgId", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the host can delete messages." });
+    return;
+  }
+  const msgId = Number(req.params.msgId);
+  await db.prepare(`UPDATE virtual_classroom_messages SET is_deleted = 1, deleted_by = ? WHERE id = ? AND classroom_id = ?`).run(req.user.id, msgId, room.id);
+  broadcastToClassroom(room.id, { type: "chat:deleted", messageId: msgId });
+  res.json({ ok: true });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/messages/:msgId/react", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const emoji = String(req.body?.emoji || "").trim().slice(0, 8);
+  if (!["\u{1F44D}", "\u{1F44F}", "\u2764\uFE0F", "\u{1F602}", "\u2753", "\u2705"].includes(emoji)) {
+    res.status(400).json({ error: "Unsupported reaction." });
+    return;
+  }
+  const msgId = Number(req.params.msgId);
+  const row = await db.prepare(`SELECT reactions_json FROM virtual_classroom_messages WHERE id = ? AND classroom_id = ?`).get(msgId, room.id);
+  if (!row) {
+    res.status(404).json({ error: "Message not found." });
+    return;
+  }
+  const reactions = safeJsonParse(row.reactions_json, {});
+  const cur = new Set(Array.isArray(reactions[emoji]) ? reactions[emoji] : []);
+  if (cur.has(req.user.id)) cur.delete(req.user.id);
+  else cur.add(req.user.id);
+  reactions[emoji] = Array.from(cur);
+  await db.prepare(`UPDATE virtual_classroom_messages SET reactions_json = ? WHERE id = ?`).run(JSON.stringify(reactions), msgId);
+  broadcastToClassroom(room.id, { type: "chat:reaction", messageId: msgId, reactions });
+  res.json({ ok: true, reactions });
+});
+virtualClassroomRouter.get("/virtual-classrooms/:id/polls", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const isMod = isClassroomModerator(req.user, room);
+  const polls = await db.prepare(`SELECT * FROM virtual_classroom_polls WHERE classroom_id = ? ORDER BY id DESC`).all(room.id);
+  const responses = await db.prepare(
+    `SELECT pr.*, u.full_name
+       FROM virtual_classroom_poll_responses pr
+       JOIN users u ON u.id = pr.user_id
+       WHERE pr.classroom_id = ?`
+  ).all(room.id);
+  res.json({
+    polls: polls.map((p) => {
+      const pRes = responses.filter((r) => Number(r.poll_id) === Number(p.id));
+      const myResp = pRes.find((r) => Number(r.user_id) === req.user.id) || null;
+      return {
+        ...p,
+        correct_answer: isMod || p.status === "CLOSED" ? p.correct_answer : "",
+        options: safeJsonParse(p.options_json, []),
+        responseCount: pRes.length,
+        myResponse: myResp,
+        responses: isMod ? pRes : []
+      };
+    })
+  });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/polls", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the teacher can create polls or quizzes." });
+    return;
+  }
+  const body = req.body ?? {};
+  const title = String(body.title || "").trim().slice(0, 300);
+  if (!title) {
+    res.status(400).json({ error: "Question title is required." });
+    return;
+  }
+  const pollType = ["MCQ", "TRUE_FALSE", "SHORT_ANSWER"].includes(String(body.poll_type || "").toUpperCase()) ? String(body.poll_type).toUpperCase() : "MCQ";
+  const options = pollType === "TRUE_FALSE" ? ["True", "False"] : Array.isArray(body.options) ? body.options.map((o) => String(o || "").trim()).filter(Boolean).slice(0, 10) : [];
+  const status = body.publish_now === false ? "DRAFT" : "ACTIVE";
+  const created = await db.prepare(
+    `INSERT INTO virtual_classroom_polls (
+         classroom_id, school_id, created_by, title, poll_type, options_json,
+         correct_answer, time_limit_seconds, status
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       RETURNING *`
+  ).get(
+    room.id,
+    room.school_id,
+    req.user.id,
+    title,
+    pollType,
+    JSON.stringify(options),
+    String(body.correct_answer || "").trim().slice(0, 300),
+    Math.max(0, Math.min(3600, Number(body.time_limit_seconds ?? 0))),
+    status
+  );
+  broadcastToClassroom(room.id, { type: "poll:updated", pollId: created.id, status });
+  res.status(201).json({ poll: { ...created, options } });
+});
+virtualClassroomRouter.patch("/virtual-classrooms/:id/polls/:pollId", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the teacher can update polls." });
+    return;
+  }
+  const status = String(req.body?.status || "").toUpperCase();
+  if (!["DRAFT", "ACTIVE", "CLOSED"].includes(status)) {
+    res.status(400).json({ error: "Invalid poll status." });
+    return;
+  }
+  await db.prepare(`UPDATE virtual_classroom_polls SET status = ?, closed_at = ? WHERE id = ? AND classroom_id = ?`).run(status, status === "CLOSED" ? nowUtcSql() : null, Number(req.params.pollId), room.id);
+  broadcastToClassroom(room.id, { type: "poll:updated", pollId: Number(req.params.pollId), status });
+  res.json({ ok: true, status });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/polls/:pollId/respond", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const poll = await db.prepare(`SELECT * FROM virtual_classroom_polls WHERE id = ? AND classroom_id = ?`).get(Number(req.params.pollId), room.id);
+  if (!poll) {
+    res.status(404).json({ error: "Poll not found." });
+    return;
+  }
+  if (String(poll.status) !== "ACTIVE") {
+    res.status(409).json({ error: "This poll is no longer accepting responses." });
+    return;
+  }
+  const answerText = String(req.body?.answer_text || "").trim().slice(0, 1e3);
+  if (!answerText) {
+    res.status(400).json({ error: "Answer is required." });
+    return;
+  }
+  const correct = String(poll.correct_answer || "").trim();
+  const isCorrect = correct ? answerText.toLowerCase() === correct.toLowerCase() ? 1 : 0 : null;
+  const saved = await db.prepare(
+    `INSERT INTO virtual_classroom_poll_responses (poll_id, classroom_id, school_id, user_id, answer_text, is_correct)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (poll_id, user_id) DO UPDATE SET
+         answer_text = EXCLUDED.answer_text,
+         is_correct = EXCLUDED.is_correct,
+         submitted_at = to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+       RETURNING *`
+  ).get(Number(poll.id), room.id, room.school_id, req.user.id, answerText, isCorrect);
+  await db.prepare(
+    `UPDATE virtual_classroom_participants SET engagement_events_count = engagement_events_count + 1
+       WHERE classroom_id = ? AND user_id = ?`
+  ).run(room.id, req.user.id);
+  broadcastToClassroom(room.id, { type: "poll:response", pollId: Number(poll.id) }, { moderatorsOnly: true });
+  res.json({ response: saved });
+});
+virtualClassroomRouter.patch(
+  "/virtual-classrooms/:id/polls/:pollId/responses/:respId/grade",
+  authenticate,
+  async (req, res) => {
+    const room = await getClassroomById(Number(req.params.id));
+    if (!room) {
+      res.status(404).json({ error: "Classroom not found." });
+      return;
+    }
+    if (!isClassroomModerator(req.user, room)) {
+      res.status(403).json({ error: "Only the teacher can grade quiz responses." });
+      return;
+    }
+    const score = req.body?.teacher_score === void 0 ? null : Number(req.body.teacher_score);
+    const feedback = String(req.body?.teacher_feedback || "").slice(0, 500);
+    await db.prepare(
+      `UPDATE virtual_classroom_poll_responses SET teacher_score = ?, teacher_feedback = ?
+         WHERE id = ? AND poll_id = ? AND classroom_id = ?`
+    ).run(score, feedback, Number(req.params.respId), Number(req.params.pollId), room.id);
+    res.json({ ok: true });
+  }
+);
+virtualClassroomRouter.get("/virtual-classrooms/:id/materials", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const materials = await db.prepare(
+    `SELECT m.*, u.full_name AS uploaded_by_name,
+              (SELECT COUNT(*) FROM virtual_classroom_submissions s WHERE s.material_id = m.id) AS submission_count
+       FROM virtual_classroom_materials m
+       JOIN users u ON u.id = m.uploaded_by
+       WHERE m.classroom_id = ?
+       ORDER BY m.id DESC`
+  ).all(room.id);
+  res.json({ materials });
+});
+virtualClassroomRouter.post(
+  "/virtual-classrooms/:id/materials",
+  authenticate,
+  uploadMemory.single("file"),
+  async (req, res) => {
+    const room = await getClassroomById(Number(req.params.id));
+    if (!room) {
+      res.status(404).json({ error: "Classroom not found." });
+      return;
+    }
+    if (!isClassroomModerator(req.user, room)) {
+      res.status(403).json({ error: "Only teachers or administrators can upload class materials." });
+      return;
+    }
+    const title = String(req.body?.title || "").trim().slice(0, 200);
+    if (!title) {
+      res.status(400).json({ error: "Title is required." });
+      return;
+    }
+    const materialType = ["NOTE", "PDF", "SLIDES", "IMAGE", "VIDEO", "ASSIGNMENT", "LINK"].includes(
+      String(req.body?.material_type || "").toUpperCase()
+    ) ? String(req.body.material_type).toUpperCase() : "NOTE";
+    let fileUuid = "";
+    if (req.file) {
+      const ext = getSafeExt(req.file.originalname);
+      if (!isAllowedMaterialExt(ext)) {
+        res.status(400).json({ error: `Unsupported file extension (.${ext}).` });
+        return;
+      }
+      const stored = await uploadCloudObject({
+        schoolId: room.school_id,
+        ownerUserId: req.user.id,
+        bucket: "school-documents",
+        entityType: "virtual_classroom_material",
+        entityId: room.id,
+        originalFilename: req.file.originalname,
+        buffer: req.file.buffer,
+        mimeType: req.file.mimetype || "application/octet-stream",
+        ext,
+        accessLevel: "PRIVATE"
+      });
+      fileUuid = stored.file_uuid;
+    }
+    const externalUrl = String(req.body?.external_url || "").trim();
+    if (externalUrl && !/^https?:\/\//i.test(externalUrl)) {
+      res.status(400).json({ error: "External link must start with http:// or https://." });
+      return;
+    }
+    const created = await db.prepare(
+      `INSERT INTO virtual_classroom_materials (
+           classroom_id, school_id, uploaded_by, title, description, material_type,
+           file_uuid, external_url, due_date, max_score
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         RETURNING *`
+    ).get(
+      room.id,
+      room.school_id,
+      req.user.id,
+      title,
+      String(req.body?.description || "").slice(0, 2e3),
+      materialType,
+      fileUuid,
+      externalUrl,
+      req.body?.due_date ? String(req.body.due_date) : null,
+      Math.max(1, Math.min(100, Number(req.body?.max_score ?? 20)))
+    );
+    broadcastToClassroom(room.id, { type: "material:added", material: created });
+    res.status(201).json({ material: created });
+  }
+);
+virtualClassroomRouter.post(
+  "/virtual-classrooms/:id/materials/:matId/submit",
+  authenticate,
+  uploadMemory.single("file"),
+  async (req, res) => {
+    const room = await getClassroomById(Number(req.params.id));
+    if (!room) {
+      res.status(404).json({ error: "Classroom not found." });
+      return;
+    }
+    const access = await canUserAccessClassroom(req.user, room);
+    if (!access.allowed) {
+      res.status(403).json({ error: "Access denied." });
+      return;
+    }
+    const mat = await db.prepare(`SELECT id FROM virtual_classroom_materials WHERE id = ? AND classroom_id = ?`).get(Number(req.params.matId), room.id);
+    if (!mat) {
+      res.status(404).json({ error: "Assignment not found." });
+      return;
+    }
+    let fileUuid = "";
+    if (req.file) {
+      const ext = getSafeExt(req.file.originalname);
+      if (!isAllowedMaterialExt(ext)) {
+        res.status(400).json({ error: `Unsupported file extension (.${ext}).` });
+        return;
+      }
+      const stored = await uploadCloudObject({
+        schoolId: room.school_id,
+        ownerUserId: req.user.id,
+        bucket: "student-documents",
+        entityType: "virtual_classroom_submission",
+        entityId: Number(req.params.matId),
+        originalFilename: req.file.originalname,
+        buffer: req.file.buffer,
+        mimeType: req.file.mimetype || "application/octet-stream",
+        ext,
+        accessLevel: "PRIVATE"
+      });
+      fileUuid = stored.file_uuid;
+    }
+    const sub = await db.prepare(
+      `INSERT INTO virtual_classroom_submissions (
+           material_id, classroom_id, school_id, student_user_id, notes, file_uuid, status
+         ) VALUES (?, ?, ?, ?, ?, ?, 'SUBMITTED')
+         ON CONFLICT (material_id, student_user_id) DO UPDATE SET
+           notes = EXCLUDED.notes,
+           file_uuid = CASE WHEN EXCLUDED.file_uuid <> '' THEN EXCLUDED.file_uuid ELSE virtual_classroom_submissions.file_uuid END,
+           status = 'SUBMITTED',
+           submitted_at = to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+         RETURNING *`
+    ).get(Number(req.params.matId), room.id, room.school_id, req.user.id, String(req.body?.notes || "").slice(0, 2e3), fileUuid);
+    res.status(201).json({ submission: sub });
+  }
+);
+virtualClassroomRouter.get(
+  "/virtual-classrooms/:id/materials/:matId/submissions",
+  authenticate,
+  async (req, res) => {
+    const room = await getClassroomById(Number(req.params.id));
+    if (!room) {
+      res.status(404).json({ error: "Classroom not found." });
+      return;
+    }
+    const isMod = isClassroomModerator(req.user, room);
+    const access = await canUserAccessClassroom(req.user, room);
+    if (!access.allowed) {
+      res.status(403).json({ error: "Access denied." });
+      return;
+    }
+    const rows = await db.prepare(
+      isMod ? `SELECT s.*, u.full_name AS student_name, u.email AS student_email
+             FROM virtual_classroom_submissions s
+             JOIN users u ON u.id = s.student_user_id
+             WHERE s.material_id = ? AND s.classroom_id = ?
+             ORDER BY s.submitted_at DESC` : `SELECT s.*, u.full_name AS student_name
+             FROM virtual_classroom_submissions s
+             JOIN users u ON u.id = s.student_user_id
+             WHERE s.material_id = ? AND s.classroom_id = ? AND s.student_user_id = ?`
+    ).all(...isMod ? [Number(req.params.matId), room.id] : [Number(req.params.matId), room.id, req.user.id]);
+    res.json({ submissions: rows });
+  }
+);
+virtualClassroomRouter.patch(
+  "/virtual-classrooms/:id/submissions/:subId/grade",
+  authenticate,
+  async (req, res) => {
+    const room = await getClassroomById(Number(req.params.id));
+    if (!room) {
+      res.status(404).json({ error: "Classroom not found." });
+      return;
+    }
+    if (!isClassroomModerator(req.user, room)) {
+      res.status(403).json({ error: "Only the teacher can grade submissions." });
+      return;
+    }
+    const score = Number(req.body?.score ?? 0);
+    const feedback = String(req.body?.feedback || "").slice(0, 1e3);
+    await db.prepare(
+      `UPDATE virtual_classroom_submissions
+         SET score = ?, feedback = ?, status = 'GRADED', graded_at = ?, graded_by = ?
+         WHERE id = ? AND classroom_id = ?`
+    ).run(score, feedback, nowUtcSql(), req.user.id, Number(req.params.subId), room.id);
+    res.json({ ok: true });
+  }
+);
+virtualClassroomRouter.get("/virtual-classrooms/:id/recordings", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const isMod = isClassroomModerator(req.user, room);
+  const rows = await db.prepare(
+    isMod ? `SELECT * FROM virtual_classroom_recordings WHERE classroom_id = ? AND status <> 'DELETED' ORDER BY id DESC` : `SELECT * FROM virtual_classroom_recordings WHERE classroom_id = ? AND status = 'READY' AND available_to_students = 1 ORDER BY id DESC`
+  ).all(room.id);
+  res.json({ recordings: rows });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/recordings/start", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the teacher can start recording." });
+    return;
+  }
+  const plat = await getVirtualClassroomPlatformConfig();
+  const schoolCfg = await getSchoolVirtualClassroomConfig(room.school_id);
+  if (!plat.allow_recording_global || !schoolCfg.allow_recording) {
+    res.status(403).json({ error: "Recording is disabled by policy." });
+    return;
+  }
+  if (!isSchoolAdminRole(req.user) && !schoolCfg.teacher_can_record) {
+    res.status(403).json({ error: "Teachers do not have permission to record classes." });
+    return;
+  }
+  const title = String(req.body?.title || `${room.title} - Recording`).slice(0, 180);
+  const egressId = await tryStartLiveKitEgress(room.room_uuid, `vc-${room.school_id}-${room.id}-${Date.now()}`);
+  const expiresAt = new Date(Date.now() + plat.recording_retention_days * 864e5).toISOString();
+  const rec = await db.prepare(
+    `INSERT INTO virtual_classroom_recordings (
+         classroom_id, school_id, title, provider, egress_id, status, available_to_students, expires_at, started_by
+       ) VALUES (?, ?, ?, ?, ?, 'RECORDING', 1, ?, ?)
+       RETURNING *`
+  ).get(room.id, room.school_id, title, egressId ? "LIVEKIT_EGRESS" : "CLOUD_UPLOAD", egressId || "", expiresAt, req.user.id);
+  await db.prepare(`UPDATE virtual_classrooms SET recording_active = 1, updated_at = ? WHERE id = ?`).run(nowUtcSql(), room.id);
+  broadcastToClassroom(room.id, { type: "room:recording", active: true, recordingId: rec.id });
+  await logClassroomEvent({
+    classroomId: room.id,
+    schoolId: room.school_id,
+    actorUserId: req.user.id,
+    eventType: "RECORDING_STARTED",
+    details: { recordingId: rec.id, provider: rec.provider }
+  });
+  res.status(201).json({ recording: rec, mode: egressId ? "LIVEKIT_EGRESS" : "BROWSER_RECORDER" });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/recordings/stop", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the teacher can stop recording." });
+    return;
+  }
+  const recId = Number(req.body?.recording_id || 0);
+  const rec = recId ? await db.prepare(`SELECT * FROM virtual_classroom_recordings WHERE id = ? AND classroom_id = ?`).get(recId, room.id) : await db.prepare(`SELECT * FROM virtual_classroom_recordings WHERE classroom_id = ? AND status = 'RECORDING' ORDER BY id DESC LIMIT 1`).get(room.id);
+  if (rec?.egress_id) {
+    await tryStopLiveKitEgress(String(rec.egress_id));
+  }
+  await db.prepare(`UPDATE virtual_classrooms SET recording_active = 0, updated_at = ? WHERE id = ?`).run(nowUtcSql(), room.id);
+  broadcastToClassroom(room.id, { type: "room:recording", active: false });
+  res.json({ ok: true, recording: rec || null });
+});
+virtualClassroomRouter.post(
+  "/virtual-classrooms/:id/recordings/upload",
+  authenticate,
+  uploadMemory.single("file"),
+  async (req, res) => {
+    const room = await getClassroomById(Number(req.params.id));
+    if (!room) {
+      res.status(404).json({ error: "Classroom not found." });
+      return;
+    }
+    if (!isClassroomModerator(req.user, room)) {
+      res.status(403).json({ error: "Only the teacher can upload class recordings." });
+      return;
+    }
+    if (!req.file) {
+      res.status(400).json({ error: "Recording media file is required." });
+      return;
+    }
+    if (!isAllowedRecordingMime(req.file.mimetype || "")) {
+      res.status(400).json({ error: "Invalid recording format." });
+      return;
+    }
+    const plat = await getVirtualClassroomPlatformConfig();
+    const ext = getSafeExt(req.file.originalname || "recording.webm");
+    const stored = await uploadCloudObject({
+      schoolId: room.school_id,
+      ownerUserId: req.user.id,
+      bucket: "school-media",
+      entityType: "virtual_classroom_recording",
+      entityId: room.id,
+      originalFilename: req.file.originalname || `class-${room.id}.webm`,
+      buffer: req.file.buffer,
+      mimeType: req.file.mimetype || "video/webm",
+      ext,
+      accessLevel: "PRIVATE"
+    });
+    const recId = req.body?.recording_id ? Number(req.body.recording_id) : 0;
+    const duration = Math.max(0, Number(req.body?.duration_seconds ?? 0));
+    const availToStudents = req.body?.available_to_students === "0" || req.body?.available_to_students === false || req.body?.available_to_students === 0 ? 0 : 1;
+    if (recId) {
+      await db.prepare(
+        `UPDATE virtual_classroom_recordings
+           SET file_uuid = ?, duration_seconds = ?, size_bytes = ?, status = 'READY', available_to_students = ?
+           WHERE id = ? AND classroom_id = ?`
+      ).run(stored.file_uuid, duration, req.file.buffer.length, availToStudents, recId, room.id);
+      const updated = await db.prepare(`SELECT * FROM virtual_classroom_recordings WHERE id = ?`).get(recId);
+      res.json({ recording: updated });
+      return;
+    }
+    const expiresAt = new Date(Date.now() + plat.recording_retention_days * 864e5).toISOString();
+    const created = await db.prepare(
+      `INSERT INTO virtual_classroom_recordings (
+           classroom_id, school_id, title, provider, file_uuid, duration_seconds, size_bytes,
+           status, available_to_students, expires_at, started_by
+         ) VALUES (?, ?, ?, 'CLOUD_UPLOAD', ?, ?, ?, 'READY', ?, ?, ?)
+         RETURNING *`
+    ).get(
+      room.id,
+      room.school_id,
+      String(req.body?.title || `${room.title} - Recording`).slice(0, 180),
+      stored.file_uuid,
+      duration,
+      req.file.buffer.length,
+      availToStudents,
+      expiresAt,
+      req.user.id
+    );
+    await logClassroomEvent({
+      classroomId: room.id,
+      schoolId: room.school_id,
+      actorUserId: req.user.id,
+      eventType: "RECORDING_UPLOADED",
+      details: { recordingId: created?.id, sizeBytes: req.file.buffer.length, availableToStudents: availToStudents }
+    });
+    res.status(201).json({ recording: created });
+  }
+);
+virtualClassroomRouter.patch("/virtual-classrooms/:id/recordings/:recId", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the host or administrator can update recordings." });
+    return;
+  }
+  const rec = await db.prepare(`SELECT * FROM virtual_classroom_recordings WHERE id = ? AND classroom_id = ?`).get(Number(req.params.recId), room.id);
+  if (!rec) {
+    res.status(404).json({ error: "Recording not found." });
+    return;
+  }
+  const title = req.body?.title !== void 0 ? String(req.body.title).trim().slice(0, 180) || String(rec.title) : String(rec.title);
+  const avail = req.body?.available_to_students !== void 0 ? req.body.available_to_students ? 1 : 0 : Number(rec.available_to_students ?? 1);
+  await db.prepare(`UPDATE virtual_classroom_recordings SET title = ?, available_to_students = ? WHERE id = ? AND classroom_id = ?`).run(title, avail, Number(rec.id), room.id);
+  const updated = await db.prepare(`SELECT * FROM virtual_classroom_recordings WHERE id = ?`).get(Number(rec.id));
+  res.json({ recording: updated });
+});
+virtualClassroomRouter.get("/virtual-classrooms/:id/recordings/:recId/stream", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const isMod = isClassroomModerator(req.user, room);
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const rec = await db.prepare(`SELECT * FROM virtual_classroom_recordings WHERE id = ? AND classroom_id = ? AND status <> 'DELETED'`).get(Number(req.params.recId), room.id);
+  if (!rec || !rec.file_uuid) {
+    res.status(404).json({ error: "Recording file not found." });
+    return;
+  }
+  if (!isMod && (rec.status !== "READY" || Number(rec.available_to_students) !== 1)) {
+    res.status(403).json({ error: "This recording has not been shared with students yet." });
+    return;
+  }
+  const obj = await getCloudObjectByUuid(String(rec.file_uuid));
+  if (!obj) {
+    res.status(404).json({ error: "Recording payload not found in storage." });
+    return;
+  }
+  const buffer = await readCloudObjectBuffer(obj);
+  const total = buffer.length;
+  const safeName = obj.original_filename.replace(/"/g, "").replace(/[\r\n]/g, "");
+  res.setHeader("Content-Type", obj.mime_type || "video/webm");
+  res.setHeader("Content-Disposition", `inline; filename="${safeName}"`);
+  res.setHeader("Accept-Ranges", "bytes");
+  const range = req.headers.range;
+  if (range && typeof range === "string") {
+    const m = /bytes=(\d+)-(\d*)/.exec(range);
+    if (m) {
+      const start = Number(m[1]);
+      const end = m[2] ? Math.min(Number(m[2]), total - 1) : total - 1;
+      if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && start <= end && start < total) {
+        res.status(206);
+        res.setHeader("Content-Range", `bytes ${start}-${end}/${total}`);
+        res.setHeader("Content-Length", String(end - start + 1));
+        res.send(buffer.subarray(start, end + 1));
+        return;
+      }
+    }
+  }
+  res.setHeader("Content-Length", String(total));
+  res.send(buffer);
+});
+virtualClassroomRouter.get("/virtual-classrooms/:id/absent-students", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the teacher or administrator can view absent students." });
+    return;
+  }
+  const partRows = await db.prepare(
+    `SELECT p.user_id, u.full_name, u.email, p.attendance_status, p.total_duration_seconds,
+              st.id AS student_id, par.user_id AS parent_user_id, par.full_name AS parent_name
+       FROM virtual_classroom_participants p
+       JOIN users u ON u.id = p.user_id
+       LEFT JOIN students st ON st.school_id = p.school_id AND st.user_id = p.user_id
+       LEFT JOIN parents par ON par.id = st.parent_id AND par.school_id = st.school_id
+       WHERE p.classroom_id = ? AND p.role_in_room = 'STUDENT'
+       ORDER BY u.full_name ASC`
+  ).all(room.id);
+  const seenUserIds = new Set(partRows.map((r) => Number(r.user_id)));
+  const merged = partRows.map((r) => ({
+    user_id: Number(r.user_id),
+    student_id: r.student_id ? Number(r.student_id) : null,
+    full_name: String(r.full_name || ""),
+    email: String(r.email || ""),
+    attendance_status: String(r.attendance_status || "ABSENT"),
+    total_duration_seconds: Number(r.total_duration_seconds || 0),
+    parent_user_id: r.parent_user_id ? Number(r.parent_user_id) : null,
+    parent_name: r.parent_name ? String(r.parent_name) : ""
+  }));
+  if (room.class_id) {
+    const enrolled = await db.prepare(
+      `SELECT st.id AS student_id, st.user_id, COALESCE(u.full_name, st.full_name) AS full_name,
+                COALESCE(u.email, '') AS email, par.user_id AS parent_user_id, par.full_name AS parent_name
+         FROM students st
+         JOIN users u ON u.id = st.user_id
+         LEFT JOIN parents par ON par.id = st.parent_id AND par.school_id = st.school_id
+         WHERE st.school_id = ? AND st.class_id = ? AND st.user_id IS NOT NULL
+         ORDER BY st.full_name ASC`
+    ).all(room.school_id, room.class_id);
+    for (const s of enrolled) {
+      const uid = Number(s.user_id);
+      if (!uid || seenUserIds.has(uid)) continue;
+      seenUserIds.add(uid);
+      merged.push({
+        user_id: uid,
+        student_id: s.student_id ? Number(s.student_id) : null,
+        full_name: String(s.full_name || ""),
+        email: String(s.email || ""),
+        attendance_status: "ABSENT",
+        total_duration_seconds: 0,
+        parent_user_id: s.parent_user_id ? Number(s.parent_user_id) : null,
+        parent_name: s.parent_name ? String(s.parent_name) : ""
+      });
+    }
+  }
+  merged.sort((a, b) => String(a.full_name).localeCompare(String(b.full_name)));
+  res.json({
+    students: merged,
+    summary: {
+      total: merged.length,
+      absent: merged.filter((s) => s.attendance_status === "ABSENT").length,
+      partial: merged.filter((s) => s.attendance_status === "PARTIAL").length,
+      present: merged.filter((s) => s.attendance_status === "PRESENT" || s.attendance_status === "LATE").length
+    }
+  });
+});
+virtualClassroomRouter.post(
+  "/virtual-classrooms/:id/recordings/:recId/send-to-absent",
+  authenticate,
+  async (req, res) => {
+    const room = await getClassroomById(Number(req.params.id));
+    if (!room) {
+      res.status(404).json({ error: "Classroom not found." });
+      return;
+    }
+    if (!isClassroomModerator(req.user, room)) {
+      res.status(403).json({ error: "Only the teacher or administrator can send recordings to absent students." });
+      return;
+    }
+    const rec = await db.prepare(`SELECT * FROM virtual_classroom_recordings WHERE id = ? AND classroom_id = ? AND status = 'READY'`).get(Number(req.params.recId), room.id);
+    if (!rec || !rec.file_uuid) {
+      res.status(404).json({ error: "Recording not found or not yet ready to share." });
+      return;
+    }
+    const body = req.body ?? {};
+    const includePartial = body.include_partial === true || body.include_partial === 1;
+    const notifyParents = body.notify_parents === true || body.notify_parents === 1;
+    const customNote = String(body.message || "").trim().slice(0, 1200);
+    const explicitUserIds = Array.isArray(body.student_user_ids) ? Array.from(new Set(body.student_user_ids.map(Number).filter((n) => Number.isFinite(n) && n > 0))) : [];
+    await db.prepare(`UPDATE virtual_classroom_recordings SET available_to_students = 1 WHERE id = ? AND classroom_id = ?`).run(Number(rec.id), room.id);
+    const allowedStatuses = includePartial ? ["ABSENT", "PARTIAL"] : ["ABSENT"];
+    const targetMap = /* @__PURE__ */ new Map();
+    const partRows = await db.prepare(
+      `SELECT p.user_id, u.full_name, p.attendance_status, st.id AS student_id, par.user_id AS parent_user_id
+         FROM virtual_classroom_participants p
+         JOIN users u ON u.id = p.user_id
+         LEFT JOIN students st ON st.school_id = p.school_id AND st.user_id = p.user_id
+         LEFT JOIN parents par ON par.id = st.parent_id AND par.school_id = st.school_id
+         WHERE p.classroom_id = ? AND p.school_id = ? AND p.role_in_room = 'STUDENT'`
+    ).all(room.id, room.school_id);
+    for (const r of partRows) {
+      const uid = Number(r.user_id);
+      const status = String(r.attendance_status || "ABSENT");
+      const matches = explicitUserIds.length > 0 ? explicitUserIds.includes(uid) : allowedStatuses.includes(status);
+      if (matches && uid > 0) {
+        targetMap.set(uid, {
+          user_id: uid,
+          student_id: r.student_id ? Number(r.student_id) : null,
+          full_name: String(r.full_name || "Student"),
+          parent_user_id: r.parent_user_id ? Number(r.parent_user_id) : null
+        });
+      }
+    }
+    if (room.class_id) {
+      const enrolled = await db.prepare(
+        `SELECT st.id AS student_id, st.user_id, COALESCE(u.full_name, st.full_name) AS full_name,
+                  par.user_id AS parent_user_id
+           FROM students st
+           JOIN users u ON u.id = st.user_id
+           LEFT JOIN parents par ON par.id = st.parent_id AND par.school_id = st.school_id
+           WHERE st.school_id = ? AND st.class_id = ? AND st.user_id IS NOT NULL`
+      ).all(room.school_id, room.class_id);
+      const presentIds = new Set(
+        partRows.filter((r) => ["PRESENT", "LATE"].includes(String(r.attendance_status || ""))).map((r) => Number(r.user_id))
+      );
+      for (const s of enrolled) {
+        const uid = Number(s.user_id);
+        if (!uid || targetMap.has(uid)) continue;
+        const matches = explicitUserIds.length > 0 ? explicitUserIds.includes(uid) : !presentIds.has(uid);
+        if (matches) {
+          targetMap.set(uid, {
+            user_id: uid,
+            student_id: s.student_id ? Number(s.student_id) : null,
+            full_name: String(s.full_name || "Student"),
+            parent_user_id: s.parent_user_id ? Number(s.parent_user_id) : null
+          });
+        }
+      }
+    }
+    const targets = Array.from(targetMap.values());
+    if (targets.length === 0) {
+      res.status(400).json({ error: "No matching absent students found to send this recording to." });
+      return;
+    }
+    const recTitle = String(rec.title || room.title);
+    const durationSec = Number(rec.duration_seconds || 0);
+    const durationLabel = durationSec > 0 ? `${Math.floor(durationSec / 60)}m ${durationSec % 60}s` : "";
+    const subjectLine = `Class Recording: ${recTitle}`;
+    let sentCount = 0;
+    let parentNotifiedCount = 0;
+    const notifiedParents = /* @__PURE__ */ new Set();
+    for (const target of targets) {
+      const msgLines = [
+        `Hello ${target.full_name},`,
+        "",
+        `Your teacher (${req.user.full_name}) shared a video/audio recording from "${room.title}" (${recTitle}${durationLabel ? `, ${durationLabel}` : ""}) because you missed the live session.`
+      ];
+      if (customNote) {
+        msgLines.push("", `Teacher's note: ${customNote}`);
+      }
+      msgLines.push(
+        "",
+        "Open Student Portal -> Online Classes -> Recordings to watch, listen, or download this lesson."
+      );
+      await db.prepare(
+        `INSERT INTO portal_messages (school_id, sender_user_id, recipient_user_id, student_id, subject, body, is_read)
+           VALUES (?, ?, ?, ?, ?, ?, 0)`
+      ).run(room.school_id, req.user.id, target.user_id, target.student_id, subjectLine, msgLines.join("\n"));
+      sentCount += 1;
+      if (notifyParents && target.parent_user_id && !notifiedParents.has(target.parent_user_id)) {
+        const parentLines = [
+          `Hello Parent/Guardian,`,
+          "",
+          `A lesson recording from "${room.title}" (${recTitle}) has been shared with ${target.full_name} by ${req.user.full_name}.`
+        ];
+        if (customNote) parentLines.push("", `Teacher's note: ${customNote}`);
+        parentLines.push("", "Your child can watch, listen, or download it inside Student Portal -> Online Classes.");
+        await db.prepare(
+          `INSERT INTO portal_messages (school_id, sender_user_id, recipient_user_id, student_id, subject, body, is_read)
+             VALUES (?, ?, ?, ?, ?, ?, 0)`
+        ).run(room.school_id, req.user.id, target.parent_user_id, target.student_id, subjectLine, parentLines.join("\n"));
+        notifiedParents.add(target.parent_user_id);
+        parentNotifiedCount += 1;
+      }
+    }
+    broadcastToClassroom(room.id, {
+      type: "recording:shared",
+      recordingId: Number(rec.id),
+      sentCount
+    });
+    await logClassroomEvent({
+      classroomId: room.id,
+      schoolId: room.school_id,
+      actorUserId: req.user.id,
+      eventType: "RECORDING_SENT_TO_ABSENT",
+      details: {
+        recordingId: Number(rec.id),
+        sentCount,
+        parentNotifiedCount,
+        recipientUserIds: targets.map((t) => t.user_id)
+      }
+    });
+    res.json({
+      ok: true,
+      sentCount,
+      parentNotifiedCount,
+      recipients: targets.map((t) => ({ user_id: t.user_id, full_name: t.full_name }))
+    });
+  }
+);
+virtualClassroomRouter.delete("/virtual-classrooms/:id/recordings/:recId", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the host or administrator can delete recordings." });
+    return;
+  }
+  const rec = await db.prepare(`SELECT * FROM virtual_classroom_recordings WHERE id = ? AND classroom_id = ?`).get(Number(req.params.recId), room.id);
+  if (!rec) {
+    res.status(404).json({ error: "Recording not found." });
+    return;
+  }
+  if (rec.file_uuid) {
+    const obj = await getCloudObjectByUuid(String(rec.file_uuid));
+    if (obj) {
+      await deleteCloudObject(obj).catch(() => {
+      });
+    }
+  }
+  await db.prepare(`UPDATE virtual_classroom_recordings SET status = 'DELETED' WHERE id = ?`).run(Number(rec.id));
+  res.json({ ok: true });
+});
+virtualClassroomRouter.get("/virtual-classrooms/:id/attendance", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const isMod = isClassroomModerator(req.user, room);
+  const rows = await db.prepare(
+    isMod ? `SELECT p.*, u.full_name, u.email, u.role
+           FROM virtual_classroom_participants p
+           JOIN users u ON u.id = p.user_id
+           WHERE p.classroom_id = ?
+           ORDER BY CASE p.role_in_room WHEN 'TEACHER' THEN 0 ELSE 1 END, u.full_name ASC` : `SELECT p.*, u.full_name, u.role
+           FROM virtual_classroom_participants p
+           JOIN users u ON u.id = p.user_id
+           WHERE p.classroom_id = ? AND p.user_id = ?`
+  ).all(...isMod ? [room.id] : [room.id, req.user.id]);
+  res.json({
+    attendance: rows,
+    minAttendanceMinutes: room.min_attendance_minutes,
+    summary: {
+      total: rows.length,
+      present: rows.filter((r) => r.attendance_status === "PRESENT").length,
+      late: rows.filter((r) => r.attendance_status === "LATE").length,
+      partial: rows.filter((r) => r.attendance_status === "PARTIAL").length,
+      absent: rows.filter((r) => r.attendance_status === "ABSENT").length
+    }
+  });
+});
+virtualClassroomRouter.patch("/virtual-classrooms/:id/attendance/:participantId", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the teacher can override attendance." });
+    return;
+  }
+  const status = String(req.body?.attendance_status || "").toUpperCase();
+  if (!["PRESENT", "LATE", "PARTIAL", "ABSENT"].includes(status)) {
+    res.status(400).json({ error: "Invalid attendance status." });
+    return;
+  }
+  await db.prepare(
+    `UPDATE virtual_classroom_participants
+       SET attendance_status = ?, attendance_override = 1, notes = ?
+       WHERE id = ? AND classroom_id = ?`
+  ).run(status, String(req.body?.notes || "").slice(0, 300), Number(req.params.participantId), room.id);
+  res.json({ ok: true });
+});
+virtualClassroomRouter.get("/virtual-classrooms/:id/attendance/export.csv", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the teacher or administrator can export attendance." });
+    return;
+  }
+  const rows = await db.prepare(
+    `SELECT p.*, u.full_name, u.email
+       FROM virtual_classroom_participants p
+       JOIN users u ON u.id = p.user_id
+       WHERE p.classroom_id = ?
+       ORDER BY u.full_name ASC`
+  ).all(room.id);
+  const headers = ["Participant", "Email", "Role", "Status", "Joined At", "Left At", "Duration (min)", "Reconnects", "Engagement Events", "Guardian Consent", "Notes"];
+  const lines = [
+    headers.map(csvCell).join(","),
+    ...rows.map(
+      (r) => [
+        r.full_name,
+        r.email,
+        r.role_in_room,
+        r.attendance_status,
+        r.joined_at || "",
+        r.left_at || "",
+        Math.round(Number(r.total_duration_seconds ?? 0) / 60 * 10) / 10,
+        r.reconnect_count ?? 0,
+        r.engagement_events_count ?? 0,
+        Number(r.guardian_consent_verified) ? "YES" : "NO",
+        r.notes || ""
+      ].map(csvCell).join(",")
+    )
+  ];
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="attendance-class-${room.id}.csv"`);
+  res.send(lines.join("\n"));
+});
+virtualClassroomRouter.get("/virtual-classrooms/:id/breakouts", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const rows = await db.prepare(`SELECT * FROM virtual_classroom_breakout_rooms WHERE classroom_id = ? ORDER BY id ASC`).all(room.id);
+  res.json({
+    breakouts: rows.map((r) => ({
+      ...r,
+      assigned_user_ids: safeJsonParse(r.assigned_user_ids_json, [])
+    }))
+  });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/breakouts", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the teacher can create breakout rooms." });
+    return;
+  }
+  const name = String(req.body?.name || "").trim().slice(0, 80);
+  if (!name) {
+    res.status(400).json({ error: "Breakout room name is required." });
+    return;
+  }
+  const assigned = Array.isArray(req.body?.assigned_user_ids) ? req.body.assigned_user_ids.map(Number).filter(Boolean) : [];
+  const durationMinutes = Math.max(5, Math.min(120, Number(req.body?.duration_minutes ?? 15)));
+  const endsAt = new Date(Date.now() + durationMinutes * 6e4).toISOString();
+  const created = await db.prepare(
+    `INSERT INTO virtual_classroom_breakout_rooms (
+         classroom_id, school_id, name, assigned_user_ids_json, duration_minutes, ends_at, status, created_by
+       ) VALUES (?, ?, ?, ?, ?, ?, 'OPEN', ?)
+       RETURNING *`
+  ).get(room.id, room.school_id, name, JSON.stringify(assigned), durationMinutes, endsAt, req.user.id);
+  broadcastToClassroom(room.id, { type: "breakout:updated" });
+  res.status(201).json({ breakout: { ...created, assigned_user_ids: assigned } });
+});
+virtualClassroomRouter.patch("/virtual-classrooms/:id/breakouts/:roomId", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the teacher can manage breakout rooms." });
+    return;
+  }
+  const assigned = Array.isArray(req.body?.assigned_user_ids) ? req.body.assigned_user_ids.map(Number).filter(Boolean) : void 0;
+  const status = req.body?.status === "CLOSED" ? "CLOSED" : req.body?.status === "OPEN" ? "OPEN" : void 0;
+  if (assigned) {
+    await db.prepare(`UPDATE virtual_classroom_breakout_rooms SET assigned_user_ids_json = ? WHERE id = ? AND classroom_id = ?`).run(JSON.stringify(assigned), Number(req.params.roomId), room.id);
+  }
+  if (status) {
+    await db.prepare(`UPDATE virtual_classroom_breakout_rooms SET status = ? WHERE id = ? AND classroom_id = ?`).run(status, Number(req.params.roomId), room.id);
+  }
+  broadcastToClassroom(room.id, { type: "breakout:updated" });
+  res.json({ ok: true });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/breakouts/broadcast", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the teacher can broadcast announcements." });
+    return;
+  }
+  const message = String(req.body?.message || "").trim().slice(0, 500);
+  if (!message) {
+    res.status(400).json({ error: "Announcement message is required." });
+    return;
+  }
+  broadcastToClassroom(room.id, { type: "room:announcement", message, from: req.user.full_name });
+  res.json({ ok: true });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/breakouts/close-all", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the teacher can close breakout rooms." });
+    return;
+  }
+  await db.prepare(`UPDATE virtual_classroom_breakout_rooms SET status = 'CLOSED' WHERE classroom_id = ?`).run(room.id);
+  broadcastToClassroom(room.id, { type: "breakout:updated", recalled: true });
+  res.json({ ok: true });
+});
+virtualClassroomRouter.get(
+  "/parent/virtual-classrooms",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    const user = req.user;
+    const schoolId = req.effectiveSchoolId;
+    if (!hasUserRole(user, "parent") && !isSchoolAdminRole(user)) {
+      res.status(403).json({ error: "Parent portal access required." });
+      return;
+    }
+    const parentRow = await db.prepare(`SELECT id FROM parents WHERE school_id = ? AND user_id = ? LIMIT 1`).get(schoolId, user.id);
+    if (!parentRow) {
+      res.json({ children: [], classrooms: [] });
+      return;
+    }
+    const children = await db.prepare(
+      `SELECT s.id AS student_id, s.user_id, s.full_name, s.class_id, c.name AS class_name,
+                COALESCE(vc.recording_consent, 0) AS recording_consent,
+                COALESCE(vc.live_video_consent, 1) AS live_video_consent
+         FROM students s
+         LEFT JOIN classes c ON c.id = s.class_id
+         LEFT JOIN virtual_classroom_consents vc ON vc.school_id = s.school_id AND vc.student_user_id = s.user_id
+         WHERE s.school_id = ? AND s.parent_id = ?`
+    ).all(schoolId, parentRow.id);
+    const classIds = Array.from(
+      new Set(children.map((c) => Number(c.class_id)).filter((n) => Number.isFinite(n) && n > 0))
+    );
+    const childUserIds = children.map((c) => Number(c.user_id)).filter((n) => Number.isFinite(n) && n > 0);
+    let classrooms = [];
+    if (classIds.length > 0) {
+      classrooms = await db.prepare(
+        `SELECT vc.id, vc.title, vc.education_level_code, vc.status, vc.scheduled_start, vc.scheduled_end,
+                  vc.class_id, c.name AS class_name, s.name AS subject_name, u.full_name AS teacher_name,
+                  (SELECT COUNT(*) FROM virtual_classroom_materials m WHERE m.classroom_id = vc.id AND m.material_type = 'ASSIGNMENT') AS assignments_count
+           FROM virtual_classrooms vc
+           LEFT JOIN classes c ON c.id = vc.class_id
+           LEFT JOIN subjects s ON s.id = vc.subject_id
+           LEFT JOIN users u ON u.id = vc.teacher_user_id
+           WHERE vc.school_id = ? AND vc.class_id IN (${classIds.map(() => "?").join(",")})
+           ORDER BY vc.scheduled_start DESC
+           LIMIT 100`
+      ).all(schoolId, ...classIds);
+    }
+    const attendanceByChild = childUserIds.length > 0 ? await db.prepare(
+      `SELECT p.classroom_id, p.user_id, p.attendance_status, p.total_duration_seconds
+               FROM virtual_classroom_participants p
+               WHERE p.school_id = ? AND p.user_id IN (${childUserIds.map(() => "?").join(",")})`
+    ).all(schoolId, ...childUserIds) : [];
+    res.json({ children, classrooms, attendance: attendanceByChild });
+  }
+);
+virtualClassroomRouter.put(
+  "/parent/virtual-classrooms/consent/:studentUserId",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    const user = req.user;
+    const schoolId = req.effectiveSchoolId;
+    const studentUserId = Number(req.params.studentUserId);
+    const parentRow = await db.prepare(`SELECT id FROM parents WHERE school_id = ? AND user_id = ? LIMIT 1`).get(schoolId, user.id);
+    if (!parentRow) {
+      res.status(403).json({ error: "Parent profile not found." });
+      return;
+    }
+    const child = await db.prepare(`SELECT id FROM students WHERE school_id = ? AND parent_id = ? AND user_id = ? LIMIT 1`).get(schoolId, parentRow.id, studentUserId);
+    if (!child) {
+      res.status(403).json({ error: "You are not authorized to update consent for this student." });
+      return;
+    }
+    const recordingConsent = req.body?.recording_consent ? 1 : 0;
+    const liveVideoConsent = req.body?.live_video_consent === false ? 0 : 1;
+    await db.prepare(
+      `INSERT INTO virtual_classroom_consents (school_id, student_user_id, parent_user_id, recording_consent, live_video_consent, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (school_id, student_user_id) DO UPDATE SET
+           parent_user_id = EXCLUDED.parent_user_id,
+           recording_consent = EXCLUDED.recording_consent,
+           live_video_consent = EXCLUDED.live_video_consent,
+           updated_at = EXCLUDED.updated_at`
+    ).run(schoolId, studentUserId, user.id, recordingConsent, liveVideoConsent, nowUtcSql());
+    await db.prepare(
+      `UPDATE virtual_classroom_participants SET guardian_consent_verified = ?
+         WHERE school_id = ? AND user_id = ?`
+    ).run(recordingConsent, schoolId, studentUserId);
+    res.json({ ok: true, recording_consent: recordingConsent, live_video_consent: liveVideoConsent });
+  }
+);
+
 // server/routes/wordpressBridge.ts
 init_db();
 init_security();
-import crypto29 from "crypto";
+import crypto30 from "crypto";
 import { Router as Router17 } from "express";
 var wordpressBridgeRouter = wrapRouterAsync(Router17());
 wordpressBridgeRouter.get("/wp-bridge/manifest", (_req, res) => {
@@ -43355,7 +47831,7 @@ wordpressBridgeRouter.get(
       classes: classes2,
       subjects: subjects2
     };
-    const digest = crypto29.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+    const digest = crypto30.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
     await logAudit({
       schoolId: null,
       actorUserId: req.user.id,
@@ -43438,10 +47914,10 @@ async function isActiveSuperAdminBearer(req) {
   }
 }
 function createExpressApp(options) {
-  const app2 = express();
+  const app2 = express2();
   app2.set("trust proxy", 1);
   app2.use(
-    express.json({
+    express2.json({
       limit: "5mb",
       verify: (req, _res, buf) => {
         if (req.originalUrl?.startsWith("/api/webhooks/whatsapp")) {
@@ -43462,7 +47938,7 @@ function createExpressApp(options) {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-    res.setHeader("Permissions-Policy", "camera=(self)");
+    res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), display-capture=(self)");
     next();
   });
   app2.use("/api", (req, res, next) => {
@@ -43692,8 +48168,8 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
         latencyMs: conn.latencyMs,
         appliedMigrations: Number(migRow?.cnt ?? 0),
         privateStorage: storageWritable ? "OPERATIONAL" : "NOT_WRITABLE",
-        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261229122825-local",
-        builtAt: "2026-12-29T12:28:25.240Z",
+        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261230111937-local",
+        builtAt: "2026-12-30T11:19:37.822Z",
         cloudStorage: {
           strictCloudEnforced: isStrictCloudStorageRequired(),
           supabaseConfigured: isSupabaseConfigured(),
@@ -43903,6 +48379,7 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
   app2.use("/api", infrastructureAndFilesRouter);
   app2.use("/api", whatsappRouter);
   app2.use("/api", educationLevelsRouter);
+  app2.use("/api", virtualClassroomRouter);
   app2.get("/api/deployment/deliverables", (_req, res) => {
     const targets = [
       {

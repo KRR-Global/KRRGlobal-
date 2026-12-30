@@ -1,34 +1,34 @@
 KRR GLOBAL WORDPRESS RELEASE PACKAGE MANIFEST
 Version: 2.0.1
-Generated: 2026-12-29T12:28:30.981Z
+Generated: 2026-12-30T11:19:44.275Z
 Requires WordPress: 6.0+ | Requires PHP: 8.0+
 
 KRR GLOBAL WordPress Theme
   Archive: theme/krr-global-theme.zip
   Bytes:   20508
-  SHA-256: 16dfa0183fcbe46774e8c1f3e222666f186a8298e8c6fc8157025ad8b41f6102
+  SHA-256: db998b6bc6b4813f9212ccec1565f129e4b4f2a28573df3e0771661727ebdda6
 
 KRR GLOBAL School Management Core Plugin
   Archive: plugins/krr-global-school-management.zip
   Bytes:   77941
-  SHA-256: 9a0e2302e5d6d3cb15cd3866e6fef93e97265f1ee684cdcacdff7ae389faff1b
+  SHA-256: 209a8c7277a7d2d67cd2da86578d5b44679f2d6a1750d245390ffc57fadf00ed
 
 Optional Module: Virtual Builder (Visual Page & Site Builder)
   Archive: plugins/optional-modules/krr-global-virtual-builder.zip
   Bytes:   19893
-  SHA-256: 73977c011a04096d3014f7bac7553d6aced11b1bd832e547778423b30c4a04be
+  SHA-256: 6a687cbf2b3629050d0da7cbf276a3ee21214617301712851a7a82a0df8789dd
 
 Optional Module: Virtual Campus Suite
   Archive: plugins/optional-modules/krr-global-virtual-campus-suite.zip
   Bytes:   5881
-  SHA-256: 1bc72d9cad895d82988f9cc0aaa94da8a008a6528b907184a1097c9d70c84327
+  SHA-256: 035cc378702efb72a82fb83c034c253eefb949486cf513d8b29b7fc62c5efea9
 
 Optional Module: Report Card Integrity Scanner
   Archive: plugins/optional-modules/krr-global-report-card-scanner.zip
   Bytes:   4095
-  SHA-256: 0c5e440b4b1007e97d50515158c1a9da8c2468fc8fae8d3a0d3f66d892d5540e
+  SHA-256: f1cc45494e4bb818cb34d444db40ce93c1c445a2ea17c17503938214e7f4f269
 
 Integration Bridge Plugin (v2.0.0)
   Archive: plugins/integration-bridge/krr-global-bridge.zip
-  Bytes:   5170
-  SHA-256: f4971203309ee2f82e7b840b098ccc4a51fc1d9c7ff7dca9696624157dc13e62
+  Bytes:   5209
+  SHA-256: 283aaec3ecd4ef691a4f6b434c2fb2330ed1a8d63df70ce05f2f24788edbb820

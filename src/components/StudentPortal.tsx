@@ -12,6 +12,7 @@ import {
   Moon,
   ShieldCheck,
   Sun,
+  Video,
   Wallet,
   X,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ import { formatMoney, Lang, t } from '../i18n';
 import type { ReportCardResponse, School, StudentPortalData, User } from '../types';
 import { ChangePasswordCard } from './ChangePasswordCard';
 import { ReportCardDocument } from './report-card/ReportCardDocument';
+import { VirtualClassroomHub } from './virtual-classroom/VirtualClassroomHub';
 
 interface StudentPortalProps {
   user: User;
@@ -31,7 +33,7 @@ interface StudentPortalProps {
   onLogout: () => void;
 }
 
-type StudentTab = 'overview' | 'academics' | 'schedule' | 'resources' | 'messages' | 'security';
+type StudentTab = 'overview' | 'academics' | 'online_classes' | 'schedule' | 'resources' | 'messages' | 'security';
 
 const DAY_NAMES_EN = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_NAMES_FR = ['', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
@@ -142,6 +144,7 @@ export function StudentPortal({
   const navItems: Array<{ id: StudentTab; label: string; icon: typeof LayoutDashboard }> = [
     { id: 'overview', label: lang === 'fr' ? 'Vue générale' : 'Student Overview', icon: LayoutDashboard },
     { id: 'academics', label: lang === 'fr' ? 'Notes & Relevé' : 'Grades & Transcript', icon: GraduationCap },
+    { id: 'online_classes', label: lang === 'fr' ? 'Classes en ligne' : 'Online Classes', icon: Video },
     { id: 'schedule', label: lang === 'fr' ? 'Emploi du temps & Présences' : 'Timetable & Attendance', icon: CalendarDays },
     { id: 'resources', label: lang === 'fr' ? 'Ressources de cours' : 'Learning Resources', icon: BookOpen },
     { id: 'messages', label: lang === 'fr' ? 'Messagerie école' : 'Messages', icon: MessageSquare },
@@ -544,6 +547,15 @@ export function StudentPortal({
                   </div>
                 )}
               </div>
+            )}
+
+            {tab === 'online_classes' && (
+              <VirtualClassroomHub
+                mode="student"
+                currentUserId={user.id}
+                currentUserName={user.full_name}
+                language={lang}
+              />
             )}
 
             {tab === 'messages' && (

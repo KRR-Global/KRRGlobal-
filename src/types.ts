@@ -1527,6 +1527,110 @@ export interface TeacherMarkGridRow {
   assessments: Array<Record<string, unknown>>;
 }
 
+export interface MarksMatrixSubjectSummary {
+  id: number;
+  name: string;
+  code: string;
+  coefficient: number;
+  maxScore: number;
+  weights: { caWeight: number; pracWeight: number; examWeight: number };
+  canEdit: boolean;
+  assignedTeacherName: string | null;
+  expectedStudents: number;
+  savedCount: number;
+  draftCount: number;
+  submittedCount: number;
+  approvedCount: number;
+  returnedCount: number;
+  publishedCount: number;
+  missingCount: number;
+  averageScore: number | null;
+  passRate: number | null;
+}
+
+export interface MarksMatrixCell {
+  subjectId: number;
+  subjectName: string;
+  subjectCode: string;
+  coefficient: number;
+  canEdit: boolean;
+  assignedTeacherName: string | null;
+  weights: { caWeight: number; pracWeight: number; examWeight: number };
+  maxScore: number;
+  resultId: number | null;
+  caScore: number;
+  classTestScore: number;
+  assignmentScore: number;
+  practicalScore: number;
+  examScore: number;
+  totalScore: number;
+  percentage: number;
+  weightedScore: number;
+  gradeLetter: string;
+  remarks: string;
+  submissionStatus: MarksSubmissionStatus | string;
+  reviewNote: string;
+}
+
+export interface MarksMatrixStudentRow {
+  studentId: number;
+  studentRegNo: string;
+  studentName: string;
+  homeClassId: number | null;
+  isCrossClass: boolean;
+  offeredSubjects: MarksMatrixCell[];
+  summary: {
+    totalOffered: number;
+    editableTotal: number;
+    editableFilled: number;
+    totalFilled: number;
+    missingEditableCount: number;
+    missingAllCount: number;
+    weightedAverage: number;
+    percentage: number;
+    readyForReportCard: boolean;
+  };
+}
+
+export interface MarksMatrixIncompleteItem {
+  subjectId: number;
+  subjectName: string;
+  subjectCode: string;
+  missingStudents: Array<{ studentId: number; studentName: string; studentRegNo: string }>;
+}
+
+export interface TeacherMarksMatrixResponse {
+  classInfo: { id: number; name: string; academic_year_id: number };
+  academicYearId: number;
+  term: string;
+  assignedSubjectIds: number[];
+  subjects: MarksMatrixSubjectSummary[];
+  students: MarksMatrixStudentRow[];
+  readiness: {
+    totalEditableCells: number;
+    filledEditableCells: number;
+    missingEditableCells: number;
+    totalOfferedCells: number;
+    filledOfferedCells: number;
+    allAssignedComplete: boolean;
+    allReportCardSubjectsComplete: boolean;
+    readySubjectsCount: number;
+    totalAssignedSubjectsCount: number;
+    draftEditableCount: number;
+    submittedEditableCount: number;
+    approvedEditableCount: number;
+    returnedEditableCount: number;
+    incompleteSummary: MarksMatrixIncompleteItem[];
+    otherTeachersPendingSubjects: Array<{
+      subjectId: number;
+      subjectName: string;
+      subjectCode: string;
+      assignedTeacherName: string | null;
+      missingCount: number;
+    }>;
+  };
+}
+
 export interface TeacherDashboardData {
   profile: {
     id: number;

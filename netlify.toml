@@ -9,7 +9,7 @@
   directory = "netlify/functions"
   node_bundler = "esbuild"
   included_files = ["drizzle/**"]
-  external_node_modules = ["pg", "@electric-sql/pglite", "pdfkit", "docx", "qrcode", "cloudinary", "multer", "nodemailer"]
+  external_node_modules = ["pg", "@electric-sql/pglite", "pdfkit", "docx", "qrcode", "cloudinary", "multer", "nodemailer", "ws", "livekit-server-sdk"]
 
 # Full-stack Netlify Functions routing using Neon PostgreSQL (set DATABASE_URL in Netlify Environment Variables).
 # If you prefer pointing Netlify at an external Vercel/VPS backend instead, set VITE_API_BASE_URL=https://api.yourdomain.com.
@@ -60,7 +60,7 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Strict-Transport-Security = "max-age=31536000; includeSubDomains"
-    Permissions-Policy = "camera=(self)"
+    Permissions-Policy = "camera=(self), microphone=(self), display-capture=(self)"
 
 [[headers]]
   for = "/"

@@ -3,12 +3,15 @@ import {
   Activity,
   AlertTriangle,
   Award,
+  Baby,
   BookOpen,
   Briefcase,
   Building2,
   CalendarDays,
   CheckCircle2,
+  CheckSquare,
   ClipboardCheck,
+  GraduationCap,
   DollarSign,
   Download,
   FileCheck2,
@@ -30,6 +33,7 @@ import {
   ToggleLeft,
   UserPlus,
   Users,
+  Video,
   Wallet,
   Wrench,
   X,
@@ -67,13 +71,18 @@ import {
   WelfareLifecycleView,
 } from '../admin/DepartmentalModulesPanel';
 import { FeeManagementPanel } from '../admin/FeeManagementPanel';
+import { NurseryManagementPanel } from '../admin/NurseryManagementPanel';
+import { PrimaryManagementPanel } from '../admin/PrimaryManagementPanel';
 import { RbacAndOrgPanel } from '../admin/RbacAndOrgPanel';
 import { ReportCardConfigPanel } from '../admin/ReportCardConfigPanel';
 import { ReportCardScannerPanel } from '../admin/ReportCardScannerPanel';
 import { SchoolOperationsPanel } from '../admin/SchoolOperationsPanel';
+import { SchoolWhatsappPanel } from '../admin/SchoolWhatsappPanel';
 import { TeacherManagementPanel } from '../admin/TeacherManagementPanel';
 import { TradesStreamsSubjectsPanel } from '../admin/TradesStreamsSubjectsPanel';
 import { UserProvisioningPanel } from '../admin/UserProvisioningPanel';
+import { VirtualClassroomAdminPanel } from '../virtual-classroom/VirtualClassroomAdminPanel';
+import { VirtualClassroomHub } from '../virtual-classroom/VirtualClassroomHub';
 
 interface RoleDutyPortalProps {
   user: User;
@@ -94,6 +103,7 @@ type DutyPortalTab =
   | 'admissions_ocr'
   | 'students_directory'
   | 'teachers_marks'
+  | 'virtual_classroom'
   | 'academic_structure'
   | 'curriculum_trades'
   | 'report_card_config'
@@ -107,6 +117,9 @@ type DutyPortalTab =
   | 'executive_approvals'
   | 'welfare_lifecycle'
   | 'messaging'
+  | 'whatsapp_center'
+  | 'nursery_section'
+  | 'primary_section'
   | 'modules_resources'
   | 'branding_signatures'
   | 'rbac_org'
@@ -150,6 +163,8 @@ function getDefaultTabForPortal(user: User): DutyPortalTab {
   if (portal === 'boarding_portal' && (hasPerm(user, 'campus_ops:manage') || hasPerm(user, 'discipline:view') || hasPerm(user, 'welfare:view'))) {
     return hasPerm(user, 'campus_ops:manage') ? 'modules_resources' : 'operations';
   }
+  if (portal === 'nursery_portal') return 'nursery_section';
+  if (portal === 'primary_portal') return 'primary_section';
   if (portal === 'ict_portal') {
     if (hasPerm(user, 'report_cards:configure')) return 'report_card_config';
     if (hasPerm(user, 'inventory:view')) return 'inventory_procurement';
@@ -175,6 +190,8 @@ const PORTAL_DISPLAY_NAMES: Record<string, string> = {
   transport_portal: 'Transport & Fleet Logistics Portal',
   boarding_portal: 'Boarding House & Dormitory Portal',
   ict_portal: 'ICT, Labs & Digital Systems Portal',
+  nursery_portal: 'Nursery Education Portal',
+  primary_portal: 'Primary Education Portal',
   staff_workspace: 'Staff Workspace',
 };
 
@@ -246,6 +263,22 @@ export function RoleDutyPortal({
   const [parentMeetings, setParentMeetings] = useState<ParentMeetingRequestRecord[]>([]);
   const [meetingNotes, setMeetingNotes] = useState<Record<number, string>>({});
 
+  // Personal assigned tasks queue (available to ALL authenticated staff roles)
+  const [myTasks, setMyTasks] = useState<
+    Array<{
+      id: number;
+      title: string;
+      description: string;
+      priority: string;
+      due_date: string;
+      status: string;
+      assigned_to_user_id: number | null;
+      assigned_to_name?: string | null;
+      created_by_name?: string | null;
+      department_name?: string | null;
+    }>
+  >([]);
+
   const portalKey = user.assignedPortal || user.portal_key || 'staff_workspace';
   const portalLabel = PORTAL_DISPLAY_NAMES[portalKey] || `${portalKey.replace(/_/g, ' ')}`;
   const currency = activeSchool.currency || 'XAF';
@@ -279,8 +312,51 @@ export function RoleDutyPortal({
   const canSecretary = hasPerm(user, 'secretary:view') || hasPerm(user, 'secretary:manage');
   const canMarksView = canMarksReview || canSecretary || canExportReportCards;
   const canApprovals = hasPerm(user, 'approvals:manage') || hasPerm(user, 'tasks:manage') || canOverview;
-  const canWelfare = hasPerm(user, 'welfare:view') || hasPerm(user, 'welfare:manage') || canStudents;
+  const canWelfare = hasPerm(user, 'welfare:view') || hasPerm(user, 'welfare:manage');
   const canMessaging = hasPerm(user, 'messaging:use') || canSecretary || canOverview;
+  const canWhatsapp =
+    [
+      'platform_super_admin',
+      'school_owner',
+      'principal',
+      'vice_principal',
+      'school_administrator',
+      'bursar',
+      'accountant',
+      'school_secretary',
+      'admissions_officer',
+      'discipline_master',
+      'exam_officer',
+      'academic_coordinator',
+      'hod',
+      'hr_officer',
+    ].includes(user.role) || hasPerm(user, 'messaging:use');
+  const canNursery =
+    [
+      'platform_super_admin',
+      'school_owner',
+      'principal',
+      'vice_principal',
+      'academic_coordinator',
+      'nursery_coordinator',
+      'nursery_teacher',
+    ].includes(user.role) ||
+    hasPerm(user, 'nursery:manage') ||
+    hasPerm(user, 'academics:manage');
+  const canPrimary =
+    [
+      'platform_super_admin',
+      'school_owner',
+      'principal',
+      'vice_principal',
+      'academic_coordinator',
+      'head_teacher',
+      'primary_coordinator',
+      'primary_teacher',
+      'exam_officer',
+    ].includes(user.role) ||
+    hasPerm(user, 'primary:manage') ||
+    hasPerm(user, 'academics:manage');
   const canModules = hasPerm(user, 'library:manage') || hasPerm(user, 'campus_ops:manage') || hasPerm(user, 'settings:manage');
   const canBranding = hasPerm(user, 'settings:manage') || canFinanceManage;
   const canRbac = hasPerm(user, 'rbac:manage');
@@ -310,8 +386,9 @@ export function RoleDutyPortal({
         canSecretary || hasPerm(user, 'discipline:view')
           ? apiJson<{ meetings: ParentMeetingRequestRecord[] }>('/api/parent-meetings').catch(() => ({ meetings: [] }))
           : Promise.resolve({ meetings: [] });
+      const tasksPromise = apiJson<{ tasks: typeof myTasks }>('/api/executive/tasks').catch(() => ({ tasks: [] }));
 
-      const [cfg, sum, stRes, stfRes, admRes, finRes, mtgRes] = await Promise.all([
+      const [cfg, sum, stRes, stfRes, admRes, finRes, mtgRes, taskRes] = await Promise.all([
         cfgPromise,
         summaryPromise,
         studentsPromise,
@@ -319,6 +396,7 @@ export function RoleDutyPortal({
         admPromise,
         finPromise,
         meetingsPromise,
+        tasksPromise,
       ]);
 
       if (cfg) setAcadConfig(cfg);
@@ -327,6 +405,7 @@ export function RoleDutyPortal({
       setStaffList(stfRes.staff || []);
       setAdmissions(admRes.admissions || []);
       setParentMeetings(mtgRes.meetings || []);
+      setMyTasks(taskRes.tasks || []);
 
       if (finRes) {
         const [subs, recs, accs] = finRes;
@@ -481,6 +560,19 @@ export function RoleDutyPortal({
     }
   }
 
+  async function updateTaskStatus(taskId: number, status: 'IN_PROGRESS' | 'COMPLETED') {
+    try {
+      await apiJson(`/api/executive/tasks/${taskId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      setBannerSuccess(`Task marked ${status.replace(/_/g, ' ').toLowerCase()}.`);
+      await loadPortalData();
+    } catch (err) {
+      setBannerError((err as Error).message);
+    }
+  }
+
   const navItems: Array<{ id: DutyPortalTab; label: string; icon: typeof Activity; show: boolean }> = [
     { id: 'overview', label: 'Department Overview', icon: Activity, show: true },
     { id: 'executive_approvals', label: 'Tasks, Meetings & Approvals', icon: ClipboardCheck, show: canApprovals },
@@ -492,6 +584,7 @@ export function RoleDutyPortal({
     { id: 'students_directory', label: 'Students & Report Cards', icon: Users, show: canStudents },
     { id: 'welfare_lifecycle', label: 'Welfare & Lifecycle', icon: HeartHandshake, show: canWelfare },
     { id: 'teachers_marks', label: canMarksReview ? 'Teachers & Marks Review' : 'Submitted Marks & Roster', icon: FileCheck2, show: canMarksView },
+    { id: 'virtual_classroom', label: lang === 'fr' ? 'Classe Virtuelle' : 'Virtual Classroom', icon: Video, show: canMarksView || canCurriculum || canOperations },
     { id: 'academic_structure', label: 'Academic Systems', icon: BookOpen, show: canCurriculum },
     { id: 'curriculum_trades', label: 'Trades, Streams & Subjects', icon: Wrench, show: canCurriculum },
     { id: 'report_card_config', label: 'Report Card Configuration', icon: FileDown, show: canReportCardConfig },
@@ -502,14 +595,19 @@ export function RoleDutyPortal({
     { id: 'inventory_procurement', label: 'Inventory & Procurement', icon: Package, show: canInventory },
     { id: 'security_gate', label: 'Campus Security & Gate', icon: ShieldAlert, show: canSecurity },
     { id: 'secretary_certificates', label: 'Secretariat & Certificates', icon: Building2, show: canSecretary },
-    { id: 'messaging', label: 'Messages & Notices', icon: MessageSquare, show: canMessaging },
+    { id: 'nursery_section', label: 'Nursery Education', icon: Baby, show: canNursery },
+    { id: 'primary_section', label: 'Primary Education', icon: GraduationCap, show: canPrimary },
+    { id: 'messaging', label: 'Notices & Announcements', icon: MessageSquare, show: canMessaging },
+    { id: 'whatsapp_center', label: 'WhatsApp Center', icon: Smartphone, show: canWhatsapp },
     { id: 'modules_resources', label: 'Library, Transport & Modules', icon: ToggleLeft, show: canModules },
     { id: 'branding_signatures', label: 'Branding & Signatures', icon: PenTool, show: canBranding },
     { id: 'rbac_org', label: 'Roles, Duty Posts & Portals', icon: Shield, show: canRbac },
     { id: 'user_provisioning', label: 'User Provisioning', icon: UserPlus, show: canProvision },
-    { id: 'audit_logs', label: 'Enterprise Audit Logs', icon: Shield, show: canAudit },
-    { id: 'security', label: 'Account Security', icon: KeyRound, show: true },
+    { id: 'audit_logs', label: 'Activity Audit Logs', icon: Shield, show: canAudit },
+    { id: 'security', label: 'Change My Password', icon: KeyRound, show: true },
   ];
+
+  const activeNavLabel = navItems.find((n) => n.id === tab)?.label || 'Home Overview';
 
   const filteredStudents = students.filter((s) => {
     const q = studentSearch.trim().toLowerCase();
@@ -546,20 +644,15 @@ export function RoleDutyPortal({
 
         <div className={`${mobileNavOpen ? 'block' : 'hidden'} lg:block p-4 space-y-5`}>
           <div className="pb-4 border-b border-slate-200 dark:border-slate-800 space-y-1">
-            <span className="inline-block px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 font-mono text-[10px] font-semibold uppercase tracking-wide">
+            <p className="text-xs font-semibold text-[#0F2942] dark:text-amber-400">
               {portalLabel}
-            </span>
-            {user.dutyPost?.title_en && (
-              <span className="inline-block ml-1.5 px-2 py-0.5 rounded border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 font-mono text-[10px] font-semibold">
-                {lang === 'fr' ? user.dutyPost.title_fr || user.dutyPost.title_en : user.dutyPost.title_en}
-              </span>
-            )}
-            <p className="font-semibold text-sm pt-1 truncate">{user.full_name}</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+            </p>
+            <p className="font-semibold text-base pt-0.5 truncate">{user.full_name}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
               {(lang === 'fr' ? user.dutyPost?.title_fr : user.dutyPost?.title_en) || user.dutyPost?.title_en || user.role.replace(/_/g, ' ')}
               {user.dutyPost?.department_name ? ` · ${user.dutyPost.department_name}` : ''}
             </p>
-            <p className="text-[11px] font-medium text-[#0F2942] dark:text-amber-400 truncate">{activeSchool.name}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{activeSchool.name}</p>
           </div>
 
           <nav className="space-y-1">
@@ -576,7 +669,7 @@ export function RoleDutyPortal({
                       setTab(item.id);
                       setMobileNavOpen(false);
                     }}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] rounded-lg text-[15px] font-medium transition-colors whitespace-nowrap ${
                       active
                         ? 'bg-[#0F2942] text-white dark:bg-amber-600'
                         : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
@@ -636,6 +729,16 @@ export function RoleDutyPortal({
 
       {/* Main Content */}
       <main className="flex-1 min-w-0 p-4 sm:p-8 max-w-6xl space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800 text-sm">
+          <p className="text-slate-600 dark:text-slate-400">
+            <span>{portalLabel}</span>
+            <span className="mx-2" aria-hidden="true">/</span>
+            <strong className="text-slate-900 dark:text-white">{activeNavLabel}</strong>
+          </p>
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            {activeSchool.name}
+          </span>
+        </div>
         {user.portalNeedsConfig && (
           <div className="p-4 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -768,7 +871,60 @@ export function RoleDutyPortal({
             )}
 
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
-              <h2 className="font-display text-base font-bold">Authorized Modules &amp; Quick Navigation</h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-base font-bold flex items-center gap-2">
+                  <CheckSquare className="w-4 h-4 text-[#0F2942] dark:text-amber-400" />
+                  My Assigned Duties &amp; Tasks ({myTasks.length})
+                </h2>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  Role: {user.role.replace(/_/g, ' ')} · Access items: {user.permissions?.length || 0}
+                </span>
+              </div>
+              {myTasks.length === 0 ? (
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  No tasks are currently assigned to you. Use the quick links below to manage your daily duties.
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                  {myTasks.slice(0, 8).map((tk) => (
+                    <div key={tk.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-slate-900 dark:text-white">{tk.title}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                          Priority: {tk.priority} · Status: {tk.status.replace(/_/g, ' ')}
+                          {tk.due_date ? ` · Due: ${tk.due_date}` : ''}
+                          {tk.department_name ? ` · ${tk.department_name}` : ''}
+                        </p>
+                        {tk.description && <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{tk.description}</p>}
+                      </div>
+                      {tk.status !== 'COMPLETED' && tk.status !== 'DONE' && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          {tk.status === 'OPEN' && (
+                            <button
+                              type="button"
+                              onClick={() => updateTaskStatus(tk.id, 'IN_PROGRESS')}
+                              className="px-3 py-1.5 min-h-[38px] rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                            >
+                              Start Task
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => updateTaskStatus(tk.id, 'COMPLETED')}
+                            className="px-3 py-1.5 min-h-[38px] rounded-lg bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800"
+                          >
+                            Mark Complete
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
+              <h2 className="font-display text-base font-bold">Your Tools &amp; Quick Navigation</h2>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {navItems
                   .filter((n) => n.show && n.id !== 'overview')
@@ -779,10 +935,10 @@ export function RoleDutyPortal({
                         key={item.id}
                         type="button"
                         onClick={() => setTab(item.id)}
-                        className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:border-[#0F2942] dark:hover:border-amber-500 text-left flex items-center gap-3 transition-colors"
+                        className="p-4 min-h-[52px] rounded-lg border border-slate-200 dark:border-slate-800 hover:border-[#0F2942] dark:hover:border-amber-500 text-left flex items-center gap-3 transition-colors"
                       >
                         <Icon className="w-4 h-4 text-[#0F2942] dark:text-amber-400 shrink-0" />
-                        <span className="text-xs font-semibold">{item.label}</span>
+                        <span className="text-sm font-semibold">{item.label}</span>
                       </button>
                     );
                   })}
@@ -975,7 +1131,7 @@ export function RoleDutyPortal({
           </div>
         )}
 
-        {tab === 'momo_config' && canFinanceManage && (
+        {tab === 'momo_config' && canFinanceConfigure && (
           <div className="grid md:grid-cols-2 gap-6 text-sm">
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
               <h2 className="font-display text-lg font-bold">MTN Mobile Money Channel</h2>
@@ -1053,7 +1209,7 @@ export function RoleDutyPortal({
           </div>
         )}
 
-        {tab === 'fees_config' && canFinanceManage && (
+        {tab === 'fees_config' && canFinanceConfigure && (
           <FeeManagementPanel
             currency={currency}
             lang={lang}
@@ -1265,6 +1421,18 @@ export function RoleDutyPortal({
           />
         )}
 
+        {tab === 'virtual_classroom' && (canMarksView || canCurriculum || canOperations) && (
+          <div className="space-y-8">
+            <VirtualClassroomHub
+              mode="admin"
+              currentUserId={user.id}
+              currentUserName={user.full_name}
+              language={lang}
+            />
+            {canMarksReview && <VirtualClassroomAdminPanel scope="school_admin" language={lang} />}
+          </div>
+        )}
+
         {tab === 'teachers_marks' && canMarksView && (
           <TeacherManagementPanel
             lang={lang}
@@ -1447,6 +1615,18 @@ export function RoleDutyPortal({
 
         {tab === 'audit_logs' && canAudit && (
           <AuditLogsView user={user} onError={(msg) => notify('error', msg)} />
+        )}
+
+        {tab === 'whatsapp_center' && canWhatsapp && (
+          <SchoolWhatsappPanel lang={lang} onNotify={notify} />
+        )}
+
+        {tab === 'nursery_section' && canNursery && (
+          <NurseryManagementPanel onNotify={notify} />
+        )}
+
+        {tab === 'primary_section' && canPrimary && (
+          <PrimaryManagementPanel onNotify={notify} />
         )}
 
         {tab === 'security' && (

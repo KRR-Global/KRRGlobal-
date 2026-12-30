@@ -26,6 +26,7 @@ import { saasControlRouter } from './routes/saasControl.ts';
 import { teacherPortalRouter } from './routes/teacherPortal.ts';
 import { whatsappRouter } from './routes/whatsapp.ts';
 import { educationLevelsRouter } from './routes/educationLevels.ts';
+import { virtualClassroomRouter } from './routes/virtualClassroom.ts';
 import { wordpressBridgeRouter } from './routes/wordpressBridge.ts';
 import { extractSessionToken, hashToken, isAllowedSuperAdminEmailAsync } from './security.ts';
 import {
@@ -158,7 +159,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-    res.setHeader('Permissions-Policy', 'camera=(self)');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), display-capture=(self)');
     next();
   });
 
@@ -697,6 +698,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
   app.use('/api', infrastructureAndFilesRouter);
   app.use('/api', whatsappRouter);
   app.use('/api', educationLevelsRouter);
+  app.use('/api', virtualClassroomRouter);
 
   // Deployment deliverables inventory endpoint
   app.get('/api/deployment/deliverables', (_req, res) => {

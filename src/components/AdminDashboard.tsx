@@ -10,6 +10,8 @@ import {
   Building2,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   ClipboardCheck,
   CreditCard,
   DollarSign,
@@ -29,6 +31,7 @@ import {
   Plus,
   RefreshCw,
   ScanSearch,
+  Search,
   Server,
   Shield,
   ShieldAlert,
@@ -39,6 +42,7 @@ import {
   Trash2,
   UserPlus,
   Users,
+  Video,
   Wallet,
   Wrench,
   X,
@@ -100,6 +104,8 @@ import { SchoolOperationsPanel } from './admin/SchoolOperationsPanel';
 import { SchoolWhatsappPanel } from './admin/SchoolWhatsappPanel';
 import { TeacherManagementPanel } from './admin/TeacherManagementPanel';
 import { TradesStreamsSubjectsPanel } from './admin/TradesStreamsSubjectsPanel';
+import { VirtualClassroomAdminPanel } from './virtual-classroom/VirtualClassroomAdminPanel';
+import { VirtualClassroomHub } from './virtual-classroom/VirtualClassroomHub';
 import { UserProvisioningPanel } from './admin/UserProvisioningPanel';
 import { WebsiteAndAdsensePanel } from './admin/WebsiteAndAdsensePanel';
 import { ReportCardDocument } from './report-card/ReportCardDocument';
@@ -130,6 +136,7 @@ type AdminTab =
   | 'promotions_center'
   | 'welfare_lifecycle'
   | 'teachers_marks'
+  | 'virtual_classroom'
   | 'operations'
   | 'hr_staff'
   | 'hr_payroll'
@@ -230,6 +237,7 @@ export function AdminDashboard({
     'promotions_center',
     'welfare_lifecycle',
     'teachers_marks',
+    'virtual_classroom',
     'operations',
     'hr_staff',
     'hr_payroll',
@@ -277,6 +285,15 @@ export function AdminDashboard({
     }
   }, [tab]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [navSearch, setNavSearch] = useState('');
+  const [openNavGroups, setOpenNavGroups] = useState<Record<string, boolean>>({
+    start: true,
+    students: false,
+    academics: false,
+    money: false,
+    office: false,
+    account: false,
+  });
   const [school, setSchool] = useState<School | null>(initialSchool);
   const [allSchools, setAllSchools] = useState<School[]>([]);
   const [selectedSchoolId, setSelectedSchoolId] = useState<number | null>(initialSchool?.id ?? null);
@@ -1426,50 +1443,117 @@ export function AdminDashboard({
     );
   }
 
-  const navItems: Array<{ id: AdminTab; label: string; icon: typeof Activity; show: boolean }> = [
-    { id: 'saas_control', label: 'SaaS Platform Control', icon: ShieldCheck, show: isSuperAdmin },
-    { id: 'infrastructure_cloud', label: 'Infrastructure & Cloud', icon: Server, show: isSuperAdmin },
-    { id: 'overview', label: 'Overview & Ledger', icon: Activity, show: true },
-    { id: 'executive_approvals', label: 'Tasks, Meetings & Approvals', icon: ClipboardCheck, show: canExecutive && Boolean(school) },
-    { id: 'rbac_org', label: 'Roles, Duty Posts & Portals', icon: Shield, show: canRbac && Boolean(school) },
-    { id: 'user_provisioning', label: 'User Provisioning Center', icon: UserPlus, show: canProvision && Boolean(school) },
-    { id: 'subscription', label: 'Plan & Renewal', icon: CreditCard, show: canSettings && Boolean(school) },
-    { id: 'verify_payments', label: 'Payment Verification', icon: FileCheck2, show: canFinance },
-    { id: 'expenses_cashbook', label: 'Expenses & Finance Reports', icon: DollarSign, show: canFinance && Boolean(school) },
-    { id: 'fees_config', label: 'Fees & Installments', icon: Wallet, show: canFinance },
-    { id: 'momo_config', label: 'Mobile Money Setup', icon: Smartphone, show: canFinance },
-    { id: 'admissions_ocr', label: 'Admissions & OCR', icon: Award, show: canAdmissions },
-    { id: 'academics', label: 'Students & Staff', icon: Users, show: canAcademics },
-    { id: 'nursery_module', label: 'Nursery School', icon: Baby, show: schoolLevels.includes('NURSERY') && canNursery && Boolean(school) },
-    { id: 'primary_module', label: 'Primary School', icon: GraduationCap, show: schoolLevels.includes('PRIMARY') && canPrimary && Boolean(school) },
-    { id: 'promotions_center', label: 'Promotions & Progression', icon: ArrowUpRight, show: canPromotions && Boolean(school) },
-    { id: 'welfare_lifecycle', label: 'Welfare & Lifecycle', icon: HeartHandshake, show: canWelfare && Boolean(school) },
-    { id: 'teachers_marks', label: 'Teachers & Marks Review', icon: FileCheck2, show: canSettings },
-    { id: 'operations', label: 'Operations & Attendance', icon: CalendarDays, show: canAcademics || canSettings },
-    { id: 'hr_staff', label: 'HR & Departments', icon: Briefcase, show: canSettings },
-    { id: 'hr_payroll', label: 'Payroll & Compensation', icon: Wallet, show: canPayroll && Boolean(school) },
-    { id: 'inventory_procurement', label: 'Inventory & Procurement', icon: Package, show: canInventory && Boolean(school) },
-    { id: 'security_gate', label: 'Campus Security & Gate', icon: ShieldAlert, show: canSecurityGate && Boolean(school) },
-    { id: 'secretary_certificates', label: 'Secretariat & Certificates', icon: Building2, show: canSecretary && Boolean(school) },
-    { id: 'messaging', label: 'Messages & Notices', icon: MessageSquare, show: canAcademics || canAdmissions || canSettings },
-    { id: 'modules_resources', label: 'Modules & Campus', icon: ToggleLeft, show: canSettings || canAcademics },
-    { id: 'academic_structure', label: 'Academic Systems', icon: BookOpen, show: canSettings || canAdmissions },
-    { id: 'curriculum_trades', label: 'Trades, Streams & Subjects', icon: Wrench, show: canSettings || canAdmissions || canAcademics },
-    { id: 'report_cards_config', label: 'Report Cards & Grading', icon: BookOpen, show: (canSettings || canAcademics) && Boolean(school) },
-    { id: 'currency_language', label: 'Currency, FX & Languages', icon: Globe, show: (canSettings || canFinance) && Boolean(school) },
-    { id: 'report_scanner', label: 'Report Card Scanner', icon: ScanSearch, show: canAdmissions || canAcademics || canSettings },
-    { id: 'reminders', label: 'Reminders & Logs', icon: Bell, show: canFinance },
-    { id: 'branding_signatures', label: 'Branding & Signatures', icon: PenTool, show: canSettings || canSignature },
-    { id: 'website_adsense', label: 'Website & AdSense', icon: LayoutGrid, show: canSettings },
-    { id: 'audit_logs', label: 'Enterprise Audit Logs', icon: ShieldCheck, show: canAuditLogs && Boolean(school) },
-    { id: 'security', label: 'Account Security', icon: KeyRound, show: true },
-    { id: 'health_deploy', label: 'Health & PHP Packages', icon: Building2, show: true },
+  const navGroups: Array<{
+    key: string;
+    title: string;
+    items: Array<{ id: AdminTab; label: string; icon: typeof Activity; show: boolean }>;
+  }> = [
+    {
+      key: 'start',
+      title: 'Start Here',
+      items: [
+        { id: 'overview', label: 'Home Overview', icon: Activity, show: true },
+        { id: 'saas_control', label: 'Platform Controls', icon: ShieldCheck, show: isSuperAdmin },
+        { id: 'infrastructure_cloud', label: 'Cloud, Email & Keys', icon: Server, show: isSuperAdmin },
+        { id: 'subscription', label: 'School Plan & Renewal', icon: CreditCard, show: canSettings && Boolean(school) },
+      ],
+    },
+    {
+      key: 'students',
+      title: 'Students & Classes',
+      items: [
+        { id: 'academics', label: 'Students & Parents', icon: Users, show: canAcademics },
+        { id: 'admissions_ocr', label: 'New Admissions', icon: Award, show: canAdmissions },
+        { id: 'nursery_module', label: 'Nursery School', icon: Baby, show: schoolLevels.includes('NURSERY') && canNursery && Boolean(school) },
+        { id: 'primary_module', label: 'Primary School', icon: GraduationCap, show: schoolLevels.includes('PRIMARY') && canPrimary && Boolean(school) },
+        { id: 'promotions_center', label: 'Class Promotions', icon: ArrowUpRight, show: canPromotions && Boolean(school) },
+        { id: 'welfare_lifecycle', label: 'Student Wellbeing', icon: HeartHandshake, show: canWelfare && Boolean(school) },
+      ],
+    },
+    {
+      key: 'academics',
+      title: 'Teachers & Reports',
+      items: [
+        { id: 'teachers_marks', label: 'Teachers & Marks', icon: FileCheck2, show: canSettings },
+        { id: 'virtual_classroom', label: lang === 'fr' ? 'Classe Virtuelle' : 'Virtual Classroom', icon: Video, show: Boolean(school) && (canSettings || canAcademics) },
+        { id: 'report_cards_config', label: 'Report Card Design', icon: BookOpen, show: (canSettings || canAcademics) && Boolean(school) },
+        { id: 'report_scanner', label: 'Scan Report Cards', icon: ScanSearch, show: canAdmissions || canAcademics || canSettings },
+        { id: 'operations', label: 'Attendance & Schedule', icon: CalendarDays, show: canAcademics || canSettings },
+        { id: 'academic_structure', label: 'School Systems', icon: BookOpen, show: canSettings || canAdmissions },
+        { id: 'curriculum_trades', label: 'Subjects & Trades', icon: Wrench, show: canSettings || canAdmissions || canAcademics },
+      ],
+    },
+    {
+      key: 'money',
+      title: 'Fees & Money',
+      items: [
+        { id: 'verify_payments', label: 'Verify Payments', icon: FileCheck2, show: canFinance },
+        { id: 'fees_config', label: 'Fees & Payment Plans', icon: Wallet, show: canFinance },
+        { id: 'expenses_cashbook', label: 'Expenses & Accounts', icon: DollarSign, show: canFinance && Boolean(school) },
+        { id: 'momo_config', label: 'Mobile Money Setup', icon: Smartphone, show: canFinance },
+        { id: 'reminders', label: 'Payment Reminders', icon: Bell, show: canFinance },
+        { id: 'currency_language', label: 'Currency & Languages', icon: Globe, show: (canSettings || canFinance) && Boolean(school) },
+      ],
+    },
+    {
+      key: 'office',
+      title: 'Staff & School Office',
+      items: [
+        { id: 'messaging', label: 'Messages & Notices', icon: MessageSquare, show: canAcademics || canAdmissions || canSettings },
+        { id: 'secretary_certificates', label: 'Letters & Certificates', icon: Building2, show: canSecretary && Boolean(school) },
+        { id: 'hr_staff', label: 'Staff & Departments', icon: Briefcase, show: canSettings },
+        { id: 'hr_payroll', label: 'Staff Payroll', icon: Wallet, show: canPayroll && Boolean(school) },
+        { id: 'inventory_procurement', label: 'Supplies & Stock', icon: Package, show: canInventory && Boolean(school) },
+        { id: 'security_gate', label: 'Gate & Security', icon: ShieldAlert, show: canSecurityGate && Boolean(school) },
+        { id: 'executive_approvals', label: 'Meetings & Approvals', icon: ClipboardCheck, show: canExecutive && Boolean(school) },
+      ],
+    },
+    {
+      key: 'account',
+      title: 'Website & Account',
+      items: [
+        { id: 'website_adsense', label: 'School Website', icon: LayoutGrid, show: canSettings },
+        { id: 'branding_signatures', label: 'Logo & Signatures', icon: PenTool, show: canSettings || canSignature },
+        { id: 'user_provisioning', label: 'Staff Accounts', icon: UserPlus, show: canProvision && Boolean(school) },
+        { id: 'rbac_org', label: 'Roles & Permissions', icon: Shield, show: canRbac && Boolean(school) },
+        { id: 'modules_resources', label: 'Turn Features On/Off', icon: ToggleLeft, show: canSettings || canAcademics },
+        { id: 'audit_logs', label: 'Activity History', icon: ShieldCheck, show: canAuditLogs && Boolean(school) },
+        { id: 'security', label: 'Change My Password', icon: KeyRound, show: true },
+        { id: 'health_deploy', label: 'System Check', icon: Building2, show: true },
+      ],
+    },
   ];
+
+  const normalizedQuery = navSearch.trim().toLowerCase();
+  const visibleGroups = navGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) =>
+          item.show &&
+          (!normalizedQuery ||
+            item.label.toLowerCase().includes(normalizedQuery) ||
+            group.title.toLowerCase().includes(normalizedQuery))
+      ),
+    }))
+    .filter((group) => group.items.length > 0);
+
+  const activeLocation = (() => {
+    for (const g of navGroups) {
+      const found = g.items.find((i) => i.id === tab);
+      if (found) return { groupTitle: g.title, itemLabel: found.label };
+    }
+    return { groupTitle: 'Dashboard', itemLabel: 'Overview' };
+  })();
+
+  const toggleNavGroup = (key: string) => {
+    setOpenNavGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col lg:flex-row">
       {/* Sidebar */}
-      <aside className="lg:w-68 lg:shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+      <aside className="lg:w-72 lg:shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <div className="h-16 px-5 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
@@ -1477,24 +1561,25 @@ export function AdminDashboard({
               alt="KRR GLOBAL Emblem"
               className="w-8 h-8 rounded-lg object-contain shrink-0"
             />
-            <span className="font-display font-bold text-base tracking-tight truncate">KRR GLOBAL</span>
+            <span className="font-display font-bold text-lg tracking-tight truncate">KRR GLOBAL</span>
           </div>
           <button
             type="button"
             onClick={() => setMobileNavOpen(!mobileNavOpen)}
-            className="lg:hidden p-2 rounded-lg border border-slate-200 dark:border-slate-700"
+            className="lg:hidden inline-flex items-center gap-2 px-3 py-2 min-h-[44px] rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-semibold"
             aria-label="Toggle Menu"
           >
-            {mobileNavOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            <span>{mobileNavOpen ? 'Close' : 'Menu'}</span>
           </button>
         </div>
 
-        <div className={`${mobileNavOpen ? 'block' : 'hidden'} lg:block p-4 space-y-5`}>
+        <div className={`${mobileNavOpen ? 'block' : 'hidden'} lg:block p-4 space-y-4`}>
           <div className="pb-4 border-b border-slate-200 dark:border-slate-800">
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 capitalize">
               {user.role.replace(/_/g, ' ')}
             </p>
-            <p className="font-semibold text-sm mt-0.5 truncate">{user.full_name}</p>
+            <p className="font-semibold text-base mt-0.5 truncate">{user.full_name}</p>
             {isSuperAdmin && allSchools.length > 0 ? (
               <select
                 value={selectedSchoolId ?? ''}
@@ -1502,63 +1587,103 @@ export function AdminDashboard({
                   const id = e.target.value ? Number(e.target.value) : null;
                   selectTenantSchool(id);
                 }}
-                className="mt-2 w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                aria-label="Choose school"
+                className="mt-2.5 w-full px-3 py-2.5 min-h-[42px] text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
               >
                 {allSchools.map((sc) => (
                   <option key={sc.id} value={sc.id}>
-                    Tenant: {sc.name}
+                    School: {sc.name}
                   </option>
                 ))}
               </select>
             ) : (
-              school && <p className="text-xs text-slate-500 mt-1 truncate">{school.name}</p>
+              school && <p className="text-sm text-slate-500 mt-1 truncate">{school.name}</p>
             )}
           </div>
 
-          <nav className="space-y-1">
-            {navItems
-              .filter((n) => n.show)
-              .map((item) => {
-                const Icon = item.icon;
-                const active = tab === item.id;
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={navSearch}
+              onChange={(e) => setNavSearch(e.target.value)}
+              placeholder="Find a page..."
+              aria-label="Find a page in the menu"
+              className="w-full pl-9 pr-3 py-2.5 min-h-[42px] text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-[#0F2942]/30 dark:focus:ring-amber-500/40"
+            />
+          </div>
+
+          <nav aria-label="Dashboard Menu" className="space-y-2">
+            {visibleGroups.length === 0 ? (
+              <p className="text-sm text-slate-500 px-2 py-3">No matching pages found.</p>
+            ) : (
+              visibleGroups.map((group) => {
+                const hasActiveItem = group.items.some((i) => i.id === tab);
+                const isOpen = Boolean(normalizedQuery) || hasActiveItem || openNavGroups[group.key];
                 return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setTab(item.id);
-                      setMobileNavOpen(false);
-                    }}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
-                      active
-                        ? 'bg-[#0F2942] text-white dark:bg-amber-600'
-                        : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span>{item.label}</span>
-                  </button>
+                  <div key={group.key} className="space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => toggleNavGroup(group.key)}
+                      aria-expanded={isOpen}
+                      className="w-full flex items-center justify-between px-2.5 py-2 min-h-[38px] rounded-lg text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors"
+                    >
+                      <span>{group.title}</span>
+                      {isOpen ? (
+                        <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                      )}
+                    </button>
+                    {isOpen && (
+                      <div className="space-y-0.5 pl-1">
+                        {group.items.map((item) => {
+                          const Icon = item.icon;
+                          const active = tab === item.id;
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => {
+                                setTab(item.id);
+                                setMobileNavOpen(false);
+                              }}
+                              className={`w-full flex items-center gap-3 px-3 py-2.5 min-h-[44px] rounded-lg text-[15px] font-medium transition-colors text-left ${
+                                active
+                                  ? 'bg-[#0F2942] text-white dark:bg-amber-600 font-semibold'
+                                  : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                              }`}
+                            >
+                              <Icon className="w-4 h-4 shrink-0" />
+                              <span className="truncate">{item.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 );
-              })}
+              })
+            )}
           </nav>
 
-          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-slate-500">
-                <Globe className="w-3.5 h-3.5" /> Language
+          <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5 text-sm">
+            <div className="flex items-center justify-between min-h-[40px]">
+              <span className="inline-flex items-center gap-2 text-slate-600 dark:text-slate-300 font-medium">
+                <Globe className="w-4 h-4" /> Language
               </span>
-              <div className="flex gap-1">
+              <div className="flex gap-1.5">
                 <button
                   type="button"
                   onClick={() => onChangeLang('en')}
-                  className={`px-2 py-0.5 rounded font-semibold ${lang === 'en' ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : ''}`}
+                  className={`px-3 py-1.5 min-h-[36px] rounded-md font-semibold ${lang === 'en' ? 'bg-[#0F2942] text-white dark:bg-amber-600' : 'border border-slate-300 dark:border-slate-700'}`}
                 >
                   EN
                 </button>
                 <button
                   type="button"
                   onClick={() => onChangeLang('fr')}
-                  className={`px-2 py-0.5 rounded font-semibold ${lang === 'fr' ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : ''}`}
+                  className={`px-3 py-1.5 min-h-[36px] rounded-md font-semibold ${lang === 'fr' ? 'bg-[#0F2942] text-white dark:bg-amber-600' : 'border border-slate-300 dark:border-slate-700'}`}
                 >
                   FR
                 </button>
@@ -1567,20 +1692,20 @@ export function AdminDashboard({
             <button
               type="button"
               onClick={onToggleTheme}
-              className="w-full flex items-center justify-between py-1.5 text-slate-600 dark:text-slate-300"
+              className="w-full flex items-center justify-between py-2 min-h-[42px] px-1 text-slate-700 dark:text-slate-200 font-medium rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
             >
-              <span>Theme</span>
-              <span className="inline-flex items-center gap-1 font-medium">
-                {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              <span>Display</span>
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
                 {theme === 'dark' ? t(lang, 'lightMode') : t(lang, 'darkMode')}
               </span>
             </button>
             <button
               type="button"
               onClick={onLogout}
-              className="w-full flex items-center gap-2 py-2 text-rose-600 dark:text-rose-400 font-semibold hover:underline"
+              className="w-full flex items-center justify-center gap-2 py-2.5 min-h-[44px] rounded-lg border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-400 font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/30"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-4 h-4" />
               {t(lang, 'signOut')}
             </button>
           </div>
@@ -1589,6 +1714,20 @@ export function AdminDashboard({
 
       {/* Main Content */}
       <main className="flex-1 min-w-0 p-4 sm:p-8 max-w-6xl">
+        <div className="mb-5 pb-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600 dark:text-slate-400">
+          <div className="flex items-center gap-2">
+            <span>{activeLocation.groupTitle}</span>
+            <span aria-hidden="true">/</span>
+            <strong className="text-slate-900 dark:text-white font-semibold">{activeLocation.itemLabel}</strong>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            className="lg:hidden text-sm font-semibold text-[#0F2942] dark:text-amber-400 underline"
+          >
+            Open Menu
+          </button>
+        </div>
         {subscriptionBlocked && canSettings && tab !== 'subscription' && (
           <div className="mb-5 p-4 rounded-xl border border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-sm text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-2.5">
@@ -3279,6 +3418,18 @@ export function AdminDashboard({
                     )}
                   </form>
                 )}
+              </div>
+            )}
+
+            {tab === 'virtual_classroom' && school && (
+              <div className="space-y-8">
+                <VirtualClassroomHub
+                  mode="admin"
+                  currentUserId={user.id}
+                  currentUserName={user.full_name}
+                  language={lang}
+                />
+                <VirtualClassroomAdminPanel scope="school_admin" language={lang} />
               </div>
             )}
 

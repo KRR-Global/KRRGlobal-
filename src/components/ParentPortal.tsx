@@ -17,6 +17,7 @@ import {
   Receipt,
   Sun,
   Upload,
+  Video,
   Wallet,
   X,
 } from 'lucide-react';
@@ -50,6 +51,7 @@ import type {
 import { ChangePasswordCard } from './ChangePasswordCard';
 import { UniversalChildrenOverview } from './portals/UniversalChildrenOverview';
 import { ReportCardDocument } from './report-card/ReportCardDocument';
+import { ParentVirtualClassroomPanel } from './virtual-classroom/ParentVirtualClassroomPanel';
 
 interface ParentPortalProps {
   user: User;
@@ -61,7 +63,7 @@ interface ParentPortalProps {
   onLogout: () => void;
 }
 
-type ParentTab = 'overview' | 'admissions' | 'schedule' | 'fees' | 'pay' | 'receipts' | 'messages' | 'settings';
+type ParentTab = 'overview' | 'admissions' | 'online_classes' | 'schedule' | 'fees' | 'pay' | 'receipts' | 'messages' | 'settings';
 
 export function ParentPortal({
   user,
@@ -588,6 +590,7 @@ export function ParentPortal({
     { id: 'overview', label: lang === 'fr' ? 'Mes enfants' : 'My Children', icon: GraduationCap },
     { id: 'admissions', label: lang === 'fr' ? 'Inscriptions' : 'Register Child', icon: Plus },
     { id: 'schedule', label: lang === 'fr' ? 'Assiduité & Horaires' : 'Attendance & Schedule', icon: CalendarDays },
+    { id: 'online_classes', label: lang === 'fr' ? 'Classes en ligne' : 'Online Classes', icon: Video },
     { id: 'fees', label: lang === 'fr' ? 'Frais & Tranches' : 'Fees & Installments', icon: FileText },
     { id: 'pay', label: lang === 'fr' ? 'Payer (MoMo / OM)' : 'Make Payment', icon: Wallet },
     { id: 'receipts', label: lang === 'fr' ? 'Statuts & Reçus' : 'Status & Receipts', icon: Receipt },
@@ -2170,6 +2173,10 @@ export function ParentPortal({
                   </div>
                 </div>
               </div>
+            )}
+
+            {tab === 'online_classes' && (
+              <ParentVirtualClassroomPanel language={lang} />
             )}
 
             {tab === 'messages' && (

@@ -1355,6 +1355,26 @@ departmentalOperationsRouter.post(
       res.status(400).json({ error: 'Task title is required.' });
       return;
     }
+    const assignedId = assignedToUserId ? Number(assignedToUserId) : null;
+    if (assignedId !== null) {
+      const targetUser = await db
+        .prepare(`SELECT id FROM users WHERE id = ? AND school_id = ? AND is_active = 1`)
+        .get(assignedId, sid);
+      if (!targetUser) {
+        res.status(400).json({ error: 'Assigned staff member does not belong to this school tenant.' });
+        return;
+      }
+    }
+    const deptId = departmentId ? Number(departmentId) : null;
+    if (deptId !== null) {
+      const targetDept = await db
+        .prepare(`SELECT id FROM departments WHERE id = ? AND school_id = ?`)
+        .get(deptId, sid);
+      if (!targetDept) {
+        res.status(400).json({ error: 'Selected department does not belong to this school tenant.' });
+        return;
+      }
+    }
     const ins = await db
       .prepare(
         `INSERT INTO executive_tasks (
@@ -1367,10 +1387,22 @@ departmentalOperationsRouter.post(
         String(description || '').trim(),
         String(priority || 'MEDIUM').toUpperCase(),
         String(dueDate || '').slice(0, 10),
-        assignedToUserId ? Number(assignedToUserId) : null,
-        departmentId ? Number(departmentId) : null,
+        assignedId,
+        deptId,
         req.user!.id
       );
+    await writeEnterpriseAuditLog({
+      schoolId: sid,
+      actorUserId: req.user!.id,
+      actorEmail: req.user!.email,
+      actorRole: req.user!.role,
+      moduleKey: 'tasks',
+      action: 'EXECUTIVE_TASK_CREATED',
+      entityType: 'executive_task',
+      entityId: Number(ins.lastInsertRowid),
+      after: { title: String(title).trim(), assignedToUserId: assignedId, departmentId: deptId },
+      ipAddress: req.ip,
+    });
     res.status(201).json({ id: Number(ins.lastInsertRowid) });
   }
 );
@@ -1522,6 +1554,13 @@ departmentalOperationsRouter.post(
     const { studentId, recordDate, category, isConfidential, summary, interventionPlan, followUpDate } = req.body ?? {};
     if (!studentId || !summary) {
       res.status(400).json({ error: 'Student and welfare summary are required.' });
+      return;
+    }
+    const ownedStudent = await db
+      .prepare(`SELECT id FROM students WHERE id = ? AND school_id = ?`)
+      .get(Number(studentId), sid);
+    if (!ownedStudent) {
+      res.status(404).json({ error: 'Student record not found in this school tenant.' });
       return;
     }
     const ins = await db

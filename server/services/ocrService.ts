@@ -1,6 +1,6 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import { db, DOCUMENTS_DIR } from '../db.ts';
-import { readLegacyOrCloudBuffer } from './storageService.ts';
+import { getResolvedGeminiConfig, readLegacyOrCloudBuffer } from './storageService.ts';
 
 export interface OcrSubjectItem {
   subject: string;
@@ -20,7 +20,7 @@ export interface OcrExtractionOutput {
 }
 
 export function isGeminiOcrConfigured(): boolean {
-  const key = process.env.GEMINI_API_KEY?.trim();
+  const key = getResolvedGeminiConfig().apiKey;
   return Boolean(key && key !== 'MY_GEMINI_API_KEY');
 }
 
@@ -75,7 +75,7 @@ export async function runReportCardOcr(params: {
   const base64Data = fileBytes.toString('base64');
 
   const ai = new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY,
+    apiKey: getResolvedGeminiConfig().apiKey,
     httpOptions: {
       headers: {
         'User-Agent': 'aistudio-build',

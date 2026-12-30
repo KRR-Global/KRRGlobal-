@@ -1975,84 +1975,67 @@ export function PublicPortal({
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       {/* Commercial Top Header */}
       <header className="border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-950/95 backdrop-blur-sm sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-6">
           <button
             type="button"
             onClick={() => navigateSection('home', 'top')}
-            className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 flex items-center gap-2.5"
+            className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 flex items-center gap-2.5 min-h-[44px]"
           >
             <img
               src="/assets/aistudio/KRR_Global_Education_Emblem_fc14f529.png"
               alt="KRR GLOBAL Emblem"
-              className="w-9 h-9 rounded-lg object-contain shrink-0 shadow-xs"
+              className="w-9 h-9 rounded-lg object-contain shrink-0"
             />
             <span>{saasSettings.platform_name}</span>
           </button>
 
-          <nav className="hidden lg:flex items-center gap-5 text-sm font-medium text-slate-600 dark:text-slate-300">
-            <button type="button" onClick={() => navigateSection('home', 'features')} className="hover:text-slate-900 dark:hover:text-white whitespace-nowrap">
-              Features
-            </button>
+          <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-7 text-[15px] font-medium text-slate-700 dark:text-slate-200">
             <button
               type="button"
-              onClick={() => navigateSection('academics')}
-              className={`hover:text-slate-900 dark:hover:text-white whitespace-nowrap ${
-                publicView === 'academics' ? 'text-[#0F2942] dark:text-amber-400 font-semibold' : ''
+              onClick={() => navigateSection('home', 'top')}
+              className={`hover:text-[#0F2942] dark:hover:text-amber-400 hover:underline underline-offset-4 whitespace-nowrap shrink-0 min-h-[44px] ${
+                publicView === 'home' ? 'text-[#0F2942] dark:text-amber-400 font-semibold underline underline-offset-4' : ''
               }`}
             >
-              Academics
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateSection('guides')}
-              className={`hover:text-slate-900 dark:hover:text-white whitespace-nowrap ${
-                publicView === 'guides' ? 'text-[#0F2942] dark:text-amber-400 font-semibold' : ''
-              }`}
-            >
-              Guides
+              {lang === 'fr' ? 'Accueil' : 'Home'}
             </button>
             <button
               type="button"
               onClick={() => navigateSection('schools')}
-              className={`hover:text-slate-900 dark:hover:text-white whitespace-nowrap ${
-                publicView === 'schools' ? 'text-[#0F2942] dark:text-amber-400 font-semibold' : ''
+              className={`hover:text-[#0F2942] dark:hover:text-amber-400 hover:underline underline-offset-4 whitespace-nowrap shrink-0 min-h-[44px] ${
+                publicView === 'schools' ? 'text-[#0F2942] dark:text-amber-400 font-semibold underline underline-offset-4' : ''
               }`}
             >
-              Schools
-            </button>
-            <button type="button" onClick={() => navigateSection('home', 'pricing')} className="hover:text-slate-900 dark:hover:text-white whitespace-nowrap">
-              Pricing
-            </button>
-            <button type="button" onClick={() => navigateSection('home', 'verify')} className="hover:text-slate-900 dark:hover:text-white whitespace-nowrap">
-              {t(lang, 'navVerify')}
-            </button>
-            <button type="button" onClick={() => navigateSection('home', 'contact')} className="hover:text-slate-900 dark:hover:text-white whitespace-nowrap">
-              Contact
+              {lang === 'fr' ? 'Écoles' : 'Schools'}
             </button>
             <button
               type="button"
-              onClick={() => navigateSection('developers')}
-              className={`hover:text-slate-900 dark:hover:text-white whitespace-nowrap ${
-                publicView === 'developers' ? 'text-[#0F2942] dark:text-amber-400 font-semibold' : ''
-              }`}
+              onClick={() => navigateSection('home', 'pricing')}
+              className="hover:text-[#0F2942] dark:hover:text-amber-400 hover:underline underline-offset-4 whitespace-nowrap shrink-0 min-h-[44px]"
             >
-              Developer API
+              {lang === 'fr' ? 'Tarifs' : 'Pricing'}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateSection('home', 'verify')}
+              className="hover:text-[#0F2942] dark:hover:text-amber-400 hover:underline underline-offset-4 whitespace-nowrap shrink-0 min-h-[44px]"
+            >
+              {lang === 'fr' ? 'Vérifier un reçu' : 'Check Receipt'}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateSection('home', 'contact')}
+              className="hover:text-[#0F2942] dark:hover:text-amber-400 hover:underline underline-offset-4 whitespace-nowrap shrink-0 min-h-[44px]"
+            >
+              {lang === 'fr' ? 'Contact' : 'Contact'}
             </button>
           </nav>
 
-          <div className="flex items-center gap-2.5 shrink-0">
-            <PWAInstallButton lang={lang} pwaSettings={saasSettings.pwa_settings} />
-            <button
-              type="button"
-              onClick={() => openOnboarding(null, 'onboard')}
-              className="hidden sm:inline-flex px-3.5 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
-            >
-              Register School
-            </button>
+          <div className="flex items-center gap-3 shrink-0">
             <button
               type="button"
               onClick={() => openAuth(needsSetup ? 'setup' : 'signin')}
-              className="px-4 py-2 text-sm font-semibold rounded-lg bg-[#0F2942] text-white hover:bg-[#163A5C] dark:bg-amber-600 dark:hover:bg-amber-500 transition-colors whitespace-nowrap shrink-0"
+              className="px-5 py-2.5 min-h-[44px] text-[15px] font-semibold rounded-lg bg-[#0F2942] text-white hover:bg-[#163A5C] dark:bg-amber-600 dark:hover:bg-amber-500 transition-colors whitespace-nowrap shrink-0"
             >
               {t(lang, 'portalSignIn')}
             </button>
@@ -2060,66 +2043,97 @@ export function PublicPortal({
               type="button"
               onClick={() => setMobileNavOpen((prev) => !prev)}
               aria-label="Toggle navigation menu"
-              className="lg:hidden p-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              <span>{mobileNavOpen ? (lang === 'fr' ? 'Fermer' : 'Close') : 'Menu'}</span>
             </button>
           </div>
         </div>
         {mobileNavOpen && (
           <nav
             aria-label="Mobile navigation"
-            className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-3 grid grid-cols-2 gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200"
+            className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-4 space-y-4 text-base font-medium text-slate-800 dark:text-slate-100"
           >
-            <button type="button" onClick={() => navigateSection('features')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-              Features
-            </button>
-            <button type="button" onClick={() => navigateSection('academics')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-              Academics
-            </button>
-            <button type="button" onClick={() => navigateSection('guides')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-              Guides &amp; Resources
-            </button>
-            <button type="button" onClick={() => navigateSection('schools')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-              Schools
-            </button>
-            <button type="button" onClick={() => navigateSection('pricing')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-              Pricing
-            </button>
-            <button type="button" onClick={() => navigateSection('verify')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-              {t(lang, 'navVerify')}
-            </button>
-            <button type="button" onClick={() => navigateSection('contact')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-              Contact
-            </button>
-            <button type="button" onClick={() => navigateSection('developers')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-              Developer API
-            </button>
-            <button type="button" onClick={() => navigateSection('about')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-              About Us
-            </button>
-            <button type="button" onClick={() => navigateSection('faq')} className="text-left px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-              FAQ
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileNavOpen(false);
-                openOnboarding(null, 'onboard');
-              }}
-              className="text-left px-3 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600"
-            >
-              Register School
-            </button>
+            <div className="space-y-1">
+              <p className="px-3 text-xs font-semibold text-slate-500">{lang === 'fr' ? 'Pages principales' : 'Main Pages'}</p>
+              <div className="grid sm:grid-cols-2 gap-1.5">
+                <button type="button" onClick={() => navigateSection('home', 'top')} className="text-left px-3.5 py-3 min-h-[46px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  {lang === 'fr' ? 'Accueil' : 'Home'}
+                </button>
+                <button type="button" onClick={() => navigateSection('schools')} className="text-left px-3.5 py-3 min-h-[46px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  {lang === 'fr' ? 'Écoles' : 'Schools'}
+                </button>
+                <button type="button" onClick={() => navigateSection('pricing')} className="text-left px-3.5 py-3 min-h-[46px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  {lang === 'fr' ? 'Tarifs' : 'Pricing'}
+                </button>
+                <button type="button" onClick={() => navigateSection('verify')} className="text-left px-3.5 py-3 min-h-[46px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  {lang === 'fr' ? 'Vérifier un reçu' : 'Check Receipt'}
+                </button>
+                <button type="button" onClick={() => navigateSection('contact')} className="text-left px-3.5 py-3 min-h-[46px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  Contact
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    openOnboarding(null, 'onboard');
+                  }}
+                  className="text-left px-3.5 py-3 min-h-[46px] rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold"
+                >
+                  {lang === 'fr' ? 'Inscrire une école' : 'Register a School'}
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1">
+              <p className="px-3 text-xs font-semibold text-slate-500">{lang === 'fr' ? 'Plus d’informations' : 'More Information'}</p>
+              <div className="grid sm:grid-cols-2 gap-1 text-sm">
+                <button type="button" onClick={() => navigateSection('features')} className="text-left px-3.5 py-2.5 min-h-[42px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  {lang === 'fr' ? 'Fonctionnalités' : 'Features'}
+                </button>
+                <button type="button" onClick={() => navigateSection('academics')} className="text-left px-3.5 py-2.5 min-h-[42px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  {lang === 'fr' ? 'Programmes scolaires' : 'Academic Levels'}
+                </button>
+                <button type="button" onClick={() => navigateSection('guides')} className="text-left px-3.5 py-2.5 min-h-[42px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  {lang === 'fr' ? 'Guides & aide' : 'Help Guides'}
+                </button>
+                <button type="button" onClick={() => navigateSection('faq')} className="text-left px-3.5 py-2.5 min-h-[42px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  FAQ
+                </button>
+                <button type="button" onClick={() => navigateSection('about')} className="text-left px-3.5 py-2.5 min-h-[42px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  {lang === 'fr' ? 'À propos' : 'About Us'}
+                </button>
+                <button type="button" onClick={() => openOnboarding(null, 'track')} className="text-left px-3.5 py-2.5 min-h-[42px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  {lang === 'fr' ? 'Suivre une demande' : 'Track Application'}
+                </button>
+                <button type="button" onClick={() => navigateSection('developers')} className="text-left px-3.5 py-2.5 min-h-[42px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  Developer API
+                </button>
+              </div>
+            </div>
           </nav>
         )}
       </header>
 
-      {/* Utility Strip */}
+      {/* Calm Secondary Bar: Quick Actions, Language & Display */}
       <div className="border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-100/70 dark:bg-slate-900/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-600 dark:text-slate-400">
-          <span>{lang === 'fr' ? saasSettings.platform_tagline_fr : saasSettings.platform_tagline_en}</span>
-          <div className="flex items-center gap-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-4 text-sm text-slate-700 dark:text-slate-300">
+          <div className="flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={() => openOnboarding(null, 'onboard')}
+              className="font-semibold text-[#0F2942] dark:text-amber-400 hover:underline whitespace-nowrap"
+            >
+              {lang === 'fr' ? 'Inscrire une école' : 'Register a School'}
+            </button>
+            <button
+              type="button"
+              onClick={() => openOnboarding(null, 'track')}
+              className="hover:underline whitespace-nowrap"
+            >
+              {lang === 'fr' ? 'Suivre une demande' : 'Track Application'}
+            </button>
             {needsSetup && (
               <button
                 type="button"
@@ -2129,33 +2143,22 @@ export function PublicPortal({
                 Platform Initial Setup
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => navigateSection('developers')}
-              className="font-semibold text-[#0F2942] dark:text-amber-400 hover:underline whitespace-nowrap"
-            >
-              API Marketplace
-            </button>
-            <button
-              type="button"
-              onClick={() => openOnboarding(null, 'track')}
-              className="font-semibold text-[#0F2942] dark:text-amber-400 hover:underline whitespace-nowrap"
-            >
-              Track Application
-            </button>
+          </div>
+          <div className="flex items-center gap-4">
+            <PWAInstallButton lang={lang} pwaSettings={saasSettings.pwa_settings} />
             <div className="flex items-center gap-1.5">
-              <Globe className="w-3.5 h-3.5" />
+              <Globe className="w-4 h-4 text-slate-500" />
               <button
                 type="button"
                 onClick={() => onChangeLang('en')}
-                className={`px-1.5 py-0.5 rounded font-medium ${lang === 'en' ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : ''}`}
+                className={`px-2.5 py-1 rounded-md font-semibold ${lang === 'en' ? 'bg-[#0F2942] text-white dark:bg-amber-600' : 'hover:bg-slate-200 dark:hover:bg-slate-800'}`}
               >
                 EN
               </button>
               <button
                 type="button"
                 onClick={() => onChangeLang('fr')}
-                className={`px-1.5 py-0.5 rounded font-medium ${lang === 'fr' ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : ''}`}
+                className={`px-2.5 py-1 rounded-md font-semibold ${lang === 'fr' ? 'bg-[#0F2942] text-white dark:bg-amber-600' : 'hover:bg-slate-200 dark:hover:bg-slate-800'}`}
               >
                 FR
               </button>
@@ -2165,7 +2168,7 @@ export function PublicPortal({
               onClick={onToggleTheme}
               className="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white font-medium whitespace-nowrap"
             >
-              {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               {theme === 'dark' ? t(lang, 'lightMode') : t(lang, 'darkMode')}
             </button>
           </div>

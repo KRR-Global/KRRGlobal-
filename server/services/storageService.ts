@@ -5,7 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import { db, STORAGE_BASE_DIR } from '../db.ts';
 import { isProductionDatabaseRequired } from '../db/adapter.ts';
-import { resolveSafePrivatePath } from '../security.ts';
+import { decryptInfraSecret, resolveSafePrivatePath } from '../security.ts';
 
 export function isStrictCloudStorageRequired(): boolean {
   if (process.env.FORCE_STRICT_CLOUD_STORAGE === '1') return true;
@@ -84,30 +84,149 @@ const DEFAULT_BUCKET_PRIVACY: Record<CloudStorageBucket, 'PRIVATE' | 'PUBLIC'> =
 let cachedSupabase: { url: string; key: string; client: SupabaseClient } | null = null;
 const verifiedBuckets = new Set<string>();
 
+interface CloudOverridesCache {
+  supabaseUrl: string;
+  supabaseServiceKey: string;
+  cloudinaryCloudName: string;
+  cloudinaryApiKey: string;
+  cloudinaryApiSecret: string;
+  geminiApiKey: string;
+  cronSecret: string;
+}
+
+let cloudOverridesCache: CloudOverridesCache = {
+  supabaseUrl: '',
+  supabaseServiceKey: '',
+  cloudinaryCloudName: '',
+  cloudinaryApiKey: '',
+  cloudinaryApiSecret: '',
+  geminiApiKey: '',
+  cronSecret: '',
+};
+
+export async function refreshCloudCredentialsCache(): Promise<CloudOverridesCache> {
+  try {
+    const row = (await db
+      .prepare(
+        `SELECT supabase_url_override, supabase_service_role_key_encrypted,
+                cloudinary_cloud_name_override, cloudinary_api_key_override,
+                cloudinary_api_secret_encrypted, gemini_api_key_encrypted,
+                cron_secret_encrypted
+         FROM infrastructure_settings WHERE id = 1`
+      )
+      .get()) as Record<string, unknown> | undefined;
+
+    cloudOverridesCache = {
+      supabaseUrl: String(row?.supabase_url_override || '').trim(),
+      supabaseServiceKey: row?.supabase_service_role_key_encrypted
+        ? decryptInfraSecret(String(row.supabase_service_role_key_encrypted))
+        : '',
+      cloudinaryCloudName: String(row?.cloudinary_cloud_name_override || '').trim(),
+      cloudinaryApiKey: String(row?.cloudinary_api_key_override || '').trim(),
+      cloudinaryApiSecret: row?.cloudinary_api_secret_encrypted
+        ? decryptInfraSecret(String(row.cloudinary_api_secret_encrypted))
+        : '',
+      geminiApiKey: row?.gemini_api_key_encrypted
+        ? decryptInfraSecret(String(row.gemini_api_key_encrypted))
+        : '',
+      cronSecret: row?.cron_secret_encrypted
+        ? decryptInfraSecret(String(row.cron_secret_encrypted))
+        : '',
+    };
+    cachedSupabase = null;
+    verifiedBuckets.clear();
+  } catch {
+    // Keep existing cache/env fallback if table not yet ready
+  }
+  return cloudOverridesCache;
+}
+
+export type CredentialSource = 'INFRA_SETTINGS' | 'ENV' | 'UNCONFIGURED';
+
+export function getResolvedSupabaseConfig(): {
+  configured: boolean;
+  url: string;
+  key: string;
+  source: CredentialSource;
+} {
+  const dbUrl = cloudOverridesCache.supabaseUrl;
+  const dbKey = cloudOverridesCache.supabaseServiceKey;
+  const envUrl = process.env.SUPABASE_URL?.trim() || '';
+  const envKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
+  const url = dbUrl || envUrl;
+  const key = dbKey || envKey;
+  const configured = Boolean(url && key);
+  const source: CredentialSource = !configured
+    ? 'UNCONFIGURED'
+    : dbUrl || dbKey
+      ? 'INFRA_SETTINGS'
+      : 'ENV';
+  return { configured, url, key, source };
+}
+
+export function getResolvedCloudinaryConfig(): {
+  configured: boolean;
+  cloudName: string;
+  apiKey: string;
+  apiSecret: string;
+  source: CredentialSource;
+} {
+  const dbCloud = cloudOverridesCache.cloudinaryCloudName;
+  const dbKey = cloudOverridesCache.cloudinaryApiKey;
+  const dbSecret = cloudOverridesCache.cloudinaryApiSecret;
+  const envCloud = process.env.CLOUDINARY_CLOUD_NAME?.trim() || '';
+  const envKey = process.env.CLOUDINARY_API_KEY?.trim() || '';
+  const envSecret = process.env.CLOUDINARY_API_SECRET?.trim() || '';
+  const cloudName = dbCloud || envCloud;
+  const apiKey = dbKey || envKey;
+  const apiSecret = dbSecret || envSecret;
+  const configured = Boolean(cloudName && apiKey && apiSecret);
+  const source: CredentialSource = !configured
+    ? 'UNCONFIGURED'
+    : dbCloud || dbKey || dbSecret
+      ? 'INFRA_SETTINGS'
+      : 'ENV';
+  return { configured, cloudName, apiKey, apiSecret, source };
+}
+
+export function getResolvedGeminiConfig(): { configured: boolean; apiKey: string; source: CredentialSource } {
+  const dbKey = cloudOverridesCache.geminiApiKey;
+  const envKey = process.env.GEMINI_API_KEY?.trim() || '';
+  const apiKey = dbKey || envKey;
+  return {
+    configured: Boolean(apiKey),
+    apiKey,
+    source: !apiKey ? 'UNCONFIGURED' : dbKey ? 'INFRA_SETTINGS' : 'ENV',
+  };
+}
+
+export function getResolvedCronConfig(): { configured: boolean; secret: string; source: CredentialSource } {
+  const dbSecret = cloudOverridesCache.cronSecret;
+  const envSecret = process.env.CRON_SECRET?.trim() || '';
+  const secret = dbSecret || envSecret;
+  return {
+    configured: Boolean(secret),
+    secret,
+    source: !secret ? 'UNCONFIGURED' : dbSecret ? 'INFRA_SETTINGS' : 'ENV',
+  };
+}
+
 export function isSupabaseConfigured(): boolean {
-  return Boolean(
-    process.env.SUPABASE_URL?.trim() &&
-      process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-  );
+  return getResolvedSupabaseConfig().configured;
 }
 
 export function isCloudinaryConfigured(): boolean {
-  return Boolean(
-    process.env.CLOUDINARY_CLOUD_NAME?.trim() &&
-      process.env.CLOUDINARY_API_KEY?.trim() &&
-      process.env.CLOUDINARY_API_SECRET?.trim()
-  );
+  return getResolvedCloudinaryConfig().configured;
 }
 
 export function getSupabaseAdminClient(): SupabaseClient | null {
-  const url = process.env.SUPABASE_URL?.trim() || '';
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
-  if (!url || !key) return null;
-  if (!cachedSupabase || cachedSupabase.url !== url || cachedSupabase.key !== key) {
+  const cfg = getResolvedSupabaseConfig();
+  if (!cfg.configured) return null;
+  if (!cachedSupabase || cachedSupabase.url !== cfg.url || cachedSupabase.key !== cfg.key) {
     cachedSupabase = {
-      url,
-      key,
-      client: createClient(url, key, {
+      url: cfg.url,
+      key: cfg.key,
+      client: createClient(cfg.url, cfg.key, {
         auth: { persistSession: false, autoRefreshToken: false },
       }),
     };
@@ -116,11 +235,12 @@ export function getSupabaseAdminClient(): SupabaseClient | null {
 }
 
 function configureCloudinary(): boolean {
-  if (!isCloudinaryConfigured()) return false;
+  const cfg = getResolvedCloudinaryConfig();
+  if (!cfg.configured) return false;
   cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME?.trim(),
-    api_key: process.env.CLOUDINARY_API_KEY?.trim(),
-    api_secret: process.env.CLOUDINARY_API_SECRET?.trim(),
+    cloud_name: cfg.cloudName,
+    api_key: cfg.apiKey,
+    api_secret: cfg.apiSecret,
     secure: true,
   });
   return true;
@@ -675,15 +795,16 @@ export async function testCloudStorageConnectivity(): Promise<{
     supabaseResult.error = 'SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY not configured.';
   }
 
+  const resolvedCloudinary = getResolvedCloudinaryConfig();
   const cloudinaryResult: {
     configured: boolean;
     connected: boolean;
     cloudName: string;
     error?: string;
   } = {
-    configured: isCloudinaryConfigured(),
+    configured: resolvedCloudinary.configured,
     connected: false,
-    cloudName: process.env.CLOUDINARY_CLOUD_NAME?.trim() || '',
+    cloudName: resolvedCloudinary.cloudName,
   };
 
   if (cloudinaryResult.configured && configureCloudinary()) {
@@ -694,7 +815,7 @@ export async function testCloudStorageConnectivity(): Promise<{
       cloudinaryResult.error = (err as Error).message;
     }
   } else {
-    cloudinaryResult.error = 'CLOUDINARY_CLOUD_NAME / API_KEY / API_SECRET not configured.';
+    cloudinaryResult.error = 'Cloudinary credentials are not configured (set in Database or hosting environment).';
   }
 
   return { supabase: supabaseResult, cloudinary: cloudinaryResult };

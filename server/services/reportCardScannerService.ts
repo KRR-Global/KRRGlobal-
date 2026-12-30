@@ -4,6 +4,7 @@ import zlib from 'zlib';
 import { db, logAudit, SCANNER_DIR } from '../db.ts';
 import { validateUploadedFile } from '../security.ts';
 import { isGeminiOcrConfigured } from './ocrService.ts';
+import { getResolvedGeminiConfig } from './storageService.ts';
 import { uploadCloudObject } from './storageService.ts';
 
 export interface ScannerConfigRow {
@@ -228,7 +229,7 @@ async function runGeminiReportCardForensics(
   }
 
   const ai = new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY,
+    apiKey: getResolvedGeminiConfig().apiKey,
     httpOptions: {
       timeout: GEMINI_SCAN_TIMEOUT_MS,
       headers: {

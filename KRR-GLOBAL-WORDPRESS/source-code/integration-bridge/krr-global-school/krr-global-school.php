@@ -127,7 +127,7 @@ add_shortcode('krr_school_portal', static function ($atts): string {
         return '<p>KRR GLOBAL backend URL is not configured in WordPress Settings.</p>';
     }
     $height = max(480, min(1600, (int) $a['height']));
-    return '<div class="krr-global-embed" style="width:100%;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#ffffff;"><iframe src="' . esc_url($url) . '" title="KRR GLOBAL School Portal" style="width:100%;height:' . esc_attr((string) $height) . 'px;border:0;display:block;" loading="lazy" allow="clipboard-write"></iframe></div>';
+    return '<div class="krr-global-embed" style="width:100%;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;background:#ffffff;"><iframe src="' . esc_url($url) . '" title="KRR GLOBAL School Portal" style="width:100%;height:' . esc_attr((string) $height) . 'px;border:0;display:block;" loading="lazy" allow="clipboard-write; camera; microphone; display-capture; fullscreen; autoplay" allowfullscreen></iframe></div>';
 });
 
 add_shortcode('krr_bridge_school_directory', static function (): string {
