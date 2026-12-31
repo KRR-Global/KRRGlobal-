@@ -1,5 +1,6 @@
 import type { ReportCardPacket } from '../../types';
 import { AuthImage } from './AuthImage';
+import { resolvePacketTheme } from './reportCardDesign';
 import { biLabel, DocumentLanguageMode, getTermHeaderLabel, useQrDataUrl } from './reportCardLabels';
 
 interface FrontCoverProps {
@@ -21,11 +22,12 @@ export function FrontCover({ packet, displayLang }: FrontCoverProps) {
   const studentBlk = blockMap.get('student_card');
   const footerBlk = blockMap.get('cover_footer');
 
-  const bannerColor = bannerBlk?.bgHex || template.bannerColor || '#0F2942';
-  const accentColor = badgeBlk?.colorHex || template.accentColor || '#B45309';
-  const pageBgHex = frontCfg?.backgroundHex || '#FFFFFF';
-  const pageBorderHex = frontCfg?.borderHex || '#CBD5E1';
-  const pageBorderPx = frontCfg?.borderWidthPt !== undefined ? Math.max(0, Math.round(frontCfg.borderWidthPt * 1.33)) : 1;
+  const theme = resolvePacketTheme(packet);
+  const bannerColor = bannerBlk?.bgHex || theme.bannerColor;
+  const accentColor = badgeBlk?.colorHex || theme.accentColor;
+  const pageBgHex = frontCfg?.backgroundHex || (theme.isGolden ? '#FFFDF5' : '#FFFFFF');
+  const pageBorderHex = theme.isGolden ? theme.secondaryAccentHex : (frontCfg?.borderHex || theme.borderHex || '#CBD5E1');
+  const pageBorderPx = theme.isGolden ? 4 : (frontCfg?.borderWidthPt !== undefined ? Math.max(0, Math.round(frontCfg.borderWidthPt * 1.33)) : 2);
   const pagePadPx = frontCfg?.paddingMm !== undefined ? Math.max(16, Math.round((frontCfg.marginMm + frontCfg.paddingMm) * 1.6)) : 32;
   const isDarkBg = ['#14532D', '#0F2942', '#1F2942', '#0F172A', '#1E293B'].includes(pageBgHex.toUpperCase());
 
@@ -35,22 +37,39 @@ export function FrontCover({ packet, displayLang }: FrontCoverProps) {
 
   const docTitleEn =
     titleBlk?.customTextEn ||
-    (template.templateCode?.includes('ANNUAL') ? 'ANNUAL ACADEMIC REPORT CARD' : labels.reportTitle);
-  const docTitleFr = titleBlk?.customTextFr || 'BULLETIN SCOLAIRE OFFICIEL';
+    (template.templateCode?.includes('ANNUAL') ? 'ANNUAL ACADEMIC REPORT CARD' : theme.titleEn || labels.reportTitle);
+  const docTitleFr = titleBlk?.customTextFr || theme.titleFr || 'BULLETIN SCOLAIRE OFFICIEL';
 
   return (
     <section
-      className="report-card-page w-full max-w-[794px] min-h-[1080px] mx-auto shadow-sm flex flex-col justify-between print:shadow-none"
+      className={`report-card-page w-full max-w-[794px] min-h-[1080px] mx-auto shadow-sm flex flex-col justify-between print:shadow-none overflow-hidden relative ${theme.frameClass}`}
       style={{
         backgroundColor: pageBgHex,
         borderColor: pageBorderHex,
-        borderStyle: pageBorderPx > 0 ? 'solid' : 'none',
-        borderWidth: `${pageBorderPx}px`,
+        borderStyle: theme.isGolden ? 'double' : pageBorderPx > 0 ? 'solid' : 'none',
+        borderWidth: theme.isGolden ? '6px' : `${pageBorderPx}px`,
         padding: `${pagePadPx}px`,
         color: isDarkBg ? '#F8FAFC' : '#0F172A',
       }}
       aria-label="Report Card Front Cover"
     >
+      {/* Top & bottom accent bands tuned to level/section */}
+      <div
+        className="absolute inset-x-0 top-0 h-2.5"
+        style={{
+          background: theme.isGolden
+            ? `linear-gradient(90deg, ${theme.bannerColor}, #D4AF37, #F59E0B, ${theme.bannerColor})`
+            : `linear-gradient(90deg, ${bannerColor}, ${accentColor})`,
+        }}
+      />
+      <div
+        className="absolute inset-x-0 bottom-0 h-2.5"
+        style={{
+          background: theme.isGolden
+            ? `linear-gradient(90deg, ${theme.bannerColor}, #D4AF37, #F59E0B, ${theme.bannerColor})`
+            : `linear-gradient(90deg, ${accentColor}, ${bannerColor})`,
+        }}
+      />
       {/* Top 3-column Institutional Bilingual Header */}
       <div>
         {(!headerBlk || headerBlk.visible) && (
@@ -110,8 +129,14 @@ export function FrontCover({ packet, displayLang }: FrontCoverProps) {
         {/* Front Banner (Real Uploaded FRONT_BANNER image or Clean Geometric Branded Banner) */}
         {(!bannerBlk || bannerBlk.visible) && (
           <div
-            className="mt-5 relative border border-slate-200 overflow-hidden"
-            style={{ backgroundColor: bannerColor, textAlign: bannerBlk?.align || 'center' }}
+            className={`mt-5 relative overflow-hidden ${theme.isNursery ? 'rounded-2xl border-2' : theme.isPrimary ? 'rounded-lg border-2' : 'border-2'}`}
+            style={{
+              background: theme.isGolden
+                ? `linear-gradient(135deg, #713F12 0%, #A16207 48%, #B45309 100%)`
+                : bannerColor,
+              borderColor: theme.isGolden ? '#D4AF37' : theme.borderHex,
+              textAlign: bannerBlk?.align || 'center',
+            }}
           >
             {frontBanner && (
               <AuthImage
@@ -121,7 +146,10 @@ export function FrontCover({ packet, displayLang }: FrontCoverProps) {
               />
             )}
             <div className={`${frontBanner ? 'absolute inset-0' : 'py-8 px-6'} flex flex-col items-center justify-center text-center text-white`}>
-              <p className="text-[11px] uppercase tracking-[0.22em] font-semibold" style={{ color: '#FDE68A' }}>
+              <p className="text-[10.5px] uppercase tracking-[0.2em] font-semibold" style={{ color: theme.bannerSubtextHex }}>
+                {biLabel(displayLang, theme.headerTagEn, theme.headerTagFr)}
+              </p>
+              <p className="text-[11px] font-medium text-white/90 mt-1">
                 {packet.academicYearName} — {packet.term}
               </p>
               {(!titleBlk || titleBlk.visible) && (
@@ -129,9 +157,8 @@ export function FrontCover({ packet, displayLang }: FrontCoverProps) {
                   {biLabel(displayLang, docTitleEn, docTitleFr)}
                 </h1>
               )}
-              <p className="text-xs text-slate-200 mt-1">
-                {student.educationSystem} · {student.pathwayType}
-                {student.tradeOrStreamLabel ? ` · ${student.tradeOrStreamLabel}` : ''}
+              <p className="text-xs text-white/85 mt-1.5">
+                {biLabel(displayLang, theme.subtitleEn, theme.subtitleFr)}
               </p>
             </div>
           </div>
@@ -237,7 +264,10 @@ export function FrontCover({ packet, displayLang }: FrontCoverProps) {
         </div>
 
         {/* Performance Snapshot Box */}
-        <div className="mt-5 grid grid-cols-4 gap-3 border border-slate-200 p-4 bg-slate-50 text-slate-900">
+        <div
+          className={`mt-5 grid grid-cols-4 gap-3 border p-4 text-slate-900 ${theme.isNursery ? 'rounded-xl' : theme.isPrimary ? 'rounded-lg' : ''}`}
+          style={{ backgroundColor: theme.surfaceBgHex, borderColor: theme.borderHex }}
+        >
           <div>
             <p className="text-[10px] uppercase text-slate-500 font-semibold">{labels.averageLabel}</p>
             <p className="font-display text-lg font-bold tabular-nums" style={{ color: bannerColor }}>

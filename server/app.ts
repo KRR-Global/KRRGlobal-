@@ -55,6 +55,12 @@ export async function ensureAppInitialized(): Promise<void> {
   if (!initPromise) {
     initPromise = (async () => {
       await initializeDatabase();
+      try {
+        const { syncLiveKitEnvToDatabase } = await import('./services/virtualClassroomService.ts');
+        await syncLiveKitEnvToDatabase(false);
+      } catch {
+        // Non-fatal: env sync also runs lazily when virtual classroom config is accessed
+      }
     })().catch((err) => {
       initPromise = null;
       throw err;

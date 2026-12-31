@@ -13,10 +13,13 @@ import { resolveUserRbacContext } from './rbacService.ts';
 import {
   canUserAccessClassroom,
   computeAttendanceStatus,
+  createWhiteboardVersionSnapshot,
   ensureDefaultWhiteboard,
   getClassroomById,
+  getSchoolVirtualClassroomConfig,
   isClassroomModerator,
   logClassroomEvent,
+  normalizeWhiteboardMode,
   nowUtcSql,
   safeJsonParse,
   type RoomRole,
@@ -215,7 +218,7 @@ async function flushParticipantDuration(client: ConnectedClient, leaving: boolea
 }
 
 async function handleClientMessage(client: ConnectedClient, rawText: string): Promise<void> {
-  if (rawText.length > 200_000) {
+  if (rawText.length > 512_000) {
     sendJson(client.ws, { type: 'error', error: 'Message payload too large.' });
     return;
   }
@@ -353,38 +356,271 @@ async function handleClientMessage(client: ConnectedClient, rawText: string): Pr
     return;
   }
 
-  if (type === 'whiteboard:stroke' || type === 'whiteboard:clear' || type === 'whiteboard:page') {
-    const canDraw = client.isModerator || Number(participant?.can_draw_whiteboard ?? 0) === 1;
-    if (!canDraw) {
-      sendJson(client.ws, { type: 'error', error: 'You do not have permission to edit the whiteboard.' });
+  if (type === 'reaction:send') {
+    const allowedEmojis = ['👍', '👏', '❤️', '🎉', '❓', '✋', '😄', '💡'];
+    const emoji = String(msg.emoji || '');
+    if (!allowedEmojis.includes(emoji)) return;
+    broadcastToClassroom(client.classroomId, {
+      type: 'reaction:received',
+      id: `${client.userId}-${Date.now()}`,
+      userId: client.userId,
+      userName: client.userName,
+      emoji,
+    });
+    return;
+  }
+
+  if (type === 'timer:update') {
+    if (!client.isModerator) {
+      sendJson(client.ws, { type: 'error', error: 'Only teachers can control the classroom timer.' });
+      return;
+    }
+    const mode = msg.mode === 'stopwatch' || msg.mode === 'break' ? msg.mode : 'countdown';
+    broadcastToClassroom(client.classroomId, {
+      type: 'timer:updated',
+      mode,
+      running: Boolean(msg.running),
+      secondsRemaining: Math.max(0, Math.min(14400, Number(msg.secondsRemaining ?? 0))),
+      startedAtMs: msg.running ? Date.now() : null,
+      label: String(msg.label || '').slice(0, 80),
+      updatedBy: client.userId,
+    });
+    return;
+  }
+
+  if (type === 'room:pin_video') {
+    if (!client.isModerator) return;
+    broadcastToClassroom(client.classroomId, {
+      type: 'room:pinned',
+      targetUserId: msg.targetUserId ? Number(msg.targetUserId) : null,
+      byUserId: client.userId,
+    });
+    return;
+  }
+
+  if (type === 'whiteboard:cursor') {
+    const x = Number(msg.x);
+    const y = Number(msg.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    broadcastToClassroom(
+      client.classroomId,
+      {
+        type: 'whiteboard:cursor',
+        userId: client.userId,
+        userName: client.userName,
+        x,
+        y,
+        pageIndex: Number.isFinite(Number(msg.pageIndex)) ? Number(msg.pageIndex) : 0,
+        tool: String(msg.tool || 'pen').slice(0, 20),
+        color: String(msg.color || '#059669').slice(0, 20),
+      },
+      { excludeUserId: client.userId }
+    );
+    return;
+  }
+
+  if (type === 'whiteboard:sync:request') {
+    const wb = await ensureDefaultWhiteboard(client.classroomId, client.schoolId, client.userId);
+    const pages = safeJsonParse<Array<Record<string, unknown>>>(wb.pages_json, [
+      { id: 'page-1', name: 'Page 1', background: 'plain', strokes: [] },
+    ]);
+    sendJson(client.ws, {
+      type: 'whiteboard:state',
+      title: String(wb.title || 'Main Whiteboard'),
+      boardMode: normalizeWhiteboardMode(wb.board_mode),
+      presentationSync: Number(wb.presentation_sync ?? 1) === 1,
+      pages,
+      activePageIndex: Math.max(0, Math.min(pages.length - 1, Number(wb.active_page_index ?? 0))),
+      version: Number(wb.version ?? 1),
+    });
+    return;
+  }
+
+  if (
+    type === 'whiteboard:stroke' ||
+    type === 'whiteboard:object:upsert' ||
+    type === 'whiteboard:object:delete' ||
+    type === 'whiteboard:batch' ||
+    type === 'whiteboard:clear' ||
+    type === 'whiteboard:page' ||
+    type === 'whiteboard:pages:sync' ||
+    type === 'whiteboard:mode'
+  ) {
+    const wb = await ensureDefaultWhiteboard(client.classroomId, client.schoolId, client.userId);
+    const boardMode = normalizeWhiteboardMode(wb.board_mode);
+    const studentAllowedByMode =
+      boardMode === 'COLLABORATIVE'
+        ? true
+        : boardMode === 'READ_ONLY'
+          ? false
+          : Number(participant?.can_draw_whiteboard ?? 0) === 1;
+    const canDraw = client.isModerator || studentAllowedByMode;
+
+    if (type === 'whiteboard:mode') {
+      if (!client.isModerator) {
+        sendJson(client.ws, { type: 'error', error: 'Only teachers can change whiteboard collaboration mode.' });
+        return;
+      }
+      const nextMode = normalizeWhiteboardMode(msg.boardMode);
+      const nextSync = msg.presentationSync === undefined ? Number(wb.presentation_sync ?? 1) : msg.presentationSync ? 1 : 0;
+      await db
+        .prepare(
+          `UPDATE virtual_classroom_whiteboards
+           SET board_mode = ?, presentation_sync = ?, updated_by = ?, updated_at = ?
+           WHERE classroom_id = ?`
+        )
+        .run(nextMode, nextSync, client.userId, nowUtcSql(), client.classroomId);
+      broadcastToClassroom(client.classroomId, {
+        type: 'whiteboard:mode',
+        boardMode: nextMode,
+        presentationSync: nextSync === 1,
+        updatedBy: client.userId,
+      });
       return;
     }
 
-    const wb = await ensureDefaultWhiteboard(client.classroomId, client.schoolId, client.userId);
-    const pages = safeJsonParse<Array<{ id: string; name: string; background: string; strokes: unknown[] }>>(
-      wb.pages_json,
-      [{ id: 'page-1', name: 'Page 1', background: 'plain', strokes: [] }]
-    );
+    if (!canDraw) {
+      sendJson(client.ws, { type: 'error', error: 'Whiteboard editing is currently locked.' });
+      return;
+    }
+
+    const schoolCfg = await getSchoolVirtualClassroomConfig(client.schoolId);
+    const maxPages = Math.max(5, Math.min(100, schoolCfg.whiteboard_max_pages || 40));
+
+    type RawPage = { id: string; name: string; background: string; strokes: Array<Record<string, unknown>> } & Record<string, unknown>;
+    const pages = safeJsonParse<RawPage[]>(wb.pages_json, [
+      { id: 'page-1', name: 'Page 1', background: 'plain', strokes: [] },
+    ]);
     let activeIdx = Number(wb.active_page_index ?? 0);
     if (activeIdx < 0 || activeIdx >= pages.length) activeIdx = 0;
 
     if (type === 'whiteboard:stroke' && msg.stroke && typeof msg.stroke === 'object') {
       const targetIdx = Number.isFinite(Number(msg.pageIndex)) ? Number(msg.pageIndex) : activeIdx;
+      const stroke = msg.stroke as Record<string, unknown>;
       if (pages[targetIdx]) {
-        pages[targetIdx].strokes = [...(pages[targetIdx].strokes || []).slice(-1500), msg.stroke];
+        const list = Array.isArray(pages[targetIdx].strokes) ? pages[targetIdx].strokes : [];
+        const sid = stroke.id ? String(stroke.id) : '';
+        const existingIdx = sid ? list.findIndex((o) => String(o?.id || '') === sid) : -1;
+        if (existingIdx >= 0) list[existingIdx] = stroke;
+        else list.push(stroke);
+        pages[targetIdx].strokes = list.slice(-2500);
         await db
           .prepare(
             `UPDATE virtual_classroom_whiteboards
-             SET pages_json = ?, version = version + 1, updated_by = ?, updated_at = ?
+             SET pages_json = ?, version = version + 1, updated_by = ?, updated_at = ?, last_saved_at = ?
              WHERE classroom_id = ?`
           )
-          .run(JSON.stringify(pages), client.userId, nowUtcSql(), client.classroomId);
+          .run(JSON.stringify(pages), client.userId, nowUtcSql(), nowUtcSql(), client.classroomId);
         broadcastToClassroom(
           client.classroomId,
           {
-            type: 'whiteboard:stroke',
+            type: 'whiteboard:object:upsert',
             pageIndex: targetIdx,
-            stroke: msg.stroke,
+            object: stroke,
+            updatedBy: client.userId,
+          },
+          { excludeUserId: client.userId }
+        );
+      }
+      return;
+    }
+
+    if (type === 'whiteboard:object:upsert' && msg.object && typeof msg.object === 'object') {
+      const targetIdx = Number.isFinite(Number(msg.pageIndex)) ? Number(msg.pageIndex) : activeIdx;
+      const obj = msg.object as Record<string, unknown>;
+      const oid = String(obj.id || '').trim();
+      if (pages[targetIdx] && oid) {
+        const list = Array.isArray(pages[targetIdx].strokes) ? pages[targetIdx].strokes : [];
+        const existingIdx = list.findIndex((o) => String(o?.id || '') === oid);
+        if (existingIdx >= 0) list[existingIdx] = obj;
+        else list.push(obj);
+        pages[targetIdx].strokes = list.slice(-2500);
+        await db
+          .prepare(
+            `UPDATE virtual_classroom_whiteboards
+             SET pages_json = ?, version = version + 1, updated_by = ?, updated_at = ?, last_saved_at = ?
+             WHERE classroom_id = ?`
+          )
+          .run(JSON.stringify(pages), client.userId, nowUtcSql(), nowUtcSql(), client.classroomId);
+        broadcastToClassroom(
+          client.classroomId,
+          {
+            type: 'whiteboard:object:upsert',
+            pageIndex: targetIdx,
+            object: obj,
+            updatedBy: client.userId,
+          },
+          { excludeUserId: client.userId }
+        );
+      }
+      return;
+    }
+
+    if (type === 'whiteboard:object:delete') {
+      const targetIdx = Number.isFinite(Number(msg.pageIndex)) ? Number(msg.pageIndex) : activeIdx;
+      const ids = Array.isArray(msg.objectIds)
+        ? msg.objectIds.map(String)
+        : msg.objectId
+          ? [String(msg.objectId)]
+          : [];
+      if (pages[targetIdx] && ids.length > 0) {
+        const idSet = new Set(ids);
+        pages[targetIdx].strokes = (pages[targetIdx].strokes || []).filter(
+          (o) => !idSet.has(String(o?.id || ''))
+        );
+        await db
+          .prepare(
+            `UPDATE virtual_classroom_whiteboards
+             SET pages_json = ?, version = version + 1, updated_by = ?, updated_at = ?, last_saved_at = ?
+             WHERE classroom_id = ?`
+          )
+          .run(JSON.stringify(pages), client.userId, nowUtcSql(), nowUtcSql(), client.classroomId);
+        broadcastToClassroom(
+          client.classroomId,
+          {
+            type: 'whiteboard:object:delete',
+            pageIndex: targetIdx,
+            objectIds: ids,
+            updatedBy: client.userId,
+          },
+          { excludeUserId: client.userId }
+        );
+      }
+      return;
+    }
+
+    if (type === 'whiteboard:batch') {
+      const targetIdx = Number.isFinite(Number(msg.pageIndex)) ? Number(msg.pageIndex) : activeIdx;
+      if (pages[targetIdx]) {
+        let list = Array.isArray(pages[targetIdx].strokes) ? [...pages[targetIdx].strokes] : [];
+        const deleteIds = Array.isArray(msg.deleteIds) ? msg.deleteIds.map(String) : [];
+        if (deleteIds.length > 0) {
+          const delSet = new Set(deleteIds);
+          list = list.filter((o) => !delSet.has(String(o?.id || '')));
+        }
+        const upserts = Array.isArray(msg.upserts) ? (msg.upserts as Array<Record<string, unknown>>) : [];
+        for (const obj of upserts) {
+          const oid = String(obj?.id || '');
+          if (!oid) continue;
+          const idx = list.findIndex((o) => String(o?.id || '') === oid);
+          if (idx >= 0) list[idx] = obj;
+          else list.push(obj);
+        }
+        pages[targetIdx].strokes = list.slice(-2500);
+        await db
+          .prepare(
+            `UPDATE virtual_classroom_whiteboards
+             SET pages_json = ?, version = version + 1, updated_by = ?, updated_at = ?, last_saved_at = ?
+             WHERE classroom_id = ?`
+          )
+          .run(JSON.stringify(pages), client.userId, nowUtcSql(), nowUtcSql(), client.classroomId);
+        broadcastToClassroom(
+          client.classroomId,
+          {
+            type: 'whiteboard:batch',
+            pageIndex: targetIdx,
+            upserts,
+            deleteIds,
             updatedBy: client.userId,
           },
           { excludeUserId: client.userId }
@@ -396,14 +632,27 @@ async function handleClientMessage(client: ConnectedClient, rawText: string): Pr
     if (type === 'whiteboard:clear') {
       const targetIdx = Number.isFinite(Number(msg.pageIndex)) ? Number(msg.pageIndex) : activeIdx;
       if (pages[targetIdx]) {
+        // Auto-save snapshot before clearing so teacher can always restore accidental clears
+        if ((pages[targetIdx].strokes || []).length > 0) {
+          void createWhiteboardVersionSnapshot({
+            whiteboardId: Number(wb.id),
+            classroomId: client.classroomId,
+            schoolId: client.schoolId,
+            label: `Before clearing ${pages[targetIdx].name || `Page ${targetIdx + 1}`}`,
+            pagesJson: JSON.stringify(pages),
+            activePageIndex: activeIdx,
+            versionNumber: Number(wb.version ?? 1),
+            userId: client.userId,
+          });
+        }
         pages[targetIdx].strokes = [];
         await db
           .prepare(
             `UPDATE virtual_classroom_whiteboards
-             SET pages_json = ?, version = version + 1, updated_by = ?, updated_at = ?
+             SET pages_json = ?, version = version + 1, updated_by = ?, updated_at = ?, last_saved_at = ?
              WHERE classroom_id = ?`
           )
-          .run(JSON.stringify(pages), client.userId, nowUtcSql(), client.classroomId);
+          .run(JSON.stringify(pages), client.userId, nowUtcSql(), nowUtcSql(), client.classroomId);
         broadcastToClassroom(client.classroomId, {
           type: 'whiteboard:clear',
           pageIndex: targetIdx,
@@ -414,9 +663,14 @@ async function handleClientMessage(client: ConnectedClient, rawText: string): Pr
     }
 
     if (type === 'whiteboard:page') {
-      if (msg.action === 'add' && pages.length < 20) {
-        const bg = msg.background === 'grid' || msg.background === 'lined' || msg.background === 'dark' ? msg.background : 'plain';
-        pages.push({ id: `page-${Date.now()}`, name: `Page ${pages.length + 1}`, background: bg, strokes: [] });
+      if (msg.action === 'add' && pages.length < maxPages) {
+        const bg = String(msg.background || 'plain');
+        pages.push({
+          id: `page-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          name: `Page ${pages.length + 1}`,
+          background: bg,
+          strokes: [],
+        });
         activeIdx = pages.length - 1;
       } else if (Number.isFinite(Number(msg.pageIndex))) {
         activeIdx = Math.max(0, Math.min(pages.length - 1, Number(msg.pageIndex)));
@@ -424,15 +678,43 @@ async function handleClientMessage(client: ConnectedClient, rawText: string): Pr
       await db
         .prepare(
           `UPDATE virtual_classroom_whiteboards
-           SET pages_json = ?, active_page_index = ?, version = version + 1, updated_by = ?, updated_at = ?
+           SET pages_json = ?, active_page_index = ?, version = version + 1, updated_by = ?, updated_at = ?, last_saved_at = ?
            WHERE classroom_id = ?`
         )
-        .run(JSON.stringify(pages), activeIdx, client.userId, nowUtcSql(), client.classroomId);
+        .run(JSON.stringify(pages), activeIdx, client.userId, nowUtcSql(), nowUtcSql(), client.classroomId);
       broadcastToClassroom(client.classroomId, {
         type: 'whiteboard:state',
         pages,
         activePageIndex: activeIdx,
+        boardMode,
+        presentationSync: Number(wb.presentation_sync ?? 1) === 1,
       });
+      return;
+    }
+
+    if (type === 'whiteboard:pages:sync' && Array.isArray(msg.pages)) {
+      const nextPages = (msg.pages as RawPage[]).slice(0, maxPages);
+      if (nextPages.length === 0) return;
+      const nextActive = Math.max(0, Math.min(nextPages.length - 1, Number(msg.activePageIndex ?? 0)));
+      await db
+        .prepare(
+          `UPDATE virtual_classroom_whiteboards
+           SET pages_json = ?, active_page_index = ?, version = version + 1, updated_by = ?, updated_at = ?, last_saved_at = ?
+           WHERE classroom_id = ?`
+        )
+        .run(JSON.stringify(nextPages), nextActive, client.userId, nowUtcSql(), nowUtcSql(), client.classroomId);
+      broadcastToClassroom(
+        client.classroomId,
+        {
+          type: 'whiteboard:state',
+          pages: nextPages,
+          activePageIndex: nextActive,
+          boardMode,
+          presentationSync: Number(wb.presentation_sync ?? 1) === 1,
+        },
+        { excludeUserId: client.userId }
+      );
+      return;
     }
     return;
   }

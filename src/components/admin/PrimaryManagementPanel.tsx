@@ -12,8 +12,11 @@ import {
   RefreshCw,
   Sparkles,
   UserPlus,
+  X,
 } from 'lucide-react';
 import { apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../../api';
+import type { ReportCardPacket, TranslationCheckResult } from '../../types';
+import { ReportCardDocument } from '../report-card/ReportCardDocument';
 
 interface PrimaryManagementPanelProps {
   onNotify: (type: 'success' | 'error', message: string) => void;
@@ -36,6 +39,10 @@ export function PrimaryManagementPanel({ onNotify }: PrimaryManagementPanelProps
   const [selectedSubjectId, setSelectedSubjectId] = useState('');
   const [termLabel, setTermLabel] = useState('Term 1');
   const [marksDraft, setMarksDraft] = useState<Record<number, { ca_score: string; exam_score: string; remarks: string }>>({});
+  const [activePacket, setActivePacket] = useState<ReportCardPacket | null>(null);
+  const [packetVersion, setPacketVersion] = useState<number | null>(null);
+  const [packetTranslationCheck, setPacketTranslationCheck] = useState<TranslationCheckResult | null>(null);
+  const [loadingPacketFor, setLoadingPacketFor] = useState<number | null>(null);
 
   const [newStudent, setNewStudent] = useState({
     full_name: '',
@@ -249,6 +256,26 @@ export function PrimaryManagementPanel({ onNotify }: PrimaryManagementPanelProps
       openBlobDocument(fetched.blobUrl, fetched.filename || `primary-report-${studentId}.pdf`);
     } catch (err) {
       onNotify('error', (err as Error).message);
+    }
+  }
+
+  async function openFullReportCardPacket(studentId: number, versionNumber?: number) {
+    setLoadingPacketFor(studentId);
+    try {
+      const url = versionNumber
+        ? `/api/students/${studentId}/report-card/versions/${versionNumber}?term=${encodeURIComponent(termLabel)}&format=json`
+        : `/api/students/${studentId}/report-card?term=${encodeURIComponent(termLabel)}&format=json`;
+      const res = await apiJson<{
+        packet: ReportCardPacket;
+        translationCheck?: TranslationCheckResult;
+      }>(url);
+      setActivePacket(res.packet);
+      setPacketVersion(res.packet.versionNumber);
+      setPacketTranslationCheck(res.translationCheck ?? null);
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setLoadingPacketFor(null);
     }
   }
 
@@ -500,16 +527,66 @@ export function PrimaryManagementPanel({ onNotify }: PrimaryManagementPanelProps
                         <input placeholder="Optional remark" value={d.remarks} onChange={(e) => setMarksDraft({ ...marksDraft, [sid]: { ...d, remarks: e.target.value } })} className="w-40 px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950" />
                       </td>
                       <td className="p-3 text-right">
-                        <button type="button" onClick={() => void handleDownloadPrimaryPdf(sid)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-sky-700 text-white font-semibold">
-                          <Download className="w-3.5 h-3.5" /> PDF
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={loadingPacketFor === sid}
+                            onClick={() => void openFullReportCardPacket(sid)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#0369A1] text-white font-semibold disabled:opacity-50"
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                            {loadingPacketFor === sid ? 'Loading...' : 'Full Report Card'}
+                          </button>
+                          <button type="button" onClick={() => void handleDownloadPrimaryPdf(sid)} className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-sky-300 dark:border-sky-800 text-sky-800 dark:text-sky-200 font-semibold">
+                            <Download className="w-3.5 h-3.5" /> Quick PDF
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
                 })}
+                {classPupils.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="p-6 text-center text-slate-500">
+                      No pupils enrolled in this class yet. Register pupils first to generate report cards.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
+
+          {activePacket && (
+            <div className="space-y-2 rounded-xl border border-sky-200 dark:border-sky-900/50 bg-sky-50/40 dark:bg-sky-950/20 p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#0369A1] dark:text-sky-300">
+                  Primary Royal Sky Edition — Full Multi-Page Report Card Packet
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActivePacket(null)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold"
+                >
+                  <X className="w-3.5 h-3.5" /> Close Packet
+                </button>
+              </div>
+              <ReportCardDocument
+                packet={activePacket}
+                selectedVersion={packetVersion}
+                translationCheck={packetTranslationCheck}
+                canEditDraft
+                canOverrideGrades
+                canApprovePublish
+                canExportOfficial
+                onSelectVersion={(v) => void openFullReportCardPacket(activePacket.student.id, v)}
+                onPacketUpdated={(nextPacket, nextCheck) => {
+                  setActivePacket(nextPacket);
+                  setPacketVersion(nextPacket.versionNumber);
+                  if (nextCheck) setPacketTranslationCheck(nextCheck);
+                }}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

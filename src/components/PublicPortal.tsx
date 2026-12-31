@@ -47,39 +47,15 @@ import { PUBLIC_GUIDE_ARTICLES, PublicGuidesView } from './PublicGuidesView';
 import { PWAInstallButton } from './PWAInstallBanner';
 import { ResilientImage } from './ResilientImage';
 import { SaasOnboardingWizard } from './SaasOnboardingWizard';
+import {
+  AboutSeoGuide,
+  ContactSeoGuide,
+  FeaturesSeoGuide,
+  GuidesSeoIntro,
+  PricingSeoGuide,
+  VerifyReportSeoGuide,
+} from './PublicSeoContentBlocks';
 import { isPlaceholderSupportPhone } from '../utils/contactHelpers';
-
-function AdSenseUnit({ slotKey, pubId }: { slotKey: string; pubId: string }) {
-  useEffect(() => {
-    try {
-      const w = window as unknown as { adsbygoogle?: Array<Record<string, unknown>> };
-      w.adsbygoogle = w.adsbygoogle || [];
-      w.adsbygoogle.push({});
-    } catch {
-      // Ignore if blocked by browser ad-blocker or not yet initialized
-    }
-  }, [slotKey, pubId]);
-
-  return (
-    <aside
-      aria-label="Advertisement"
-      data-adsense-slot={slotKey}
-      data-ad-client={pubId}
-      className="max-w-5xl mx-auto px-4 sm:px-6 my-6"
-    >
-      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/60 p-4 text-center">
-        <p className="text-[10px] uppercase tracking-widest text-slate-400 mb-2">Advertisement</p>
-        <ins
-          className="adsbygoogle block min-h-[90px]"
-          style={{ display: 'block' }}
-          data-ad-client={pubId}
-          data-ad-format="auto"
-          data-full-width-responsive="true"
-        />
-      </div>
-    </aside>
-  );
-}
 
 interface PublicPortalProps {
   lang: Lang;
@@ -908,56 +884,11 @@ export function PublicPortal({
   }
 
   const vis = saasSettings.visible_sections || {};
-  const isMicrositeRestrictedPage =
-    selectedPublicSchool !== null &&
-    (activePublicPageSlug === 'verify' || activePublicPageSlug === 'admissions' || activePublicPageSlug === 'contact');
-
-  const activeAdPublisherId = selectedPublicSchool
-    ? selectedPublicSchool.advertising?.ads_enabled
-      ? selectedPublicSchool.advertising.adsense_publisher_id
-      : ''
-    : saasSettings.adsense_enabled
-      ? saasSettings.adsense_publisher_id
-      : '';
-
-  const showCommercialAds = Boolean(
-    activeAdPublisherId &&
-      /^ca-pub-\d{8,}$/i.test(activeAdPublisherId.trim()) &&
-      !authModalOpen &&
-      !wizardState.open &&
-      !verifyResult &&
-      !initialVerifyCode &&
-      !initialResetToken &&
-      !isMicrositeRestrictedPage &&
-      ['home', 'about', 'features', 'academics', 'guides', 'pricing', 'faq'].includes(publicView)
-  );
-
-  // Strict AdSense loader: avoids duplicating the static head verification script for the same publisher ID
+  // Ensure no legacy ad placeholders or dynamic ad scripts linger on public pages
   useEffect(() => {
     const existing = document.getElementById('krr-adsense-script');
-    if (!showCommercialAds) {
-      if (existing) existing.remove();
-      return;
-    }
-    const pubId = activeAdPublisherId.trim();
-    const expectedSrc = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(pubId)}`;
-    const alreadyInHead = Array.from(document.querySelectorAll<HTMLScriptElement>('script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]')).some(
-      (el) => el.src.includes(`client=${encodeURIComponent(pubId)}`) || el.src === expectedSrc
-    );
-    if (!existing && !alreadyInHead) {
-      const s = document.createElement('script');
-      s.id = 'krr-adsense-script';
-      s.async = true;
-      s.crossOrigin = 'anonymous';
-      s.src = expectedSrc;
-      document.head.appendChild(s);
-    }
-  }, [showCommercialAds, activeAdPublisherId]);
-
-  function renderAdSlot(slotKey: string) {
-    if (!showCommercialAds) return null;
-    return <AdSenseUnit slotKey={slotKey} pubId={activeAdPublisherId.trim()} />;
-  }
+    if (existing) existing.remove();
+  }, []);
 
   function renderBreadcrumb(label: string) {
     return (
@@ -1139,7 +1070,12 @@ export function PublicPortal({
   // Dedicated Public Informational Page Renderer (?view=about | features | pricing | faq | contact | privacy | terms | payment-policy | verify | developers)
   function renderStandalonePublicView() {
     if (publicView === 'verify') {
-      return renderVerificationBlock();
+      return (
+        <div className="space-y-2">
+          {renderVerificationBlock()}
+          <VerifyReportSeoGuide lang={lang} onNavigate={(v) => navigateSection(v)} />
+        </div>
+      );
     }
     if (publicView === 'developers') {
       return (
@@ -1152,16 +1088,18 @@ export function PublicPortal({
     }
     if (publicView === 'guides') {
       return (
-        <PublicGuidesView
-          lang={lang}
-          breadcrumb={renderBreadcrumb(lang === 'fr' ? 'Guides & Ressources' : 'Guides & Resources')}
-          adSlot={renderAdSlot('saas-guides')}
-          initialArticleId={selectedGuideId}
-          customGuides={saasSettings.editorial_guides}
-          onRegisterSchool={() => openOnboarding(null, 'onboard')}
-          onOpenVerify={() => navigateSection('verify')}
-          onOpenAcademics={() => navigateSection('academics')}
-        />
+        <div>
+          <GuidesSeoIntro lang={lang} />
+          <PublicGuidesView
+            lang={lang}
+            breadcrumb={renderBreadcrumb(lang === 'fr' ? 'Guides & Articles' : 'Guides & Articles')}
+            initialArticleId={selectedGuideId}
+            customGuides={saasSettings.editorial_guides}
+            onRegisterSchool={() => openOnboarding(null, 'onboard')}
+            onOpenVerify={() => navigateSection('verify')}
+            onOpenAcademics={() => navigateSection('academics')}
+          />
+        </div>
       );
     }
 
@@ -1236,8 +1174,8 @@ export function PublicPortal({
                   </h2>
                   <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                     {lang === 'fr'
-                      ? 'Tous nos guides pratiques publiés dans la rubrique Guides & Ressources sont rédigés pour répondre aux problèmes réels rencontrés par les établissements scolaires bilingues et techniques. Nous ne publions ni témoignages inventés, ni statistiques artificielles, ni promesses trompeuses. Les publicités éventuellement affichées sur nos pages publiques d’information n’apparaissent jamais dans les portails privés des élèves, parents, enseignants ou administrations.'
-                      : 'Every practical guide published inside our Guides & Resources hub is written specifically for the everyday workflows of bilingual and technical schools. We do not publish fabricated testimonials, invented adoption numbers, or synthetic reviews. Any advertising enabled on public informational pages never appears inside authenticated student, parent, teacher, or school administration portals.'}
+                      ? 'Tous nos guides pratiques publiés dans la rubrique Guides & Articles sont rédigés pour répondre aux besoins réels des écoles, des enseignants et des familles. Nous ne publions ni témoignages inventés, ni statistiques artificielles, ni promesses trompeuses. Aucune publicité n’apparaît dans les espaces privés des élèves, parents, enseignants ou administrations.'
+                      : 'Every practical guide published inside our Guides & Articles section is written specifically for the everyday needs of schools, teachers, and families. We do not publish fabricated testimonials, invented numbers, or misleading claims. No advertisements appear inside private student, parent, teacher, or school administration portals.'}
                   </p>
                   <div className="flex flex-wrap gap-3 pt-1">
                     <button
@@ -1256,10 +1194,10 @@ export function PublicPortal({
                     </button>
                   </div>
                 </div>
+                <AboutSeoGuide lang={lang} />
               </>
             )}
           </div>
-          {renderAdSlot(`saas-${publicView}`)}
         </article>
       );
     }
@@ -1271,7 +1209,7 @@ export function PublicPortal({
             {renderBreadcrumb(lang === 'fr' ? 'Tarifs & Forfaits' : 'Subscription Plans & Pricing')}
           </div>
           {renderPricingSection()}
-          {renderAdSlot('saas-pricing')}
+          <PricingSeoGuide lang={lang} onNavigate={(v) => navigateSection(v)} />
         </div>
       );
     }
@@ -1283,7 +1221,7 @@ export function PublicPortal({
             {renderBreadcrumb(lang === 'fr' ? 'Fonctionnalités' : 'Platform Features')}
           </div>
           {renderFeaturesSection()}
-          {renderAdSlot('saas-features')}
+          <FeaturesSeoGuide lang={lang} onNavigate={(v) => navigateSection(v)} />
           {renderBenefitsSection()}
         </div>
       );
@@ -1296,7 +1234,6 @@ export function PublicPortal({
             {renderBreadcrumb('FAQ')}
           </div>
           {renderFaqSection()}
-          {renderAdSlot('saas-faq')}
         </div>
       );
     }
@@ -1369,7 +1306,6 @@ export function PublicPortal({
               </div>
             ))}
           </div>
-          {renderAdSlot('saas-academics')}
           {/* SEO Comparison Table & Campus Duty Post Directory */}
           <section className="space-y-4">
             <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
@@ -1591,12 +1527,13 @@ export function PublicPortal({
             <button
               type="button"
               onClick={() => navigateSection('home')}
-              className="text-xs font-semibold text-[#0F2942] dark:text-amber-400 hover:underline"
+              className="text-sm font-semibold text-[#0F2942] dark:text-amber-400 hover:underline"
             >
-              ← Back to Home
+              ← {lang === 'fr' ? 'Retour à l’accueil' : 'Back to Home'}
             </button>
           </div>
           {renderContactSection()}
+          <ContactSeoGuide lang={lang} onNavigate={(v) => navigateSection(v)} />
         </div>
       );
     }
@@ -1989,53 +1926,52 @@ export function PublicPortal({
             <span>{saasSettings.platform_name}</span>
           </button>
 
-          <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-7 text-[15px] font-medium text-slate-700 dark:text-slate-200">
-            <button
-              type="button"
-              onClick={() => navigateSection('home', 'top')}
-              className={`hover:text-[#0F2942] dark:hover:text-amber-400 hover:underline underline-offset-4 whitespace-nowrap shrink-0 min-h-[44px] ${
-                publicView === 'home' ? 'text-[#0F2942] dark:text-amber-400 font-semibold underline underline-offset-4' : ''
-              }`}
-            >
-              {lang === 'fr' ? 'Accueil' : 'Home'}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateSection('schools')}
-              className={`hover:text-[#0F2942] dark:hover:text-amber-400 hover:underline underline-offset-4 whitespace-nowrap shrink-0 min-h-[44px] ${
-                publicView === 'schools' ? 'text-[#0F2942] dark:text-amber-400 font-semibold underline underline-offset-4' : ''
-              }`}
-            >
-              {lang === 'fr' ? 'Écoles' : 'Schools'}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateSection('home', 'pricing')}
-              className="hover:text-[#0F2942] dark:hover:text-amber-400 hover:underline underline-offset-4 whitespace-nowrap shrink-0 min-h-[44px]"
-            >
-              {lang === 'fr' ? 'Tarifs' : 'Pricing'}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateSection('home', 'verify')}
-              className="hover:text-[#0F2942] dark:hover:text-amber-400 hover:underline underline-offset-4 whitespace-nowrap shrink-0 min-h-[44px]"
-            >
-              {lang === 'fr' ? 'Vérifier un reçu' : 'Check Receipt'}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigateSection('home', 'contact')}
-              className="hover:text-[#0F2942] dark:hover:text-amber-400 hover:underline underline-offset-4 whitespace-nowrap shrink-0 min-h-[44px]"
-            >
-              {lang === 'fr' ? 'Contact' : 'Contact'}
-            </button>
+          <nav aria-label="Main navigation" className="hidden lg:flex items-center gap-5 text-[15px] font-medium text-slate-700 dark:text-slate-200">
+            {(
+              [
+                { view: 'home', en: 'Home', fr: 'Accueil' },
+                { view: 'features', en: 'Features', fr: 'Fonctions' },
+                { view: 'pricing', en: 'Pricing', fr: 'Tarifs' },
+                { view: 'verify', en: 'Verify Report', fr: 'Vérifier' },
+                { view: 'guides', en: 'Guides', fr: 'Guides' },
+                { view: 'about', en: 'About', fr: 'À propos' },
+                { view: 'contact', en: 'Contact', fr: 'Contact' },
+              ] as Array<{ view: PlatformPublicView; en: string; fr: string }>
+            ).map((item) => (
+              <button
+                key={item.view}
+                type="button"
+                onClick={() => navigateSection(item.view, item.view === 'home' ? 'top' : undefined)}
+                className={`hover:text-[#0F2942] dark:hover:text-amber-400 hover:underline underline-offset-4 whitespace-nowrap shrink-0 min-h-[44px] ${
+                  publicView === item.view ? 'text-[#0F2942] dark:text-amber-400 font-bold underline underline-offset-4' : ''
+                }`}
+              >
+                {lang === 'fr' ? item.fr : item.en}
+              </button>
+            ))}
           </nav>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onChangeLang(lang === 'fr' ? 'en' : 'fr')}
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-2 min-h-[42px] rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+              title={lang === 'fr' ? 'Switch to English' : 'Passer en français'}
+            >
+              <Globe className="w-3.5 h-3.5" /> {lang === 'fr' ? 'EN' : 'FR'}
+            </button>
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="hidden sm:inline-flex items-center justify-center w-10 h-10 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
             <button
               type="button"
               onClick={() => openAuth(needsSetup ? 'setup' : 'signin')}
-              className="px-5 py-2.5 min-h-[44px] text-[15px] font-semibold rounded-lg bg-[#0F2942] text-white hover:bg-[#163A5C] dark:bg-amber-600 dark:hover:bg-amber-500 transition-colors whitespace-nowrap shrink-0"
+              className="px-4 py-2 min-h-[44px] text-sm font-semibold rounded-lg bg-[#0F2942] text-white hover:bg-[#163A5C] dark:bg-amber-600 dark:hover:bg-amber-500 transition-colors whitespace-nowrap shrink-0"
             >
               {t(lang, 'portalSignIn')}
             </button>
@@ -2043,7 +1979,7 @@ export function PublicPortal({
               type="button"
               onClick={() => setMobileNavOpen((prev) => !prev)}
               aria-label="Toggle navigation menu"
-              className="lg:hidden inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[44px] rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               {mobileNavOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               <span>{mobileNavOpen ? (lang === 'fr' ? 'Fermer' : 'Close') : 'Menu'}</span>
@@ -2053,127 +1989,57 @@ export function PublicPortal({
         {mobileNavOpen && (
           <nav
             aria-label="Mobile navigation"
-            className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-4 space-y-4 text-base font-medium text-slate-800 dark:text-slate-100"
+            className="lg:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-4 space-y-3 text-base font-medium text-slate-800 dark:text-slate-100"
           >
-            <div className="space-y-1">
-              <p className="px-3 text-xs font-semibold text-slate-500">{lang === 'fr' ? 'Pages principales' : 'Main Pages'}</p>
-              <div className="grid sm:grid-cols-2 gap-1.5">
-                <button type="button" onClick={() => navigateSection('home', 'top')} className="text-left px-3.5 py-3 min-h-[46px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                  {lang === 'fr' ? 'Accueil' : 'Home'}
-                </button>
-                <button type="button" onClick={() => navigateSection('schools')} className="text-left px-3.5 py-3 min-h-[46px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                  {lang === 'fr' ? 'Écoles' : 'Schools'}
-                </button>
-                <button type="button" onClick={() => navigateSection('pricing')} className="text-left px-3.5 py-3 min-h-[46px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                  {lang === 'fr' ? 'Tarifs' : 'Pricing'}
-                </button>
-                <button type="button" onClick={() => navigateSection('verify')} className="text-left px-3.5 py-3 min-h-[46px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                  {lang === 'fr' ? 'Vérifier un reçu' : 'Check Receipt'}
-                </button>
-                <button type="button" onClick={() => navigateSection('contact')} className="text-left px-3.5 py-3 min-h-[46px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                  Contact
-                </button>
+            <div className="grid sm:grid-cols-2 gap-1.5">
+              {(
+                [
+                  { view: 'home', en: 'Home', fr: 'Accueil' },
+                  { view: 'features', en: 'Features', fr: 'Fonctionnalités' },
+                  { view: 'pricing', en: 'Pricing', fr: 'Tarifs' },
+                  { view: 'verify', en: 'Verify Report', fr: 'Vérifier un document' },
+                  { view: 'guides', en: 'Guides & Articles', fr: 'Guides & Articles' },
+                  { view: 'about', en: 'About Us', fr: 'À propos' },
+                  { view: 'contact', en: 'Contact & Help', fr: 'Contact & Aide' },
+                  { view: 'schools', en: 'Partner Schools', fr: 'Écoles partenaires' },
+                ] as Array<{ view: PlatformPublicView; en: string; fr: string }>
+              ).map((item) => (
                 <button
+                  key={item.view}
                   type="button"
-                  onClick={() => {
-                    setMobileNavOpen(false);
-                    openOnboarding(null, 'onboard');
-                  }}
-                  className="text-left px-3.5 py-3 min-h-[46px] rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold"
+                  onClick={() => navigateSection(item.view, item.view === 'home' ? 'top' : undefined)}
+                  className="text-left px-3.5 py-3 min-h-[46px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
-                  {lang === 'fr' ? 'Inscrire une école' : 'Register a School'}
+                  {lang === 'fr' ? item.fr : item.en}
                 </button>
-              </div>
+              ))}
             </div>
-
-            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1">
-              <p className="px-3 text-xs font-semibold text-slate-500">{lang === 'fr' ? 'Plus d’informations' : 'More Information'}</p>
-              <div className="grid sm:grid-cols-2 gap-1 text-sm">
-                <button type="button" onClick={() => navigateSection('features')} className="text-left px-3.5 py-2.5 min-h-[42px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                  {lang === 'fr' ? 'Fonctionnalités' : 'Features'}
-                </button>
-                <button type="button" onClick={() => navigateSection('academics')} className="text-left px-3.5 py-2.5 min-h-[42px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                  {lang === 'fr' ? 'Programmes scolaires' : 'Academic Levels'}
-                </button>
-                <button type="button" onClick={() => navigateSection('guides')} className="text-left px-3.5 py-2.5 min-h-[42px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                  {lang === 'fr' ? 'Guides & aide' : 'Help Guides'}
-                </button>
-                <button type="button" onClick={() => navigateSection('faq')} className="text-left px-3.5 py-2.5 min-h-[42px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                  FAQ
-                </button>
-                <button type="button" onClick={() => navigateSection('about')} className="text-left px-3.5 py-2.5 min-h-[42px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                  {lang === 'fr' ? 'À propos' : 'About Us'}
-                </button>
-                <button type="button" onClick={() => openOnboarding(null, 'track')} className="text-left px-3.5 py-2.5 min-h-[42px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                  {lang === 'fr' ? 'Suivre une demande' : 'Track Application'}
-                </button>
-                <button type="button" onClick={() => navigateSection('developers')} className="text-left px-3.5 py-2.5 min-h-[42px] rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                  Developer API
-                </button>
-              </div>
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => { setMobileNavOpen(false); openOnboarding(null, 'onboard'); }}
+                className="flex-1 px-4 py-2.5 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 text-sm font-semibold"
+              >
+                {lang === 'fr' ? 'Inscrire une école' : 'Register a School'}
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeLang(lang === 'fr' ? 'en' : 'fr')}
+                className="px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-semibold"
+              >
+                {lang === 'fr' ? 'English' : 'Français'}
+              </button>
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                className="px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-semibold"
+              >
+                {theme === 'dark' ? 'Light' : 'Dark'}
+              </button>
             </div>
           </nav>
         )}
       </header>
-
-      {/* Calm Secondary Bar: Quick Actions, Language & Display */}
-      <div className="border-b border-slate-200/80 dark:border-slate-800/80 bg-slate-100/70 dark:bg-slate-900/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-4 text-sm text-slate-700 dark:text-slate-300">
-          <div className="flex flex-wrap items-center gap-4">
-            <button
-              type="button"
-              onClick={() => openOnboarding(null, 'onboard')}
-              className="font-semibold text-[#0F2942] dark:text-amber-400 hover:underline whitespace-nowrap"
-            >
-              {lang === 'fr' ? 'Inscrire une école' : 'Register a School'}
-            </button>
-            <button
-              type="button"
-              onClick={() => openOnboarding(null, 'track')}
-              className="hover:underline whitespace-nowrap"
-            >
-              {lang === 'fr' ? 'Suivre une demande' : 'Track Application'}
-            </button>
-            {needsSetup && (
-              <button
-                type="button"
-                onClick={() => openAuth('setup')}
-                className="font-semibold text-amber-700 dark:text-amber-400 hover:underline whitespace-nowrap"
-              >
-                Platform Initial Setup
-              </button>
-            )}
-          </div>
-          <div className="flex items-center gap-4">
-            <PWAInstallButton lang={lang} pwaSettings={saasSettings.pwa_settings} />
-            <div className="flex items-center gap-1.5">
-              <Globe className="w-4 h-4 text-slate-500" />
-              <button
-                type="button"
-                onClick={() => onChangeLang('en')}
-                className={`px-2.5 py-1 rounded-md font-semibold ${lang === 'en' ? 'bg-[#0F2942] text-white dark:bg-amber-600' : 'hover:bg-slate-200 dark:hover:bg-slate-800'}`}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeLang('fr')}
-                className={`px-2.5 py-1 rounded-md font-semibold ${lang === 'fr' ? 'bg-[#0F2942] text-white dark:bg-amber-600' : 'hover:bg-slate-200 dark:hover:bg-slate-800'}`}
-              >
-                FR
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              className="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white font-medium whitespace-nowrap"
-            >
-              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              {theme === 'dark' ? t(lang, 'lightMode') : t(lang, 'darkMode')}
-            </button>
-          </div>
-        </div>
-      </div>
 
       {/* Participating School Microsite View (when ?school=<slug> is opened) */}
       {selectedPublicSchool ? (
@@ -2186,7 +2052,6 @@ export function PublicPortal({
             trades = [],
             streams = [],
             publishedFeeSchedule,
-            advertising,
             branding,
             announcements,
             events = [],
@@ -2194,21 +2059,6 @@ export function PublicPortal({
           const activePage = pages.find((p) => p.slug === activePublicPageSlug) ?? null;
           const navPages = pages.filter((p) => p.show_in_nav === 1);
           const footerPages = pages.filter((p) => p.show_in_footer === 1);
-          let placements: Record<string, boolean> = {};
-          try {
-            placements = JSON.parse(advertising?.placements_json || '{}');
-          } catch {
-            placements = {};
-          }
-          const showPublicAds = Boolean(
-            advertising?.ads_enabled &&
-              advertising?.adsense_publisher_id &&
-              /^ca-pub-\d{8,}$/i.test(advertising.adsense_publisher_id.trim()) &&
-              !isMicrositeRestrictedPage &&
-              !authModalOpen &&
-              !wizardState.open &&
-              !verifyResult
-          );
 
           let feeScheduleRows: Array<{
             className: string;
@@ -2300,10 +2150,6 @@ export function PublicPortal({
                     </button>
                   ))}
                 </nav>
-
-                {showPublicAds && placements.header && (
-                  <AdSenseUnit slotKey="public-header" pubId={advertising.adsense_publisher_id} />
-                )}
 
                 <div className="grid md:grid-cols-3 gap-6 text-sm">
                   <div className="md:col-span-2 space-y-5">
@@ -2721,9 +2567,6 @@ export function PublicPortal({
               </div>
             </section>
           )}
-
-          {/* 8. OPTIONAL AD PLACEMENT (STRICTLY ON PUBLIC INFORMATIONAL PAGES ONLY) */}
-          {renderAdSlot('saas-home-mid')}
 
           {/* 9. FAQ SECTION */}
           {vis.faq !== false && saasSettings.faqs.length > 0 && renderFaqSection()}

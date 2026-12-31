@@ -253,8 +253,12 @@ async function authorizeObjectAccess(
   }
   if (user.role === 'parent' || user.role === 'student') {
     if (obj.owner_user_id !== user.id) {
-      // Allow students & linked parents to access virtual classroom recordings and lesson materials
-      if (obj.entity_type === 'virtual_classroom_recording' || obj.entity_type === 'virtual_classroom_material') {
+      // Allow students & linked parents to access virtual classroom recordings, lesson materials, and whiteboard assets
+      if (
+        obj.entity_type === 'virtual_classroom_recording' ||
+        obj.entity_type === 'virtual_classroom_material' ||
+        obj.entity_type === 'virtual_classroom_whiteboard_asset'
+      ) {
         const roomId = Number(obj.entity_id || 0);
         const room = roomId > 0 ? await getClassroomById(roomId) : null;
         if (room && room.school_id === effectiveSchoolId) {

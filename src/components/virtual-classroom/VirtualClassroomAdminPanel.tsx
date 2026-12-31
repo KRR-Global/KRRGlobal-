@@ -3,12 +3,33 @@ import {
   Activity,
   CheckCircle2,
   Download,
+  PenTool,
   RefreshCw,
   Save,
   ShieldCheck,
   Video,
 } from 'lucide-react';
 import { apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../../api';
+
+const TEMPLATE_GROUP_OPTIONS = [
+  { key: 'GENERAL', label: 'General & Lines', labelFr: 'Général & Lignes' },
+  { key: 'MATH_SCIENCE', label: 'Math & Science', labelFr: 'Maths & Sciences' },
+  { key: 'TECHNICAL_CONSTRUCTION', label: 'Technical / Construction', labelFr: 'Technique / Construction' },
+  { key: 'NURSERY_PRIMARY', label: 'Nursery & Primary', labelFr: 'Maternelle & Primaire' },
+] as const;
+
+function parseTemplateGroups(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map((v) => String(v));
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed.map((v) => String(v));
+    } catch {
+      return TEMPLATE_GROUP_OPTIONS.map((t) => t.key);
+    }
+  }
+  return TEMPLATE_GROUP_OPTIONS.map((t) => t.key);
+}
 
 interface VirtualClassroomAdminPanelProps {
   scope: 'super_admin' | 'school_admin';
@@ -91,6 +112,25 @@ export const VirtualClassroomAdminPanel: React.FC<VirtualClassroomAdminPanelProp
       setErr((e2 as Error).message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSyncEnv = async () => {
+    setTesting(true);
+    setMsg('');
+    setErr('');
+    try {
+      const res = await apiJson<{ synced: boolean; message: string; config: Record<string, unknown> }>(
+        '/api/super-admin/virtual-classroom/config/sync-env',
+        { method: 'POST' }
+      );
+      setPlatConfig(res.config || {});
+      if (res.synced || res.config?.livekit_configured) setMsg(res.message);
+      else setErr(res.message);
+    } catch (e2) {
+      setErr((e2 as Error).message);
+    } finally {
+      setTesting(false);
     }
   };
 
@@ -215,6 +255,9 @@ export const VirtualClassroomAdminPanel: React.FC<VirtualClassroomAdminPanelProp
               </div>
               <span className="text-[11px] font-semibold px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
                 Active: {String(platConfig.effective_provider || 'WEBRTC_DIRECT')}
+                {platConfig.livekit_source && String(platConfig.livekit_source) !== 'NONE'
+                  ? ` · Source: ${String(platConfig.livekit_source)}`
+                  : ''}
               </span>
             </div>
 
@@ -323,15 +366,126 @@ export const VirtualClassroomAdminPanel: React.FC<VirtualClassroomAdminPanelProp
               ))}
             </div>
 
+            {/* Global Whiteboard Settings */}
+            <div className="pt-4 border-t border-slate-100 space-y-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <PenTool className="w-4 h-4 text-emerald-700" />
+                {isFr ? 'Paramètres globaux du tableau blanc interactif' : 'Interactive Whiteboard Global Settings'}
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">{isFr ? 'Pages max / tableau' : 'Max Pages / Board'}</label>
+                  <input
+                    type="number"
+                    min={5}
+                    max={100}
+                    value={Number(platConfig.whiteboard_max_pages ?? 40)}
+                    onChange={(e) => setPlatConfig((p) => ({ ...p, whiteboard_max_pages: Number(e.target.value) }))}
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">{isFr ? 'Taille max fichier (Mo)' : 'Max Asset Size (MB)'}</label>
+                  <input
+                    type="number"
+                    min={2}
+                    max={100}
+                    value={Number(platConfig.whiteboard_max_asset_mb ?? 25)}
+                    onChange={(e) => setPlatConfig((p) => ({ ...p, whiteboard_max_asset_mb: Number(e.target.value) }))}
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">{isFr ? 'Quota stockage (Mo)' : 'Storage Quota (MB)'}</label>
+                  <input
+                    type="number"
+                    min={100}
+                    max={50000}
+                    value={Number(platConfig.whiteboard_storage_quota_mb ?? 2048)}
+                    onChange={(e) => setPlatConfig((p) => ({ ...p, whiteboard_storage_quota_mb: Number(e.target.value) }))}
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">{isFr ? 'Mode par défaut' : 'Default Mode'}</label>
+                  <select
+                    value={String(platConfig.whiteboard_default_mode || 'TEACHER_ONLY')}
+                    onChange={(e) => setPlatConfig((p) => ({ ...p, whiteboard_default_mode: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 bg-white"
+                  >
+                    <option value="TEACHER_ONLY">{isFr ? 'Enseignant uniquement' : 'Teacher Only'}</option>
+                    <option value="COLLABORATIVE">{isFr ? 'Collaboratif' : 'Collaborative'}</option>
+                    <option value="READ_ONLY">{isFr ? 'Lecture seule' : 'Read Only'}</option>
+                  </select>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-5 text-xs">
+                <label className="flex items-center gap-2 font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(Number(platConfig.whiteboard_enabled_global ?? 1))}
+                    onChange={(e) => setPlatConfig((p) => ({ ...p, whiteboard_enabled_global: e.target.checked ? 1 : 0 }))}
+                    className="accent-emerald-700"
+                  />
+                  {isFr ? 'Tableau blanc activé globalement' : 'Whiteboard Enabled Globally'}
+                </label>
+                <label className="flex items-center gap-2 font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(Number(platConfig.whiteboard_pdf_import_enabled ?? 1))}
+                    onChange={(e) => setPlatConfig((p) => ({ ...p, whiteboard_pdf_import_enabled: e.target.checked ? 1 : 0 }))}
+                    className="accent-emerald-700"
+                  />
+                  {isFr ? 'Import PDF activé' : 'PDF Import Enabled'}
+                </label>
+              </div>
+              <div className="text-xs">
+                <p className="font-semibold text-slate-700 mb-1.5">{isFr ? 'Groupes de modèles autorisés' : 'Allowed Template Groups'}</p>
+                <div className="flex flex-wrap gap-4">
+                  {TEMPLATE_GROUP_OPTIONS.map((opt) => {
+                    const current = parseTemplateGroups(platConfig.whiteboard_allowed_templates);
+                    const checked = current.includes(opt.key);
+                    return (
+                      <label key={opt.key} className="flex items-center gap-2 text-slate-700 font-medium">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const next = e.target.checked
+                              ? Array.from(new Set([...current, opt.key]))
+                              : current.filter((g) => g !== opt.key);
+                            if (next.length === 0) return;
+                            setPlatConfig((p) => ({ ...p, whiteboard_allowed_templates: next }));
+                          }}
+                          className="accent-emerald-700"
+                        />
+                        {isFr ? opt.labelFr : opt.label}
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => void handleTestLiveKit()}
-                disabled={testing}
-                className="flex items-center gap-1.5 rounded-lg border border-emerald-700 text-emerald-800 hover:bg-emerald-50 px-4 py-2 text-xs font-bold"
-              >
-                <Activity className="w-4 h-4" /> {testing ? 'Testing...' : 'Test Connection'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleSyncEnv()}
+                  disabled={testing}
+                  className="flex items-center gap-1.5 rounded-lg border border-blue-700 text-blue-800 hover:bg-blue-50 px-4 py-2 text-xs font-bold"
+                >
+                  <RefreshCw className="w-4 h-4" /> Sync Env to DB
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleTestLiveKit()}
+                  disabled={testing}
+                  className="flex items-center gap-1.5 rounded-lg border border-emerald-700 text-emerald-800 hover:bg-emerald-50 px-4 py-2 text-xs font-bold"
+                >
+                  <Activity className="w-4 h-4" /> {testing ? 'Testing...' : 'Test Connection'}
+                </button>
+              </div>
               <button
                 type="submit"
                 disabled={saving}
@@ -369,11 +523,18 @@ export const VirtualClassroomAdminPanel: React.FC<VirtualClassroomAdminPanelProp
                         <button
                           type="button"
                           onClick={async () => {
-                            await apiJson(`/api/super-admin/virtual-classroom/schools/${s.id}`, {
-                              method: 'PUT',
-                              body: JSON.stringify({ enabled: Number(s.vc_enabled) ? 0 : 1 }),
-                            });
-                            void loadData();
+                            setErr('');
+                            setMsg('');
+                            try {
+                              await apiJson(`/api/super-admin/virtual-classroom/schools/${s.id}`, {
+                                method: 'PUT',
+                                body: JSON.stringify({ enabled: Number(s.vc_enabled) ? 0 : 1 }),
+                              });
+                              setMsg(`Updated Virtual Classroom access for ${String(s.name)}.`);
+                              await loadData();
+                            } catch (e2) {
+                              setErr((e2 as Error).message);
+                            }
                           }}
                           className={`px-3 py-1 rounded-md font-bold ${
                             Number(s.vc_enabled)
@@ -435,6 +596,117 @@ export const VirtualClassroomAdminPanel: React.FC<VirtualClassroomAdminPanelProp
               </label>
             ))}
           </div>
+
+          {/* School Whiteboard Settings */}
+          <div className="pt-4 border-t border-slate-100 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                <PenTool className="w-4 h-4 text-emerald-700" />
+                {isFr ? 'Paramètres du tableau blanc interactif' : 'Interactive Whiteboard Settings'}
+              </div>
+              <span className="text-[11px] text-slate-500">
+                {isFr ? 'Limites plateforme' : 'Platform max'}: {Number(platConfig.whiteboard_max_pages ?? 40)} pages · {Number(platConfig.whiteboard_max_asset_mb ?? 25)} MB · {Number(platConfig.whiteboard_storage_quota_mb ?? 2048)} MB
+              </span>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">{isFr ? 'Pages max / tableau' : 'Max Pages / Board'}</label>
+                <input
+                  type="number"
+                  min={5}
+                  max={Number(platConfig.whiteboard_max_pages ?? 40)}
+                  value={Number(schoolConfig.whiteboard_max_pages ?? 40)}
+                  onChange={(e) => setSchoolConfig((p) => ({ ...p, whiteboard_max_pages: Number(e.target.value) }))}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">{isFr ? 'Taille max fichier (Mo)' : 'Max Asset Size (MB)'}</label>
+                <input
+                  type="number"
+                  min={2}
+                  max={Number(platConfig.whiteboard_max_asset_mb ?? 25)}
+                  value={Number(schoolConfig.whiteboard_max_asset_mb ?? 25)}
+                  onChange={(e) => setSchoolConfig((p) => ({ ...p, whiteboard_max_asset_mb: Number(e.target.value) }))}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">{isFr ? 'Quota stockage (Mo)' : 'Storage Quota (MB)'}</label>
+                <input
+                  type="number"
+                  min={100}
+                  max={Number(platConfig.whiteboard_storage_quota_mb ?? 2048)}
+                  value={Number(schoolConfig.whiteboard_storage_quota_mb ?? 2048)}
+                  onChange={(e) => setSchoolConfig((p) => ({ ...p, whiteboard_storage_quota_mb: Number(e.target.value) }))}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">{isFr ? 'Mode par défaut' : 'Default Board Mode'}</label>
+                <select
+                  value={String(schoolConfig.whiteboard_default_mode || 'TEACHER_ONLY')}
+                  onChange={(e) => setSchoolConfig((p) => ({ ...p, whiteboard_default_mode: e.target.value }))}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white"
+                >
+                  <option value="TEACHER_ONLY">{isFr ? 'Enseignant uniquement' : 'Teacher Only'}</option>
+                  <option value="COLLABORATIVE">{isFr ? 'Collaboratif' : 'Collaborative'}</option>
+                  <option value="READ_ONLY">{isFr ? 'Lecture seule' : 'Read Only'}</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-5">
+              <label className="flex items-center gap-2 font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  disabled={!Number(platConfig.whiteboard_enabled_global ?? 1)}
+                  checked={Boolean(Number(schoolConfig.whiteboard_enabled ?? 1))}
+                  onChange={(e) => setSchoolConfig((p) => ({ ...p, whiteboard_enabled: e.target.checked ? 1 : 0 }))}
+                  className="accent-emerald-700"
+                />
+                {isFr ? 'Activer le tableau blanc' : 'Enable Whiteboard'}
+              </label>
+              <label className="flex items-center gap-2 font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  disabled={!Number(platConfig.whiteboard_pdf_import_enabled ?? 1)}
+                  checked={Boolean(Number(schoolConfig.whiteboard_pdf_import_enabled ?? 1))}
+                  onChange={(e) => setSchoolConfig((p) => ({ ...p, whiteboard_pdf_import_enabled: e.target.checked ? 1 : 0 }))}
+                  className="accent-emerald-700"
+                />
+                {isFr ? 'Autoriser import PDF' : 'Allow PDF Import'}
+              </label>
+            </div>
+            <div>
+              <p className="font-semibold text-slate-700 mb-1.5">{isFr ? 'Groupes de modèles autorisés' : 'Allowed Template Groups'}</p>
+              <div className="flex flex-wrap gap-4">
+                {TEMPLATE_GROUP_OPTIONS.filter((opt) =>
+                  parseTemplateGroups(platConfig.whiteboard_allowed_templates).includes(opt.key)
+                ).map((opt) => {
+                  const current = parseTemplateGroups(schoolConfig.whiteboard_allowed_templates);
+                  const checked = current.includes(opt.key);
+                  return (
+                    <label key={opt.key} className="flex items-center gap-2 text-slate-700 font-medium">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? Array.from(new Set([...current, opt.key]))
+                            : current.filter((g) => g !== opt.key);
+                          if (next.length === 0) return;
+                          setSchoolConfig((p) => ({ ...p, whiteboard_allowed_templates: next }));
+                        }}
+                        className="accent-emerald-700"
+                      />
+                      {isFr ? opt.labelFr : opt.label}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
           <div className="flex justify-end pt-2 border-t border-slate-100">
             <button type="submit" disabled={saving} className="flex items-center gap-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white px-5 py-2 font-bold">
               <Save className="w-4 h-4" /> {saving ? 'Saving...' : 'Save School Settings'}

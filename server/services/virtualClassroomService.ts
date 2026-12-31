@@ -40,6 +40,13 @@ export interface ResolvedVcPlatformConfig {
   nursery_enabled: number;
   primary_enabled: number;
   secondary_enabled: number;
+  whiteboard_enabled_global: number;
+  whiteboard_max_pages: number;
+  whiteboard_max_asset_mb: number;
+  whiteboard_pdf_import_enabled: number;
+  whiteboard_default_mode: 'TEACHER_ONLY' | 'COLLABORATIVE' | 'READ_ONLY';
+  whiteboard_allowed_templates: string[];
+  whiteboard_storage_quota_mb: number;
   last_tested_at: string | null;
   last_test_status: string;
   last_test_message: string;
@@ -59,7 +66,41 @@ export interface SchoolVcConfig {
   allowed_levels: EducationLevelCode[];
   teacher_can_create: number;
   teacher_can_record: number;
+  whiteboard_enabled: number;
+  whiteboard_max_pages: number;
+  whiteboard_max_asset_mb: number;
+  whiteboard_pdf_import_enabled: number;
+  whiteboard_default_mode: 'TEACHER_ONLY' | 'COLLABORATIVE' | 'READ_ONLY';
+  whiteboard_allowed_templates: string[];
+  whiteboard_storage_quota_mb: number;
   updated_at?: string;
+}
+
+export const ALL_WHITEBOARD_TEMPLATE_GROUPS = [
+  'GENERAL',
+  'MATH_SCIENCE',
+  'TECHNICAL_CONSTRUCTION',
+  'NURSERY_PRIMARY',
+] as const;
+
+export type WhiteboardMode = 'TEACHER_ONLY' | 'COLLABORATIVE' | 'READ_ONLY';
+
+export function normalizeWhiteboardMode(val: unknown): WhiteboardMode {
+  const s = String(val || 'TEACHER_ONLY').toUpperCase();
+  if (s === 'COLLABORATIVE' || s === 'READ_ONLY') return s;
+  return 'TEACHER_ONLY';
+}
+
+export function normalizeTemplateGroups(raw: unknown): string[] {
+  const arr = Array.isArray(raw)
+    ? raw
+    : typeof raw === 'string'
+      ? safeJsonParse<string[]>(raw, [...ALL_WHITEBOARD_TEMPLATE_GROUPS])
+      : [...ALL_WHITEBOARD_TEMPLATE_GROUPS];
+  const valid = arr
+    .map((x) => String(x || '').toUpperCase())
+    .filter((x) => (ALL_WHITEBOARD_TEMPLATE_GROUPS as readonly string[]).includes(x));
+  return valid.length ? Array.from(new Set(valid)) : [...ALL_WHITEBOARD_TEMPLATE_GROUPS];
 }
 
 export function safeJsonParse<T>(raw: unknown, fallback: T): T {
@@ -108,7 +149,102 @@ export function normalizeHttpUrlForLiveKit(wsUrl: string): string {
   return clean;
 }
 
+let livekitEnvAutoSyncDone = false;
+
+export async function syncLiveKitEnvToDatabase(forceOverwrite = false): Promise<{
+  synced: boolean;
+  message: string;
+  source: 'ENV' | 'DB' | 'NONE';
+}> {
+  await db
+    .prepare(`INSERT INTO virtual_classroom_platform_configs (id) VALUES (1) ON CONFLICT (id) DO NOTHING`)
+    .run();
+  const row = (await db
+    .prepare(`SELECT * FROM virtual_classroom_platform_configs WHERE id = 1`)
+    .get()) as Record<string, unknown> | undefined;
+
+  const envLkUrl = String(process.env.LIVEKIT_URL || '').trim();
+  const envLkKey = String(process.env.LIVEKIT_API_KEY || '').trim();
+  const envLkSecret = String(process.env.LIVEKIT_API_SECRET || '').trim();
+  const hasEnvLk = Boolean(envLkUrl && envLkKey && envLkSecret);
+
+  const envTurnUrl = String(process.env.WEBRTC_TURN_URL || '').trim();
+  const envTurnUser = String(process.env.WEBRTC_TURN_USERNAME || '').trim();
+  const envTurnCred = String(process.env.WEBRTC_TURN_CREDENTIAL || '').trim();
+
+  const dbLkUrl = String(row?.livekit_url || '').trim();
+  const dbLkKey = String(row?.livekit_api_key || '').trim();
+  const dbLkSecretEnc = String(row?.livekit_api_secret_encrypted || '').trim();
+  const hasDbLk = Boolean(dbLkUrl && dbLkKey && dbLkSecretEnc);
+
+  if (!hasEnvLk) {
+    return {
+      synced: false,
+      source: hasDbLk ? 'DB' : 'NONE',
+      message: hasDbLk
+        ? 'No complete LiveKit environment variables found; keeping saved database credentials.'
+        : 'LIVEKIT_URL, LIVEKIT_API_KEY, and LIVEKIT_API_SECRET are not all set in environment variables.',
+    };
+  }
+
+  const needsSync =
+    forceOverwrite ||
+    !hasDbLk ||
+    (String(row?.provider || 'WEBRTC_DIRECT') !== 'LIVEKIT' && !dbLkUrl);
+
+  if (!needsSync) {
+    return {
+      synced: false,
+      source: 'DB',
+      message: 'LiveKit credentials are already saved in the database.',
+    };
+  }
+
+  const nextTurnUrl = envTurnUrl || String(row?.turn_url || '').trim();
+  const nextTurnUser = envTurnUser || String(row?.turn_username || '').trim();
+  const nextTurnCredEnc = envTurnCred
+    ? encryptInfraSecret(envTurnCred)
+    : String(row?.turn_credential_encrypted || '').trim();
+
+  await db
+    .prepare(
+      `UPDATE virtual_classroom_platform_configs
+       SET provider = 'LIVEKIT',
+           livekit_url = ?,
+           livekit_api_key = ?,
+           livekit_api_secret_encrypted = ?,
+           turn_url = ?,
+           turn_username = ?,
+           turn_credential_encrypted = ?,
+           updated_at = ?
+       WHERE id = 1`
+    )
+    .run(
+      envLkUrl,
+      envLkKey,
+      encryptInfraSecret(envLkSecret),
+      nextTurnUrl,
+      nextTurnUser,
+      nextTurnCredEnc,
+      nowUtcSql()
+    );
+
+  return {
+    synced: true,
+    source: 'ENV',
+    message: 'LiveKit environment credentials encrypted, saved permanently to the database, and activated.',
+  };
+}
+
 export async function getVirtualClassroomPlatformConfig(): Promise<ResolvedVcPlatformConfig> {
+  if (!livekitEnvAutoSyncDone) {
+    livekitEnvAutoSyncDone = true;
+    try {
+      await syncLiveKitEnvToDatabase(false);
+    } catch (err) {
+      console.warn('[VirtualClassroom] LiveKit env auto-sync skipped:', (err as Error).message);
+    }
+  }
   await db
     .prepare(`INSERT INTO virtual_classroom_platform_configs (id) VALUES (1) ON CONFLICT (id) DO NOTHING`)
     .run();
@@ -144,7 +280,9 @@ export async function getVirtualClassroomPlatformConfig(): Promise<ResolvedVcPla
   const requestedProvider = String(row?.provider || 'WEBRTC_DIRECT') === 'LIVEKIT' ? 'LIVEKIT' : 'WEBRTC_DIRECT';
   const hasLiveKit = Boolean(livekitUrl && livekitApiKey && livekitApiSecret);
   const effectiveProvider: 'LIVEKIT' | 'WEBRTC_DIRECT' =
-    requestedProvider === 'LIVEKIT' && hasLiveKit ? 'LIVEKIT' : hasLiveKit && livekitSource !== 'NONE' && requestedProvider === 'LIVEKIT' ? 'LIVEKIT' : 'WEBRTC_DIRECT';
+    hasLiveKit && (requestedProvider === 'LIVEKIT' || livekitSource === 'ENV')
+      ? 'LIVEKIT'
+      : 'WEBRTC_DIRECT';
 
   const stunRaw = safeJsonParse<string[]>(
     row?.stun_servers_json,
@@ -184,6 +322,13 @@ export async function getVirtualClassroomPlatformConfig(): Promise<ResolvedVcPla
     nursery_enabled: Number(row?.nursery_enabled ?? 1) ? 1 : 0,
     primary_enabled: Number(row?.primary_enabled ?? 1) ? 1 : 0,
     secondary_enabled: Number(row?.secondary_enabled ?? 1) ? 1 : 0,
+    whiteboard_enabled_global: Number(row?.whiteboard_enabled_global ?? 1) ? 1 : 0,
+    whiteboard_max_pages: Math.max(5, Math.min(100, Number(row?.whiteboard_max_pages ?? 40))),
+    whiteboard_max_asset_mb: Math.max(2, Math.min(100, Number(row?.whiteboard_max_asset_mb ?? 25))),
+    whiteboard_pdf_import_enabled: Number(row?.whiteboard_pdf_import_enabled ?? 1) ? 1 : 0,
+    whiteboard_default_mode: normalizeWhiteboardMode(row?.whiteboard_default_mode),
+    whiteboard_allowed_templates: normalizeTemplateGroups(row?.whiteboard_allowed_templates_json),
+    whiteboard_storage_quota_mb: Math.max(100, Math.min(50000, Number(row?.whiteboard_storage_quota_mb ?? 2048))),
     last_tested_at: row?.last_tested_at ? String(row.last_tested_at) : null,
     last_test_status: String(row?.last_test_status || 'UNTESTED'),
     last_test_message: String(row?.last_test_message || ''),
@@ -221,6 +366,13 @@ export async function getMaskedVirtualClassroomPlatformConfig() {
     nursery_enabled: cfg.nursery_enabled,
     primary_enabled: cfg.primary_enabled,
     secondary_enabled: cfg.secondary_enabled,
+    whiteboard_enabled_global: cfg.whiteboard_enabled_global,
+    whiteboard_max_pages: cfg.whiteboard_max_pages,
+    whiteboard_max_asset_mb: cfg.whiteboard_max_asset_mb,
+    whiteboard_pdf_import_enabled: cfg.whiteboard_pdf_import_enabled,
+    whiteboard_default_mode: cfg.whiteboard_default_mode,
+    whiteboard_allowed_templates: cfg.whiteboard_allowed_templates,
+    whiteboard_storage_quota_mb: cfg.whiteboard_storage_quota_mb,
     last_tested_at: cfg.last_tested_at,
     last_test_status: cfg.last_test_status,
     last_test_message: cfg.last_test_message,
@@ -295,6 +447,13 @@ export async function saveVirtualClassroomPlatformConfig(
         nursery_enabled = ?,
         primary_enabled = ?,
         secondary_enabled = ?,
+        whiteboard_enabled_global = ?,
+        whiteboard_max_pages = ?,
+        whiteboard_max_asset_mb = ?,
+        whiteboard_pdf_import_enabled = ?,
+        whiteboard_default_mode = ?,
+        whiteboard_allowed_templates_json = ?,
+        whiteboard_storage_quota_mb = ?,
         updated_by = ?,
         updated_at = ?
        WHERE id = 1`
@@ -323,6 +482,17 @@ export async function saveVirtualClassroomPlatformConfig(
       toBit(payload.nursery_enabled, existing.nursery_enabled),
       toBit(payload.primary_enabled, existing.primary_enabled),
       toBit(payload.secondary_enabled, existing.secondary_enabled),
+      toBit(payload.whiteboard_enabled_global, existing.whiteboard_enabled_global ?? 1),
+      Math.max(5, Math.min(100, Number(payload.whiteboard_max_pages ?? existing.whiteboard_max_pages ?? 40))),
+      Math.max(2, Math.min(100, Number(payload.whiteboard_max_asset_mb ?? existing.whiteboard_max_asset_mb ?? 25))),
+      toBit(payload.whiteboard_pdf_import_enabled, existing.whiteboard_pdf_import_enabled ?? 1),
+      normalizeWhiteboardMode(payload.whiteboard_default_mode ?? existing.whiteboard_default_mode),
+      JSON.stringify(
+        normalizeTemplateGroups(
+          payload.whiteboard_allowed_templates ?? payload.whiteboard_allowed_templates_json ?? existing.whiteboard_allowed_templates_json
+        )
+      ),
+      Math.max(100, Math.min(50000, Number(payload.whiteboard_storage_quota_mb ?? existing.whiteboard_storage_quota_mb ?? 2048))),
       actorUserId,
       nowUtcSql()
     );
@@ -419,6 +589,28 @@ export async function getSchoolVirtualClassroomConfig(schoolId: number): Promise
     allowed_levels: allowedLevels.length ? allowedLevels : ['NURSERY', 'PRIMARY', 'SECONDARY'],
     teacher_can_create: row ? (Number(row.teacher_can_create) ? 1 : 0) : 1,
     teacher_can_record: row ? (Number(row.teacher_can_record) ? 1 : 0) : 1,
+    whiteboard_enabled: plat.whiteboard_enabled_global
+      ? (row ? (Number(row.whiteboard_enabled ?? 1) ? 1 : 0) : 1)
+      : 0,
+    whiteboard_max_pages: Math.min(
+      plat.whiteboard_max_pages,
+      Math.max(5, Number(row?.whiteboard_max_pages ?? plat.whiteboard_max_pages))
+    ),
+    whiteboard_max_asset_mb: Math.min(
+      plat.whiteboard_max_asset_mb,
+      Math.max(2, Number(row?.whiteboard_max_asset_mb ?? plat.whiteboard_max_asset_mb))
+    ),
+    whiteboard_pdf_import_enabled: plat.whiteboard_pdf_import_enabled
+      ? (row ? (Number(row.whiteboard_pdf_import_enabled ?? 1) ? 1 : 0) : 1)
+      : 0,
+    whiteboard_default_mode: normalizeWhiteboardMode(row?.whiteboard_default_mode ?? plat.whiteboard_default_mode),
+    whiteboard_allowed_templates: normalizeTemplateGroups(
+      row?.whiteboard_allowed_templates_json ?? plat.whiteboard_allowed_templates
+    ).filter((t) => plat.whiteboard_allowed_templates.includes(t)),
+    whiteboard_storage_quota_mb: Math.min(
+      plat.whiteboard_storage_quota_mb,
+      Math.max(100, Number(row?.whiteboard_storage_quota_mb ?? 1024))
+    ),
     updated_at: row?.updated_at ? String(row.updated_at) : undefined,
   };
 }
@@ -681,21 +873,76 @@ export async function logClassroomEvent(params: {
 }
 
 export async function ensureDefaultWhiteboard(classroomId: number, schoolId: number, userId: number | null) {
+  const room = await getClassroomById(classroomId);
+  const schoolCfg = await getSchoolVirtualClassroomConfig(schoolId);
   await db
     .prepare(
-      `INSERT INTO virtual_classroom_whiteboards (classroom_id, school_id, title, pages_json, active_page_index, version, updated_by)
-       VALUES (?, ?, 'Main Whiteboard', ?, 0, 1, ?)
+      `INSERT INTO virtual_classroom_whiteboards (
+         classroom_id, school_id, title, board_mode, subject_id, class_id, term_label,
+         pages_json, active_page_index, version, updated_by
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?)
        ON CONFLICT (classroom_id) DO NOTHING`
     )
     .run(
       classroomId,
       schoolId,
-      JSON.stringify([{ id: 'page-1', name: 'Page 1', background: 'plain', strokes: [] }]),
+      room ? `${room.title} — Board` : 'Main Whiteboard',
+      schoolCfg.whiteboard_default_mode || 'TEACHER_ONLY',
+      room?.subject_id ?? null,
+      room?.class_id ?? null,
+      room?.term_label ?? 'Term 1',
+      JSON.stringify([{ id: 'page-1', name: 'Page 1', background: 'plain', bgColor: '#ffffff', gridColor: '#cbd5e1', gridSize: 32, strokes: [] }]),
       userId
     );
   return (await db
     .prepare(`SELECT * FROM virtual_classroom_whiteboards WHERE classroom_id = ?`)
     .get(classroomId)) as Record<string, unknown>;
+}
+
+export async function createWhiteboardVersionSnapshot(params: {
+  whiteboardId: number;
+  classroomId: number;
+  schoolId: number;
+  label: string;
+  pagesJson: string;
+  activePageIndex: number;
+  versionNumber: number;
+  userId: number | null;
+}): Promise<Record<string, unknown> | null> {
+  const inserted = (await db
+    .prepare(
+      `INSERT INTO virtual_classroom_whiteboard_versions (
+         whiteboard_id, classroom_id, school_id, version_number, label, pages_json, active_page_index, created_by
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       RETURNING id, whiteboard_id, version_number, label, active_page_index, created_by, created_at`
+    )
+    .get(
+      params.whiteboardId,
+      params.classroomId,
+      params.schoolId,
+      params.versionNumber,
+      String(params.label || 'Snapshot').slice(0, 120),
+      params.pagesJson,
+      params.activePageIndex,
+      params.userId
+    )) as Record<string, unknown> | undefined;
+
+  // Keep latest 30 snapshots per whiteboard so storage stays bounded
+  await db
+    .prepare(
+      `DELETE FROM virtual_classroom_whiteboard_versions
+       WHERE whiteboard_id = ?
+         AND id NOT IN (
+           SELECT id FROM virtual_classroom_whiteboard_versions
+           WHERE whiteboard_id = ?
+           ORDER BY id DESC
+           LIMIT 30
+         )`
+    )
+    .run(params.whiteboardId, params.whiteboardId);
+
+  return inserted ?? null;
 }
 
 export async function inviteClassStudentsToRoom(room: ClassroomRow): Promise<number> {

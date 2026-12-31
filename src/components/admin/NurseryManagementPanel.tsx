@@ -12,8 +12,11 @@ import {
   ShieldAlert,
   Sparkles,
   UserPlus,
+  X,
 } from 'lucide-react';
 import { apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../../api';
+import type { ReportCardPacket, TranslationCheckResult } from '../../types';
+import { ReportCardDocument } from '../report-card/ReportCardDocument';
 
 interface NurseryManagementPanelProps {
   onNotify: (type: 'success' | 'error', message: string) => void;
@@ -38,6 +41,10 @@ export function NurseryManagementPanel({ onNotify }: NurseryManagementPanelProps
   const [termLabel, setTermLabel] = useState('Term 1');
   const [assessmentDraft, setAssessmentDraft] = useState<Record<number, { indicator_code: string; teacher_comment: string }>>({});
   const [reportComments, setReportComments] = useState({ teacher_comment: '', head_teacher_comment: '' });
+  const [activePacket, setActivePacket] = useState<ReportCardPacket | null>(null);
+  const [packetVersion, setPacketVersion] = useState<number | null>(null);
+  const [packetTranslationCheck, setPacketTranslationCheck] = useState<TranslationCheckResult | null>(null);
+  const [loadingPacket, setLoadingPacket] = useState(false);
 
   const [newClass, setNewClass] = useState({ name: '', name_fr: '', min_age: '2', max_age: '3', capacity: '25' });
   const [newLearner, setNewLearner] = useState({
@@ -258,6 +265,30 @@ export function NurseryManagementPanel({ onNotify }: NurseryManagementPanelProps
       onNotify('success', `Qualitative Nursery assessments saved (${status}).`);
     } catch (err) {
       onNotify('error', (err as Error).message);
+    }
+  }
+
+  async function openFullReportCardPacket(studentId: number, versionNumber?: number) {
+    if (!studentId) {
+      onNotify('error', 'Select a learner first.');
+      return;
+    }
+    setLoadingPacket(true);
+    try {
+      const url = versionNumber
+        ? `/api/students/${studentId}/report-card/versions/${versionNumber}?term=${encodeURIComponent(termLabel)}&format=json`
+        : `/api/students/${studentId}/report-card?term=${encodeURIComponent(termLabel)}&format=json`;
+      const res = await apiJson<{
+        packet: ReportCardPacket;
+        translationCheck?: TranslationCheckResult;
+      }>(url);
+      setActivePacket(res.packet);
+      setPacketVersion(res.packet.versionNumber);
+      setPacketTranslationCheck(res.translationCheck ?? null);
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setLoadingPacket(false);
     }
   }
 
@@ -653,8 +684,56 @@ export function NurseryManagementPanel({ onNotify }: NurseryManagementPanelProps
               <input placeholder="Class Teacher Comment" value={reportComments.teacher_comment} onChange={(e) => setReportComments({ ...reportComments, teacher_comment: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950" />
               <input placeholder="Head Teacher Comment" value={reportComments.head_teacher_comment} onChange={(e) => setReportComments({ ...reportComments, head_teacher_comment: e.target.value })} className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950" />
             </div>
-            <button type="button" onClick={() => void handleGenerateReportCard()} className="px-4 py-2 font-semibold rounded-lg bg-[#0F2942] text-white">Generate & Archive Report Card</button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={loadingPacket || !selectedLearnerId}
+                onClick={() => void openFullReportCardPacket(Number(selectedLearnerId))}
+                className="inline-flex items-center gap-1.5 px-4 py-2 font-semibold rounded-lg bg-[#0F766E] text-white disabled:opacity-50"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                {loadingPacket ? 'Loading Packet...' : 'Open Full Report Card Packet'}
+              </button>
+              <button type="button" onClick={() => void handleGenerateReportCard()} className="px-4 py-2 font-semibold rounded-lg bg-[#0F2942] text-white">
+                Generate & Archive Quick PDF
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Full packets use the Nursery Botanical Teal &amp; Honey A4 design with real recorded developmental milestones, draft editor, approval workflow, versioning, QR verification, official PDF, and editable Word (.docx).
+            </p>
           </div>
+
+          {activePacket && (
+            <div className="space-y-2 rounded-xl border border-teal-200 dark:border-teal-900/50 bg-teal-50/40 dark:bg-teal-950/20 p-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#0F766E] dark:text-teal-300">
+                  Nursery Botanical Edition — Full Multi-Page Report Card Packet
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActivePacket(null)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold"
+                >
+                  <X className="w-3.5 h-3.5" /> Close Packet
+                </button>
+              </div>
+              <ReportCardDocument
+                packet={activePacket}
+                selectedVersion={packetVersion}
+                translationCheck={packetTranslationCheck}
+                canEditDraft
+                canOverrideGrades
+                canApprovePublish
+                canExportOfficial
+                onSelectVersion={(v) => void openFullReportCardPacket(activePacket.student.id, v)}
+                onPacketUpdated={(nextPacket, nextCheck) => {
+                  setActivePacket(nextPacket);
+                  setPacketVersion(nextPacket.versionNumber);
+                  if (nextCheck) setPacketTranslationCheck(nextCheck);
+                }}
+              />
+            </div>
+          )}
 
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
             {reportCards.map((rc) => (
@@ -663,9 +742,18 @@ export function NurseryManagementPanel({ onNotify }: NurseryManagementPanelProps
                   <span className="font-bold">{String(rc.student_name)}</span> · {String(rc.class_name)} · {String(rc.term_label)}
                   <span className="ml-2 font-mono text-slate-500">{String(rc.verification_code)}</span>
                 </div>
-                <button type="button" onClick={() => void handleDownloadPdf(Number(rc.id))} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold">
-                  <Download className="w-3.5 h-3.5" /> Download PDF
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void openFullReportCardPacket(Number(rc.student_id))}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0F766E] text-white font-semibold"
+                  >
+                    <FileText className="w-3.5 h-3.5" /> Full Packet
+                  </button>
+                  <button type="button" onClick={() => void handleDownloadPdf(Number(rc.id))} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold">
+                    <Download className="w-3.5 h-3.5" /> Download PDF
+                  </button>
+                </div>
               </div>
             ))}
             {reportCards.length === 0 && <p className="p-6 text-center text-xs text-slate-500">No Nursery PDF report cards issued yet.</p>}

@@ -1478,7 +1478,10 @@ currencyI18nAndReportCardConfigRouter.post(
       return;
     }
 
-    const nextVer = Number(tpl.version_number ?? 1) + 1;
+    const maxVerRow = await db
+      .prepare(`SELECT COALESCE(MAX(version_number), 0) AS max_ver FROM report_card_template_versions WHERE template_id = ?`)
+      .get<{ max_ver: number }>(tpl.id);
+    const nextVer = Math.max(Number(tpl.version_number ?? 1), Number(maxVerRow?.max_ver ?? 0)) + 1;
     const normalizedCover = normalizeCoverLayout(
       coverSnap,
       String(snap.bannerColor || '#0F2942'),
@@ -1527,7 +1530,7 @@ currencyI18nAndReportCardConfigRouter.post(
       )
       .run(
         sid,
-        updated.template.id,
+        tpl.id,
         nextVer,
         `Restored from v${verRow.version_number}`,
         JSON.stringify(updated.template),

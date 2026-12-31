@@ -1,6 +1,5 @@
 import crypto from 'crypto';
 import { db, logAudit } from '../db.ts';
-import { ensureCompleteCameroonClassesForSchool } from './feeSnapshotService.ts';
 import { getCurrencyCatalogEntry } from './currencyAndI18nService.ts';
 import { seedSchoolOrganizationDefaults } from './rbacService.ts';
 import { seedSchoolReportCardDefaults } from './reportCardDefaults.ts';
@@ -20,47 +19,25 @@ export function slugify(input: string): string {
     .slice(0, 60);
 }
 
-export async function seedStandardSchoolStructure(schoolId: number, currency: string): Promise<void> {
-  const yearRes = await db
-    .prepare(
-      `INSERT INTO academic_years (school_id, name, start_date, end_date, is_current)
-       VALUES (?, '2026-2027', '2026-09-01', '2027-06-30', 1)`
-    )
-    .run(schoolId);
-  const academicYearId = Number(yearRes.lastInsertRowid);
+/**
+ * Provisions only the minimal empty structural scaffold required for a newly
+ * subscribed tenant school to operate cleanly: one current academic year,
+ * default RBAC roles/permissions, and blank report-card design templates/scales.
+ * Zero default students, classes, subjects, or fee amounts are auto-created.
+ */
+export async function seedStandardSchoolStructure(schoolId: number, _currency: string): Promise<void> {
+  const existingYear = (await db
+    .prepare(`SELECT id FROM academic_years WHERE school_id = ? LIMIT 1`)
+    .get(schoolId)) as { id: number } | undefined;
 
-  await ensureCompleteCameroonClassesForSchool(schoolId, academicYearId);
-
-  const subjectDefs = [
-    ['Mathematics', 'MATH', 4.0],
-    ['English Language', 'ENG', 3.0],
-    ['French Language', 'FR', 3.0],
-    ['Sciences / Physics & Chemistry', 'SCI', 3.0],
-    ['History & Civics', 'HIST', 2.0],
-    ['Computer Science / ICT', 'ICT', 2.0],
-  ] as const;
-
-  const insertSubject = db.prepare(
-    `INSERT INTO subjects (school_id, name, code, coefficient) VALUES (?, ?, ?, ?)`
-  );
-  for (const [name, code, coef] of subjectDefs) {
-    await insertSubject.run(schoolId, name, code, coef);
+  if (!existingYear) {
+    await db
+      .prepare(
+        `INSERT INTO academic_years (school_id, name, start_date, end_date, is_current)
+         VALUES (?, '2026-2027', '2026-09-01', '2027-06-30', 1)`
+      )
+      .run(schoolId);
   }
-
-  const defaultTuition = currency === 'XAF' ? 150000 : 450;
-  const defaultReg = currency === 'XAF' ? 25000 : 60;
-  await db.prepare(
-    `INSERT INTO fee_structures (school_id, academic_year_id, class_id, category, title, amount, currency, due_date, is_mandatory)
-     VALUES (?, ?, NULL, 'REGISTRATION', 'Annual Registration & Enrollment Fee', ?, ?, '2026-09-15', 1),
-            (?, ?, NULL, 'TUITION', 'Annual Tuition Fee', ?, ?, '2027-03-31', 1)`
-  ).run(schoolId, academicYearId, defaultReg, currency, schoolId, academicYearId, defaultTuition, currency);
-
-  await db.prepare(
-    `INSERT INTO installment_policies (
-      school_id, academic_year_id, name, min_initial_payment_pct, num_installments,
-      min_installment_amount, max_period_days, grace_days, allow_custom_dates, is_active
-    ) VALUES (?, ?, 'Standard 3-Tranche School Fee Plan', 30, 3, ?, 210, 5, 1, 1)`
-  ).run(schoolId, academicYearId, currency === 'XAF' ? 15000 : 50);
 
   await seedSchoolOrganizationDefaults(schoolId);
   await seedSchoolReportCardDefaults(schoolId);

@@ -85,27 +85,181 @@ export interface JoinTokenResponse {
   wsPath: string;
 }
 
+export type ClassroomLayoutMode =
+  | 'FULL_CLASSROOM'
+  | 'FULLSCREEN_WHITEBOARD'
+  | 'PRESENTATION'
+  | 'SPEAKER'
+  | 'GRID'
+  | 'SPLIT_SCREEN';
+
+export type WhiteboardMode = 'TEACHER_ONLY' | 'COLLABORATIVE' | 'READ_ONLY';
+
+export type WhiteboardBackground =
+  | 'plain'
+  | 'dark'
+  | 'grid'
+  | 'dotted'
+  | 'lined'
+  | 'graph'
+  | 'isometric'
+  | 'handwriting';
+
+export interface WhiteboardPoint {
+  x: number;
+  y: number;
+  p?: number;
+}
+
 export interface WhiteboardStroke {
   id: string;
-  tool: 'pen' | 'highlighter' | 'eraser' | 'line' | 'arrow' | 'rect' | 'circle' | 'text' | 'image';
+  tool:
+    | 'pen'
+    | 'pencil'
+    | 'highlighter'
+    | 'marker'
+    | 'calligraphy'
+    | 'eraser'
+    | 'line'
+    | 'arrow'
+    | 'dimension'
+    | 'rect'
+    | 'circle'
+    | 'triangle'
+    | 'polygon'
+    | 'text'
+    | 'equation'
+    | 'image'
+    | 'table';
   color: string;
+  fillColor?: string;
   width: number;
-  points?: Array<{ x: number; y: number }>;
+  opacity?: number;
+  dash?: 'solid' | 'dashed' | 'dotted';
+  points?: WhiteboardPoint[];
   x1?: number;
   y1?: number;
   x2?: number;
   y2?: number;
   text?: string;
+  fontSize?: number;
+  fontFamily?: string;
   dataUrl?: string;
+  fileUuid?: string;
   w?: number;
   h?: number;
+  rotation?: number;
+  locked?: boolean;
+  groupId?: string;
+  zIndex?: number;
+  rows?: number;
+  cols?: number;
+  cells?: string[];
+  label?: string;
+  createdBy?: number;
+  updatedAt?: number;
 }
 
 export interface WhiteboardPage {
   id: string;
   name: string;
-  background: 'plain' | 'grid' | 'lined' | 'dark';
+  background: WhiteboardBackground;
+  bgColor?: string;
+  gridColor?: string;
+  gridSize?: number;
+  pdfAssetUuid?: string;
+  pdfPageNumber?: number;
+  pdfBgDataUrl?: string;
   strokes: WhiteboardStroke[];
+}
+
+export interface WhiteboardRemoteCursor {
+  userId: number;
+  userName: string;
+  x: number;
+  y: number;
+  pageIndex: number;
+  tool: string;
+  color: string;
+  lastSeenMs: number;
+}
+
+export interface WhiteboardVersionItem {
+  id: number;
+  version_number: number;
+  label: string;
+  active_page_index: number;
+  created_by: number | null;
+  created_by_name?: string;
+  created_at: string;
+}
+
+export interface WhiteboardAssetItem {
+  id: number;
+  file_uuid: string;
+  asset_type: 'PDF' | 'IMAGE';
+  original_filename: string;
+  page_count: number;
+  mime_type: string;
+  size_bytes: number;
+  created_at: string;
+}
+
+export interface WhiteboardLibraryItem {
+  id: number;
+  classroom_id: number;
+  title: string;
+  board_mode: WhiteboardMode;
+  subject_id: number | null;
+  class_id: number | null;
+  term_label: string;
+  is_archived: number;
+  is_published_to_students: number;
+  presentation_sync: number;
+  page_count: number;
+  version: number;
+  version_count: number;
+  last_saved_at: string | null;
+  updated_at: string;
+  classroom_title: string;
+  classroom_status: ClassroomStatus;
+  education_level_code: EducationLevelCode;
+  teacher_name?: string;
+  class_name?: string;
+  subject_name?: string;
+}
+
+export interface WhiteboardSchoolLimits {
+  enabled: boolean;
+  maxPages: number;
+  maxAssetMb: number;
+  pdfImportEnabled: boolean;
+  allowedTemplates: string[];
+}
+
+export interface ClassroomQuestion {
+  id: number;
+  classroom_id: number;
+  asked_by: number;
+  asked_by_name: string;
+  question_text: string;
+  answer_text: string;
+  answered_by: number | null;
+  answered_by_name: string;
+  status: 'OPEN' | 'ANSWERED' | 'DISMISSED';
+  is_pinned: number;
+  upvote_count: number;
+  has_upvoted: boolean;
+  created_at: string;
+  answered_at: string | null;
+}
+
+export interface ClassroomTimerState {
+  mode: 'countdown' | 'stopwatch' | 'break';
+  running: boolean;
+  secondsRemaining: number;
+  startedAtMs: number | null;
+  label: string;
 }
 
 export interface ClassroomMessage {

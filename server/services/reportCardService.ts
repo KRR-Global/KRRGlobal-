@@ -7,6 +7,12 @@ import {
   resolveStudentReportLanguage,
 } from './currencyAndI18nService.ts';
 import { seedSchoolReportCardDefaults } from './reportCardDefaults.ts';
+import {
+  getDesignTheme,
+  resolveReportCardDesignProfile,
+  type ReportCardDesignProfile,
+  type ReportCardDesignTheme,
+} from './reportCardDesignProfiles.ts';
 import { generateMultiPageReportCardDocx } from './reportCardDocxService.ts';
 import { getOrInitScannerConfig } from './reportCardScannerService.ts';
 import { readLegacyOrCloudBuffer, uploadCloudObject } from './storageService.ts';
@@ -355,6 +361,18 @@ export interface ReportCardPacket {
   academicYearName: string;
   languageMode: 'en' | 'fr' | 'bilingual';
   terminologyMode: 'anglophone' | 'francophone' | 'bilingual';
+  designProfile?: ReportCardDesignProfile;
+  designTheme?: ReportCardDesignTheme;
+  nurseryAssessments?: Array<{
+    areaNameEn: string;
+    areaNameFr: string;
+    category: string;
+    indicatorCode: string;
+    indicatorLabelEn: string;
+    indicatorLabelFr: string;
+    colorHex: string;
+    teacherComment: string;
+  }>;
   currency: {
     code: string;
     symbol: string;
@@ -751,7 +769,11 @@ async function computeClassAndAnnualStats(params: {
   };
 }
 
-export async function loadSchoolGradingAndTemplateConfig(schoolId: number, educationSystem = 'ALL') {
+export async function loadSchoolGradingAndTemplateConfig(
+  schoolId: number,
+  educationSystem = 'ALL',
+  designProfile?: ReportCardDesignProfile
+) {
   await seedSchoolReportCardDefaults(schoolId);
 
   const scaleRow = (await db
@@ -853,17 +875,37 @@ export async function loadSchoolGradingAndTemplateConfig(schoolId: number, educa
     };
   });
 
-  const tplRow = (await db
-    .prepare(`SELECT * FROM report_card_templates WHERE school_id = ? AND is_active = 1 ORDER BY is_default DESC, id DESC LIMIT 1`)
-    .get(schoolId)) as Record<string, unknown>;
+  const desiredTemplateCode = designProfile ? getDesignTheme(designProfile).templateCode : 'STANDARD_A4';
+  const tplRow = ((await db
+    .prepare(
+      `SELECT * FROM report_card_templates
+       WHERE school_id = ? AND is_active = 1
+       ORDER BY CASE WHEN template_code = ? THEN 0 WHEN is_default = 1 THEN 1 ELSE 2 END ASC, id DESC
+       LIMIT 1`
+    )
+    .get(schoolId, desiredTemplateCode)) ||
+    (await db
+      .prepare(`SELECT * FROM report_card_templates WHERE school_id = ? AND is_active = 1 ORDER BY is_default DESC, id DESC LIMIT 1`)
+      .get(schoolId))) as Record<string, unknown>;
+
+  const resolvedTheme = designProfile ? getDesignTheme(designProfile) : null;
+  const tplCode = String(tplRow.template_code || 'STANDARD_A4');
+  const templateBannerColor =
+    resolvedTheme && tplCode !== resolvedTheme.templateCode
+      ? resolvedTheme.bannerColor
+      : String(tplRow.banner_color || resolvedTheme?.bannerColor || '#0F2942');
+  const templateAccentColor =
+    resolvedTheme && tplCode !== resolvedTheme.templateCode
+      ? resolvedTheme.accentColor
+      : String(tplRow.accent_color || resolvedTheme?.accentColor || '#15803D');
 
   const template: ReportCardTemplateDTO = {
     id: Number(tplRow.id),
     name: String(tplRow.name),
-    templateCode: String(tplRow.template_code || 'STANDARD_A4'),
-    headerStyle: String(tplRow.header_style || 'BILINGUAL_INSTITUTIONAL'),
-    bannerColor: String(tplRow.banner_color || '#0F2942'),
-    accentColor: String(tplRow.accent_color || '#15803D'),
+    templateCode: tplCode,
+    headerStyle: resolvedTheme ? resolvedTheme.profile : String(tplRow.header_style || 'BILINGUAL_INSTITUTIONAL'),
+    bannerColor: templateBannerColor,
+    accentColor: templateAccentColor,
     ministryNameEn: String(tplRow.ministry_name_en || ''),
     ministryNameFr: String(tplRow.ministry_name_fr || ''),
     regionalDelegationEn: String(tplRow.regional_delegation_en || ''),
@@ -929,6 +971,8 @@ export async function buildStudentReportCardPacket(params: {
   const student = (await db
     .prepare(
       `SELECT st.*, c.name AS class_name, c.academic_section, c.education_system AS class_edu_system,
+              c.pathway_type AS class_pathway_type, c.trade_id AS class_trade_id,
+              el.code AS education_level_code,
               ay.name AS academic_year_name,
               tt.code AS trade_code, tt.name_en AS trade_name,
               es.code AS stream_code, es.name_en AS stream_name,
@@ -943,6 +987,7 @@ export async function buildStudentReportCardPacket(params: {
        JOIN schools sc ON sc.id = st.school_id
        LEFT JOIN parents p ON p.id = st.parent_id
        LEFT JOIN classes c ON c.id = st.class_id
+       LEFT JOIN education_levels el ON el.id = COALESCE(st.education_level_id, c.education_level_id)
        LEFT JOIN academic_years ay ON ay.id = st.academic_year_id
        LEFT JOIN technical_trades tt ON tt.id = COALESCE(st.trade_id, c.trade_id)
        LEFT JOIN education_streams es ON es.id = COALESCE(st.stream_id, c.stream_id)
@@ -1038,7 +1083,16 @@ export async function buildStudentReportCardPacket(params: {
 
   // Otherwise build live packet for current DRAFT / SUBMITTED / VERIFIED / APPROVED state
   const eduSystem = String(student.education_system || student.class_edu_system || 'ANGLOPHONE').toUpperCase();
-  const cfg = await loadSchoolGradingAndTemplateConfig(schoolId, eduSystem);
+  const resolvedProfile = resolveReportCardDesignProfile({
+    educationLevelCode: String(student.education_level_code || ''),
+    pathwayType: String(student.pathway_type || student.class_pathway_type || ''),
+    className: String(student.class_name || ''),
+    academicSection: String(student.academic_section || ''),
+    tradeId: student.trade_id ? Number(student.trade_id) : student.class_trade_id ? Number(student.class_trade_id) : null,
+    tradeOrStreamLabel: String(student.trade_name || student.stream_name || ''),
+  });
+  const designTheme = getDesignTheme(resolvedProfile);
+  const cfg = await loadSchoolGradingAndTemplateConfig(schoolId, eduSystem, resolvedProfile);
   const currencyCfg = await getSchoolCurrencyConfig(schoolId);
   const langRes = await resolveStudentReportLanguage({
     schoolId,
@@ -1047,6 +1101,45 @@ export async function buildStudentReportCardPacket(params: {
     requestedMode: params.requestedLanguageMode || null,
   });
   const scannerCfg = await getOrInitScannerConfig(schoolId);
+
+  // Pull real Nursery qualitative developmental assessments when generating a Nursery report card packet
+  let nurseryAssessments: Array<{
+    areaNameEn: string;
+    areaNameFr: string;
+    category: string;
+    indicatorCode: string;
+    indicatorLabelEn: string;
+    indicatorLabelFr: string;
+    colorHex: string;
+    teacherComment: string;
+  }> = [];
+  if (resolvedProfile === 'NURSERY' && targetYearId) {
+    try {
+      const nRows = (await db
+        .prepare(
+          `SELECT na.indicator_code, na.indicator_label_en, na.indicator_label_fr, na.teacher_comment,
+                  la.name_en, la.name_fr, la.category, sc.color_hex
+           FROM nursery_assessments na
+           JOIN nursery_learning_areas la ON la.id = na.learning_area_id
+           LEFT JOIN nursery_assessment_scales sc ON sc.id = na.scale_id
+           WHERE na.school_id = ? AND na.student_id = ? AND na.academic_year_id = ? AND na.term_label = ?
+           ORDER BY la.sort_order ASC`
+        )
+        .all(schoolId, studentId, targetYearId, term)) as Array<Record<string, unknown>>;
+      nurseryAssessments = nRows.map((nr) => ({
+        areaNameEn: String(nr.name_en || ''),
+        areaNameFr: String(nr.name_fr || nr.name_en || ''),
+        category: String(nr.category || ''),
+        indicatorCode: String(nr.indicator_code || ''),
+        indicatorLabelEn: String(nr.indicator_label_en || ''),
+        indicatorLabelFr: String(nr.indicator_label_fr || nr.indicator_label_en || ''),
+        colorHex: String(nr.color_hex || designTheme.accentColor),
+        teacherComment: String(nr.teacher_comment || ''),
+      }));
+    } catch {
+      nurseryAssessments = [];
+    }
+  }
 
   const enrolments = (await db
     .prepare(
@@ -1476,6 +1569,9 @@ export async function buildStudentReportCardPacket(params: {
     competencyRemarks: cfg.competencyRemarks,
     performanceLevels: cfg.performanceLevels,
     commentCategories: cfg.commentCategories,
+    designProfile: resolvedProfile,
+    designTheme,
+    nurseryAssessments: resolvedProfile === 'NURSERY' ? nurseryAssessments : undefined,
     template: cfg.template,
     brandingAssets,
     signatures,
@@ -1885,8 +1981,9 @@ export async function generateMultiPageReportCardPdf(packet: ReportCardPacket): 
     ? await resolveOptionalAssetBuffer(studentPhotoRow.stored_filename, schoolId, DOCUMENTS_DIR)
     : null;
 
-  const bannerColor = packet.template.bannerColor || '#0F2942';
-  const accentColor = packet.template.accentColor || '#15803D';
+  const activeTheme = packet.designTheme || getDesignTheme(packet.designProfile || packet.template.headerStyle);
+  const bannerColor = packet.template.bannerColor || activeTheme.bannerColor || '#0F2942';
+  const accentColor = packet.template.accentColor || activeTheme.accentColor || '#15803D';
   const coverLayout = packet.template.coverLayout || normalizeCoverLayout(null, bannerColor, accentColor);
   const isOfficial = packet.workflowStatus === 'APPROVED' || packet.workflowStatus === 'PUBLISHED';
 
@@ -1973,10 +2070,14 @@ export async function generateMultiPageReportCardPdf(packet: ReportCardPacket): 
           doc.rect(0, 0, W, H).fill(frontBg);
           drawDraftWatermarkIfNeeded();
         }
-        const bBorder = frontCfg.borderHex || bannerColor;
-        const bWidth = Math.max(0.5, frontCfg.borderWidthPt || 1.5);
+        const bBorder = activeTheme.isGolden ? activeTheme.secondaryAccentHex : (frontCfg.borderHex || activeTheme.borderHex || bannerColor);
+        const bWidth = activeTheme.isGolden ? 2.5 : Math.max(0.5, frontCfg.borderWidthPt || 1.5);
         doc.rect(margin * 0.55, margin * 0.55, W - margin * 1.1, H - margin * 1.1).lineWidth(bWidth).stroke(bBorder);
-        doc.rect(margin * 0.7, margin * 0.7, W - margin * 1.4, H - margin * 1.4).lineWidth(0.5).stroke('#94A3B8');
+        doc.rect(margin * 0.72, margin * 0.72, W - margin * 1.44, H - margin * 1.44).lineWidth(activeTheme.isGolden ? 1.0 : 0.5).stroke(activeTheme.isGolden ? bannerColor : activeTheme.borderHex || '#94A3B8');
+        if (activeTheme.isGolden || activeTheme.profile === 'NURSERY' || activeTheme.profile === 'PRIMARY') {
+          doc.rect(margin * 0.55, margin * 0.55, W - margin * 1.1, 8).fill(activeTheme.isGolden ? activeTheme.secondaryAccentHex : bannerColor);
+          doc.rect(margin * 0.55, H - margin * 0.55 - 8, W - margin * 1.1, 8).fill(activeTheme.isGolden ? activeTheme.secondaryAccentHex : accentColor);
+        }
 
         const fBlock = (id: string) => frontCfg.blocks.find((b) => b.id === id);
         const headerBlk = fBlock('ministry_header');
@@ -2031,14 +2132,14 @@ export async function generateMultiPageReportCardPdf(packet: ReportCardPacket): 
 
         // Booklet Title
         if (!titleBlk || titleBlk.visible) {
-          doc.fillColor(titleBlk?.colorHex || bannerColor).font('Helvetica-Bold').fontSize(titleBlk?.fontSizePt || 18).text(
+          doc.fillColor(titleBlk?.colorHex || bannerColor).font('Helvetica-Bold').fontSize(titleBlk?.fontSizePt || 16).text(
             pdfSafeText(
               titleBlk?.customTextEn ||
                 (packet.languageMode === 'fr'
-                  ? 'BULLETIN DE NOTES OFFICIEL'
+                  ? activeTheme.titleFr
                   : packet.languageMode === 'en'
-                  ? 'OFFICIAL ACADEMIC REPORT CARD'
-                  : 'BULLETIN DE NOTES OFFICIEL / OFFICIAL ACADEMIC REPORT CARD')
+                  ? activeTheme.titleEn
+                  : `${activeTheme.titleFr} / ${activeTheme.titleEn}`)
             ),
             margin,
             y,
@@ -2141,15 +2242,55 @@ export async function generateMultiPageReportCardPdf(packet: ReportCardPacket): 
       // 2. ACADEMIC EVALUATION PAGES
       if (section === 'academic_pages') {
         startPage();
+        if (activeTheme.isGolden || activeTheme.profile === 'NURSERY' || activeTheme.profile === 'PRIMARY') {
+          doc.rect(margin * 0.55, margin * 0.55, W - margin * 1.1, H - margin * 1.1)
+            .lineWidth(activeTheme.isGolden ? 1.5 : 1)
+            .stroke(activeTheme.isGolden ? activeTheme.secondaryAccentHex : activeTheme.borderHex);
+        }
         let y = drawOfficialBilingualHeader(34);
         doc.rect(margin, y, innerW, 28).fill(bannerColor);
-        doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(11).text(
-          pdfSafeText(`ACADEMIC TRANSCRIPT / RELEVÉ DE NOTES — ${packet.term} (${packet.academicYearName})`),
+        doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(10.5).text(
+          pdfSafeText(`${activeTheme.headerTagEn} — ${packet.term} (${packet.academicYearName})`),
           margin + 10,
           y + 8,
           { width: innerW - 20 }
         );
         y += 34;
+
+        // Render real Nursery qualitative developmental milestones if recorded
+        if (packet.designProfile === 'NURSERY' && packet.nurseryAssessments && packet.nurseryAssessments.length > 0) {
+          doc.rect(margin, y, innerW, 18).fill(activeTheme.surfaceBgHex).stroke(activeTheme.borderHex);
+          doc.font('Helvetica-Bold').fontSize(8.2).fillColor(bannerColor).text(
+            pdfSafeText('EARLY YEARS DEVELOPMENTAL MILESTONES / ACQUIS DE LA PETITE ENFANCE'),
+            margin + 8,
+            y + 5,
+            { width: innerW - 16 }
+          );
+          y += 20;
+          for (const item of packet.nurseryAssessments.slice(0, 12)) {
+            doc.rect(margin, y, innerW, 16).fill('#FFFFFF').stroke('#E2E8F0');
+            doc.font('Helvetica-Bold').fontSize(7.5).fillColor('#0F172A').text(
+              pdfSafeText(item.areaNameEn + (item.areaNameFr && item.areaNameFr !== item.areaNameEn ? ` / ${item.areaNameFr}` : '')),
+              margin + 6,
+              y + 4,
+              { width: 210 }
+            );
+            doc.font('Helvetica-Bold').fontSize(7.5).fillColor(item.colorHex || accentColor).text(
+              pdfSafeText(`${item.indicatorCode} — ${item.indicatorLabelEn}`),
+              margin + 220,
+              y + 4,
+              { width: 150 }
+            );
+            doc.font('Helvetica').fontSize(7.2).fillColor('#475569').text(
+              pdfSafeText(item.teacherComment || '-'),
+              margin + 375,
+              y + 4,
+              { width: innerW - 382 }
+            );
+            y += 16;
+          }
+          y += 8;
+        }
 
         // Compact student bar
         doc.rect(margin, y, innerW, 38).fill('#F8FAFC').stroke('#CBD5E1');

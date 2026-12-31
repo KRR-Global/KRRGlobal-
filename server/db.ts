@@ -90,12 +90,13 @@ export async function initializeDatabase(): Promise<void> {
                   (SELECT 1 FROM schema_migrations WHERE version = '016_whatsapp_ai_seed' LIMIT 1) AS has_016,
                   (SELECT 1 FROM schema_migrations WHERE version = '017_education_levels_seed' LIMIT 1) AS has_017,
                   (SELECT 1 FROM schema_migrations WHERE version = '018_permanent_cloud_and_infra_configs' LIMIT 1) AS has_018,
-                  (SELECT 1 FROM schema_migrations WHERE version = '019_virtual_classroom' LIMIT 1) AS has_019
+                  (SELECT 1 FROM schema_migrations WHERE version = '019_virtual_classroom' LIMIT 1) AS has_019,
+                  (SELECT 1 FROM schema_migrations WHERE version = '020_virtual_classroom_whiteboard' LIMIT 1) AS has_020
            FROM system_configurations sc
            WHERE sc.key = 'schema_bootstrap_fingerprint'
            LIMIT 1`
         )
-        .get()) as { fingerprint?: string; has_014?: number | null; has_013?: number | null; has_015?: number | null; has_016?: number | null; has_017?: number | null; has_018?: number | null; has_019?: number | null } | undefined;
+        .get()) as { fingerprint?: string; has_014?: number | null; has_013?: number | null; has_015?: number | null; has_016?: number | null; has_017?: number | null; has_018?: number | null; has_019?: number | null; has_020?: number | null } | undefined;
 
       if (
         stamp?.fingerprint === targetFingerprint &&
@@ -105,7 +106,8 @@ export async function initializeDatabase(): Promise<void> {
         Number(stamp.has_016) === 1 &&
         Number(stamp.has_017) === 1 &&
         Number(stamp.has_018) === 1 &&
-        Number(stamp.has_019) === 1
+        Number(stamp.has_019) === 1 &&
+        Number(stamp.has_020) === 1
       ) {
         const { refreshCloudCredentialsCache } = await import('./services/storageService.ts');
         await Promise.all([
@@ -954,6 +956,17 @@ export async function initializeDatabase(): Promise<void> {
     );
   }
 
+  // Record Advanced Virtual Classroom & Extra-Large Interactive Whiteboard Upgrade migration
+  const seeded020 = await db
+    .prepare(`SELECT version FROM schema_migrations WHERE version = ?`)
+    .get('020_virtual_classroom_whiteboard');
+  if (!seeded020) {
+    await db.prepare(recMigSql).run(
+      '020_virtual_classroom_whiteboard',
+      'Upgrade virtual classroom whiteboards with library metadata, version history, cloud asset attachments, live Q&A panel, and configurable whiteboard tool settings'
+    );
+  }
+
   // Seed platform currencies, enterprise RBAC catalog & caches in parallel where independent
   const { refreshCloudCredentialsCache } = await import('./services/storageService.ts');
   await Promise.all([
@@ -967,11 +980,6 @@ export async function initializeDatabase(): Promise<void> {
   const activeSchools = (await db.prepare(`SELECT id FROM schools WHERE is_active = 1`).all()) as Array<{ id: number }>;
   for (const s of activeSchools) {
     await seedSchoolOrganizationDefaults(s.id);
-  }
-
-  if (activeSchools.length > 0) {
-    const { backfillCompleteClassesForAllSchools } = await import('./services/feeSnapshotService.ts');
-    await backfillCompleteClassesForAllSchools();
   }
 
   // Stamp fingerprint so subsequent Vercel/Netlify cold starts take the single-query fast path

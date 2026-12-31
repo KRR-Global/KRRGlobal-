@@ -1,6 +1,7 @@
 import express from 'express';
 import multer from 'multer';
 import path from 'path';
+import PDFDocument from 'pdfkit';
 import { db, logAudit, logInfrastructureAudit } from '../db.ts';
 import {
   authenticate,
@@ -20,6 +21,7 @@ import {
   canUserAccessClassroom,
   computeAttendanceStatus,
   createLiveKitRoomToken,
+  createWhiteboardVersionSnapshot,
   ensureDefaultWhiteboard,
   generateRoomUuid,
   getClassroomById,
@@ -33,10 +35,13 @@ import {
   isSchoolAdminRole,
   isTeacherOrCoordinatorRole,
   logClassroomEvent,
+  normalizeTemplateGroups,
+  normalizeWhiteboardMode,
   nowUtcSql,
   resolveStudentClassIdsForUser,
   safeJsonParse,
   saveVirtualClassroomPlatformConfig,
+  syncLiveKitEnvToDatabase,
   testLiveKitConnection,
   tryStartLiveKitEgress,
   tryStopLiveKitEgress,
@@ -144,6 +149,27 @@ virtualClassroomRouter.post(
   }
 );
 
+virtualClassroomRouter.post(
+  '/super-admin/virtual-classroom/config/sync-env',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (req, res) => {
+    const syncResult = await syncLiveKitEnvToDatabase(true);
+    const config = await getMaskedVirtualClassroomPlatformConfig();
+    await logInfrastructureAudit({
+      actorUserId: req.user!.id,
+      actorEmail: req.user!.email,
+      category: 'VIRTUAL_CLASSROOM',
+      configKey: 'livekit_env_sync',
+      previousValue: {},
+      newValue: { synced: syncResult.synced, source: syncResult.source, effective_provider: config.effective_provider },
+      status: syncResult.synced || config.livekit_configured ? 'SUCCESS' : 'FAILED',
+      ipAddress: req.ip || '',
+    });
+    res.json({ ...syncResult, config });
+  }
+);
+
 virtualClassroomRouter.get(
   '/super-admin/virtual-classroom/schools',
   authenticate,
@@ -206,8 +232,12 @@ virtualClassroomRouter.put(
            school_id, enabled, allow_recording, require_guardian_consent,
            max_participants, max_concurrent_rooms, waiting_room_default,
            min_attendance_minutes, default_video_quality, allowed_levels_json,
-           teacher_can_create, teacher_can_record, updated_by, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           teacher_can_create, teacher_can_record,
+           whiteboard_enabled, whiteboard_max_pages, whiteboard_max_asset_mb,
+           whiteboard_pdf_import_enabled, whiteboard_default_mode,
+           whiteboard_allowed_templates_json, whiteboard_storage_quota_mb,
+           updated_by, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (school_id) DO UPDATE SET
            enabled = EXCLUDED.enabled,
            allow_recording = EXCLUDED.allow_recording,
@@ -220,6 +250,13 @@ virtualClassroomRouter.put(
            allowed_levels_json = EXCLUDED.allowed_levels_json,
            teacher_can_create = EXCLUDED.teacher_can_create,
            teacher_can_record = EXCLUDED.teacher_can_record,
+           whiteboard_enabled = EXCLUDED.whiteboard_enabled,
+           whiteboard_max_pages = EXCLUDED.whiteboard_max_pages,
+           whiteboard_max_asset_mb = EXCLUDED.whiteboard_max_asset_mb,
+           whiteboard_pdf_import_enabled = EXCLUDED.whiteboard_pdf_import_enabled,
+           whiteboard_default_mode = EXCLUDED.whiteboard_default_mode,
+           whiteboard_allowed_templates_json = EXCLUDED.whiteboard_allowed_templates_json,
+           whiteboard_storage_quota_mb = EXCLUDED.whiteboard_storage_quota_mb,
            updated_by = EXCLUDED.updated_by,
            updated_at = EXCLUDED.updated_at`
       )
@@ -238,6 +275,17 @@ virtualClassroomRouter.put(
         JSON.stringify(allowedLevels.length ? allowedLevels : ['NURSERY', 'PRIMARY', 'SECONDARY']),
         toBit(body.teacher_can_create, existing.teacher_can_create),
         toBit(body.teacher_can_record, existing.teacher_can_record),
+        toBit(body.whiteboard_enabled, existing.whiteboard_enabled),
+        Math.max(5, Math.min(100, Number(body.whiteboard_max_pages ?? existing.whiteboard_max_pages))),
+        Math.max(2, Math.min(100, Number(body.whiteboard_max_asset_mb ?? existing.whiteboard_max_asset_mb))),
+        toBit(body.whiteboard_pdf_import_enabled, existing.whiteboard_pdf_import_enabled),
+        normalizeWhiteboardMode(body.whiteboard_default_mode ?? existing.whiteboard_default_mode),
+        JSON.stringify(
+          normalizeTemplateGroups(
+            body.whiteboard_allowed_templates ?? body.whiteboard_allowed_templates_json ?? existing.whiteboard_allowed_templates
+          )
+        ),
+        Math.max(100, Math.min(50000, Number(body.whiteboard_storage_quota_mb ?? existing.whiteboard_storage_quota_mb))),
         req.user!.id,
         nowUtcSql()
       );
@@ -292,6 +340,12 @@ virtualClassroomRouter.get(
         max_concurrent_rooms_per_school: plat.max_concurrent_rooms_per_school,
         max_lesson_duration_minutes: plat.max_lesson_duration_minutes,
         recording_retention_days: plat.recording_retention_days,
+        whiteboard_enabled_global: plat.whiteboard_enabled_global,
+        whiteboard_max_pages: plat.whiteboard_max_pages,
+        whiteboard_max_asset_mb: plat.whiteboard_max_asset_mb,
+        whiteboard_pdf_import_enabled: plat.whiteboard_pdf_import_enabled,
+        whiteboard_allowed_templates: plat.whiteboard_allowed_templates,
+        whiteboard_storage_quota_mb: plat.whiteboard_storage_quota_mb,
       },
     });
   }
@@ -321,8 +375,12 @@ virtualClassroomRouter.put(
            school_id, enabled, allow_recording, require_guardian_consent,
            max_participants, max_concurrent_rooms, waiting_room_default,
            min_attendance_minutes, default_video_quality, allowed_levels_json,
-           teacher_can_create, teacher_can_record, updated_by, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           teacher_can_create, teacher_can_record,
+           whiteboard_enabled, whiteboard_max_pages, whiteboard_max_asset_mb,
+           whiteboard_pdf_import_enabled, whiteboard_default_mode,
+           whiteboard_allowed_templates_json, whiteboard_storage_quota_mb,
+           updated_by, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (school_id) DO UPDATE SET
            enabled = EXCLUDED.enabled,
            allow_recording = EXCLUDED.allow_recording,
@@ -335,6 +393,13 @@ virtualClassroomRouter.put(
            allowed_levels_json = EXCLUDED.allowed_levels_json,
            teacher_can_create = EXCLUDED.teacher_can_create,
            teacher_can_record = EXCLUDED.teacher_can_record,
+           whiteboard_enabled = EXCLUDED.whiteboard_enabled,
+           whiteboard_max_pages = EXCLUDED.whiteboard_max_pages,
+           whiteboard_max_asset_mb = EXCLUDED.whiteboard_max_asset_mb,
+           whiteboard_pdf_import_enabled = EXCLUDED.whiteboard_pdf_import_enabled,
+           whiteboard_default_mode = EXCLUDED.whiteboard_default_mode,
+           whiteboard_allowed_templates_json = EXCLUDED.whiteboard_allowed_templates_json,
+           whiteboard_storage_quota_mb = EXCLUDED.whiteboard_storage_quota_mb,
            updated_by = EXCLUDED.updated_by,
            updated_at = EXCLUDED.updated_at`
       )
@@ -353,6 +418,17 @@ virtualClassroomRouter.put(
         JSON.stringify(allowedLevels.length ? allowedLevels : ['NURSERY', 'PRIMARY', 'SECONDARY']),
         toBit(body.teacher_can_create, existing.teacher_can_create),
         toBit(body.teacher_can_record, existing.teacher_can_record),
+        plat.whiteboard_enabled_global ? toBit(body.whiteboard_enabled, existing.whiteboard_enabled) : 0,
+        Math.min(plat.whiteboard_max_pages, Math.max(5, Number(body.whiteboard_max_pages ?? existing.whiteboard_max_pages))),
+        Math.min(plat.whiteboard_max_asset_mb, Math.max(2, Number(body.whiteboard_max_asset_mb ?? existing.whiteboard_max_asset_mb))),
+        plat.whiteboard_pdf_import_enabled ? toBit(body.whiteboard_pdf_import_enabled, existing.whiteboard_pdf_import_enabled) : 0,
+        normalizeWhiteboardMode(body.whiteboard_default_mode ?? existing.whiteboard_default_mode),
+        JSON.stringify(
+          normalizeTemplateGroups(
+            body.whiteboard_allowed_templates ?? body.whiteboard_allowed_templates_json ?? existing.whiteboard_allowed_templates
+          ).filter((t) => plat.whiteboard_allowed_templates.includes(t))
+        ),
+        Math.min(plat.whiteboard_storage_quota_mb, Math.max(100, Number(body.whiteboard_storage_quota_mb ?? existing.whiteboard_storage_quota_mb))),
         req.user!.id,
         nowUtcSql()
       );
@@ -392,40 +468,95 @@ virtualClassroomRouter.get(
   async (req, res) => {
     const schoolId = req.effectiveSchoolId!;
     const isAdmin = isSchoolAdminRole(req.user!);
-    const classes = isAdmin
-      ? ((await db
-          .prepare(
-            `SELECT c.id, c.name, COALESCE(el.code, 'SECONDARY') AS education_level_code
-             FROM classes c
-             LEFT JOIN education_levels el ON el.id = c.education_level_id
-             WHERE c.school_id = ?
-             ORDER BY c.name ASC`
-          )
-          .all(schoolId)) as Array<Record<string, unknown>>)
-      : ((await db
-          .prepare(
-            `SELECT DISTINCT c.id, c.name, COALESCE(el.code, 'SECONDARY') AS education_level_code
-             FROM teacher_assignments ta
-             JOIN classes c ON c.id = ta.class_id
-             LEFT JOIN education_levels el ON el.id = c.education_level_id
-             WHERE ta.school_id = ? AND ta.teacher_user_id = ?
-             ORDER BY c.name ASC`
-          )
-          .all(schoolId, req.user!.id)) as Array<Record<string, unknown>>);
+    const allClassesRaw = (await db
+      .prepare(
+        `SELECT c.id, c.name, c.level_order, c.section, c.education_level_id,
+                COALESCE(el.code, '') AS raw_level_code,
+                COALESCE(el.name_en, '') AS raw_level_name
+         FROM classes c
+         LEFT JOIN education_levels el ON el.id = c.education_level_id
+         WHERE c.school_id = ?
+         ORDER BY c.level_order ASC, c.name ASC`
+      )
+      .all(schoolId)) as Array<Record<string, unknown>>;
 
-    // If a teacher has no explicit assignments yet, return all school classes so they aren't blocked from starting classes
-    const effectiveClasses =
-      classes.length > 0
-        ? classes
-        : ((await db
-            .prepare(
-              `SELECT c.id, c.name, COALESCE(el.code, 'SECONDARY') AS education_level_code
-               FROM classes c
-               LEFT JOIN education_levels el ON el.id = c.education_level_id
-               WHERE c.school_id = ?
-               ORDER BY c.name ASC`
-            )
-            .all(schoolId)) as Array<Record<string, unknown>>);
+    const inferLevel = (rawCode: string, name: string, section: string): EducationLevelCode => {
+      const code = rawCode.toUpperCase();
+      if (code === 'NURSERY' || code === 'PRIMARY' || code === 'SECONDARY') return code;
+      const hay = `${name} ${section}`.toLowerCase();
+      if (/nursery|maternelle|pre-?nursery|kg|kinder|petite|moyenne|grande section|ecole maternelle/.test(hay)) return 'NURSERY';
+      if (/primary|primaire|class\s*[1-6]|cp|ce[12]|cm[12]|sil\b|grade\s*[1-6]/.test(hay)) return 'PRIMARY';
+      return 'SECONDARY';
+    };
+
+    const assignedClassIds = new Set<number>();
+    const classSubjectMap = new Map<number, Set<number>>();
+    try {
+      const taRows = (await db
+        .prepare(`SELECT class_id, subject_id, teacher_user_id FROM teacher_assignments WHERE school_id = ?`)
+        .all(schoolId)) as Array<{ class_id: number; subject_id: number | null; teacher_user_id: number }>;
+      for (const ta of taRows) {
+        if (Number(ta.teacher_user_id) === req.user!.id) assignedClassIds.add(Number(ta.class_id));
+        if (ta.subject_id) {
+          let s = classSubjectMap.get(Number(ta.class_id));
+          if (!s) { s = new Set<number>(); classSubjectMap.set(Number(ta.class_id), s); }
+          s.add(Number(ta.subject_id));
+        }
+      }
+    } catch {
+      // teacher_assignments may not exist in older fixtures
+    }
+    try {
+      const csaRows = (await db
+        .prepare(`SELECT class_id, subject_id FROM class_subject_assignments WHERE school_id = ?`)
+        .all(schoolId)) as Array<{ class_id: number; subject_id: number }>;
+      for (const csa of csaRows) {
+        let s = classSubjectMap.get(Number(csa.class_id));
+        if (!s) { s = new Set<number>(); classSubjectMap.set(Number(csa.class_id), s); }
+        s.add(Number(csa.subject_id));
+      }
+    } catch {
+      // ignore if absent
+    }
+
+    const levelLabelMap: Record<EducationLevelCode, string> = {
+      NURSERY: 'Nursery / Maternelle',
+      PRIMARY: 'Primary / Primaire',
+      SECONDARY: 'Secondary / Secondaire',
+    };
+    const levelOrderMap: Record<EducationLevelCode, number> = { NURSERY: 1, PRIMARY: 2, SECONDARY: 3 };
+
+    const effectiveClasses = allClassesRaw
+      .map((c) => {
+        const levelCode = inferLevel(
+          String(c.raw_level_code || ''),
+          String(c.name || ''),
+          String(c.section || '')
+        );
+        const id = Number(c.id);
+        return {
+          id,
+          name: String(c.name || ''),
+          section: String(c.section || ''),
+          education_level_code: levelCode,
+          education_level_name: String(c.raw_level_name || levelLabelMap[levelCode]),
+          level_order: Number(c.level_order ?? 1),
+          is_assigned: isAdmin || assignedClassIds.has(id),
+          subject_ids: Array.from(classSubjectMap.get(id) || []),
+        };
+      })
+      .sort((a, b) => {
+        const lo = levelOrderMap[a.education_level_code] - levelOrderMap[b.education_level_code];
+        if (lo !== 0) return lo;
+        if (a.level_order !== b.level_order) return a.level_order - b.level_order;
+        return a.name.localeCompare(b.name);
+      });
+
+    const educationLevels = (['NURSERY', 'PRIMARY', 'SECONDARY'] as EducationLevelCode[]).map((code) => ({
+      code,
+      label: levelLabelMap[code],
+      class_count: effectiveClasses.filter((c) => c.education_level_code === code).length,
+    }));
 
     const subjects = (await db
       .prepare(`SELECT id, name, code FROM subjects WHERE school_id = ? ORDER BY name ASC`)
@@ -440,7 +571,7 @@ virtualClassroomRouter.get(
       )
       .all(schoolId)) as Array<Record<string, unknown>>;
 
-    res.json({ classes: effectiveClasses, subjects, teachers });
+    res.json({ classes: effectiveClasses, education_levels: educationLevels, subjects, teachers });
   }
 );
 
@@ -580,6 +711,8 @@ virtualClassroomRouter.get(
       config: {
         enabled: plat.enabled_globally === 1 && schoolCfg.enabled === 1,
         effective_provider: plat.effective_provider,
+        livekit_configured: Boolean(plat.livekit_url && plat.livekit_api_key && plat.livekit_api_secret),
+        livekit_source: plat.livekit_source,
         teacher_can_create: schoolCfg.teacher_can_create === 1,
         allow_recording: plat.allow_recording_global === 1 && schoolCfg.allow_recording === 1,
         allowed_levels: schoolCfg.allowed_levels,
@@ -922,6 +1055,15 @@ virtualClassroomRouter.post('/virtual-classrooms/:id/end', authenticate, async (
     .run(endedAt, endedAt, room.id);
   const updated = await getClassroomById(room.id);
   broadcastToClassroom(room.id, { type: 'room:status', status: 'ENDED', classroom: updated });
+  // Disconnect active non-host participants cleanly so nobody remains stuck in an ended live session
+  const onlineIds = getOnlineUserIds(room.id);
+  setTimeout(() => {
+    for (const uid of onlineIds) {
+      if (uid !== room.teacher_user_id && uid !== req.user!.id) {
+        disconnectUserFromClassroom(room.id, uid, 'This class has ended.');
+      }
+    }
+  }, 150);
   await logClassroomEvent({
     classroomId: room.id,
     schoolId: room.school_id,
@@ -947,6 +1089,24 @@ virtualClassroomRouter.post('/virtual-classrooms/:id/cancel', authenticate, asyn
   const updated = await getClassroomById(room.id);
   broadcastToClassroom(room.id, { type: 'room:status', status: 'CANCELLED', classroom: updated });
   res.json({ classroom: updated });
+});
+
+virtualClassroomRouter.delete('/virtual-classrooms/:id', authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: 'Virtual classroom not found.' });
+    return;
+  }
+  if (!isClassroomModerator(req.user!, room)) {
+    res.status(403).json({ error: 'Only the teacher or administrator can delete this class.' });
+    return;
+  }
+  if (room.status === 'LIVE') {
+    res.status(409).json({ error: 'End the live class before deleting it.' });
+    return;
+  }
+  await db.prepare(`DELETE FROM virtual_classrooms WHERE id = ?`).run(room.id);
+  res.json({ ok: true });
 });
 
 // =========================================================================
@@ -1220,7 +1380,54 @@ virtualClassroomRouter.post('/virtual-classrooms/:id/moderation', authenticate, 
           .run(room.id);
       }
       break;
-    case 'ASSIGN_CO_TEACHER': {
+    case 'LOWER_ALL_HANDS':
+      await db
+        .prepare(`UPDATE virtual_classroom_participants SET hand_raised = 0, hand_raised_at = NULL WHERE classroom_id = ?`)
+        .run(room.id);
+      break;
+    case 'ALLOW_ALL_WHITEBOARD':
+      await db
+        .prepare(`UPDATE virtual_classroom_participants SET can_draw_whiteboard = 1 WHERE classroom_id = ? AND role_in_room = 'STUDENT'`)
+        .run(room.id);
+      await db
+        .prepare(`UPDATE virtual_classroom_whiteboards SET board_mode = 'COLLABORATIVE', updated_by = ?, updated_at = ? WHERE classroom_id = ?`)
+        .run(req.user!.id, nowUtcSql(), room.id);
+      broadcastToClassroom(room.id, { type: 'whiteboard:mode', boardMode: 'COLLABORATIVE', updatedBy: req.user!.id });
+      break;
+    case 'REVOKE_ALL_WHITEBOARD':
+      await db
+        .prepare(`UPDATE virtual_classroom_participants SET can_draw_whiteboard = 0 WHERE classroom_id = ? AND role_in_room = 'STUDENT'`)
+        .run(room.id);
+      await db
+        .prepare(`UPDATE virtual_classroom_whiteboards SET board_mode = 'TEACHER_ONLY', updated_by = ?, updated_at = ? WHERE classroom_id = ?`)
+        .run(req.user!.id, nowUtcSql(), room.id);
+      broadcastToClassroom(room.id, { type: 'whiteboard:mode', boardMode: 'TEACHER_ONLY', updatedBy: req.user!.id });
+      break;
+    case 'SET_WHITEBOARD_MODE': {
+      const nextMode = normalizeWhiteboardMode(body.mode ?? body.boardMode);
+      await ensureDefaultWhiteboard(room.id, room.school_id, req.user!.id);
+      await db
+        .prepare(`UPDATE virtual_classroom_whiteboards SET board_mode = ?, updated_by = ?, updated_at = ? WHERE classroom_id = ?`)
+        .run(nextMode, req.user!.id, nowUtcSql(), room.id);
+      broadcastToClassroom(room.id, { type: 'whiteboard:mode', boardMode: nextMode, updatedBy: req.user!.id });
+      break;
+    }
+    case 'REQUEST_UNMUTE':
+      if (!targetUserId) { res.status(400).json({ error: 'target_user_id required.' }); return; }
+      await db
+        .prepare(`UPDATE virtual_classroom_participants SET is_muted_by_host = 0 WHERE classroom_id = ? AND user_id = ?`)
+        .run(room.id, targetUserId);
+      broadcastToClassroom(
+        room.id,
+        { type: 'media:request_unmute', fromUserId: req.user!.id, fromUserName: req.user!.full_name },
+        { targetUserIds: [targetUserId] }
+      );
+      break;
+    case 'PIN_VIDEO':
+      broadcastToClassroom(room.id, { type: 'room:pinned', targetUserId: targetUserId || null, byUserId: req.user!.id });
+      break;
+    case 'ASSIGN_CO_TEACHER':
+    case 'PROMOTE_CO_TEACHER': {
       if (!targetUserId) { res.status(400).json({ error: 'target_user_id required.' }); return; }
       const u = await db.prepare(`SELECT id FROM users WHERE id = ? AND school_id = ?`).get(targetUserId, room.school_id);
       if (!u) { res.status(404).json({ error: 'User not found in this school.' }); return; }
@@ -1236,6 +1443,18 @@ virtualClassroomRouter.post('/virtual-classrooms/:id/moderation', authenticate, 
            ON CONFLICT (classroom_id, user_id) DO UPDATE SET role_in_room = 'CO_TEACHER', admission_status = 'ADMITTED', can_draw_whiteboard = 1, can_share_screen = 1`
         )
         .run(room.id, room.school_id, targetUserId);
+      break;
+    }
+    case 'DEMOTE_CO_TEACHER': {
+      if (!targetUserId) { res.status(400).json({ error: 'target_user_id required.' }); return; }
+      const co = new Set(safeJsonParse<number[]>(room.co_teacher_user_ids_json, []));
+      co.delete(targetUserId);
+      await db
+        .prepare(`UPDATE virtual_classrooms SET co_teacher_user_ids_json = ?, updated_at = ? WHERE id = ?`)
+        .run(JSON.stringify(Array.from(co)), nowUtcSql(), room.id);
+      await db
+        .prepare(`UPDATE virtual_classroom_participants SET role_in_room = 'STUDENT', can_share_screen = 0 WHERE classroom_id = ? AND user_id = ?`)
+        .run(room.id, targetUserId);
       break;
     }
     default:
@@ -1276,16 +1495,142 @@ virtualClassroomRouter.post('/virtual-classrooms/:id/moderation', authenticate, 
 // COLLABORATIVE WHITEBOARD
 // =========================================================================
 
+// =========================================================================
+// WHITEBOARD LIBRARY (LIST / SEARCH / FILTER)
+// =========================================================================
+
+virtualClassroomRouter.get('/virtual-classrooms/whiteboards/library', authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId!;
+  const isAdmin = isSchoolAdminRole(req.user!);
+  const isTeacher = isTeacherOrCoordinatorRole(req.user!);
+  const search = String(req.query.q || '').trim().toLowerCase();
+  const archivedFilter = req.query.archived === '1' ? 1 : 0;
+  const subjectId = req.query.subjectId ? Number(req.query.subjectId) : null;
+  const classId = req.query.classId ? Number(req.query.classId) : null;
+
+  const params: unknown[] = [schoolId, archivedFilter];
+  let where = `wb.school_id = ? AND wb.is_archived = ?`;
+
+  if (!isAdmin && !isTeacher) {
+    // Students only see published boards from their classes or classrooms they joined
+    const studentClasses = await resolveStudentClassIdsForUser(req.user!.id, schoolId);
+    if (studentClasses.length > 0) {
+      const ph = studentClasses.map(() => '?').join(',');
+      where += ` AND wb.is_published_to_students = 1 AND (vc.class_id IN (${ph}) OR EXISTS (SELECT 1 FROM virtual_classroom_participants p WHERE p.classroom_id = wb.classroom_id AND p.user_id = ?))`;
+      params.push(...studentClasses, req.user!.id);
+    } else {
+      where += ` AND wb.is_published_to_students = 1 AND EXISTS (SELECT 1 FROM virtual_classroom_participants p WHERE p.classroom_id = wb.classroom_id AND p.user_id = ?)`;
+      params.push(req.user!.id);
+    }
+  } else if (!isAdmin) {
+    where += ` AND (vc.teacher_user_id = ? OR EXISTS (SELECT 1 FROM virtual_classroom_participants p WHERE p.classroom_id = wb.classroom_id AND p.user_id = ?))`;
+    params.push(req.user!.id, req.user!.id);
+  }
+
+  if (subjectId) {
+    where += ` AND COALESCE(wb.subject_id, vc.subject_id) = ?`;
+    params.push(subjectId);
+  }
+  if (classId) {
+    where += ` AND COALESCE(wb.class_id, vc.class_id) = ?`;
+    params.push(classId);
+  }
+
+  const rows = (await db
+    .prepare(
+      `SELECT wb.id, wb.classroom_id, wb.school_id, wb.title, wb.board_mode,
+              COALESCE(wb.subject_id, vc.subject_id) AS subject_id,
+              COALESCE(wb.class_id, vc.class_id) AS class_id,
+              COALESCE(NULLIF(wb.term_label, ''), vc.term_label) AS term_label,
+              wb.is_archived, wb.is_published_to_students, wb.presentation_sync,
+              wb.active_page_index, wb.version, wb.last_saved_at, wb.updated_at, wb.created_at,
+              wb.pages_json,
+              vc.title AS classroom_title, vc.status AS classroom_status,
+              vc.education_level_code, vc.teacher_user_id,
+              u.full_name AS teacher_name,
+              c.name AS class_name,
+              s.name AS subject_name,
+              (SELECT COUNT(*) FROM virtual_classroom_whiteboard_versions v WHERE v.whiteboard_id = wb.id) AS version_count
+       FROM virtual_classroom_whiteboards wb
+       JOIN virtual_classrooms vc ON vc.id = wb.classroom_id
+       LEFT JOIN users u ON u.id = vc.teacher_user_id
+       LEFT JOIN classes c ON c.id = COALESCE(wb.class_id, vc.class_id)
+       LEFT JOIN subjects s ON s.id = COALESCE(wb.subject_id, vc.subject_id)
+       WHERE ${where}
+       ORDER BY wb.updated_at DESC
+       LIMIT 100`
+    )
+    .all(...params)) as Array<Record<string, unknown>>;
+
+  const filtered = rows
+    .filter((r) => {
+      if (!search) return true;
+      const hay = `${String(r.title || '')} ${String(r.classroom_title || '')} ${String(r.class_name || '')} ${String(r.subject_name || '')} ${String(r.teacher_name || '')}`.toLowerCase();
+      return hay.includes(search);
+    })
+    .map((r) => {
+      const parsedPages = safeJsonParse<unknown[]>(r.pages_json, []);
+      return {
+        id: r.id,
+        classroom_id: r.classroom_id,
+        title: r.title,
+        board_mode: normalizeWhiteboardMode(r.board_mode),
+        subject_id: r.subject_id,
+        class_id: r.class_id,
+        term_label: r.term_label,
+        is_archived: Number(r.is_archived ?? 0),
+        is_published_to_students: Number(r.is_published_to_students ?? 0),
+        presentation_sync: Number(r.presentation_sync ?? 1),
+        page_count: parsedPages.length,
+        version: Number(r.version ?? 1),
+        version_count: Number(r.version_count ?? 0),
+        last_saved_at: r.last_saved_at,
+        updated_at: r.updated_at,
+        classroom_title: r.classroom_title,
+        classroom_status: r.classroom_status,
+        education_level_code: r.education_level_code,
+        teacher_name: r.teacher_name,
+        class_name: r.class_name,
+        subject_name: r.subject_name,
+      };
+    });
+
+  res.json({ boards: filtered });
+});
+
 virtualClassroomRouter.get('/virtual-classrooms/:id/whiteboard', authenticate, async (req, res) => {
   const room = await getClassroomById(Number(req.params.id));
   if (!room) { res.status(404).json({ error: 'Classroom not found.' }); return; }
   const access = await canUserAccessClassroom(req.user!, room);
   if (!access.allowed) { res.status(403).json({ error: 'Access denied.' }); return; }
   const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user!.id);
+  const schoolCfg = await getSchoolVirtualClassroomConfig(room.school_id);
+  const assets = (await db
+    .prepare(
+      `SELECT id, file_uuid, asset_type, original_filename, page_count, mime_type, size_bytes, created_at
+       FROM virtual_classroom_whiteboard_assets
+       WHERE classroom_id = ? AND school_id = ?
+       ORDER BY id DESC`
+    )
+    .all(room.id, room.school_id)) as Array<Record<string, unknown>>;
+
   res.json({
     whiteboard: {
       ...wb,
+      board_mode: normalizeWhiteboardMode(wb.board_mode),
+      presentation_sync: Number(wb.presentation_sync ?? 1) === 1,
+      is_archived: Number(wb.is_archived ?? 0) === 1,
+      is_published_to_students: Number(wb.is_published_to_students ?? 0) === 1,
+      settings: safeJsonParse(wb.settings_json, {}),
       pages: safeJsonParse(wb.pages_json, [{ id: 'page-1', name: 'Page 1', background: 'plain', strokes: [] }]),
+      assets,
+    },
+    config: {
+      enabled: schoolCfg.whiteboard_enabled === 1,
+      maxPages: schoolCfg.whiteboard_max_pages,
+      maxAssetMb: schoolCfg.whiteboard_max_asset_mb,
+      pdfImportEnabled: schoolCfg.whiteboard_pdf_import_enabled === 1,
+      allowedTemplates: schoolCfg.whiteboard_allowed_templates,
     },
   });
 });
@@ -1293,61 +1638,639 @@ virtualClassroomRouter.get('/virtual-classrooms/:id/whiteboard', authenticate, a
 virtualClassroomRouter.put('/virtual-classrooms/:id/whiteboard', authenticate, async (req, res) => {
   const room = await getClassroomById(Number(req.params.id));
   if (!room) { res.status(404).json({ error: 'Classroom not found.' }); return; }
+  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user!.id);
+  const boardMode = normalizeWhiteboardMode(wb.board_mode);
   const isMod = isClassroomModerator(req.user!, room);
   if (!isMod) {
-    const p = (await db
-      .prepare(`SELECT can_draw_whiteboard FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`)
-      .get(room.id, req.user!.id)) as { can_draw_whiteboard?: number } | undefined;
-    if (Number(p?.can_draw_whiteboard ?? 0) !== 1) {
-      res.status(403).json({ error: 'Whiteboard editing is locked for students.' });
+    if (boardMode === 'READ_ONLY') {
+      res.status(403).json({ error: 'Whiteboard is in read-only mode.' });
       return;
     }
+    if (boardMode !== 'COLLABORATIVE') {
+      const p = (await db
+        .prepare(`SELECT can_draw_whiteboard FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`)
+        .get(room.id, req.user!.id)) as { can_draw_whiteboard?: number } | undefined;
+      if (Number(p?.can_draw_whiteboard ?? 0) !== 1) {
+        res.status(403).json({ error: 'Whiteboard editing is locked for students.' });
+        return;
+      }
+    }
   }
+  const schoolCfg = await getSchoolVirtualClassroomConfig(room.school_id);
+  const maxPages = Math.max(5, Math.min(100, schoolCfg.whiteboard_max_pages || 40));
   const body = (req.body ?? {}) as Record<string, unknown>;
-  const pages = Array.isArray(body.pages) ? body.pages.slice(0, 20) : [];
+  const pages = Array.isArray(body.pages) ? body.pages.slice(0, maxPages) : [];
+  if (pages.length === 0) {
+    res.status(400).json({ error: 'At least one whiteboard page is required.' });
+    return;
+  }
   const activeIdx = Math.max(0, Math.min(Math.max(0, pages.length - 1), Number(body.activePageIndex ?? 0)));
-  await ensureDefaultWhiteboard(room.id, room.school_id, req.user!.id);
+  const savedAt = nowUtcSql();
+  const nextVersion = Number(wb.version ?? 1) + 1;
+
+  if (body.saveSnapshot === true) {
+    await createWhiteboardVersionSnapshot({
+      whiteboardId: Number(wb.id),
+      classroomId: room.id,
+      schoolId: room.school_id,
+      label: String(body.snapshotLabel || 'Manual Save').slice(0, 120),
+      pagesJson: JSON.stringify(pages),
+      activePageIndex: activeIdx,
+      versionNumber: nextVersion,
+      userId: req.user!.id,
+    });
+  }
+
   await db
     .prepare(
       `UPDATE virtual_classroom_whiteboards
        SET pages_json = ?, active_page_index = ?, title = COALESCE(?, title),
-           version = version + 1, updated_by = ?, updated_at = ?
+           version = ?, updated_by = ?, updated_at = ?, last_saved_at = ?
        WHERE classroom_id = ?`
     )
-    .run(JSON.stringify(pages), activeIdx, body.title ? String(body.title).slice(0, 120) : null, req.user!.id, nowUtcSql(), room.id);
+    .run(
+      JSON.stringify(pages),
+      activeIdx,
+      body.title ? String(body.title).slice(0, 120) : null,
+      nextVersion,
+      req.user!.id,
+      savedAt,
+      savedAt,
+      room.id
+    );
 
-  broadcastToClassroom(room.id, { type: 'whiteboard:state', pages, activePageIndex: activeIdx }, { excludeUserId: req.user!.id });
-  res.json({ ok: true, activePageIndex: activeIdx });
+  broadcastToClassroom(
+    room.id,
+    {
+      type: 'whiteboard:state',
+      pages,
+      activePageIndex: activeIdx,
+      boardMode,
+      presentationSync: Number(wb.presentation_sync ?? 1) === 1,
+      version: nextVersion,
+    },
+    { excludeUserId: req.user!.id }
+  );
+  res.json({ ok: true, activePageIndex: activeIdx, version: nextVersion, last_saved_at: savedAt });
+});
+
+virtualClassroomRouter.patch('/virtual-classrooms/:id/whiteboard/meta', authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) { res.status(404).json({ error: 'Classroom not found.' }); return; }
+  if (!isClassroomModerator(req.user!, room)) {
+    res.status(403).json({ error: 'Only teachers or administrators can update whiteboard settings.' });
+    return;
+  }
+  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user!.id);
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const nextTitle = body.title !== undefined ? String(body.title).trim().slice(0, 120) || String(wb.title) : String(wb.title);
+  const nextMode = body.board_mode !== undefined ? normalizeWhiteboardMode(body.board_mode) : normalizeWhiteboardMode(wb.board_mode);
+  const nextArchived = body.is_archived !== undefined ? (body.is_archived ? 1 : 0) : Number(wb.is_archived ?? 0);
+  const nextPublished = body.is_published_to_students !== undefined ? (body.is_published_to_students ? 1 : 0) : Number(wb.is_published_to_students ?? 0);
+  const nextSync = body.presentation_sync !== undefined ? (body.presentation_sync ? 1 : 0) : Number(wb.presentation_sync ?? 1);
+  const nextTerm = body.term_label !== undefined ? String(body.term_label).slice(0, 40) : String(wb.term_label || '');
+  const updatedAt = nowUtcSql();
+
+  await db
+    .prepare(
+      `UPDATE virtual_classroom_whiteboards
+       SET title = ?, board_mode = ?, is_archived = ?, is_published_to_students = ?,
+           presentation_sync = ?, term_label = ?, updated_by = ?, updated_at = ?
+       WHERE classroom_id = ?`
+    )
+    .run(nextTitle, nextMode, nextArchived, nextPublished, nextSync, nextTerm, req.user!.id, updatedAt, room.id);
+
+  broadcastToClassroom(room.id, {
+    type: 'whiteboard:mode',
+    boardMode: nextMode,
+    presentationSync: nextSync === 1,
+    updatedBy: req.user!.id,
+  });
+
+  res.json({
+    ok: true,
+    meta: {
+      title: nextTitle,
+      board_mode: nextMode,
+      is_archived: nextArchived === 1,
+      is_published_to_students: nextPublished === 1,
+      presentation_sync: nextSync === 1,
+      term_label: nextTerm,
+      updated_at: updatedAt,
+    },
+  });
+});
+
+virtualClassroomRouter.post('/virtual-classrooms/:id/whiteboard/duplicate', authenticate, async (req, res) => {
+  const sourceRoom = await getClassroomById(Number(req.params.id));
+  if (!sourceRoom) { res.status(404).json({ error: 'Source classroom not found.' }); return; }
+  if (!isClassroomModerator(req.user!, sourceRoom)) {
+    res.status(403).json({ error: 'Only teachers or administrators can duplicate whiteboards.' });
+    return;
+  }
+  const sourceWb = await ensureDefaultWhiteboard(sourceRoom.id, sourceRoom.school_id, req.user!.id);
+  const newTitle = String(req.body?.title || `${String(sourceWb.title || sourceRoom.title)} (Copy)`).slice(0, 120);
+  const roomUuid = generateRoomUuid();
+  const nowSql = nowUtcSql();
+  const newRoom = (await db
+    .prepare(
+      `INSERT INTO virtual_classrooms (
+         room_uuid, school_id, term_label, class_id, subject_id, education_level_code,
+         teacher_user_id, title, description, scheduled_start, scheduled_end, status, language
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SCHEDULED', ?)
+       RETURNING id`
+    )
+    .get(
+      roomUuid,
+      sourceRoom.school_id,
+      sourceRoom.term_label,
+      sourceRoom.class_id,
+      sourceRoom.subject_id,
+      sourceRoom.education_level_code,
+      req.user!.id,
+      newTitle,
+      `Duplicated whiteboard from "${sourceRoom.title}".`,
+      nowSql,
+      nowSql,
+      sourceRoom.language || 'en'
+    )) as { id: number };
+
+  await db
+    .prepare(
+      `INSERT INTO virtual_classroom_whiteboards (
+         classroom_id, school_id, title, board_mode, subject_id, class_id, term_label,
+         pages_json, active_page_index, version, updated_by, last_saved_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
+    )
+    .run(
+      newRoom.id,
+      sourceRoom.school_id,
+      newTitle,
+      normalizeWhiteboardMode(sourceWb.board_mode),
+      sourceWb.subject_id ?? sourceRoom.subject_id,
+      sourceWb.class_id ?? sourceRoom.class_id,
+      sourceWb.term_label ?? sourceRoom.term_label,
+      sourceWb.pages_json,
+      Number(sourceWb.active_page_index ?? 0),
+      req.user!.id,
+      nowSql
+    );
+
+  res.status(201).json({ ok: true, classroomId: newRoom.id, title: newTitle });
+});
+
+virtualClassroomRouter.get('/virtual-classrooms/:id/whiteboard/versions', authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) { res.status(404).json({ error: 'Classroom not found.' }); return; }
+  const access = await canUserAccessClassroom(req.user!, room);
+  if (!access.allowed) { res.status(403).json({ error: 'Access denied.' }); return; }
+  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user!.id);
+  const versions = (await db
+    .prepare(
+      `SELECT v.id, v.version_number, v.label, v.active_page_index, v.created_by, v.created_at,
+              u.full_name AS created_by_name
+       FROM virtual_classroom_whiteboard_versions v
+       LEFT JOIN users u ON u.id = v.created_by
+       WHERE v.whiteboard_id = ?
+       ORDER BY v.id DESC
+       LIMIT 30`
+    )
+    .all(Number(wb.id))) as Array<Record<string, unknown>>;
+  res.json({ versions });
+});
+
+virtualClassroomRouter.post('/virtual-classrooms/:id/whiteboard/versions', authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) { res.status(404).json({ error: 'Classroom not found.' }); return; }
+  if (!isClassroomModerator(req.user!, room)) {
+    res.status(403).json({ error: 'Only teachers can save named version snapshots.' });
+    return;
+  }
+  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user!.id);
+  const label = String(req.body?.label || `Snapshot v${Number(wb.version ?? 1)}`).trim().slice(0, 120);
+  const pagesJson = Array.isArray(req.body?.pages) ? JSON.stringify(req.body.pages) : String(wb.pages_json || '[]');
+  const snapshot = await createWhiteboardVersionSnapshot({
+    whiteboardId: Number(wb.id),
+    classroomId: room.id,
+    schoolId: room.school_id,
+    label,
+    pagesJson,
+    activePageIndex: Number(req.body?.activePageIndex ?? wb.active_page_index ?? 0),
+    versionNumber: Number(wb.version ?? 1),
+    userId: req.user!.id,
+  });
+  res.status(201).json({ version: snapshot });
+});
+
+virtualClassroomRouter.post('/virtual-classrooms/:id/whiteboard/versions/:verId/restore', authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) { res.status(404).json({ error: 'Classroom not found.' }); return; }
+  if (!isClassroomModerator(req.user!, room)) {
+    res.status(403).json({ error: 'Only teachers can restore whiteboard versions.' });
+    return;
+  }
+  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user!.id);
+  const ver = (await db
+    .prepare(
+      `SELECT * FROM virtual_classroom_whiteboard_versions
+       WHERE id = ? AND whiteboard_id = ? AND school_id = ?`
+    )
+    .get(Number(req.params.verId), Number(wb.id), room.school_id)) as Record<string, unknown> | undefined;
+  if (!ver) { res.status(404).json({ error: 'Snapshot not found.' }); return; }
+
+  // Backup current state before restoring
+  await createWhiteboardVersionSnapshot({
+    whiteboardId: Number(wb.id),
+    classroomId: room.id,
+    schoolId: room.school_id,
+    label: `Auto-backup before restoring "${String(ver.label || '')}"`,
+    pagesJson: String(wb.pages_json || '[]'),
+    activePageIndex: Number(wb.active_page_index ?? 0),
+    versionNumber: Number(wb.version ?? 1),
+    userId: req.user!.id,
+  });
+
+  const nextVersion = Number(wb.version ?? 1) + 1;
+  const pages = safeJsonParse<unknown[]>(ver.pages_json, [{ id: 'page-1', name: 'Page 1', background: 'plain', strokes: [] }]);
+  const activeIdx = Math.max(0, Math.min(pages.length - 1, Number(ver.active_page_index ?? 0)));
+  const nowSql = nowUtcSql();
+
+  await db
+    .prepare(
+      `UPDATE virtual_classroom_whiteboards
+       SET pages_json = ?, active_page_index = ?, version = ?, updated_by = ?, updated_at = ?, last_saved_at = ?
+       WHERE id = ?`
+    )
+    .run(JSON.stringify(pages), activeIdx, nextVersion, req.user!.id, nowSql, nowSql, Number(wb.id));
+
+  broadcastToClassroom(room.id, {
+    type: 'whiteboard:state',
+    pages,
+    activePageIndex: activeIdx,
+    boardMode: normalizeWhiteboardMode(wb.board_mode),
+    version: nextVersion,
+  });
+
+  res.json({ ok: true, pages, activePageIndex: activeIdx, version: nextVersion });
+});
+
+virtualClassroomRouter.get('/virtual-classrooms/:id/whiteboard/assets', authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) { res.status(404).json({ error: 'Classroom not found.' }); return; }
+  const access = await canUserAccessClassroom(req.user!, room);
+  if (!access.allowed) { res.status(403).json({ error: 'Access denied.' }); return; }
+  const assets = (await db
+    .prepare(
+      `SELECT id, file_uuid, asset_type, original_filename, page_count, mime_type, size_bytes, created_at
+       FROM virtual_classroom_whiteboard_assets
+       WHERE classroom_id = ? AND school_id = ?
+       ORDER BY id DESC`
+    )
+    .all(room.id, room.school_id)) as Array<Record<string, unknown>>;
+  res.json({ assets });
+});
+
+virtualClassroomRouter.post(
+  '/virtual-classrooms/:id/whiteboard/assets',
+  authenticate,
+  uploadMemory.single('file'),
+  async (req, res) => {
+    const room = await getClassroomById(Number(req.params.id));
+    if (!room) { res.status(404).json({ error: 'Classroom not found.' }); return; }
+    if (!isClassroomModerator(req.user!, room)) {
+      res.status(403).json({ error: 'Only teachers can import documents or images onto the whiteboard.' });
+      return;
+    }
+    const file = req.file;
+    if (!file) { res.status(400).json({ error: 'No file uploaded.' }); return; }
+    const schoolCfg = await getSchoolVirtualClassroomConfig(room.school_id);
+    const maxBytes = Math.max(2, schoolCfg.whiteboard_max_asset_mb || 25) * 1024 * 1024;
+    if (file.size > maxBytes) {
+      res.status(413).json({ error: `File exceeds maximum allowed whiteboard asset size (${schoolCfg.whiteboard_max_asset_mb} MB).` });
+      return;
+    }
+    const ext = getSafeExt(file.originalname);
+    const isPdf = ext === 'pdf' || file.mimetype === 'application/pdf';
+    const isImg = ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext) || file.mimetype.startsWith('image/');
+    if (!isPdf && !isImg) {
+      res.status(400).json({ error: 'Only PDF documents and image files (PNG, JPG, WebP, GIF) are allowed on the whiteboard.' });
+      return;
+    }
+    if (isPdf && !schoolCfg.whiteboard_pdf_import_enabled) {
+      res.status(403).json({ error: 'PDF import is currently disabled by your school administrator.' });
+      return;
+    }
+
+    const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user!.id);
+    const stored = await uploadCloudObject({
+      schoolId: room.school_id,
+      ownerUserId: req.user!.id,
+      bucket: 'school-documents',
+      entityType: 'virtual_classroom_whiteboard_asset',
+      entityId: room.id,
+      originalFilename: file.originalname,
+      buffer: file.buffer,
+      mimeType: isPdf ? 'application/pdf' : file.mimetype,
+      ext,
+      isImageMedia: isImg,
+      accessLevel: 'PRIVATE',
+    });
+
+    const pageCount = Math.max(1, Math.min(100, Number(req.body?.page_count ?? 1)));
+    const inserted = (await db
+      .prepare(
+        `INSERT INTO virtual_classroom_whiteboard_assets (
+           whiteboard_id, classroom_id, school_id, file_uuid, asset_type, original_filename,
+           page_count, mime_type, size_bytes, uploaded_by
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         RETURNING id, file_uuid, asset_type, original_filename, page_count, mime_type, size_bytes, created_at`
+      )
+      .get(
+        Number(wb.id),
+        room.id,
+        room.school_id,
+        stored.file_uuid,
+        isPdf ? 'PDF' : 'IMAGE',
+        String(file.originalname || '').slice(0, 200),
+        pageCount,
+        isPdf ? 'application/pdf' : file.mimetype,
+        file.size,
+        req.user!.id
+      )) as Record<string, unknown>;
+
+    res.status(201).json({ asset: inserted });
+  }
+);
+
+virtualClassroomRouter.delete('/virtual-classrooms/:id/whiteboard/assets/:assetId', authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) { res.status(404).json({ error: 'Classroom not found.' }); return; }
+  if (!isClassroomModerator(req.user!, room)) {
+    res.status(403).json({ error: 'Only teachers can delete whiteboard assets.' });
+    return;
+  }
+  const asset = (await db
+    .prepare(
+      `SELECT * FROM virtual_classroom_whiteboard_assets
+       WHERE id = ? AND classroom_id = ? AND school_id = ?`
+    )
+    .get(Number(req.params.assetId), room.id, room.school_id)) as { id: number; file_uuid: string } | undefined;
+  if (!asset) { res.status(404).json({ error: 'Asset not found.' }); return; }
+  await db.prepare(`DELETE FROM virtual_classroom_whiteboard_assets WHERE id = ?`).run(asset.id);
+  if (asset.file_uuid) {
+    try {
+      const obj = await getCloudObjectByUuid(asset.file_uuid);
+      if (obj) await deleteCloudObject(obj);
+    } catch {
+      // ignore missing storage object cleanup error
+    }
+  }
+  res.json({ ok: true });
+});
+
+virtualClassroomRouter.post('/virtual-classrooms/:id/whiteboard/export-pdf', authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) { res.status(404).json({ error: 'Classroom not found.' }); return; }
+  const access = await canUserAccessClassroom(req.user!, room);
+  if (!access.allowed) { res.status(403).json({ error: 'Access denied.' }); return; }
+  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user!.id);
+  const body = (req.body ?? {}) as {
+    title?: string;
+    pageImages?: Array<{ name?: string; dataUrl?: string }>;
+  };
+  const boardTitle = String(body.title || wb.title || room.title || 'KRR Whiteboard').slice(0, 140);
+  const pageImages = Array.isArray(body.pageImages) ? body.pageImages.slice(0, 40) : [];
+
+  const pdfDoc = new PDFDocument({ layout: 'landscape', size: 'A4', margin: 28, autoFirstPage: false });
+  const chunks: Buffer[] = [];
+  pdfDoc.on('data', (c: Buffer) => chunks.push(c));
+  const done = new Promise<Buffer>((resolve, reject) => {
+    pdfDoc.on('end', () => resolve(Buffer.concat(chunks)));
+    pdfDoc.on('error', reject);
+  });
+
+  if (pageImages.length > 0) {
+    for (let i = 0; i < pageImages.length; i++) {
+      const entry = pageImages[i];
+      pdfDoc.addPage({ layout: 'landscape', size: 'A4', margin: 28 });
+      pdfDoc.fontSize(10).fillColor('#0f172a').text(`${boardTitle} — ${entry?.name || `Page ${i + 1}`}`, 28, 16, { width: 700 });
+      pdfDoc.fontSize(8).fillColor('#64748b').text(`Exported ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`, 650, 16, { align: 'right', width: 164 });
+      const rawUrl = String(entry?.dataUrl || '');
+      const m = rawUrl.match(/^data:image\/(png|jpe?g);base64,(.+)$/i);
+      if (m) {
+        try {
+          const imgBuf = Buffer.from(m[2], 'base64');
+          pdfDoc.image(imgBuf, 28, 36, { fit: [786, 530], align: 'center', valign: 'center' });
+        } catch {
+          pdfDoc.fontSize(11).fillColor('#991b1b').text('Unable to render image for this page.', 28, 100);
+        }
+      } else {
+        pdfDoc.fontSize(11).fillColor('#64748b').text('(Empty page)', 28, 100);
+      }
+    }
+  } else {
+    // Fallback vector-summary PDF if client did not send rasterized page snapshots
+    const storedPages = safeJsonParse<Array<{ name?: string; background?: string; strokes?: Array<Record<string, unknown>> }>>(
+      wb.pages_json,
+      [{ name: 'Page 1', background: 'plain', strokes: [] }]
+    );
+    for (let i = 0; i < storedPages.length; i++) {
+      const pg = storedPages[i];
+      pdfDoc.addPage({ layout: 'landscape', size: 'A4', margin: 36 });
+      pdfDoc.fontSize(14).fillColor('#065f46').text(`${boardTitle} — ${pg.name || `Page ${i + 1}`}`);
+      pdfDoc.moveDown(0.5);
+      pdfDoc.fontSize(9).fillColor('#475569').text(`Background: ${pg.background || 'plain'} | Objects: ${(pg.strokes || []).length}`);
+      pdfDoc.moveDown(1);
+      for (const obj of (pg.strokes || []).slice(0, 60)) {
+        if (obj.text) {
+          pdfDoc.fontSize(11).fillColor('#0f172a').text(`• ${String(obj.text)}`);
+        }
+      }
+    }
+  }
+
+  pdfDoc.end();
+  const buffer = await done;
+  const safeName = boardTitle.replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'whiteboard';
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${safeName}.pdf"`);
+  res.send(buffer);
 });
 
 virtualClassroomRouter.post('/virtual-classrooms/:id/whiteboard/stroke', authenticate, async (req, res) => {
   const room = await getClassroomById(Number(req.params.id));
   if (!room) { res.status(404).json({ error: 'Classroom not found.' }); return; }
+  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user!.id);
+  const boardMode = normalizeWhiteboardMode(wb.board_mode);
   const isMod = isClassroomModerator(req.user!, room);
   if (!isMod) {
-    const p = (await db
-      .prepare(`SELECT can_draw_whiteboard FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`)
-      .get(room.id, req.user!.id)) as { can_draw_whiteboard?: number } | undefined;
-    if (Number(p?.can_draw_whiteboard ?? 0) !== 1) {
-      res.status(403).json({ error: 'You do not have permission to draw on this whiteboard.' });
+    if (boardMode === 'READ_ONLY') {
+      res.status(403).json({ error: 'Whiteboard is in read-only mode.' });
       return;
     }
+    if (boardMode !== 'COLLABORATIVE') {
+      const p = (await db
+        .prepare(`SELECT can_draw_whiteboard FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`)
+        .get(room.id, req.user!.id)) as { can_draw_whiteboard?: number } | undefined;
+      if (Number(p?.can_draw_whiteboard ?? 0) !== 1) {
+        res.status(403).json({ error: 'You do not have permission to draw on this whiteboard.' });
+        return;
+      }
+    }
   }
-  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user!.id);
-  const pages = safeJsonParse<Array<{ id: string; name: string; background: string; strokes: unknown[] }>>(
+  const pages = safeJsonParse<Array<{ id: string; name: string; background: string; strokes: Array<Record<string, unknown>> }>>(
     wb.pages_json,
     [{ id: 'page-1', name: 'Page 1', background: 'plain', strokes: [] }]
   );
   const idx = Math.max(0, Math.min(pages.length - 1, Number(req.body?.pageIndex ?? wb.active_page_index ?? 0)));
   if (req.body?.stroke && typeof req.body.stroke === 'object') {
-    pages[idx].strokes = [...(pages[idx].strokes || []).slice(-1500), req.body.stroke];
+    const stroke = req.body.stroke as Record<string, unknown>;
+    const list = Array.isArray(pages[idx].strokes) ? pages[idx].strokes : [];
+    const sid = stroke.id ? String(stroke.id) : '';
+    const existingIdx = sid ? list.findIndex((o) => String(o?.id || '') === sid) : -1;
+    if (existingIdx >= 0) list[existingIdx] = stroke;
+    else list.push(stroke);
+    pages[idx].strokes = list.slice(-2500);
     await db
       .prepare(
-        `UPDATE virtual_classroom_whiteboards SET pages_json = ?, version = version + 1, updated_by = ?, updated_at = ? WHERE classroom_id = ?`
+        `UPDATE virtual_classroom_whiteboards SET pages_json = ?, version = version + 1, updated_by = ?, updated_at = ?, last_saved_at = ? WHERE classroom_id = ?`
       )
-      .run(JSON.stringify(pages), req.user!.id, nowUtcSql(), room.id);
-    broadcastToClassroom(room.id, { type: 'whiteboard:stroke', pageIndex: idx, stroke: req.body.stroke }, { excludeUserId: req.user!.id });
+      .run(JSON.stringify(pages), req.user!.id, nowUtcSql(), nowUtcSql(), room.id);
+    broadcastToClassroom(room.id, { type: 'whiteboard:object:upsert', pageIndex: idx, object: stroke }, { excludeUserId: req.user!.id });
   }
+  res.json({ ok: true });
+});
+
+// =========================================================================
+// LIVE Q&A PANEL
+// =========================================================================
+
+virtualClassroomRouter.get('/virtual-classrooms/:id/qa', authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) { res.status(404).json({ error: 'Classroom not found.' }); return; }
+  const access = await canUserAccessClassroom(req.user!, room);
+  if (!access.allowed) { res.status(403).json({ error: 'Access denied.' }); return; }
+  const rows = (await db
+    .prepare(
+      `SELECT * FROM virtual_classroom_questions
+       WHERE classroom_id = ? AND school_id = ?
+       ORDER BY is_pinned DESC, id DESC
+       LIMIT 200`
+    )
+    .all(room.id, room.school_id)) as Array<Record<string, unknown>>;
+  res.json({
+    questions: rows.map((q) => {
+      const upvotes = safeJsonParse<number[]>(q.upvote_user_ids_json, []);
+      return {
+        id: q.id,
+        classroom_id: q.classroom_id,
+        asked_by: q.asked_by,
+        asked_by_name: q.asked_by_name,
+        question_text: q.question_text,
+        answer_text: q.answer_text,
+        answered_by: q.answered_by,
+        answered_by_name: q.answered_by_name,
+        status: q.status,
+        is_pinned: Number(q.is_pinned ?? 0),
+        upvote_count: upvotes.length,
+        has_upvoted: upvotes.includes(req.user!.id),
+        created_at: q.created_at,
+        answered_at: q.answered_at,
+      };
+    }),
+  });
+});
+
+virtualClassroomRouter.post('/virtual-classrooms/:id/qa', authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) { res.status(404).json({ error: 'Classroom not found.' }); return; }
+  const access = await canUserAccessClassroom(req.user!, room);
+  if (!access.allowed) { res.status(403).json({ error: 'Access denied.' }); return; }
+  const text = String(req.body?.question_text || '').trim().slice(0, 1000);
+  if (!text) { res.status(400).json({ error: 'Question text is required.' }); return; }
+  const inserted = (await db
+    .prepare(
+      `INSERT INTO virtual_classroom_questions (
+         classroom_id, school_id, asked_by, asked_by_name, question_text, status
+       ) VALUES (?, ?, ?, ?, ?, 'OPEN')
+       RETURNING *`
+    )
+    .get(room.id, room.school_id, req.user!.id, req.user!.full_name || 'Participant', text)) as Record<string, unknown>;
+  broadcastToClassroom(room.id, { type: 'qa:updated', questionId: inserted.id });
+  res.status(201).json({
+    question: {
+      ...inserted,
+      upvote_count: 0,
+      has_upvoted: false,
+    },
+  });
+});
+
+virtualClassroomRouter.patch('/virtual-classrooms/:id/qa/:qaId', authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) { res.status(404).json({ error: 'Classroom not found.' }); return; }
+  const access = await canUserAccessClassroom(req.user!, room);
+  if (!access.allowed) { res.status(403).json({ error: 'Access denied.' }); return; }
+  const qRow = (await db
+    .prepare(`SELECT * FROM virtual_classroom_questions WHERE id = ? AND classroom_id = ? AND school_id = ?`)
+    .get(Number(req.params.qaId), room.id, room.school_id)) as Record<string, unknown> | undefined;
+  if (!qRow) { res.status(404).json({ error: 'Question not found.' }); return; }
+
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  if (body.action === 'upvote') {
+    const upvotes = new Set(safeJsonParse<number[]>(qRow.upvote_user_ids_json, []));
+    if (upvotes.has(req.user!.id)) upvotes.delete(req.user!.id);
+    else upvotes.add(req.user!.id);
+    await db
+      .prepare(`UPDATE virtual_classroom_questions SET upvote_user_ids_json = ? WHERE id = ?`)
+      .run(JSON.stringify(Array.from(upvotes)), Number(qRow.id));
+    broadcastToClassroom(room.id, { type: 'qa:updated', questionId: qRow.id });
+    res.json({ ok: true, upvote_count: upvotes.size, has_upvoted: upvotes.has(req.user!.id) });
+    return;
+  }
+
+  if (!isClassroomModerator(req.user!, room)) {
+    res.status(403).json({ error: 'Only teachers can answer, pin, or resolve questions.' });
+    return;
+  }
+  const answerText = body.answer_text !== undefined ? String(body.answer_text).trim().slice(0, 2000) : String(qRow.answer_text || '');
+  const nextStatus = body.status === 'ANSWERED' || body.status === 'OPEN' || body.status === 'DISMISSED'
+    ? String(body.status)
+    : answerText ? 'ANSWERED' : String(qRow.status || 'OPEN');
+  const nextPinned = body.is_pinned !== undefined ? (body.is_pinned ? 1 : 0) : Number(qRow.is_pinned ?? 0);
+
+  await db
+    .prepare(
+      `UPDATE virtual_classroom_questions
+       SET answer_text = ?, answered_by = ?, answered_by_name = ?, status = ?, is_pinned = ?, answered_at = ?
+       WHERE id = ?`
+    )
+    .run(
+      answerText,
+      answerText ? req.user!.id : qRow.answered_by,
+      answerText ? req.user!.full_name : String(qRow.answered_by_name || ''),
+      nextStatus,
+      nextPinned,
+      answerText ? nowUtcSql() : qRow.answered_at,
+      Number(qRow.id)
+    );
+  broadcastToClassroom(room.id, { type: 'qa:updated', questionId: qRow.id });
+  res.json({ ok: true });
+});
+
+virtualClassroomRouter.delete('/virtual-classrooms/:id/qa/:qaId', authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) { res.status(404).json({ error: 'Classroom not found.' }); return; }
+  const qRow = (await db
+    .prepare(`SELECT id, asked_by FROM virtual_classroom_questions WHERE id = ? AND classroom_id = ? AND school_id = ?`)
+    .get(Number(req.params.qaId), room.id, room.school_id)) as { id: number; asked_by: number } | undefined;
+  if (!qRow) { res.status(404).json({ error: 'Question not found.' }); return; }
+  if (!isClassroomModerator(req.user!, room) && qRow.asked_by !== req.user!.id) {
+    res.status(403).json({ error: 'Not authorized to delete this question.' });
+    return;
+  }
+  await db.prepare(`DELETE FROM virtual_classroom_questions WHERE id = ?`).run(qRow.id);
+  broadcastToClassroom(room.id, { type: 'qa:updated', questionId: qRow.id });
   res.json({ ok: true });
 });
 

@@ -539,32 +539,82 @@ export async function seedSchoolReportCardDefaults(schoolId: number): Promise<vo
     }
   }
 
-  // 5. Default A4 Report Card Template (never hardcodes any school identity; reads tenant profile)
-  const existingTpl = (await db
-    .prepare(`SELECT id FROM report_card_templates WHERE school_id = ? LIMIT 1`)
-    .get(schoolId)) as { id: number } | undefined;
-  if (!existingTpl) {
-    const school = (await db
-      .prepare(
-        `SELECT name, slogan, ministry_name_en, ministry_name_fr, regional_delegation_en, regional_delegation_fr,
-                divisional_delegation_en, divisional_delegation_fr, academic_programmes, public_description
-         FROM schools WHERE id = ?`
-      )
-      .get(schoolId)) as
-      | {
-          name?: string;
-          slogan?: string;
-          ministry_name_en?: string;
-          ministry_name_fr?: string;
-          regional_delegation_en?: string;
-          regional_delegation_fr?: string;
-          divisional_delegation_en?: string;
-          divisional_delegation_fr?: string;
-          academic_programmes?: string;
-          public_description?: string;
-        }
-      | undefined;
+  // 5. Default A4 Report Card Templates for all 4 levels/sections (reads tenant profile; never hardcodes fake school identity)
+  const school = (await db
+    .prepare(
+      `SELECT name, slogan, ministry_name_en, ministry_name_fr, regional_delegation_en, regional_delegation_fr,
+              divisional_delegation_en, divisional_delegation_fr, academic_programmes, public_description
+       FROM schools WHERE id = ?`
+    )
+    .get(schoolId)) as
+    | {
+        name?: string;
+        slogan?: string;
+        ministry_name_en?: string;
+        ministry_name_fr?: string;
+        regional_delegation_en?: string;
+        regional_delegation_fr?: string;
+        divisional_delegation_en?: string;
+        divisional_delegation_fr?: string;
+        academic_programmes?: string;
+        public_description?: string;
+      }
+    | undefined;
 
+  const programmesJson = JSON.stringify(
+    school?.academic_programmes
+      ? school.academic_programmes.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean).slice(0, 8)
+      : []
+  );
+
+  const templateSpecs = [
+    {
+      code: 'STANDARD_A4',
+      name: 'Secondary General A4 Packet (Executive Navy & Forest)',
+      headerStyle: 'SECONDARY_GENERAL',
+      bannerColor: '#0F2942',
+      accentColor: '#15803D',
+      isDefault: 1,
+      headlineEn: school?.name ? `${school.name} — Academic Excellence & Character` : 'General Secondary Academic Profile',
+      headlineFr: school?.name ? `${school.name} — Excellence Académique & Discipline` : 'Profil Secondaire Général',
+    },
+    {
+      code: 'SECONDARY_TECHNICAL_A4',
+      name: 'Secondary Technical A4 Packet (Prestige Golden Edition)',
+      headerStyle: 'SECONDARY_TECHNICAL',
+      bannerColor: '#854D0E',
+      accentColor: '#B45309',
+      isDefault: 0,
+      headlineEn: school?.name ? `${school.name} — Technical & Vocational Excellence` : 'Technical & Vocational Profile',
+      headlineFr: school?.name ? `${school.name} — Excellence Technique & Professionnelle` : 'Profil Technique & Professionnel',
+    },
+    {
+      code: 'PRIMARY_A4',
+      name: 'Primary School A4 Packet (Royal Sky & Terracotta)',
+      headerStyle: 'PRIMARY',
+      bannerColor: '#0369A1',
+      accentColor: '#C2410C',
+      isDefault: 0,
+      headlineEn: school?.name ? `${school.name} — Primary Foundations & Growth` : 'Primary Education Profile',
+      headlineFr: school?.name ? `${school.name} — Apprentissages du Primaire` : 'Profil Enseignement Primaire',
+    },
+    {
+      code: 'NURSERY_A4',
+      name: 'Nursery Early Years A4 Booklet (Botanical Teal & Honey)',
+      headerStyle: 'NURSERY',
+      bannerColor: '#0F766E',
+      accentColor: '#D97706',
+      isDefault: 0,
+      headlineEn: school?.name ? `${school.name} — Early Years Discovery & Care` : 'Nursery Early Years Profile',
+      headlineFr: school?.name ? `${school.name} — Éveil & Petite Enfance` : 'Profil Enseignement Maternel',
+    },
+  ];
+
+  for (const spec of templateSpecs) {
+    const existing = (await db
+      .prepare(`SELECT id FROM report_card_templates WHERE school_id = ? AND template_code = ? LIMIT 1`)
+      .get(schoolId, spec.code)) as { id: number } | undefined;
+    if (existing) continue;
     await db
       .prepare(
         `INSERT INTO report_card_templates (
@@ -575,11 +625,15 @@ export async function seedSchoolReportCardDefaults(schoolId: number): Promise<vo
           include_conduct_section, include_back_cover, back_cover_headline_en, back_cover_headline_fr,
           back_cover_body_en, back_cover_body_fr, back_cover_programmes_json, footer_note_en, footer_note_fr,
           is_default, is_active
-        ) VALUES (?, ?, 'STANDARD_A4', 'BILINGUAL_INSTITUTIONAL', '#0F2942', '#15803D', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 1, 1, 1, ?, ?, ?, ?, ?, ?, ?, 1, 1)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 1, 1, 1, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
       )
       .run(
         schoolId,
-        'Standard A4 Bilingual Packet',
+        spec.name,
+        spec.code,
+        spec.headerStyle,
+        spec.bannerColor,
+        spec.accentColor,
         school?.ministry_name_en || '',
         school?.ministry_name_fr || '',
         school?.regional_delegation_en || '',
@@ -589,17 +643,14 @@ export async function seedSchoolReportCardDefaults(schoolId: number): Promise<vo
         school?.slogan || '',
         school?.slogan || '',
         JSON.stringify(['front_cover', 'academic_pages', 'grading_reference', 'comment_bank', 'back_cover']),
-        school?.name ? `${school.name} — Academic Excellence & Character` : 'Institutional Profile & Academic Programmes',
-        school?.name ? `${school.name} — Excellence Académique & Discipline` : 'Présentation de l’Établissement & Programmes',
+        spec.headlineEn,
+        spec.headlineFr,
         school?.public_description || 'Official academic progress booklet issued under school administration authority.',
         school?.public_description || 'Livret scolaire officiel délivré sous l’autorité de la direction de l’établissement.',
-        JSON.stringify(
-          school?.academic_programmes
-            ? school.academic_programmes.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean).slice(0, 8)
-            : []
-        ),
+        programmesJson,
         'Verify authenticity by scanning the QR code or entering the verification code on the official portal.',
-        'Vérifiez l’authenticité de ce bulletin en scannant le QR code ou via le portail officiel.'
+        'Vérifiez l’authenticité de ce bulletin en scannant le QR code ou via le portail officiel.',
+        spec.isDefault
       );
   }
 }

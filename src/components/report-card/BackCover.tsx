@@ -1,5 +1,6 @@
 import type { ReportCardPacket } from '../../types';
 import { AuthImage } from './AuthImage';
+import { resolvePacketTheme } from './reportCardDesign';
 import { biLabel, DocumentLanguageMode, useQrDataUrl } from './reportCardLabels';
 
 interface BackCoverProps {
@@ -19,11 +20,12 @@ export function BackCover({ packet, displayLang }: BackCoverProps) {
   const photosBlk = blockMap.get('school_photos');
   const contactBlk = blockMap.get('back_contact');
 
-  const bannerColor = template.bannerColor || '#0F2942';
-  const accentColor = template.accentColor || '#B45309';
-  const pageBgHex = backCfg?.backgroundHex || '#FFFFFF';
-  const pageBorderHex = backCfg?.borderHex || '#CBD5E1';
-  const pageBorderPx = backCfg?.borderWidthPt !== undefined ? Math.max(0, Math.round(backCfg.borderWidthPt * 1.33)) : 1;
+  const theme = resolvePacketTheme(packet);
+  const bannerColor = theme.bannerColor;
+  const accentColor = theme.accentColor;
+  const pageBgHex = backCfg?.backgroundHex || (theme.isGolden ? '#FFFDF5' : '#FFFFFF');
+  const pageBorderHex = theme.isGolden ? theme.secondaryAccentHex : (backCfg?.borderHex || theme.borderHex || '#CBD5E1');
+  const pageBorderPx = theme.isGolden ? 4 : (backCfg?.borderWidthPt !== undefined ? Math.max(0, Math.round(backCfg.borderWidthPt * 1.33)) : 2);
   const pagePadPx = backCfg?.paddingMm !== undefined ? Math.max(16, Math.round((backCfg.marginMm + backCfg.paddingMm) * 1.6)) : 32;
   const isDarkBg = ['#14532D', '#0F2942', '#1F2942', '#0F172A', '#1E293B'].includes(pageBgHex.toUpperCase());
 
@@ -47,17 +49,25 @@ export function BackCover({ packet, displayLang }: BackCoverProps) {
 
   return (
     <section
-      className="report-card-page w-full max-w-[794px] min-h-[1080px] mx-auto shadow-sm flex flex-col justify-between print:shadow-none"
+      className={`report-card-page w-full max-w-[794px] min-h-[1080px] mx-auto shadow-sm flex flex-col justify-between print:shadow-none relative overflow-hidden ${theme.frameClass}`}
       style={{
         backgroundColor: pageBgHex,
         borderColor: pageBorderHex,
-        borderStyle: pageBorderPx > 0 ? 'solid' : 'none',
-        borderWidth: `${pageBorderPx}px`,
+        borderStyle: theme.isGolden ? 'double' : pageBorderPx > 0 ? 'solid' : 'none',
+        borderWidth: theme.isGolden ? '6px' : `${pageBorderPx}px`,
         padding: `${pagePadPx}px`,
         color: isDarkBg ? '#F8FAFC' : '#0F172A',
       }}
       aria-label="Report Card Back Cover"
     >
+      <div
+        className="absolute inset-x-0 top-0 h-2.5"
+        style={{
+          background: theme.isGolden
+            ? `linear-gradient(90deg, ${theme.bannerColor}, #D4AF37, #F59E0B, ${theme.bannerColor})`
+            : `linear-gradient(90deg, ${bannerColor}, ${accentColor})`,
+        }}
+      />
       <div className="space-y-5">
         {/* School Crest & Motto Header */}
         <div className="text-center border-b-2 pb-5" style={{ borderColor: isDarkBg ? '#FDE68A' : bannerColor }}>

@@ -20,6 +20,7 @@ import {
   WidthType,
 } from 'docx';
 import { BRANDING_DIR, db, DOCUMENTS_DIR, SIGNATURES_DIR } from '../db.ts';
+import { getDesignTheme } from './reportCardDesignProfiles.ts';
 import type { CoverBlock, ReportCardPacket } from './reportCardService.ts';
 import { readLegacyOrCloudBuffer } from './storageService.ts';
 
@@ -132,8 +133,11 @@ export async function generateMultiPageReportCardDocx(packet: ReportCardPacket):
     ? await resolveImageForDocx(studentPhotoRow.stored_filename, schoolId, DOCUMENTS_DIR)
     : null;
 
-  const bannerHex = cleanHex(packet.template.bannerColor, '0F2942');
-  const accentHex = cleanHex(packet.template.accentColor, '15803D');
+  const activeTheme = packet.designTheme || getDesignTheme(packet.designProfile || packet.template.headerStyle);
+  const bannerHex = cleanHex(packet.template.bannerColor || activeTheme.bannerColor, '0F2942');
+  const accentHex = cleanHex(packet.template.accentColor || activeTheme.accentColor, '15803D');
+  const surfaceHex = cleanHex(activeTheme.surfaceBgHex, 'F8FAFC');
+  const borderHex = cleanHex(activeTheme.isGolden ? activeTheme.secondaryAccentHex : activeTheme.borderHex, 'CBD5E1');
   const coverLayout = packet.template.coverLayout;
   const marginMm = Math.min(28, Math.max(8, Number(coverLayout?.front?.marginMm ?? 12)));
   const marginTwips = mmToTwips(marginMm);
@@ -673,7 +677,7 @@ export async function generateMultiPageReportCardDocx(packet: ReportCardPacket):
                     new Paragraph({
                       children: [
                         new TextRun({
-                          text: `ACADEMIC TRANSCRIPT / RELEVÉ DE NOTES — ${packet.term} (${packet.academicYearName})`,
+                          text: `${activeTheme.headerTagEn} — ${packet.term} (${packet.academicYearName})`,
                           bold: true,
                           size: 20,
                           color: 'FFFFFF',
@@ -687,8 +691,8 @@ export async function generateMultiPageReportCardDocx(packet: ReportCardPacket):
             new TableRow({
               children: [
                 new TableCell({
-                  shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' },
-                  borders: cellBorder('CBD5E1', 4),
+                  shading: { type: ShadingType.CLEAR, fill: surfaceHex },
+                  borders: cellBorder(borderHex, activeTheme.isGolden ? 8 : 4),
                   margins: { top: 70, bottom: 70, left: 120, right: 120 },
                   children: [
                     new Paragraph({
@@ -718,6 +722,92 @@ export async function generateMultiPageReportCardDocx(packet: ReportCardPacket):
         }),
         new Paragraph({ spacing: { after: 100 }, children: [] })
       );
+
+      // Nursery Early Years Developmental Milestones Table (real recorded assessments)
+      if (
+        packet.designProfile === 'NURSERY' &&
+        Array.isArray(packet.nurseryAssessments) &&
+        packet.nurseryAssessments.length > 0
+      ) {
+        const nurWidths = [36, 20, 44];
+        const nurHeaders = ['Learning Area / Domaine', 'Indicator / Niveau', 'Observation'];
+        children.push(
+          new Paragraph({
+            spacing: { after: 60 },
+            children: [
+              new TextRun({
+                text: 'Early Years Developmental Milestones / Acquis de Développement (Maternelle)',
+                bold: true,
+                size: 17,
+                color: bannerHex,
+              }),
+            ],
+          }),
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            layout: TableLayoutType.FIXED,
+            rows: [
+              new TableRow({
+                tableHeader: true,
+                children: nurHeaders.map((h, i) =>
+                  new TableCell({
+                    width: { size: nurWidths[i], type: WidthType.PERCENTAGE },
+                    shading: { type: ShadingType.CLEAR, fill: surfaceHex },
+                    borders: cellBorder(borderHex, 4),
+                    margins: { top: 55, bottom: 55, left: 70, right: 70 },
+                    children: [
+                      new Paragraph({
+                        alignment: i === 1 ? AlignmentType.CENTER : AlignmentType.LEFT,
+                        children: [new TextRun({ text: h, bold: true, size: 15, color: bannerHex })],
+                      }),
+                    ],
+                  })
+                ),
+              }),
+              ...packet.nurseryAssessments.map((na, idx) => {
+                const fill = idx % 2 === 1 ? surfaceHex : 'FFFFFF';
+                const areaLabel =
+                  packet.languageMode === 'fr'
+                    ? na.areaNameFr || na.areaNameEn
+                    : packet.languageMode === 'en'
+                      ? na.areaNameEn
+                      : `${na.areaNameEn}${na.areaNameFr ? ` / ${na.areaNameFr}` : ''}`;
+                const indLabel =
+                  packet.languageMode === 'fr'
+                    ? na.indicatorLabelFr || na.indicatorLabelEn || na.indicatorCode
+                    : packet.languageMode === 'en'
+                      ? na.indicatorLabelEn || na.indicatorCode
+                      : `${na.indicatorLabelEn || na.indicatorCode}${na.indicatorLabelFr ? ` / ${na.indicatorLabelFr}` : ''}`;
+                const vals = [areaLabel, indLabel, na.teacherComment || '—'];
+                return new TableRow({
+                  children: vals.map((val, cIdx) =>
+                    new TableCell({
+                      width: { size: nurWidths[cIdx], type: WidthType.PERCENTAGE },
+                      shading: { type: ShadingType.CLEAR, fill },
+                      borders: cellBorder(borderHex, 4),
+                      margins: { top: 48, bottom: 48, left: 70, right: 70 },
+                      children: [
+                        new Paragraph({
+                          alignment: cIdx === 1 ? AlignmentType.CENTER : AlignmentType.LEFT,
+                          children: [
+                            new TextRun({
+                              text: val,
+                              bold: cIdx === 0 || cIdx === 1,
+                              size: 14,
+                              color: cIdx === 1 ? accentHex : '0F172A',
+                            }),
+                          ],
+                        }),
+                      ],
+                    })
+                  ),
+                });
+              }),
+            ],
+          }),
+          new Paragraph({ spacing: { after: 110 }, children: [] })
+        );
+      }
 
       // Subject Marks Table
       const colWidths = [26, 7, 7, 7, 8, 6, 7, 7, 7, 9, 9];
@@ -1487,6 +1577,16 @@ export async function generateMultiPageReportCardDocx(packet: ReportCardPacket):
               left: marginTwips,
               right: marginTwips,
             },
+            ...(activeTheme.isGolden || activeTheme.profile === 'NURSERY' || activeTheme.profile === 'PRIMARY'
+              ? {
+                  borders: {
+                    pageBorderTop: { style: activeTheme.isGolden ? BorderStyle.DOUBLE : BorderStyle.SINGLE, size: activeTheme.isGolden ? 12 : 8, color: borderHex, space: 18 },
+                    pageBorderBottom: { style: activeTheme.isGolden ? BorderStyle.DOUBLE : BorderStyle.SINGLE, size: activeTheme.isGolden ? 12 : 8, color: borderHex, space: 18 },
+                    pageBorderLeft: { style: activeTheme.isGolden ? BorderStyle.DOUBLE : BorderStyle.SINGLE, size: activeTheme.isGolden ? 12 : 8, color: borderHex, space: 18 },
+                    pageBorderRight: { style: activeTheme.isGolden ? BorderStyle.DOUBLE : BorderStyle.SINGLE, size: activeTheme.isGolden ? 12 : 8, color: borderHex, space: 18 },
+                  },
+                }
+              : {}),
           },
         },
         headers: {

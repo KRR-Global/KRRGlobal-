@@ -614,7 +614,6 @@ const CATEGORIES: Array<{ key: 'all' | GuideArticle['categoryKey']; en: string; 
 interface PublicGuidesViewProps {
   lang: Lang;
   breadcrumb: React.ReactNode;
-  adSlot?: React.ReactNode;
   initialArticleId?: string;
   customGuides?: EditorialGuideItem[];
   onRegisterSchool: () => void;
@@ -667,7 +666,6 @@ function toGuideArticle(item: EditorialGuideItem): GuideArticle {
 export function PublicGuidesView({
   lang,
   breadcrumb,
-  adSlot,
   initialArticleId,
   customGuides,
   onRegisterSchool,
@@ -1024,8 +1022,6 @@ export function PublicGuidesView({
           </section>
         </article>
       </div>
-
-      {adSlot}
     </div>
   );
 }

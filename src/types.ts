@@ -2669,6 +2669,37 @@ export interface ReportCardPacket {
   academicYearName: string;
   languageMode: 'en' | 'fr' | 'bilingual';
   terminologyMode: 'anglophone' | 'francophone' | 'bilingual';
+  designProfile?: 'NURSERY' | 'PRIMARY' | 'SECONDARY_TECHNICAL' | 'SECONDARY_GENERAL';
+  designTheme?: {
+    profile: 'NURSERY' | 'PRIMARY' | 'SECONDARY_TECHNICAL' | 'SECONDARY_GENERAL';
+    templateCode: string;
+    templateName: string;
+    bannerColor: string;
+    accentColor: string;
+    secondaryAccentHex: string;
+    surfaceBgHex: string;
+    borderHex: string;
+    badgeBgHex: string;
+    bannerSubtextHex: string;
+    headerBorderStyle: 'solid' | 'double' | 'rounded';
+    headerTagEn: string;
+    headerTagFr: string;
+    titleEn: string;
+    titleFr: string;
+    subtitleEn: string;
+    subtitleFr: string;
+    isGolden: boolean;
+  };
+  nurseryAssessments?: Array<{
+    areaNameEn: string;
+    areaNameFr: string;
+    category: string;
+    indicatorCode: string;
+    indicatorLabelEn: string;
+    indicatorLabelFr: string;
+    colorHex: string;
+    teacherComment: string;
+  }>;
   currency: {
     code: string;
     symbol: string;

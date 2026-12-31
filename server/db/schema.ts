@@ -3446,6 +3446,13 @@ export const virtual_classroom_platform_configs = pgTable('virtual_classroom_pla
   nursery_enabled: integer('nursery_enabled').notNull().default(1),
   primary_enabled: integer('primary_enabled').notNull().default(1),
   secondary_enabled: integer('secondary_enabled').notNull().default(1),
+  whiteboard_enabled_global: integer('whiteboard_enabled_global').notNull().default(1),
+  whiteboard_max_pages: integer('whiteboard_max_pages').notNull().default(40),
+  whiteboard_max_asset_mb: integer('whiteboard_max_asset_mb').notNull().default(25),
+  whiteboard_pdf_import_enabled: integer('whiteboard_pdf_import_enabled').notNull().default(1),
+  whiteboard_default_mode: text('whiteboard_default_mode').notNull().default('TEACHER_ONLY'),
+  whiteboard_allowed_templates_json: text('whiteboard_allowed_templates_json').notNull().default('["GENERAL","MATH_SCIENCE","TECHNICAL_CONSTRUCTION","NURSERY_PRIMARY"]'),
+  whiteboard_storage_quota_mb: integer('whiteboard_storage_quota_mb').notNull().default(2048),
   last_tested_at: text('last_tested_at'),
   last_test_status: text('last_test_status').notNull().default('UNTESTED'),
   last_test_message: text('last_test_message').notNull().default(''),
@@ -3467,6 +3474,13 @@ export const virtual_classroom_school_configs = pgTable('virtual_classroom_schoo
   allowed_levels_json: text('allowed_levels_json').notNull().default('["NURSERY","PRIMARY","SECONDARY"]'),
   teacher_can_create: integer('teacher_can_create').notNull().default(1),
   teacher_can_record: integer('teacher_can_record').notNull().default(1),
+  whiteboard_enabled: integer('whiteboard_enabled').notNull().default(1),
+  whiteboard_max_pages: integer('whiteboard_max_pages').notNull().default(40),
+  whiteboard_max_asset_mb: integer('whiteboard_max_asset_mb').notNull().default(25),
+  whiteboard_pdf_import_enabled: integer('whiteboard_pdf_import_enabled').notNull().default(1),
+  whiteboard_default_mode: text('whiteboard_default_mode').notNull().default('TEACHER_ONLY'),
+  whiteboard_allowed_templates_json: text('whiteboard_allowed_templates_json').notNull().default('["GENERAL","MATH_SCIENCE","TECHNICAL_CONSTRUCTION","NURSERY_PRIMARY"]'),
+  whiteboard_storage_quota_mb: integer('whiteboard_storage_quota_mb').notNull().default(1024),
   updated_by: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
   updated_at: text('updated_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
 });
@@ -3540,12 +3554,66 @@ export const virtual_classroom_whiteboards = pgTable('virtual_classroom_whiteboa
   classroom_id: integer('classroom_id').notNull().unique().references(() => virtual_classrooms.id, { onDelete: 'cascade' }),
   school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
   title: text('title').notNull().default('Main Whiteboard'),
+  board_mode: text('board_mode').notNull().default('TEACHER_ONLY'),
+  subject_id: integer('subject_id').references(() => subjects.id, { onDelete: 'set null' }),
+  class_id: integer('class_id').references(() => classes.id, { onDelete: 'set null' }),
+  term_label: text('term_label').notNull().default(''),
+  is_archived: integer('is_archived').notNull().default(0),
+  is_published_to_students: integer('is_published_to_students').notNull().default(0),
+  presentation_sync: integer('presentation_sync').notNull().default(1),
+  settings_json: text('settings_json').notNull().default('{}'),
   pages_json: text('pages_json').notNull().default('[{"id":"page-1","name":"Page 1","background":"plain","strokes":[]}]'),
   active_page_index: integer('active_page_index').notNull().default(0),
   version: integer('version').notNull().default(1),
+  last_saved_at: text('last_saved_at'),
   updated_by: integer('updated_by').references(() => users.id, { onDelete: 'set null' }),
   updated_at: text('updated_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
   created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+});
+
+export const virtual_classroom_whiteboard_versions = pgTable('virtual_classroom_whiteboard_versions', {
+  id: serial('id').primaryKey(),
+  whiteboard_id: integer('whiteboard_id').notNull().references(() => virtual_classroom_whiteboards.id, { onDelete: 'cascade' }),
+  classroom_id: integer('classroom_id').notNull().references(() => virtual_classrooms.id, { onDelete: 'cascade' }),
+  school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  version_number: integer('version_number').notNull().default(1),
+  label: text('label').notNull().default('Autosave'),
+  pages_json: text('pages_json').notNull().default('[]'),
+  active_page_index: integer('active_page_index').notNull().default(0),
+  created_by: integer('created_by').references(() => users.id, { onDelete: 'set null' }),
+  created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+});
+
+export const virtual_classroom_whiteboard_assets = pgTable('virtual_classroom_whiteboard_assets', {
+  id: serial('id').primaryKey(),
+  whiteboard_id: integer('whiteboard_id').notNull().references(() => virtual_classroom_whiteboards.id, { onDelete: 'cascade' }),
+  classroom_id: integer('classroom_id').notNull().references(() => virtual_classrooms.id, { onDelete: 'cascade' }),
+  school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  file_uuid: text('file_uuid').notNull(),
+  asset_type: text('asset_type').notNull().default('IMAGE'),
+  original_filename: text('original_filename').notNull().default(''),
+  page_count: integer('page_count').notNull().default(1),
+  mime_type: text('mime_type').notNull().default('application/octet-stream'),
+  size_bytes: integer('size_bytes').notNull().default(0),
+  uploaded_by: integer('uploaded_by').references(() => users.id, { onDelete: 'set null' }),
+  created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+});
+
+export const virtual_classroom_questions = pgTable('virtual_classroom_questions', {
+  id: serial('id').primaryKey(),
+  classroom_id: integer('classroom_id').notNull().references(() => virtual_classrooms.id, { onDelete: 'cascade' }),
+  school_id: integer('school_id').notNull().references(() => schools.id, { onDelete: 'cascade' }),
+  asked_by: integer('asked_by').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  asked_by_name: text('asked_by_name').notNull().default(''),
+  question_text: text('question_text').notNull(),
+  answer_text: text('answer_text').notNull().default(''),
+  answered_by: integer('answered_by').references(() => users.id, { onDelete: 'set null' }),
+  answered_by_name: text('answered_by_name').notNull().default(''),
+  status: text('status').notNull().default('OPEN'),
+  is_pinned: integer('is_pinned').notNull().default(0),
+  upvote_user_ids_json: text('upvote_user_ids_json').notNull().default('[]'),
+  created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+  answered_at: text('answered_at'),
 });
 
 export const virtual_classroom_messages = pgTable('virtual_classroom_messages', {
@@ -3676,7 +3744,7 @@ export const virtual_classroom_events_log = pgTable('virtual_classroom_events_lo
   created_at: text('created_at').notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
 });
 
-export const ALL_TABLES_IN_FK_ORDER = ["schools","users","super_admin_allowlist","platform_currencies","exchange_rates","translation_overrides","grading_scales","grading_scale_bands","competency_remarks","performance_level_descriptions","teacher_comment_categories","teacher_comment_bank","report_card_templates","report_card_template_versions","education_levels","school_education_levels","education_streams","technical_trades","education_pathways","academic_years","education_level_terms","classes","curriculum_versions","parents","admissions","documents","students","student_extended_profiles","parent_student_link_requests","academic_history","subjects","academic_results","school_branding_assets","administrator_signatures","announcements","attendance","nursery_learning_areas","nursery_assessment_scales","nursery_assessments","nursery_report_cards","nursery_collection_logs","primary_assessment_weights","primary_lesson_plans","primary_homework","student_promotions","role_education_level_scopes","boarding_allocations","subject_elective_groups","class_subject_assignments","contact_inquiries","departments","developer_accounts","developer_applications","developer_api_plans","developer_api_products","developer_api_orders","developer_api_subscriptions","developer_api_keys","developer_api_usage_logs","developer_sessions","developer_webhooks","developer_webhook_deliveries","disciplinary_records","education_systems","email_logs","fee_discounts","student_invoices","fee_adjustments","school_fee_schedules","fee_structures","installment_policies","installment_plans","installment_schedules","payment_submissions","payment_transactions","financial_ledger","leave_requests","library_books","library_loans","marks_submission_logs","notification_preferences","ocr_extractions","official_receipts","password_reset_tokens","payment_allocations","payment_audit_logs","payment_proofs","payment_verifications","portal_messages","practical_assessments","receipt_signature_records","receipt_verifications","refund_records","report_card_records","report_card_versions","report_card_grade_overrides","student_conduct_evaluations","report_card_scanner_configs","report_card_scans","saas_subscription_plans","saas_school_applications","saas_application_documents","saas_payment_submissions","saas_platform_settings","saas_subscription_history","scheduled_reminders","schema_migrations","school_events","school_module_settings","school_payment_accounts","school_public_pages","school_resources","school_subscriptions","subscription_notifications","sessions","staff_attendance","staff_profiles","student_assessments","student_fee_snapshots","student_subject_enrolments","system_configurations","teacher_assignments","timetable_slots","transport_routes","transport_allocations","website_advertising_settings","whatsapp_logs","whatsapp_platform_configs","whatsapp_ai_configs","whatsapp_school_configs","whatsapp_templates","whatsapp_notification_rules","whatsapp_knowledge_base","whatsapp_recipient_groups","whatsapp_conversations","whatsapp_campaigns","whatsapp_messages","whatsapp_delivery_events","whatsapp_support_tickets","whatsapp_consents","cloud_storage_objects","infrastructure_settings","infrastructure_audit_logs","system_error_logs","cloud_backup_records","user_login_history","account_verification_tokens","rbac_roles","rbac_permissions","rbac_role_permissions","duty_posts","user_role_assignments","portal_configurations","portal_config_alerts","approval_workflows","approval_requests","school_expenses","staff_payroll_records","inventory_suppliers","inventory_items","inventory_stock_movements","purchase_requests","security_visitors","security_incidents","security_patrols","student_pickups","official_correspondence","issued_certificates","executive_tasks","management_meetings","student_welfare_records","student_lifecycle_events","parent_meeting_requests","audit_logs","virtual_classroom_platform_configs","virtual_classroom_school_configs","virtual_classrooms","virtual_classroom_participants","virtual_classroom_whiteboards","virtual_classroom_messages","virtual_classroom_polls","virtual_classroom_poll_responses","virtual_classroom_materials","virtual_classroom_submissions","virtual_classroom_recordings","virtual_classroom_breakout_rooms","virtual_classroom_consents","virtual_classroom_events_log"] as const;
+export const ALL_TABLES_IN_FK_ORDER = ["schools","users","super_admin_allowlist","platform_currencies","exchange_rates","translation_overrides","grading_scales","grading_scale_bands","competency_remarks","performance_level_descriptions","teacher_comment_categories","teacher_comment_bank","report_card_templates","report_card_template_versions","education_levels","school_education_levels","education_streams","technical_trades","education_pathways","academic_years","education_level_terms","classes","curriculum_versions","parents","admissions","documents","students","student_extended_profiles","parent_student_link_requests","academic_history","subjects","academic_results","school_branding_assets","administrator_signatures","announcements","attendance","nursery_learning_areas","nursery_assessment_scales","nursery_assessments","nursery_report_cards","nursery_collection_logs","primary_assessment_weights","primary_lesson_plans","primary_homework","student_promotions","role_education_level_scopes","boarding_allocations","subject_elective_groups","class_subject_assignments","contact_inquiries","departments","developer_accounts","developer_applications","developer_api_plans","developer_api_products","developer_api_orders","developer_api_subscriptions","developer_api_keys","developer_api_usage_logs","developer_sessions","developer_webhooks","developer_webhook_deliveries","disciplinary_records","education_systems","email_logs","fee_discounts","student_invoices","fee_adjustments","school_fee_schedules","fee_structures","installment_policies","installment_plans","installment_schedules","payment_submissions","payment_transactions","financial_ledger","leave_requests","library_books","library_loans","marks_submission_logs","notification_preferences","ocr_extractions","official_receipts","password_reset_tokens","payment_allocations","payment_audit_logs","payment_proofs","payment_verifications","portal_messages","practical_assessments","receipt_signature_records","receipt_verifications","refund_records","report_card_records","report_card_versions","report_card_grade_overrides","student_conduct_evaluations","report_card_scanner_configs","report_card_scans","saas_subscription_plans","saas_school_applications","saas_application_documents","saas_payment_submissions","saas_platform_settings","saas_subscription_history","scheduled_reminders","schema_migrations","school_events","school_module_settings","school_payment_accounts","school_public_pages","school_resources","school_subscriptions","subscription_notifications","sessions","staff_attendance","staff_profiles","student_assessments","student_fee_snapshots","student_subject_enrolments","system_configurations","teacher_assignments","timetable_slots","transport_routes","transport_allocations","website_advertising_settings","whatsapp_logs","whatsapp_platform_configs","whatsapp_ai_configs","whatsapp_school_configs","whatsapp_templates","whatsapp_notification_rules","whatsapp_knowledge_base","whatsapp_recipient_groups","whatsapp_conversations","whatsapp_campaigns","whatsapp_messages","whatsapp_delivery_events","whatsapp_support_tickets","whatsapp_consents","cloud_storage_objects","infrastructure_settings","infrastructure_audit_logs","system_error_logs","cloud_backup_records","user_login_history","account_verification_tokens","rbac_roles","rbac_permissions","rbac_role_permissions","duty_posts","user_role_assignments","portal_configurations","portal_config_alerts","approval_workflows","approval_requests","school_expenses","staff_payroll_records","inventory_suppliers","inventory_items","inventory_stock_movements","purchase_requests","security_visitors","security_incidents","security_patrols","student_pickups","official_correspondence","issued_certificates","executive_tasks","management_meetings","student_welfare_records","student_lifecycle_events","parent_meeting_requests","audit_logs","virtual_classroom_platform_configs","virtual_classroom_school_configs","virtual_classrooms","virtual_classroom_participants","virtual_classroom_whiteboards","virtual_classroom_messages","virtual_classroom_polls","virtual_classroom_poll_responses","virtual_classroom_materials","virtual_classroom_submissions","virtual_classroom_recordings","virtual_classroom_breakout_rooms","virtual_classroom_consents","virtual_classroom_events_log","virtual_classroom_whiteboard_versions","virtual_classroom_whiteboard_assets","virtual_classroom_questions"] as const;
 
 export const CORE_MIGRATABLE_TABLES_IN_FK_ORDER = ["schools","users","education_streams","technical_trades","education_pathways","academic_years","classes","curriculum_versions","parents","admissions","documents","students","academic_history","subjects","academic_results","school_branding_assets","administrator_signatures","announcements","attendance","boarding_allocations","subject_elective_groups","class_subject_assignments","contact_inquiries","departments","developer_accounts","developer_api_plans","developer_api_orders","developer_api_subscriptions","developer_api_keys","developer_api_usage_logs","developer_sessions","disciplinary_records","education_systems","email_logs","fee_discounts","student_invoices","fee_adjustments","school_fee_schedules","fee_structures","installment_policies","installment_plans","installment_schedules","payment_submissions","payment_transactions","financial_ledger","leave_requests","library_books","library_loans","marks_submission_logs","notification_preferences","ocr_extractions","official_receipts","password_reset_tokens","payment_allocations","payment_audit_logs","payment_proofs","payment_verifications","portal_messages","practical_assessments","receipt_signature_records","receipt_verifications","refund_records","report_card_records","report_card_scanner_configs","report_card_scans","saas_subscription_plans","saas_school_applications","saas_application_documents","saas_payment_submissions","saas_platform_settings","saas_subscription_history","scheduled_reminders","schema_migrations","school_events","school_module_settings","school_payment_accounts","school_public_pages","school_resources","school_subscriptions","sessions","staff_attendance","staff_profiles","student_assessments","student_fee_snapshots","student_subject_enrolments","system_configurations","teacher_assignments","timetable_slots","transport_routes","transport_allocations","website_advertising_settings","whatsapp_logs"] as const;
 
@@ -3878,4 +3946,7 @@ export const schema = {
   virtual_classroom_breakout_rooms,
   virtual_classroom_consents,
   virtual_classroom_events_log,
+  virtual_classroom_whiteboard_versions,
+  virtual_classroom_whiteboard_assets,
+  virtual_classroom_questions,
 };

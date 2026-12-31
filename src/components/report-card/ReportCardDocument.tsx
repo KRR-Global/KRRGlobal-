@@ -18,6 +18,7 @@ import { AcademicEvaluationPages } from './AcademicEvaluationPages';
 import { BackCover } from './BackCover';
 import { FrontCover } from './FrontCover';
 import { GradingReferencePage } from './GradingReferencePage';
+import { resolvePacketTheme } from './reportCardDesign';
 import { DocumentLanguageMode } from './reportCardLabels';
 import { TeacherCommentsBankPage } from './TeacherCommentsBankPage';
 
@@ -113,6 +114,7 @@ export function ReportCardDocument({
   }, [initialTranslationCheck]);
 
   const { template, versions } = packet;
+  const theme = resolvePacketTheme(packet);
   const zoom = ZOOM_LEVELS[zoomIdx] ?? 1;
   const isApprovedOrPublished = ['APPROVED', 'PUBLISHED'].includes(packet.workflowStatus);
   const canModifyCurrent = canEditDraft && packet.workflowStatus !== 'PUBLISHED';
@@ -281,6 +283,13 @@ export function ReportCardDocument({
               {packet.student.studentRegNo} · Version {packet.versionNumber} · Status:{' '}
               <strong className="text-slate-800 dark:text-slate-200">{packet.workflowStatus}</strong>
               {packet.verificationCode ? ` · ${packet.verificationCode}` : ''}
+              {' · '}
+              <span
+                className="font-semibold"
+                style={{ color: theme.bannerColor }}
+              >
+                {displayLang === 'fr' ? theme.headerTagFr : theme.headerTagEn}
+              </span>
             </p>
           </div>
 

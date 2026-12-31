@@ -1,5 +1,6 @@
 import type { ReportCardPacket } from '../../types';
 import { AuthImage } from './AuthImage';
+import { resolvePacketTheme } from './reportCardDesign';
 import { biLabel, DocumentLanguageMode } from './reportCardLabels';
 
 interface GradingReferencePageProps {
@@ -8,13 +9,21 @@ interface GradingReferencePageProps {
 }
 
 export function GradingReferencePage({ packet, displayLang }: GradingReferencePageProps) {
-  const { gradingScale, competencyRemarks, performanceLevels, template, school, brandingAssets } = packet;
-  const bannerColor = template.bannerColor || '#0F2942';
+  const { gradingScale, competencyRemarks, performanceLevels, school, brandingAssets } = packet;
+  const theme = resolvePacketTheme(packet);
+  const bannerColor = theme.bannerColor;
   const mainLogo = brandingAssets.MAIN_LOGO;
 
   return (
     <section
-      className="report-card-page w-full max-w-[794px] min-h-[1080px] mx-auto bg-white text-slate-900 border border-slate-300 shadow-sm p-8 flex flex-col justify-between print:border-none print:shadow-none print:p-6"
+      className={`report-card-page w-full max-w-[794px] min-h-[1080px] mx-auto shadow-sm p-8 flex flex-col justify-between print:shadow-none print:p-6 ${theme.frameClass}`}
+      style={{
+        backgroundColor: theme.isGolden ? '#FFFDF5' : '#FFFFFF',
+        borderColor: theme.isGolden ? theme.secondaryAccentHex : theme.borderHex,
+        borderStyle: theme.isGolden ? 'double' : 'solid',
+        borderWidth: theme.isGolden ? '5px' : '1px',
+        color: '#0F172A',
+      }}
       aria-label="Grading Reference and Performance Grid"
     >
       <div className="space-y-6">

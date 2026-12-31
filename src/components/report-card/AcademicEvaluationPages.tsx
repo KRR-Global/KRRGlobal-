@@ -1,5 +1,6 @@
 import type { ReportCardPacket, ReportCardSubjectRow } from '../../types';
 import { AuthImage } from './AuthImage';
+import { resolvePacketTheme } from './reportCardDesign';
 import { biLabel, DocumentLanguageMode, getTermHeaderLabel, useQrDataUrl } from './reportCardLabels';
 
 interface AcademicEvaluationPagesProps {
@@ -13,7 +14,8 @@ export function AcademicEvaluationPages({ packet, displayLang }: AcademicEvaluat
   const { subjects, summary, conduct, template, school, student, brandingAssets, signatures } = packet;
   const qrDataUrl = useQrDataUrl(packet.qrPayload || packet.verificationCode);
   const labels = getTermHeaderLabel(displayLang, packet.terminologyMode, student.educationSystem);
-  const bannerColor = template.bannerColor || '#0F2942';
+  const theme = resolvePacketTheme(packet);
+  const bannerColor = theme.bannerColor;
   const stamp = brandingAssets.STAMP;
   const mainLogo = brandingAssets.MAIN_LOGO;
 
@@ -34,7 +36,14 @@ export function AcademicEvaluationPages({ packet, displayLang }: AcademicEvaluat
         return (
           <section
             key={`eval-page-${pageIdx}`}
-            className="report-card-page w-full max-w-[794px] min-h-[1080px] mx-auto bg-white text-slate-900 border border-slate-300 shadow-sm p-8 flex flex-col justify-between print:border-none print:shadow-none print:p-6"
+            className={`report-card-page w-full max-w-[794px] min-h-[1080px] mx-auto shadow-sm p-8 flex flex-col justify-between print:shadow-none print:p-6 ${theme.frameClass}`}
+            style={{
+              backgroundColor: theme.isGolden ? '#FFFDF5' : '#FFFFFF',
+              borderColor: theme.isGolden ? theme.secondaryAccentHex : theme.borderHex,
+              borderStyle: theme.isGolden ? 'double' : 'solid',
+              borderWidth: theme.isGolden ? '5px' : '1px',
+              color: '#0F172A',
+            }}
             aria-label={`Academic Evaluation Page ${pageIdx + 1}`}
           >
             <div>
@@ -64,6 +73,48 @@ export function AcademicEvaluationPages({ packet, displayLang }: AcademicEvaluat
                   </p>
                 </div>
               </div>
+
+              {/* Real Nursery Developmental Milestones Section (when recorded) */}
+              {pageIdx === 0 && theme.isNursery && packet.nurseryAssessments && packet.nurseryAssessments.length > 0 && (
+                <div
+                  className="mb-4 rounded-xl border p-3 overflow-hidden"
+                  style={{ backgroundColor: theme.surfaceBgHex, borderColor: theme.borderHex }}
+                >
+                  <h3 className="text-[10.5px] font-bold uppercase tracking-wider mb-2" style={{ color: bannerColor }}>
+                    {biLabel(displayLang, 'Early Years Developmental Milestones', 'Acquis de la Petite Enfance')}
+                  </h3>
+                  <table className="w-full border-collapse text-[10px] bg-white">
+                    <thead>
+                      <tr className="text-white" style={{ backgroundColor: bannerColor }}>
+                        <th className="border border-slate-200 px-2 py-1 text-left">
+                          {biLabel(displayLang, 'Learning Area', 'Domaine d’éveil')}
+                        </th>
+                        <th className="border border-slate-200 px-2 py-1 text-left">
+                          {biLabel(displayLang, 'Milestone Indicator', 'Indicateur')}
+                        </th>
+                        <th className="border border-slate-200 px-2 py-1 text-left">
+                          {biLabel(displayLang, 'Teacher Observation', 'Observation')}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {packet.nurseryAssessments.map((na, idx) => (
+                        <tr key={idx} className="even:bg-teal-50/40">
+                          <td className="border border-slate-200 px-2 py-1 font-semibold">
+                            {biLabel(displayLang, na.areaNameEn, na.areaNameFr)}
+                          </td>
+                          <td className="border border-slate-200 px-2 py-1 font-bold" style={{ color: na.colorHex || theme.accentColor }}>
+                            {na.indicatorCode} — {biLabel(displayLang, na.indicatorLabelEn, na.indicatorLabelFr)}
+                          </td>
+                          <td className="border border-slate-200 px-2 py-1 text-slate-700">
+                            {na.teacherComment || '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
 
               {/* Subject Evaluation Table */}
               <div className="overflow-x-auto">

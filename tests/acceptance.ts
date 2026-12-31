@@ -181,34 +181,57 @@ async function runAcceptanceSuite() {
     const tokenB = String(sB.json.token);
     const schoolAId = (sA.json.school as { id: number }).id;
 
-    // 1b. Verify complete Cameroon class levels (Year 1-7, Form 1-Upper Sixth, plus Francophone Technical & General) seed automatically on school creation
+    // 1b. Verify newly registered schools start completely clean (zero auto-seeded students, classes, subjects, or fake fees)
     const initialStructA = await req('/school/academic-structure', { headers: { Authorization: `Bearer ${tokenA}` } });
     assert.strictEqual(initialStructA.status, 200);
-    const initialClassesA = initialStructA.json.classes as Array<{
-      name: string;
-      education_system: string;
-      pathway_type: string;
-    }>;
-    for (const lvl of ['Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5', 'Year 6', 'Year 7']) {
-      assert(
-        initialClassesA.some((c) => c.name === lvl && c.education_system === 'ANGLOPHONE' && c.pathway_type === 'TECHNICAL'),
-        `New school must automatically include Anglophone Technical ${lvl}`
-      );
-    }
-    for (const lvl of ['Form 1', 'Form 2', 'Form 3', 'Form 4', 'Form 5', 'Lower Sixth', 'Upper Sixth']) {
-      assert(
-        initialClassesA.some((c) => c.name === lvl && c.education_system === 'ANGLOPHONE' && c.pathway_type === 'GENERAL'),
-        `New school must automatically include Anglophone General ${lvl}`
-      );
-    }
-    assert(
-      initialClassesA.some((c) => c.name === '6ème' && c.education_system === 'FRANCOPHONE' && c.pathway_type === 'GENERAL'),
-      'New school must automatically include Francophone General classes'
+    const initialClassesA = (initialStructA.json.classes || []) as Array<{ name: string }>;
+    assert.strictEqual(initialClassesA.length, 0, 'New school must start with 0 auto-seeded classes');
+    const initialCfgA = await req('/school/academics-config', { headers: { Authorization: `Bearer ${tokenA}` } });
+    assert.strictEqual(initialCfgA.status, 200);
+    assert.strictEqual(((initialCfgA.json.subjects || []) as unknown[]).length, 0, 'New school must start with 0 auto-seeded subjects');
+    assert.strictEqual(((initialCfgA.json.feeStructures || []) as unknown[]).length, 0, 'New school must start with 0 auto-seeded fee structures');
+    const initialPoliciesA = await req('/installments/policies', { headers: { Authorization: `Bearer ${tokenA}` } });
+    assert.strictEqual(initialPoliciesA.status, 200);
+    assert.strictEqual(((initialPoliciesA.json.policies || []) as unknown[]).length, 0, 'New school must start with 0 auto-seeded installment policies');
+
+    // Explicitly seed School A & School B test fixtures via real server helpers / APIs for subsequent end-to-end test scenarios
+    const { ensureCompleteCameroonClassesForSchool } = await import(
+      path.join(origCwd, 'server/services/feeSnapshotService.ts')
     );
-    assert(
-      initialClassesA.some((c) => c.name === 'Première Année' && c.education_system === 'FRANCOPHONE' && c.pathway_type === 'TECHNICAL'),
-      'New school must automatically include Francophone Technical classes'
-    );
+    const schoolBId = (sB.json.school as { id: number }).id;
+    const yearA = (await db.prepare(`SELECT id FROM academic_years WHERE school_id = ? LIMIT 1`).get(schoolAId)) as { id: number };
+    const yearB = (await db.prepare(`SELECT id FROM academic_years WHERE school_id = ? LIMIT 1`).get(schoolBId)) as { id: number };
+    await ensureCompleteCameroonClassesForSchool(schoolAId, yearA.id);
+    await ensureCompleteCameroonClassesForSchool(schoolBId, yearB.id);
+
+    const fixtureSubjects = [
+      ['Mathematics', 'MATH', 4.0],
+      ['English Language', 'ENG', 3.0],
+      ['French Language', 'FR', 3.0],
+      ['Sciences / Physics & Chemistry', 'SCI', 3.0],
+      ['History & Civics', 'HIST', 2.0],
+      ['Computer Science / ICT', 'ICT', 2.0],
+    ] as const;
+    for (const [name, code, coef] of fixtureSubjects) {
+      await db
+        .prepare(`INSERT INTO subjects (school_id, name, code, coefficient) VALUES (?, ?, ?, ?)`)
+        .run(schoolAId, name, code, coef);
+    }
+    await db
+      .prepare(
+        `INSERT INTO fee_structures (school_id, academic_year_id, class_id, category, title, amount, currency, due_date, is_mandatory)
+         VALUES (?, ?, NULL, 'REGISTRATION', 'Annual Registration & Enrollment Fee', 25000, 'XAF', '2026-09-15', 1),
+                (?, ?, NULL, 'TUITION', 'Annual Tuition Fee', 150000, 'XAF', '2027-03-31', 1)`
+      )
+      .run(schoolAId, yearA.id, schoolAId, yearA.id);
+    await db
+      .prepare(
+        `INSERT INTO installment_policies (
+          school_id, academic_year_id, name, min_initial_payment_pct, num_installments,
+          min_installment_amount, max_period_days, grace_days, allow_custom_dates, is_active
+        ) VALUES (?, ?, 'Standard 3-Tranche School Fee Plan', 30, 3, 15000, 210, 5, 1, 1)`
+      )
+      .run(schoolAId, yearA.id);
 
     // 2. Configure School A MTN MoMo
     const momoRes = await req('/school/payment-accounts', {
@@ -1419,8 +1442,11 @@ async function runAcceptanceSuite() {
     assert(!studentSrc.includes('data-adsense-slot') && !studentSrc.includes('adsbygoogle'), 'StudentPortal must never render ad slots');
     assert(!opsSrc.includes('data-adsense-slot') && !opsSrc.includes('adsbygoogle'), 'SchoolOperationsPanel must never render ad slots');
     assert(
-      publicSrc.includes('!authModalOpen &&') && publicSrc.includes('!verifyResult &&') && publicSrc.includes('!initialVerifyCode'),
-      'PublicPortal ads must strictly exclude auth modals and receipt verification views'
+      !publicSrc.includes('data-adsense-slot') &&
+        !publicSrc.includes('adsbygoogle') &&
+        !publicSrc.includes('AdSenseUnit') &&
+        !publicSrc.includes('renderAdSlot'),
+      'PublicPortal must contain zero advertisement placeholder slots or dynamic ad scripts'
     );
 
     // 32. Password Change, Forgot Password (no raw token leak) & Reset Password (invalidates sessions)
@@ -1930,9 +1956,19 @@ async function runAcceptanceSuite() {
     });
     assert.strictEqual(judeStaff2.status, 402, 'Exceeding plan max_staff must return 402');
 
-    // Student quota: max_students = 1
+    // Student quota: max_students = 1 — verify newly subscribed tenant starts empty and creates its own class
     const judeAcadCfg = await req('/school/academics-config', { headers: { Authorization: `Bearer ${judeToken}` } });
-    const judeClassId = ((judeAcadCfg.json.classes as Array<{ id: number }>)[0]).id;
+    assert.strictEqual(((judeAcadCfg.json.classes || []) as unknown[]).length, 0, 'Newly subscribed school must start with 0 auto-seeded classes');
+    const judeYearId = ((judeAcadCfg.json.academicYears || []) as Array<{ id: number }>)[0]?.id;
+    assert(judeYearId, 'Newly subscribed school must have one current academic year');
+    const judeClassCreate = await req('/school/classes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${judeToken}` },
+      body: JSON.stringify({ academicYearId: judeYearId, name: 'Form 1', capacity: 40 }),
+    });
+    assert.strictEqual(judeClassCreate.status, 201, `Creating first class for St Jude failed: ${JSON.stringify(judeClassCreate.json)}`);
+    const judeClassId = Number(judeClassCreate.json.id ?? (judeClassCreate.json.class as { id: number } | undefined)?.id);
+    assert(judeClassId > 0, 'Expected created class id for St Jude');
     const judeStu1 = await req('/students/enroll', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${judeToken}` },

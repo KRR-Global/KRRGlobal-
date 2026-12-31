@@ -16,7 +16,7 @@ var __export = (target, all) => {
 // server/db/schema.ts
 import { sql } from "drizzle-orm";
 import { doublePrecision, index, integer, pgTable, serial, text, uniqueIndex } from "drizzle-orm/pg-core";
-var schools, users, education_streams, technical_trades, education_pathways, academic_years, classes, curriculum_versions, parents, admissions, documents, students, academic_history, subjects, academic_results, school_branding_assets, administrator_signatures, announcements, attendance, boarding_allocations, subject_elective_groups, class_subject_assignments, contact_inquiries, departments, developer_accounts, developer_api_plans, developer_api_orders, developer_api_subscriptions, developer_applications, developer_api_keys, developer_api_products, developer_webhooks, developer_webhook_deliveries, developer_api_usage_logs, developer_sessions, disciplinary_records, education_systems, email_logs, fee_discounts, student_invoices, fee_adjustments, school_fee_schedules, fee_structures, installment_policies, installment_plans, installment_schedules, payment_submissions, payment_transactions, financial_ledger, leave_requests, library_books, library_loans, marks_submission_logs, notification_preferences, ocr_extractions, official_receipts, password_reset_tokens, payment_allocations, payment_audit_logs, payment_proofs, payment_verifications, portal_messages, practical_assessments, receipt_signature_records, receipt_verifications, refund_records, report_card_records, report_card_scanner_configs, report_card_scans, saas_subscription_plans, saas_school_applications, saas_application_documents, saas_payment_submissions, saas_platform_settings, saas_subscription_history, scheduled_reminders, schema_migrations, school_events, school_module_settings, school_payment_accounts, school_public_pages, school_resources, school_subscriptions, sessions, staff_attendance, staff_profiles, student_assessments, student_fee_snapshots, student_subject_enrolments, system_configurations, teacher_assignments, timetable_slots, transport_routes, transport_allocations, website_advertising_settings, whatsapp_logs, cloud_storage_objects, infrastructure_settings, infrastructure_audit_logs, system_error_logs, cloud_backup_records, user_login_history, account_verification_tokens, rbac_roles, rbac_permissions, rbac_role_permissions, duty_posts, user_role_assignments, portal_configurations, portal_config_alerts, approval_workflows, approval_requests, school_expenses, staff_payroll_records, inventory_suppliers, inventory_items, inventory_stock_movements, purchase_requests, security_visitors, security_incidents, security_patrols, student_pickups, official_correspondence, issued_certificates, executive_tasks, management_meetings, student_welfare_records, student_lifecycle_events, parent_meeting_requests, audit_logs, platform_currencies, exchange_rates, translation_overrides, grading_scales, grading_scale_bands, competency_remarks, performance_level_descriptions, teacher_comment_categories, teacher_comment_bank, report_card_templates, report_card_template_versions, report_card_grade_overrides, subscription_notifications, student_conduct_evaluations, report_card_versions, super_admin_allowlist, parent_student_link_requests, whatsapp_platform_configs, whatsapp_ai_configs, whatsapp_school_configs, whatsapp_templates, whatsapp_notification_rules, whatsapp_knowledge_base, whatsapp_recipient_groups, whatsapp_conversations, whatsapp_campaigns, whatsapp_messages, whatsapp_delivery_events, whatsapp_support_tickets, whatsapp_consents, education_levels, school_education_levels, education_level_terms, nursery_learning_areas, nursery_assessment_scales, nursery_assessments, nursery_report_cards, nursery_collection_logs, student_extended_profiles, primary_assessment_weights, primary_lesson_plans, primary_homework, student_promotions, role_education_level_scopes, virtual_classroom_platform_configs, virtual_classroom_school_configs, virtual_classrooms, virtual_classroom_participants, virtual_classroom_whiteboards, virtual_classroom_messages, virtual_classroom_polls, virtual_classroom_poll_responses, virtual_classroom_materials, virtual_classroom_submissions, virtual_classroom_recordings, virtual_classroom_breakout_rooms, virtual_classroom_consents, virtual_classroom_events_log, ALL_TABLES_IN_FK_ORDER, TABLES_WITHOUT_ID, schema;
+var schools, users, education_streams, technical_trades, education_pathways, academic_years, classes, curriculum_versions, parents, admissions, documents, students, academic_history, subjects, academic_results, school_branding_assets, administrator_signatures, announcements, attendance, boarding_allocations, subject_elective_groups, class_subject_assignments, contact_inquiries, departments, developer_accounts, developer_api_plans, developer_api_orders, developer_api_subscriptions, developer_applications, developer_api_keys, developer_api_products, developer_webhooks, developer_webhook_deliveries, developer_api_usage_logs, developer_sessions, disciplinary_records, education_systems, email_logs, fee_discounts, student_invoices, fee_adjustments, school_fee_schedules, fee_structures, installment_policies, installment_plans, installment_schedules, payment_submissions, payment_transactions, financial_ledger, leave_requests, library_books, library_loans, marks_submission_logs, notification_preferences, ocr_extractions, official_receipts, password_reset_tokens, payment_allocations, payment_audit_logs, payment_proofs, payment_verifications, portal_messages, practical_assessments, receipt_signature_records, receipt_verifications, refund_records, report_card_records, report_card_scanner_configs, report_card_scans, saas_subscription_plans, saas_school_applications, saas_application_documents, saas_payment_submissions, saas_platform_settings, saas_subscription_history, scheduled_reminders, schema_migrations, school_events, school_module_settings, school_payment_accounts, school_public_pages, school_resources, school_subscriptions, sessions, staff_attendance, staff_profiles, student_assessments, student_fee_snapshots, student_subject_enrolments, system_configurations, teacher_assignments, timetable_slots, transport_routes, transport_allocations, website_advertising_settings, whatsapp_logs, cloud_storage_objects, infrastructure_settings, infrastructure_audit_logs, system_error_logs, cloud_backup_records, user_login_history, account_verification_tokens, rbac_roles, rbac_permissions, rbac_role_permissions, duty_posts, user_role_assignments, portal_configurations, portal_config_alerts, approval_workflows, approval_requests, school_expenses, staff_payroll_records, inventory_suppliers, inventory_items, inventory_stock_movements, purchase_requests, security_visitors, security_incidents, security_patrols, student_pickups, official_correspondence, issued_certificates, executive_tasks, management_meetings, student_welfare_records, student_lifecycle_events, parent_meeting_requests, audit_logs, platform_currencies, exchange_rates, translation_overrides, grading_scales, grading_scale_bands, competency_remarks, performance_level_descriptions, teacher_comment_categories, teacher_comment_bank, report_card_templates, report_card_template_versions, report_card_grade_overrides, subscription_notifications, student_conduct_evaluations, report_card_versions, super_admin_allowlist, parent_student_link_requests, whatsapp_platform_configs, whatsapp_ai_configs, whatsapp_school_configs, whatsapp_templates, whatsapp_notification_rules, whatsapp_knowledge_base, whatsapp_recipient_groups, whatsapp_conversations, whatsapp_campaigns, whatsapp_messages, whatsapp_delivery_events, whatsapp_support_tickets, whatsapp_consents, education_levels, school_education_levels, education_level_terms, nursery_learning_areas, nursery_assessment_scales, nursery_assessments, nursery_report_cards, nursery_collection_logs, student_extended_profiles, primary_assessment_weights, primary_lesson_plans, primary_homework, student_promotions, role_education_level_scopes, virtual_classroom_platform_configs, virtual_classroom_school_configs, virtual_classrooms, virtual_classroom_participants, virtual_classroom_whiteboards, virtual_classroom_whiteboard_versions, virtual_classroom_whiteboard_assets, virtual_classroom_questions, virtual_classroom_messages, virtual_classroom_polls, virtual_classroom_poll_responses, virtual_classroom_materials, virtual_classroom_submissions, virtual_classroom_recordings, virtual_classroom_breakout_rooms, virtual_classroom_consents, virtual_classroom_events_log, ALL_TABLES_IN_FK_ORDER, TABLES_WITHOUT_ID, schema;
 var init_schema = __esm({
   "server/db/schema.ts"() {
     schools = pgTable("schools", {
@@ -3287,6 +3287,13 @@ var init_schema = __esm({
       nursery_enabled: integer("nursery_enabled").notNull().default(1),
       primary_enabled: integer("primary_enabled").notNull().default(1),
       secondary_enabled: integer("secondary_enabled").notNull().default(1),
+      whiteboard_enabled_global: integer("whiteboard_enabled_global").notNull().default(1),
+      whiteboard_max_pages: integer("whiteboard_max_pages").notNull().default(40),
+      whiteboard_max_asset_mb: integer("whiteboard_max_asset_mb").notNull().default(25),
+      whiteboard_pdf_import_enabled: integer("whiteboard_pdf_import_enabled").notNull().default(1),
+      whiteboard_default_mode: text("whiteboard_default_mode").notNull().default("TEACHER_ONLY"),
+      whiteboard_allowed_templates_json: text("whiteboard_allowed_templates_json").notNull().default('["GENERAL","MATH_SCIENCE","TECHNICAL_CONSTRUCTION","NURSERY_PRIMARY"]'),
+      whiteboard_storage_quota_mb: integer("whiteboard_storage_quota_mb").notNull().default(2048),
       last_tested_at: text("last_tested_at"),
       last_test_status: text("last_test_status").notNull().default("UNTESTED"),
       last_test_message: text("last_test_message").notNull().default(""),
@@ -3307,6 +3314,13 @@ var init_schema = __esm({
       allowed_levels_json: text("allowed_levels_json").notNull().default('["NURSERY","PRIMARY","SECONDARY"]'),
       teacher_can_create: integer("teacher_can_create").notNull().default(1),
       teacher_can_record: integer("teacher_can_record").notNull().default(1),
+      whiteboard_enabled: integer("whiteboard_enabled").notNull().default(1),
+      whiteboard_max_pages: integer("whiteboard_max_pages").notNull().default(40),
+      whiteboard_max_asset_mb: integer("whiteboard_max_asset_mb").notNull().default(25),
+      whiteboard_pdf_import_enabled: integer("whiteboard_pdf_import_enabled").notNull().default(1),
+      whiteboard_default_mode: text("whiteboard_default_mode").notNull().default("TEACHER_ONLY"),
+      whiteboard_allowed_templates_json: text("whiteboard_allowed_templates_json").notNull().default('["GENERAL","MATH_SCIENCE","TECHNICAL_CONSTRUCTION","NURSERY_PRIMARY"]'),
+      whiteboard_storage_quota_mb: integer("whiteboard_storage_quota_mb").notNull().default(1024),
       updated_by: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
       updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
     });
@@ -3377,12 +3391,63 @@ var init_schema = __esm({
       classroom_id: integer("classroom_id").notNull().unique().references(() => virtual_classrooms.id, { onDelete: "cascade" }),
       school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
       title: text("title").notNull().default("Main Whiteboard"),
+      board_mode: text("board_mode").notNull().default("TEACHER_ONLY"),
+      subject_id: integer("subject_id").references(() => subjects.id, { onDelete: "set null" }),
+      class_id: integer("class_id").references(() => classes.id, { onDelete: "set null" }),
+      term_label: text("term_label").notNull().default(""),
+      is_archived: integer("is_archived").notNull().default(0),
+      is_published_to_students: integer("is_published_to_students").notNull().default(0),
+      presentation_sync: integer("presentation_sync").notNull().default(1),
+      settings_json: text("settings_json").notNull().default("{}"),
       pages_json: text("pages_json").notNull().default('[{"id":"page-1","name":"Page 1","background":"plain","strokes":[]}]'),
       active_page_index: integer("active_page_index").notNull().default(0),
       version: integer("version").notNull().default(1),
+      last_saved_at: text("last_saved_at"),
       updated_by: integer("updated_by").references(() => users.id, { onDelete: "set null" }),
       updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
       created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    virtual_classroom_whiteboard_versions = pgTable("virtual_classroom_whiteboard_versions", {
+      id: serial("id").primaryKey(),
+      whiteboard_id: integer("whiteboard_id").notNull().references(() => virtual_classroom_whiteboards.id, { onDelete: "cascade" }),
+      classroom_id: integer("classroom_id").notNull().references(() => virtual_classrooms.id, { onDelete: "cascade" }),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      version_number: integer("version_number").notNull().default(1),
+      label: text("label").notNull().default("Autosave"),
+      pages_json: text("pages_json").notNull().default("[]"),
+      active_page_index: integer("active_page_index").notNull().default(0),
+      created_by: integer("created_by").references(() => users.id, { onDelete: "set null" }),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    virtual_classroom_whiteboard_assets = pgTable("virtual_classroom_whiteboard_assets", {
+      id: serial("id").primaryKey(),
+      whiteboard_id: integer("whiteboard_id").notNull().references(() => virtual_classroom_whiteboards.id, { onDelete: "cascade" }),
+      classroom_id: integer("classroom_id").notNull().references(() => virtual_classrooms.id, { onDelete: "cascade" }),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      file_uuid: text("file_uuid").notNull(),
+      asset_type: text("asset_type").notNull().default("IMAGE"),
+      original_filename: text("original_filename").notNull().default(""),
+      page_count: integer("page_count").notNull().default(1),
+      mime_type: text("mime_type").notNull().default("application/octet-stream"),
+      size_bytes: integer("size_bytes").notNull().default(0),
+      uploaded_by: integer("uploaded_by").references(() => users.id, { onDelete: "set null" }),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    virtual_classroom_questions = pgTable("virtual_classroom_questions", {
+      id: serial("id").primaryKey(),
+      classroom_id: integer("classroom_id").notNull().references(() => virtual_classrooms.id, { onDelete: "cascade" }),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      asked_by: integer("asked_by").notNull().references(() => users.id, { onDelete: "cascade" }),
+      asked_by_name: text("asked_by_name").notNull().default(""),
+      question_text: text("question_text").notNull(),
+      answer_text: text("answer_text").notNull().default(""),
+      answered_by: integer("answered_by").references(() => users.id, { onDelete: "set null" }),
+      answered_by_name: text("answered_by_name").notNull().default(""),
+      status: text("status").notNull().default("OPEN"),
+      is_pinned: integer("is_pinned").notNull().default(0),
+      upvote_user_ids_json: text("upvote_user_ids_json").notNull().default("[]"),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      answered_at: text("answered_at")
     });
     virtual_classroom_messages = pgTable("virtual_classroom_messages", {
       id: serial("id").primaryKey(),
@@ -3503,7 +3568,7 @@ var init_schema = __esm({
       details_json: text("details_json").notNull().default("{}"),
       created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
     });
-    ALL_TABLES_IN_FK_ORDER = ["schools", "users", "super_admin_allowlist", "platform_currencies", "exchange_rates", "translation_overrides", "grading_scales", "grading_scale_bands", "competency_remarks", "performance_level_descriptions", "teacher_comment_categories", "teacher_comment_bank", "report_card_templates", "report_card_template_versions", "education_levels", "school_education_levels", "education_streams", "technical_trades", "education_pathways", "academic_years", "education_level_terms", "classes", "curriculum_versions", "parents", "admissions", "documents", "students", "student_extended_profiles", "parent_student_link_requests", "academic_history", "subjects", "academic_results", "school_branding_assets", "administrator_signatures", "announcements", "attendance", "nursery_learning_areas", "nursery_assessment_scales", "nursery_assessments", "nursery_report_cards", "nursery_collection_logs", "primary_assessment_weights", "primary_lesson_plans", "primary_homework", "student_promotions", "role_education_level_scopes", "boarding_allocations", "subject_elective_groups", "class_subject_assignments", "contact_inquiries", "departments", "developer_accounts", "developer_applications", "developer_api_plans", "developer_api_products", "developer_api_orders", "developer_api_subscriptions", "developer_api_keys", "developer_api_usage_logs", "developer_sessions", "developer_webhooks", "developer_webhook_deliveries", "disciplinary_records", "education_systems", "email_logs", "fee_discounts", "student_invoices", "fee_adjustments", "school_fee_schedules", "fee_structures", "installment_policies", "installment_plans", "installment_schedules", "payment_submissions", "payment_transactions", "financial_ledger", "leave_requests", "library_books", "library_loans", "marks_submission_logs", "notification_preferences", "ocr_extractions", "official_receipts", "password_reset_tokens", "payment_allocations", "payment_audit_logs", "payment_proofs", "payment_verifications", "portal_messages", "practical_assessments", "receipt_signature_records", "receipt_verifications", "refund_records", "report_card_records", "report_card_versions", "report_card_grade_overrides", "student_conduct_evaluations", "report_card_scanner_configs", "report_card_scans", "saas_subscription_plans", "saas_school_applications", "saas_application_documents", "saas_payment_submissions", "saas_platform_settings", "saas_subscription_history", "scheduled_reminders", "schema_migrations", "school_events", "school_module_settings", "school_payment_accounts", "school_public_pages", "school_resources", "school_subscriptions", "subscription_notifications", "sessions", "staff_attendance", "staff_profiles", "student_assessments", "student_fee_snapshots", "student_subject_enrolments", "system_configurations", "teacher_assignments", "timetable_slots", "transport_routes", "transport_allocations", "website_advertising_settings", "whatsapp_logs", "whatsapp_platform_configs", "whatsapp_ai_configs", "whatsapp_school_configs", "whatsapp_templates", "whatsapp_notification_rules", "whatsapp_knowledge_base", "whatsapp_recipient_groups", "whatsapp_conversations", "whatsapp_campaigns", "whatsapp_messages", "whatsapp_delivery_events", "whatsapp_support_tickets", "whatsapp_consents", "cloud_storage_objects", "infrastructure_settings", "infrastructure_audit_logs", "system_error_logs", "cloud_backup_records", "user_login_history", "account_verification_tokens", "rbac_roles", "rbac_permissions", "rbac_role_permissions", "duty_posts", "user_role_assignments", "portal_configurations", "portal_config_alerts", "approval_workflows", "approval_requests", "school_expenses", "staff_payroll_records", "inventory_suppliers", "inventory_items", "inventory_stock_movements", "purchase_requests", "security_visitors", "security_incidents", "security_patrols", "student_pickups", "official_correspondence", "issued_certificates", "executive_tasks", "management_meetings", "student_welfare_records", "student_lifecycle_events", "parent_meeting_requests", "audit_logs", "virtual_classroom_platform_configs", "virtual_classroom_school_configs", "virtual_classrooms", "virtual_classroom_participants", "virtual_classroom_whiteboards", "virtual_classroom_messages", "virtual_classroom_polls", "virtual_classroom_poll_responses", "virtual_classroom_materials", "virtual_classroom_submissions", "virtual_classroom_recordings", "virtual_classroom_breakout_rooms", "virtual_classroom_consents", "virtual_classroom_events_log"];
+    ALL_TABLES_IN_FK_ORDER = ["schools", "users", "super_admin_allowlist", "platform_currencies", "exchange_rates", "translation_overrides", "grading_scales", "grading_scale_bands", "competency_remarks", "performance_level_descriptions", "teacher_comment_categories", "teacher_comment_bank", "report_card_templates", "report_card_template_versions", "education_levels", "school_education_levels", "education_streams", "technical_trades", "education_pathways", "academic_years", "education_level_terms", "classes", "curriculum_versions", "parents", "admissions", "documents", "students", "student_extended_profiles", "parent_student_link_requests", "academic_history", "subjects", "academic_results", "school_branding_assets", "administrator_signatures", "announcements", "attendance", "nursery_learning_areas", "nursery_assessment_scales", "nursery_assessments", "nursery_report_cards", "nursery_collection_logs", "primary_assessment_weights", "primary_lesson_plans", "primary_homework", "student_promotions", "role_education_level_scopes", "boarding_allocations", "subject_elective_groups", "class_subject_assignments", "contact_inquiries", "departments", "developer_accounts", "developer_applications", "developer_api_plans", "developer_api_products", "developer_api_orders", "developer_api_subscriptions", "developer_api_keys", "developer_api_usage_logs", "developer_sessions", "developer_webhooks", "developer_webhook_deliveries", "disciplinary_records", "education_systems", "email_logs", "fee_discounts", "student_invoices", "fee_adjustments", "school_fee_schedules", "fee_structures", "installment_policies", "installment_plans", "installment_schedules", "payment_submissions", "payment_transactions", "financial_ledger", "leave_requests", "library_books", "library_loans", "marks_submission_logs", "notification_preferences", "ocr_extractions", "official_receipts", "password_reset_tokens", "payment_allocations", "payment_audit_logs", "payment_proofs", "payment_verifications", "portal_messages", "practical_assessments", "receipt_signature_records", "receipt_verifications", "refund_records", "report_card_records", "report_card_versions", "report_card_grade_overrides", "student_conduct_evaluations", "report_card_scanner_configs", "report_card_scans", "saas_subscription_plans", "saas_school_applications", "saas_application_documents", "saas_payment_submissions", "saas_platform_settings", "saas_subscription_history", "scheduled_reminders", "schema_migrations", "school_events", "school_module_settings", "school_payment_accounts", "school_public_pages", "school_resources", "school_subscriptions", "subscription_notifications", "sessions", "staff_attendance", "staff_profiles", "student_assessments", "student_fee_snapshots", "student_subject_enrolments", "system_configurations", "teacher_assignments", "timetable_slots", "transport_routes", "transport_allocations", "website_advertising_settings", "whatsapp_logs", "whatsapp_platform_configs", "whatsapp_ai_configs", "whatsapp_school_configs", "whatsapp_templates", "whatsapp_notification_rules", "whatsapp_knowledge_base", "whatsapp_recipient_groups", "whatsapp_conversations", "whatsapp_campaigns", "whatsapp_messages", "whatsapp_delivery_events", "whatsapp_support_tickets", "whatsapp_consents", "cloud_storage_objects", "infrastructure_settings", "infrastructure_audit_logs", "system_error_logs", "cloud_backup_records", "user_login_history", "account_verification_tokens", "rbac_roles", "rbac_permissions", "rbac_role_permissions", "duty_posts", "user_role_assignments", "portal_configurations", "portal_config_alerts", "approval_workflows", "approval_requests", "school_expenses", "staff_payroll_records", "inventory_suppliers", "inventory_items", "inventory_stock_movements", "purchase_requests", "security_visitors", "security_incidents", "security_patrols", "student_pickups", "official_correspondence", "issued_certificates", "executive_tasks", "management_meetings", "student_welfare_records", "student_lifecycle_events", "parent_meeting_requests", "audit_logs", "virtual_classroom_platform_configs", "virtual_classroom_school_configs", "virtual_classrooms", "virtual_classroom_participants", "virtual_classroom_whiteboards", "virtual_classroom_messages", "virtual_classroom_polls", "virtual_classroom_poll_responses", "virtual_classroom_materials", "virtual_classroom_submissions", "virtual_classroom_recordings", "virtual_classroom_breakout_rooms", "virtual_classroom_consents", "virtual_classroom_events_log", "virtual_classroom_whiteboard_versions", "virtual_classroom_whiteboard_assets", "virtual_classroom_questions"];
     TABLES_WITHOUT_ID = /* @__PURE__ */ new Set([
       "developer_sessions",
       "report_card_scanner_configs",
@@ -3700,7 +3765,10 @@ var init_schema = __esm({
       virtual_classroom_recordings,
       virtual_classroom_breakout_rooms,
       virtual_classroom_consents,
-      virtual_classroom_events_log
+      virtual_classroom_events_log,
+      virtual_classroom_whiteboard_versions,
+      virtual_classroom_whiteboard_assets,
+      virtual_classroom_questions
     };
   }
 });
@@ -8629,381 +8697,6 @@ var init_educationLevelDefaults = __esm({
   }
 });
 
-// server/services/feeSnapshotService.ts
-var feeSnapshotService_exports = {};
-__export(feeSnapshotService_exports, {
-  CAMEROON_PATHWAY_PRESETS: () => CAMEROON_PATHWAY_PRESETS,
-  FEE_CATEGORIES: () => FEE_CATEGORIES,
-  backfillCompleteClassesForAllSchools: () => backfillCompleteClassesForAllSchools,
-  createStudentFeeSnapshotAndInvoices: () => createStudentFeeSnapshotAndInvoices,
-  ensureCompleteCameroonClassesForSchool: () => ensureCompleteCameroonClassesForSchool,
-  generateFeeSchedulePdfBuffer: () => generateFeeSchedulePdfBuffer,
-  resolveApplicableFeesForClass: () => resolveApplicableFeesForClass,
-  seedEducationPreset: () => seedEducationPreset
-});
-import crypto5 from "crypto";
-import PDFDocument from "pdfkit";
-async function seedEducationPreset(params) {
-  const { schoolId, academicYearId, presetKey } = params;
-  const preset = CAMEROON_PATHWAY_PRESETS[presetKey];
-  return db.transaction(async () => {
-    await db.prepare(
-      `INSERT OR IGNORE INTO education_systems (school_id, code, name_en, name_fr, is_active)
-       VALUES (?, ?, ?, ?, 1)`
-    ).run(
-      schoolId,
-      preset.systemCode,
-      preset.systemCode === "ANGLOPHONE" ? "Anglophone Education System" : "Francophone Education System",
-      preset.systemCode === "ANGLOPHONE" ? "Syst\xE8me \xC9ducatif Anglophone" : "Syst\xE8me \xC9ducatif Francophone"
-    );
-    await db.prepare(
-      `INSERT OR IGNORE INTO education_pathways (school_id, system_code, pathway_type, code, name_en, name_fr, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, 1)`
-    ).run(schoolId, preset.systemCode, preset.pathwayType, preset.code, preset.nameEn, preset.nameFr);
-    const pathway = await db.prepare(`SELECT id FROM education_pathways WHERE school_id = ? AND code = ?`).get(schoolId, preset.code);
-    let createdCount = 0;
-    const insertedOrExisting = [];
-    const insertCls = db.prepare(
-      `INSERT OR IGNORE INTO classes (
-        school_id, academic_year_id, name, section, level_order, min_promotion_average,
-        education_system, pathway_type, pathway_id, level_code, name_en, name_fr,
-        exam_category, admission_eligible, is_active
-      ) VALUES (?, ?, ?, ?, ?, 10.0, ?, ?, ?, ?, ?, ?, ?, 1, 1)`
-    );
-    const createdByCode = /* @__PURE__ */ new Map();
-    for (const lvl of preset.levels) {
-      const displayName = preset.systemCode === "FRANCOPHONE" ? lvl.nameFr : lvl.nameEn;
-      const res = await insertCls.run(
-        schoolId,
-        academicYearId,
-        displayName,
-        lvl.section,
-        lvl.order,
-        preset.systemCode,
-        preset.pathwayType,
-        pathway.id,
-        lvl.code,
-        lvl.nameEn,
-        lvl.nameFr,
-        lvl.exam
-      );
-      if (res.changes > 0) createdCount += 1;
-      const row = await db.prepare(`SELECT id, name FROM classes WHERE school_id = ? AND academic_year_id = ? AND name = ? AND section = ?`).get(schoolId, academicYearId, displayName, lvl.section);
-      if (row) {
-        createdByCode.set(lvl.code, row.id);
-        insertedOrExisting.push(row);
-      }
-    }
-    for (let i = 0; i < preset.levels.length - 1; i += 1) {
-      const currId = createdByCode.get(preset.levels[i].code);
-      const nextId = createdByCode.get(preset.levels[i + 1].code);
-      if (currId && nextId) {
-        await db.prepare(`UPDATE classes SET next_class_id = COALESCE(next_class_id, ?) WHERE id = ? AND school_id = ?`).run(nextId, currId, schoolId);
-      }
-    }
-    return { pathwayId: pathway.id, createdCount, classes: insertedOrExisting };
-  });
-}
-async function ensureCompleteCameroonClassesForSchool(schoolId, academicYearId) {
-  const presets = [
-    "ANGLOPHONE_TECHNICAL",
-    "ANGLOPHONE_GENERAL",
-    "FRANCOPHONE_TECHNICAL",
-    "FRANCOPHONE_GENERAL"
-  ];
-  let totalAdded = 0;
-  for (const presetKey of presets) {
-    const res = await seedEducationPreset({ schoolId, academicYearId, presetKey });
-    totalAdded += res.createdCount;
-  }
-  return totalAdded;
-}
-async function backfillCompleteClassesForAllSchools() {
-  const schools2 = await db.prepare(`SELECT id FROM schools WHERE is_active = 1`).all();
-  let schoolsUpdated = 0;
-  let classesAdded = 0;
-  for (const sc of schools2) {
-    let yearRow = await db.prepare(`SELECT id FROM academic_years WHERE school_id = ? ORDER BY is_current DESC, start_date DESC LIMIT 1`).get(sc.id);
-    if (!yearRow) {
-      const yRes = await db.prepare(
-        `INSERT INTO academic_years (school_id, name, start_date, end_date, is_current)
-           VALUES (?, '2026-2027', '2026-09-01', '2027-06-30', 1)`
-      ).run(sc.id);
-      yearRow = { id: Number(yRes.lastInsertRowid) };
-    }
-    const added = await ensureCompleteCameroonClassesForSchool(sc.id, yearRow.id);
-    if (added > 0) {
-      schoolsUpdated += 1;
-      classesAdded += added;
-    }
-  }
-  return { schoolsUpdated, classesAdded };
-}
-async function resolveApplicableFeesForClass(params) {
-  const {
-    schoolId,
-    academicYearId,
-    classRow,
-    tradeId,
-    streamId,
-    studentCategory = "NEW",
-    optionalFeeIds = [],
-    asOfDate
-  } = params;
-  const checkDate = asOfDate || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-  const effectiveTradeId = tradeId ?? classRow.trade_id ?? null;
-  const effectiveStreamId = streamId ?? classRow.stream_id ?? null;
-  const candidates = await db.prepare(
-    `SELECT * FROM fee_structures
-       WHERE school_id = ? AND academic_year_id = ? AND COALESCE(is_active, 1) = 1`
-  ).all(schoolId, academicYearId);
-  return candidates.filter((fee) => {
-    if (fee.effective_start_date && fee.effective_start_date > checkDate) return false;
-    if (fee.expiry_date && fee.expiry_date < checkDate) return false;
-    const feeStuCat = String(fee.student_category || "ALL").toUpperCase();
-    if (feeStuCat !== "ALL" && feeStuCat !== studentCategory.toUpperCase()) return false;
-    if (fee.trade_id && fee.trade_id !== effectiveTradeId) return false;
-    if (fee.stream_id && fee.stream_id !== effectiveStreamId) return false;
-    let multiClassIds = [];
-    try {
-      const parsed = JSON.parse(fee.class_ids_json || "[]");
-      if (Array.isArray(parsed)) multiClassIds = parsed.map(Number).filter((n) => !Number.isNaN(n));
-    } catch {
-      multiClassIds = [];
-    }
-    const targetsSpecificClass = fee.class_id === classRow.id || multiClassIds.includes(classRow.id);
-    const hasExplicitClassScope = Boolean(fee.class_id) || multiClassIds.length > 0;
-    if (hasExplicitClassScope) {
-      if (!targetsSpecificClass) return false;
-    } else {
-      if (fee.education_system && classRow.education_system && fee.education_system !== classRow.education_system) {
-        return false;
-      }
-      if (fee.pathway_type && classRow.pathway_type && fee.pathway_type !== classRow.pathway_type) {
-        return false;
-      }
-    }
-    if (fee.is_mandatory === 1) return true;
-    return optionalFeeIds.includes(fee.id);
-  });
-}
-async function createStudentFeeSnapshotAndInvoices(params) {
-  const {
-    schoolId,
-    studentId,
-    academicYearId,
-    classRow,
-    tradeId,
-    streamId,
-    studentCategory = "NEW",
-    optionalFeeIds = [],
-    actorUserId
-  } = params;
-  const effectiveTradeId = tradeId ?? classRow.trade_id ?? null;
-  const effectiveStreamId = streamId ?? classRow.stream_id ?? null;
-  const fees = await resolveApplicableFeesForClass({
-    schoolId,
-    academicYearId,
-    classRow,
-    tradeId: effectiveTradeId,
-    streamId: effectiveStreamId,
-    studentCategory,
-    optionalFeeIds
-  });
-  const matchingPolicy = await db.prepare(
-    `SELECT * FROM installment_policies
-         WHERE school_id = ? AND academic_year_id = ? AND is_active = 1
-           AND (class_id = ? OR class_id IS NULL)
-         ORDER BY CASE WHEN class_id = ? THEN 0 ELSE 1 END, id DESC LIMIT 1`
-  ).get(schoolId, academicYearId, classRow.id, classRow.id) || {};
-  let runningBalance = 0;
-  const billedItems = [];
-  const schoolCurrency = await getSchoolCurrencyConfig(schoolId);
-  for (const fee of fees) {
-    const invNo = `INV-${schoolId}-${studentId}-${fee.id}-${crypto5.randomBytes(2).toString("hex").toUpperCase()}`;
-    const snapCode = String(fee.currency || schoolCurrency.currency || "XAF").toUpperCase();
-    const snapLabel = snapCode === schoolCurrency.currency ? schoolCurrency.symbol : snapCode;
-    await db.prepare(
-      `INSERT INTO student_invoices (
-        school_id, student_id, academic_year_id, invoice_number, title, category, total_amount, confirmed_paid, status, due_date, currency_snapshot, currency_label_snapshot
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'UNPAID', ?, ?, ?)`
-    ).run(schoolId, studentId, academicYearId, invNo, fee.title, fee.category, fee.amount, fee.due_date, snapCode, snapLabel);
-    const prev = runningBalance;
-    runningBalance += fee.amount;
-    await db.prepare(
-      `INSERT INTO financial_ledger (
-        school_id, student_id, transaction_id, entry_type, amount, previous_balance, new_balance, reference, description, created_by
-      ) VALUES (?, ?, NULL, 'INVOICE_DEBIT', ?, ?, ?, ?, ?, ?)`
-    ).run(schoolId, studentId, fee.amount, prev, runningBalance, invNo, fee.title, actorUserId);
-    billedItems.push({
-      feeId: fee.id,
-      invoiceNumber: invNo,
-      title: fee.title,
-      category: fee.category,
-      amount: fee.amount,
-      currency: fee.currency,
-      dueDate: fee.due_date,
-      isMandatory: Boolean(fee.is_mandatory)
-    });
-  }
-  const snapRes = await db.prepare(
-    `INSERT INTO student_fee_snapshots (
-        school_id, student_id, academic_year_id, class_id, education_system, pathway_type,
-        trade_id, stream_id, student_category, fee_items_json, installment_policy_json, total_billed, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    schoolId,
-    studentId,
-    academicYearId,
-    classRow.id,
-    classRow.education_system || "",
-    classRow.pathway_type || "",
-    effectiveTradeId,
-    effectiveStreamId,
-    studentCategory,
-    JSON.stringify(billedItems),
-    JSON.stringify(matchingPolicy),
-    runningBalance,
-    actorUserId
-  );
-  return {
-    invoiceCount: billedItems.length,
-    totalBilled: runningBalance,
-    snapshotId: Number(snapRes.lastInsertRowid)
-  };
-}
-async function generateFeeSchedulePdfBuffer(params) {
-  return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 42 });
-    const chunks = [];
-    doc.on("data", (c) => chunks.push(c));
-    doc.on("end", () => resolve(Buffer.concat(chunks)));
-    doc.on("error", (err) => reject(err));
-    const width = doc.page.width - 84;
-    doc.rect(42, 42, width, 60).fill("#0F2942");
-    doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(15).text(params.schoolName, 56, 54);
-    doc.font("Helvetica").fontSize(9.5).fillColor("#E2E8F0").text(`${params.scheduleTitle} \xB7 Academic Year: ${params.academicYearName} \xB7 Currency: ${params.currency}`, 56, 76);
-    let y = 120;
-    doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#334155");
-    doc.text("Class / Scope", 42, y);
-    doc.text("System / Pathway", 155, y);
-    doc.text("Category", 265, y);
-    doc.text("Fee Description", 345, y);
-    doc.text("Amount", 465, y, { width: 70, align: "right" });
-    y += 14;
-    doc.moveTo(42, y).lineTo(42 + width, y).stroke("#CBD5E1");
-    y += 8;
-    for (const r of params.rows) {
-      if (y > doc.page.height - 70) {
-        doc.addPage();
-        y = 50;
-      }
-      doc.font("Helvetica").fontSize(8).fillColor("#0F172A");
-      doc.text(r.className, 42, y, { width: 108 });
-      doc.text(`${r.system || "All"} / ${r.pathway || "All"}`, 155, y, { width: 105 });
-      doc.text(`${r.category}${r.mandatory ? "" : " (Opt)"}`, 265, y, { width: 76 });
-      doc.text(`${r.title} (Due ${r.dueDate})`, 345, y, { width: 118 });
-      doc.font("Helvetica-Bold").text(`${r.amount.toLocaleString("en-US")} ${params.currency}`, 465, y, {
-        width: 70,
-        align: "right"
-      });
-      y += 20;
-    }
-    doc.end();
-  });
-}
-var FEE_CATEGORIES, CAMEROON_PATHWAY_PRESETS;
-var init_feeSnapshotService = __esm({
-  "server/services/feeSnapshotService.ts"() {
-    init_db();
-    init_currencyAndI18nService();
-    FEE_CATEGORIES = [
-      "REGISTRATION",
-      "RE_REGISTRATION",
-      "ADMISSION_APPLICATION",
-      "LATE_REGISTRATION",
-      "TUITION",
-      "EXAMINATION",
-      "PRACTICAL_WORKSHOP",
-      "LABORATORY",
-      "DEVELOPMENT",
-      "LIBRARY",
-      "ICT_COMPUTER",
-      "SPORTS",
-      "UNIFORM",
-      "TEXTBOOKS",
-      "TRANSPORT",
-      "BOARDING",
-      "OTHER"
-    ];
-    CAMEROON_PATHWAY_PRESETS = {
-      ANGLOPHONE_TECHNICAL: {
-        systemCode: "ANGLOPHONE",
-        pathwayType: "TECHNICAL",
-        code: "TECH_ANGLOPHONE",
-        nameEn: "Technical Education \u2014 Anglophone System",
-        nameFr: "Enseignement Technique \u2014 Syst\xE8me Anglophone",
-        levels: [
-          { code: "TECH-EN-Y1", nameEn: "Year 1", nameFr: "Year 1 (Technique Anglophone)", section: "Technical", order: 101, exam: "School Promotion" },
-          { code: "TECH-EN-Y2", nameEn: "Year 2", nameFr: "Year 2 (Technique Anglophone)", section: "Technical", order: 102, exam: "School Promotion" },
-          { code: "TECH-EN-Y3", nameEn: "Year 3", nameFr: "Year 3 (Technique Anglophone)", section: "Technical", order: 103, exam: "School Promotion" },
-          { code: "TECH-EN-Y4", nameEn: "Year 4", nameFr: "Year 4 (Technique Anglophone)", section: "Technical", order: 104, exam: "Intermediate Technical" },
-          { code: "TECH-EN-Y5", nameEn: "Year 5", nameFr: "Year 5 (Technique Anglophone)", section: "Technical", order: 105, exam: "GCE Technical Ordinary Level" },
-          { code: "TECH-EN-Y6", nameEn: "Year 6", nameFr: "Year 6 (Technique Anglophone)", section: "Technical", order: 106, exam: "Lower Technical Advanced" },
-          { code: "TECH-EN-Y7", nameEn: "Year 7", nameFr: "Year 7 (Technique Anglophone)", section: "Technical", order: 107, exam: "GCE Technical Advanced Level" }
-        ]
-      },
-      FRANCOPHONE_TECHNICAL: {
-        systemCode: "FRANCOPHONE",
-        pathwayType: "TECHNICAL",
-        code: "TECH_FRANCOPHONE",
-        nameEn: "Technical Education \u2014 Francophone System",
-        nameFr: "Enseignement Technique \u2014 Syst\xE8me Francophone",
-        levels: [
-          { code: "TECH-FR-1A", nameEn: "Premi\xE8re Ann\xE9e (Technical)", nameFr: "Premi\xE8re Ann\xE9e", section: "Technique", order: 201, exam: "Passage" },
-          { code: "TECH-FR-2A", nameEn: "Deuxi\xE8me Ann\xE9e (Technical)", nameFr: "Deuxi\xE8me Ann\xE9e", section: "Technique", order: 202, exam: "Passage" },
-          { code: "TECH-FR-3A", nameEn: "Troisi\xE8me Ann\xE9e (Technical)", nameFr: "Troisi\xE8me Ann\xE9e", section: "Technique", order: 203, exam: "Passage" },
-          { code: "TECH-FR-4A", nameEn: "Quatri\xE8me Ann\xE9e (Technical)", nameFr: "Quatri\xE8me Ann\xE9e", section: "Technique", order: 204, exam: "CAP / BEPC Technique" },
-          { code: "TECH-FR-PROB", nameEn: "Premi\xE8re Ann\xE9e de Probatoire", nameFr: "Premi\xE8re Ann\xE9e de Probatoire", section: "Technique", order: 205, exam: "Probatoire Technique / BT" },
-          { code: "TECH-FR-TLE", nameEn: "Terminale Technique", nameFr: "Terminale", section: "Technique", order: 206, exam: "Baccalaur\xE9at Technique / BT" }
-        ]
-      },
-      ANGLOPHONE_GENERAL: {
-        systemCode: "ANGLOPHONE",
-        pathwayType: "GENERAL",
-        code: "GEN_ANGLOPHONE",
-        nameEn: "General Education \u2014 Anglophone System",
-        nameFr: "Enseignement G\xE9n\xE9ral \u2014 Syst\xE8me Anglophone",
-        levels: [
-          { code: "GEN-EN-F1", nameEn: "Form 1", nameFr: "Form 1", section: "General", order: 301, exam: "Internal Promotion" },
-          { code: "GEN-EN-F2", nameEn: "Form 2", nameFr: "Form 2", section: "General", order: 302, exam: "Internal Promotion" },
-          { code: "GEN-EN-F3", nameEn: "Form 3", nameFr: "Form 3", section: "General", order: 303, exam: "Internal Promotion" },
-          { code: "GEN-EN-F4", nameEn: "Form 4", nameFr: "Form 4", section: "General", order: 304, exam: "Internal Promotion" },
-          { code: "GEN-EN-F5", nameEn: "Form 5", nameFr: "Form 5", section: "General", order: 305, exam: "GCE Ordinary Level" },
-          { code: "GEN-EN-LS", nameEn: "Lower Sixth", nameFr: "Lower Sixth", section: "General", order: 306, exam: "Internal Promotion" },
-          { code: "GEN-EN-US", nameEn: "Upper Sixth", nameFr: "Upper Sixth", section: "General", order: 307, exam: "GCE Advanced Level" }
-        ]
-      },
-      FRANCOPHONE_GENERAL: {
-        systemCode: "FRANCOPHONE",
-        pathwayType: "GENERAL",
-        code: "GEN_FRANCOPHONE",
-        nameEn: "General Education \u2014 Francophone System",
-        nameFr: "Enseignement G\xE9n\xE9ral \u2014 Syst\xE8me Francophone",
-        levels: [
-          { code: "GEN-FR-6E", nameEn: "6\xE8me", nameFr: "6\xE8me", section: "G\xE9n\xE9ral", order: 401, exam: "Passage" },
-          { code: "GEN-FR-5E", nameEn: "5\xE8me", nameFr: "5\xE8me", section: "G\xE9n\xE9ral", order: 402, exam: "Passage" },
-          { code: "GEN-FR-4E", nameEn: "4\xE8me", nameFr: "4\xE8me", section: "G\xE9n\xE9ral", order: 403, exam: "Passage" },
-          { code: "GEN-FR-3E", nameEn: "3\xE8me", nameFr: "3\xE8me", section: "G\xE9n\xE9ral", order: 404, exam: "BEPC" },
-          { code: "GEN-FR-2DE", nameEn: "Seconde", nameFr: "Seconde", section: "G\xE9n\xE9ral", order: 405, exam: "Passage" },
-          { code: "GEN-FR-1RE", nameEn: "Premi\xE8re", nameFr: "Premi\xE8re", section: "G\xE9n\xE9ral", order: 406, exam: "Probatoire" },
-          { code: "GEN-FR-TLE", nameEn: "Terminale", nameFr: "Terminale", section: "G\xE9n\xE9ral", order: 407, exam: "Baccalaur\xE9at" }
-        ]
-      }
-    };
-  }
-});
-
 // server/db.ts
 async function initializeDatabase() {
   const startedAt = Date.now();
@@ -9024,12 +8717,13 @@ async function initializeDatabase() {
                   (SELECT 1 FROM schema_migrations WHERE version = '016_whatsapp_ai_seed' LIMIT 1) AS has_016,
                   (SELECT 1 FROM schema_migrations WHERE version = '017_education_levels_seed' LIMIT 1) AS has_017,
                   (SELECT 1 FROM schema_migrations WHERE version = '018_permanent_cloud_and_infra_configs' LIMIT 1) AS has_018,
-                  (SELECT 1 FROM schema_migrations WHERE version = '019_virtual_classroom' LIMIT 1) AS has_019
+                  (SELECT 1 FROM schema_migrations WHERE version = '019_virtual_classroom' LIMIT 1) AS has_019,
+                  (SELECT 1 FROM schema_migrations WHERE version = '020_virtual_classroom_whiteboard' LIMIT 1) AS has_020
            FROM system_configurations sc
            WHERE sc.key = 'schema_bootstrap_fingerprint'
            LIMIT 1`
       ).get();
-      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1 && Number(stamp.has_015) === 1 && Number(stamp.has_016) === 1 && Number(stamp.has_017) === 1 && Number(stamp.has_018) === 1 && Number(stamp.has_019) === 1) {
+      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1 && Number(stamp.has_015) === 1 && Number(stamp.has_016) === 1 && Number(stamp.has_017) === 1 && Number(stamp.has_018) === 1 && Number(stamp.has_019) === 1 && Number(stamp.has_020) === 1) {
         const { refreshCloudCredentialsCache: refreshCloudCredentialsCache3 } = await Promise.resolve().then(() => (init_storageService(), storageService_exports));
         await Promise.all([
           refreshSuperAdminAllowlistCache2(),
@@ -9771,6 +9465,13 @@ async function initializeDatabase() {
       "Create virtual classroom platform/school configs, rooms, participants, collaborative whiteboards, chat, polls, materials, submissions, recordings, breakouts, guardian consents, and event logs"
     );
   }
+  const seeded020 = await db.prepare(`SELECT version FROM schema_migrations WHERE version = ?`).get("020_virtual_classroom_whiteboard");
+  if (!seeded020) {
+    await db.prepare(recMigSql).run(
+      "020_virtual_classroom_whiteboard",
+      "Upgrade virtual classroom whiteboards with library metadata, version history, cloud asset attachments, live Q&A panel, and configurable whiteboard tool settings"
+    );
+  }
   const { refreshCloudCredentialsCache: refreshCloudCredentialsCache2 } = await Promise.resolve().then(() => (init_storageService(), storageService_exports));
   await Promise.all([
     refreshSuperAdminAllowlistCache2(),
@@ -9782,10 +9483,6 @@ async function initializeDatabase() {
   const activeSchools = await db.prepare(`SELECT id FROM schools WHERE is_active = 1`).all();
   for (const s of activeSchools) {
     await seedSchoolOrganizationDefaults(s.id);
-  }
-  if (activeSchools.length > 0) {
-    const { backfillCompleteClassesForAllSchools: backfillCompleteClassesForAllSchools2 } = await Promise.resolve().then(() => (init_feeSnapshotService(), feeSnapshotService_exports));
-    await backfillCompleteClassesForAllSchools2();
   }
   try {
     await db.prepare(
@@ -9931,6 +9628,1919 @@ var init_db = __esm({
         return getDatabaseAdapter().close();
       }
     };
+  }
+});
+
+// server/services/whatsappAiService.ts
+import crypto7 from "crypto";
+import { GoogleGenAI } from "@google/genai";
+function isGeminiApiKeyConfigured() {
+  return getResolvedGeminiConfig().configured;
+}
+function normalizeAiModel(model) {
+  const clean = String(model || "").trim();
+  if (ALLOWED_WHATSAPP_AI_MODELS.includes(clean)) {
+    return clean;
+  }
+  return "gemini-helium";
+}
+function normalizeThinkingLevel(level) {
+  const clean = String(level || "").trim().toLowerCase();
+  if (ALLOWED_THINKING_LEVELS.includes(clean)) {
+    return clean;
+  }
+  return "minimal";
+}
+function parseOperatingHours(raw) {
+  const fallback = {
+    timezone: "Africa/Douala",
+    days: [1, 2, 3, 4, 5, 6],
+    start: "07:30",
+    end: "19:00"
+  };
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw);
+    const days = Array.isArray(parsed.days) ? parsed.days.map((d) => Number(d)).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : fallback.days;
+    const tz = typeof parsed.timezone === "string" && parsed.timezone.trim() ? parsed.timezone.trim() : fallback.timezone;
+    const start = typeof parsed.start === "string" && /^\d{2}:\d{2}$/.test(parsed.start) ? parsed.start : fallback.start;
+    const end = typeof parsed.end === "string" && /^\d{2}:\d{2}$/.test(parsed.end) ? parsed.end : fallback.end;
+    return { timezone: tz, days: days.length > 0 ? days : fallback.days, start, end };
+  } catch {
+    return fallback;
+  }
+}
+function isWithinOperatingHours(cfg, now = /* @__PURE__ */ new Date()) {
+  if (!cfg.operating_hours_enabled) return true;
+  const oh = parseOperatingHours(cfg.operating_hours_json);
+  try {
+    const fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: oh.timezone,
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    });
+    const parts = fmt.formatToParts(now);
+    const weekday = parts.find((p) => p.type === "weekday")?.value || "Mon";
+    const hour = Number(parts.find((p) => p.type === "hour")?.value || "0");
+    const minute = Number(parts.find((p) => p.type === "minute")?.value || "0");
+    const dayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    const dayIdx = dayMap[weekday] ?? now.getUTCDay();
+    if (!oh.days.includes(dayIdx)) return false;
+    const currentMins = (hour === 24 ? 0 : hour) * 60 + minute;
+    const [sh, sm] = oh.start.split(":").map(Number);
+    const [eh, em] = oh.end.split(":").map(Number);
+    const startMins = sh * 60 + sm;
+    const endMins = eh * 60 + em;
+    if (startMins <= endMins) {
+      return currentMins >= startMins && currentMins <= endMins;
+    }
+    return currentMins >= startMins || currentMins <= endMins;
+  } catch {
+    return true;
+  }
+}
+function detectLanguage(text2, defaultLang) {
+  if (defaultLang === "fr") return "fr";
+  if (defaultLang === "en") return "en";
+  const lower = ` ${text2.toLowerCase()} `;
+  const frHints = [
+    " bonjour ",
+    " salut ",
+    " merci ",
+    " comment ",
+    " \xE9cole ",
+    " ecole ",
+    " inscription ",
+    " abonnement ",
+    " paiement ",
+    " re\xE7u ",
+    " recu ",
+    " bulletin ",
+    " parent ",
+    " \xE9l\xE8ve ",
+    " eleve ",
+    " mot de passe ",
+    " frais ",
+    " aide ",
+    " s'il ",
+    " svp ",
+    " pour ",
+    " avec ",
+    " mon ",
+    " ma ",
+    " mes ",
+    " je ",
+    " nous ",
+    " vous ",
+    " est ",
+    " les ",
+    " des ",
+    " une ",
+    " arr\xEAt ",
+    " arret "
+  ];
+  let frScore = 0;
+  for (const h of frHints) {
+    if (lower.includes(h)) frScore += 1;
+  }
+  return frScore >= 2 || /[éèêëàâùûôîïç]/.test(lower) ? "fr" : "en";
+}
+function userRequestsHumanSupport(text2) {
+  const lower = text2.toLowerCase();
+  return /\b(human|agent|representative|support team|escalate|speak to someone|call me|parler à un humain|parler a un humain|conseiller|administrateur humain|assistance humaine|agent humain|réclamation|reclamation)\b/i.test(
+    lower
+  );
+}
+async function getWhatsappAiConfig() {
+  await db.prepare(`INSERT OR IGNORE INTO whatsapp_ai_configs (id) VALUES (1)`).run();
+  const row = await db.prepare(`SELECT * FROM whatsapp_ai_configs WHERE id = 1`).get();
+  return row || {
+    id: 1,
+    enabled: 0,
+    model_name: "gemini-helium",
+    ...DEFAULT_WHATSAPP_AI_CONFIG,
+    updated_at: (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+async function buildGroundedContextPrompt(params) {
+  const lines = [];
+  try {
+    const plat = await db.prepare(
+      `SELECT platform_name, company_legal_name, support_email, support_phone, company_address,
+                default_currency, mtn_momo_enabled, orange_money_enabled, registration_enabled
+         FROM saas_platform_settings WHERE id = 1`
+    ).get();
+    if (plat) {
+      lines.push("=== OFFICIAL PLATFORM INFORMATION ===");
+      lines.push(`Platform Name: ${plat.platform_name || "KRR GLOBAL"}`);
+      if (plat.company_legal_name) lines.push(`Organization: ${plat.company_legal_name}`);
+      if (plat.support_email) lines.push(`Official Support Email: ${plat.support_email}`);
+      if (plat.support_phone) lines.push(`Official Support Phone: ${plat.support_phone}`);
+      if (plat.company_address) lines.push(`Address: ${plat.company_address}`);
+      lines.push(`School Registration Open: ${Number(plat.registration_enabled ?? 1) === 1 ? "Yes" : "No"}`);
+      lines.push(
+        `Configured Payment Channels: ${[
+          Number(plat.mtn_momo_enabled ?? 0) === 1 ? "MTN Mobile Money" : "",
+          Number(plat.orange_money_enabled ?? 0) === 1 ? "Orange Money" : ""
+        ].filter(Boolean).join(", ") || "Check portal payment instructions"}`
+      );
+      if (plat.default_currency) lines.push(`Default Currency: ${plat.default_currency}`);
+    }
+  } catch {
+  }
+  try {
+    const plans = await db.prepare(
+      `SELECT code, name_en, name_fr, price, currency, billing_period, duration_days,
+                max_students, max_staff, trial_enabled, trial_days
+         FROM saas_subscription_plans WHERE is_active = 1 ORDER BY sort_order ASC, id ASC LIMIT 12`
+    ).all();
+    if (plans.length > 0) {
+      lines.push("");
+      lines.push("=== ACTIVE SUBSCRIPTION PACKAGES ===");
+      for (const p of plans) {
+        lines.push(
+          `- ${p.name_en} / ${p.name_fr} (${p.code}): ${p.price} ${p.currency} / ${p.billing_period} (${p.duration_days} days), up to ${p.max_students} students & ${p.max_staff} staff${Number(p.trial_enabled) === 1 ? `, ${p.trial_days}-day trial` : ""}`
+        );
+      }
+    }
+  } catch {
+  }
+  if (params.schoolId) {
+    try {
+      const school = await db.prepare(`SELECT name, slug, city, country, email, phone, is_active FROM schools WHERE id = ?`).get(params.schoolId);
+      if (school) {
+        lines.push("");
+        lines.push("=== AUTHORIZED TENANT SCHOOL CONTEXT ===");
+        lines.push(`School Name: ${school.name}`);
+        if (school.city || school.country) lines.push(`Location: ${[school.city, school.country].filter(Boolean).join(", ")}`);
+        if (school.email) lines.push(`School Office Email: ${school.email}`);
+        if (school.phone) lines.push(`School Office Phone: ${school.phone}`);
+        if (params.contactRole) lines.push(`Verified Sender Role: ${params.contactRole}`);
+        if (params.contactName) lines.push(`Sender Name: ${params.contactName}`);
+        lines.push(
+          "Reminder: Do NOT disclose confidential student grades, individual balances, payment confirmations, or credentials over WhatsApp."
+        );
+      }
+    } catch {
+    }
+  }
+  try {
+    const articles = await db.prepare(
+      `SELECT category, title_en, title_fr, content_en, content_fr, keywords, escalation_contact
+         FROM whatsapp_knowledge_base
+         WHERE is_published = 1
+         ORDER BY sort_order ASC, id ASC
+         LIMIT 40`
+    ).all();
+    const terms = params.userMessage.toLowerCase().split(/[^a-z0-9àâéèêëîïôùûüç]+/).filter((t) => t.length >= 3);
+    const scored = articles.map((a) => {
+      const hay = `${a.category} ${a.title_en} ${a.title_fr} ${a.keywords} ${a.content_en} ${a.content_fr}`.toLowerCase();
+      let score = 0;
+      for (const t of terms) {
+        if (hay.includes(t)) score += 1;
+      }
+      return { a, score };
+    }).sort((x, y) => y.score - x.score).slice(0, 8);
+    if (scored.length > 0) {
+      lines.push("");
+      lines.push("=== PUBLISHED KNOWLEDGE BASE ===");
+      for (const { a } of scored) {
+        lines.push(`[${a.category}] ${a.title_en}${a.title_fr ? ` / ${a.title_fr}` : ""}`);
+        lines.push(`EN: ${a.content_en}`);
+        if (a.content_fr) lines.push(`FR: ${a.content_fr}`);
+        if (a.escalation_contact) lines.push(`Escalation Contact: ${a.escalation_contact}`);
+      }
+    }
+  } catch {
+  }
+  return lines.join("\n");
+}
+function getStyleAndLengthInstruction(cfg, lang) {
+  const lengthHint = cfg.response_length === "brief" ? "Keep replies very brief (2-3 short sentences)." : cfg.response_length === "detailed" ? "Provide thorough, well-structured step-by-step guidance." : "Keep replies concise and readable for WhatsApp (3-6 short lines).";
+  const styleHint = cfg.response_style === "warm" ? "Use a warm, welcoming, helpful tone." : cfg.response_style === "formal" ? "Use a formal institutional tone." : "Use a clear, respectful, professional tone.";
+  const langHint = cfg.default_language === "fr" ? "Respond in French." : cfg.default_language === "en" ? "Respond in English." : `Preferred response language based on the message: ${lang === "fr" ? "French" : "English"}.`;
+  return `${langHint} ${styleHint} ${lengthHint}`;
+}
+function extractEscalationMarker(rawText) {
+  const match = rawText.match(/\[\[ESCALATE:\s*([^\]]*)\]\]/i);
+  if (!match) {
+    return { cleanedText: rawText.trim(), shouldEscalate: false, reason: "" };
+  }
+  const cleanedText = rawText.replace(/\[\[ESCALATE:[^\]]*\]\]/gi, "").trim();
+  return {
+    cleanedText,
+    shouldEscalate: true,
+    reason: String(match[1] || "Needs human administrator review").trim()
+  };
+}
+async function testGeminiAiConnection(modelOverride) {
+  const started = Date.now();
+  const cfg = await getWhatsappAiConfig();
+  const model = normalizeAiModel(modelOverride || cfg.model_name);
+  const apiKey = getResolvedGeminiConfig().apiKey;
+  if (!apiKey) {
+    return {
+      ok: false,
+      status: "NOT_CONFIGURED",
+      model,
+      detail: "GEMINI_API_KEY is not configured in server environment variables.",
+      latencyMs: Date.now() - started
+    };
+  }
+  try {
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: { "User-Agent": "aistudio-build" },
+        timeout: 2e4
+      }
+    });
+    const interaction = await ai.interactions.create({
+      model,
+      input: "Reply with exactly: OK",
+      store: false,
+      generation_config: { thinking_level: "minimal" }
+    });
+    const output = (interaction.output_text || "").trim();
+    if (!output) {
+      return {
+        ok: false,
+        status: "CONNECTION_FAILED",
+        model,
+        detail: "Gemini API returned an empty response.",
+        latencyMs: Date.now() - started
+      };
+    }
+    return {
+      ok: true,
+      status: "OPERATIONAL",
+      model,
+      detail: `Connected to ${model} via Gemini Interactions API.`,
+      latencyMs: Date.now() - started
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      status: "CONNECTION_FAILED",
+      model,
+      detail: err.message || "Gemini API request failed.",
+      latencyMs: Date.now() - started
+    };
+  }
+}
+async function generateWhatsappAiReply(params) {
+  const cfg = await getWhatsappAiConfig();
+  const lang = detectLanguage(params.userMessage, params.languageHint || cfg.default_language);
+  const model = normalizeAiModel(cfg.model_name);
+  const thinkingLevel = normalizeThinkingLevel(cfg.thinking_level);
+  if (!params.isPreview && !isWithinOperatingHours(cfg)) {
+    const msg = lang === "fr" ? cfg.outside_hours_message_fr || DEFAULT_WHATSAPP_AI_CONFIG.outside_hours_message_fr : cfg.outside_hours_message_en || DEFAULT_WHATSAPP_AI_CONFIG.outside_hours_message_en;
+    return {
+      ok: true,
+      reply: msg,
+      language: lang,
+      shouldEscalate: true,
+      escalationReason: "Message received outside configured AI operating hours",
+      model,
+      outsideHours: true
+    };
+  }
+  if (userRequestsHumanSupport(params.userMessage) && !params.isPreview) {
+    return {
+      ok: true,
+      reply: lang === "fr" ? "Votre demande a \xE9t\xE9 transmise \xE0 notre \xE9quipe d\u2019assistance humaine. Un administrateur vous r\xE9pondra d\xE8s que possible dans cette conversation." : "Your request has been escalated to our human support team. An authorized administrator will reply to you here as soon as possible.",
+      language: lang,
+      shouldEscalate: true,
+      escalationReason: "User requested human support",
+      model
+    };
+  }
+  const apiKey = getResolvedGeminiConfig().apiKey;
+  if (!apiKey) {
+    const fallback = lang === "fr" ? cfg.fallback_message_fr || DEFAULT_WHATSAPP_AI_CONFIG.fallback_message_fr : cfg.fallback_message_en || DEFAULT_WHATSAPP_AI_CONFIG.fallback_message_en;
+    return {
+      ok: false,
+      reply: fallback,
+      language: lang,
+      shouldEscalate: !params.isPreview,
+      escalationReason: "GEMINI_API_KEY not configured on server",
+      model,
+      error: "GEMINI_API_KEY is not configured in the server environment."
+    };
+  }
+  let historyText = "";
+  if (params.conversationId) {
+    try {
+      const recent = await db.prepare(
+        `SELECT direction, sender_kind, body_text
+           FROM whatsapp_messages
+           WHERE conversation_id = ? AND body_text != ''
+           ORDER BY id DESC LIMIT 8`
+      ).all(params.conversationId);
+      if (recent.length > 0) {
+        historyText = recent.reverse().map((m) => `${m.direction === "INBOUND" ? "User" : m.sender_kind === "HUMAN" ? "Admin" : "Assistant"}: ${m.body_text.slice(0, 600)}`).join("\n");
+      }
+    } catch {
+      historyText = "";
+    }
+  }
+  const groundedContext = await buildGroundedContextPrompt({
+    schoolId: params.schoolId,
+    contactRole: params.contactRole,
+    contactName: params.contactName,
+    userMessage: params.userMessage
+  });
+  const systemInstruction = [
+    cfg.system_instructions?.trim() || DEFAULT_WHATSAPP_AI_CONFIG.system_instructions,
+    `Assistant Name: ${cfg.assistant_name || "KRR GLOBAL Assistant"}.`,
+    getStyleAndLengthInstruction(cfg, lang),
+    "",
+    groundedContext
+  ].join("\n");
+  const inputText = historyText ? `Recent conversation:
+${historyText}
+
+Latest user message:
+${params.userMessage}` : params.userMessage;
+  try {
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: { "User-Agent": "aistudio-build" },
+        timeout: 25e3
+      }
+    });
+    const interaction = await ai.interactions.create({
+      model,
+      input: inputText,
+      system_instruction: systemInstruction,
+      store: false,
+      generation_config: { thinking_level: thinkingLevel }
+    });
+    const rawText = (interaction.output_text || "").trim();
+    if (!rawText) {
+      throw new Error("Gemini returned an empty response.");
+    }
+    const extracted = extractEscalationMarker(rawText);
+    return {
+      ok: true,
+      reply: extracted.cleanedText || (lang === "fr" ? cfg.fallback_message_fr : cfg.fallback_message_en),
+      language: lang,
+      shouldEscalate: extracted.shouldEscalate,
+      escalationReason: extracted.reason,
+      model
+    };
+  } catch (err) {
+    const fallback = lang === "fr" ? cfg.fallback_message_fr || DEFAULT_WHATSAPP_AI_CONFIG.fallback_message_fr : cfg.fallback_message_en || DEFAULT_WHATSAPP_AI_CONFIG.fallback_message_en;
+    return {
+      ok: false,
+      reply: fallback,
+      language: lang,
+      shouldEscalate: !params.isPreview,
+      escalationReason: `AI error: ${err.message.slice(0, 120)}`,
+      model,
+      error: err.message || "AI generation failed."
+    };
+  }
+}
+async function createSupportTicketIfOpenMissing(params) {
+  const existing = await db.prepare(
+    `SELECT ticket_ref FROM whatsapp_support_tickets
+       WHERE conversation_id = ? AND status IN ('OPEN', 'PENDING', 'IN_PROGRESS')
+       ORDER BY id DESC LIMIT 1`
+  ).get(params.conversationId);
+  if (existing) return existing.ticket_ref;
+  const ref = `WA-${crypto7.randomBytes(3).toString("hex").toUpperCase()}-${Date.now().toString().slice(-4)}`;
+  await db.prepare(
+    `INSERT INTO whatsapp_support_tickets (
+        ticket_ref, conversation_id, school_id, contact_phone, contact_name,
+        subject, summary, status, priority
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN', ?)`
+  ).run(
+    ref,
+    params.conversationId,
+    params.schoolId,
+    params.contactPhone,
+    params.contactName || "",
+    params.subject.slice(0, 180),
+    params.summary.slice(0, 1e3),
+    params.priority || "NORMAL"
+  );
+  return ref;
+}
+var ALLOWED_WHATSAPP_AI_MODELS, ALLOWED_THINKING_LEVELS;
+var init_whatsappAiService = __esm({
+  "server/services/whatsappAiService.ts"() {
+    init_db();
+    init_whatsappDefaults();
+    init_storageService();
+    ALLOWED_WHATSAPP_AI_MODELS = [
+      "gemini-helium",
+      "gemini-4-hydrogen",
+      "gemini-3.5-flash-lite"
+    ];
+    ALLOWED_THINKING_LEVELS = ["minimal", "low", "medium", "high"];
+  }
+});
+
+// server/services/whatsappService.ts
+import crypto8 from "crypto";
+function maskSecret(value) {
+  const clean = String(value || "").trim();
+  if (!clean) return "";
+  if (clean.length <= 6) return "\u2022\u2022\u2022\u2022\u2022\u2022";
+  return `${clean.slice(0, 3)}\u2022\u2022\u2022\u2022${clean.slice(-3)}`;
+}
+function normalizePhoneE164(raw, defaultCountryCode = "237") {
+  if (!raw) return "";
+  let s = String(raw).trim();
+  if (!s) return "";
+  const hasPlus = s.startsWith("+");
+  s = s.replace(/[^\d]/g, "");
+  if (!s) return "";
+  if (s.startsWith("00")) {
+    s = s.slice(2);
+  } else if (!hasPlus && s.length === 9 && defaultCountryCode) {
+    s = `${defaultCountryCode}${s}`;
+  } else if (!hasPlus && s.startsWith("0") && s.length === 10 && defaultCountryCode) {
+    s = `${defaultCountryCode}${s.slice(1)}`;
+  }
+  if (s.length < 8 || s.length > 15) return "";
+  return `+${s}`;
+}
+function toMetaRecipientDigits(phoneE164) {
+  return phoneE164.replace(/^\+/, "").replace(/[^\d]/g, "");
+}
+async function ensureWhatsappConfigRows() {
+  await db.prepare(`INSERT OR IGNORE INTO whatsapp_platform_configs (id) VALUES (1)`).run();
+  await db.prepare(`INSERT OR IGNORE INTO whatsapp_ai_configs (id) VALUES (1)`).run();
+}
+async function getResolvedWhatsappConfig() {
+  await ensureWhatsappConfigRows();
+  const row = await db.prepare(`SELECT * FROM whatsapp_platform_configs WHERE id = 1`).get();
+  const envPhone = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() || "";
+  const envWaba = process.env.WHATSAPP_BUSINESS_ACCOUNT_ID?.trim() || "";
+  const envAppId = process.env.WHATSAPP_APP_ID?.trim() || "";
+  const envToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim() || "";
+  const envSecret = process.env.WHATSAPP_APP_SECRET?.trim() || "";
+  const envVerify = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim() || "";
+  const envVer = process.env.WHATSAPP_API_VERSION?.trim() || "";
+  const dbPhone = String(row?.phone_number_id || "").trim();
+  const dbWaba = String(row?.business_account_id || "").trim();
+  const dbAppId = String(row?.meta_app_id || "").trim();
+  const dbToken = row?.access_token_enc ? decryptInfraSecret(String(row.access_token_enc)) : "";
+  const dbSecret = row?.app_secret_enc ? decryptInfraSecret(String(row.app_secret_enc)) : "";
+  const dbVerify = row?.verify_token_enc ? decryptInfraSecret(String(row.verify_token_enc)) : "";
+  const dbVer = String(row?.api_version || "").trim();
+  const phoneNumberId = dbPhone || envPhone;
+  const businessAccountId = dbWaba || envWaba;
+  const metaAppId = dbAppId || envAppId;
+  const accessToken = dbToken || envToken;
+  const appSecret = dbSecret || envSecret;
+  const verifyToken = dbVerify || envVerify;
+  const apiVersion = /^v\d+\.\d+$/.test(dbVer) ? dbVer : /^v\d+\.\d+$/.test(envVer) ? envVer : DEFAULT_META_API_VERSION;
+  const configured = Boolean(phoneNumberId && accessToken);
+  const usedDb = Boolean(dbPhone || dbToken || dbWaba || dbSecret || dbVerify);
+  const usedEnv = Boolean(!dbPhone && envPhone || !dbToken && envToken);
+  const source = !configured ? "UNCONFIGURED" : usedDb && usedEnv ? "MIXED" : usedDb ? "DB" : "ENV";
+  const enabledFlag = Number(row?.enabled ?? 0) === 1;
+  return {
+    configured,
+    enabled: configured ? enabledFlag : false,
+    source,
+    phoneNumberId,
+    businessAccountId,
+    metaAppId,
+    apiVersion,
+    accessToken,
+    appSecret,
+    verifyToken,
+    senderName: String(row?.sender_name || "KRR GLOBAL").trim() || "KRR GLOBAL",
+    businessDisplayName: String(row?.business_display_name || "KRR GLOBAL Academic Portal").trim(),
+    webhookStatus: String(row?.webhook_status || "NOT_VERIFIED"),
+    connectionStatus: configured ? String(row?.connection_status || "CONFIGURED") : "AWAITING_CREDENTIALS",
+    lastTestedAt: row?.last_tested_at ? String(row.last_tested_at) : null,
+    lastWebhookAt: row?.last_webhook_at ? String(row.last_webhook_at) : null,
+    lastError: String(row?.last_error || ""),
+    retryMaxAttempts: Math.max(1, Math.min(10, Number(row?.retry_max_attempts ?? 3))),
+    retryIntervalSeconds: Math.max(15, Math.min(3600, Number(row?.retry_interval_seconds ?? 120))),
+    rateLimitPerMinute: Math.max(1, Math.min(600, Number(row?.rate_limit_per_minute ?? 30))),
+    dailySchoolLimit: Math.max(1, Math.min(5e4, Number(row?.daily_school_limit ?? 500))),
+    updatedAt: row?.updated_at ? String(row.updated_at) : null
+  };
+}
+async function getPublicSafeWhatsappPlatformConfig() {
+  const cfg = await getResolvedWhatsappConfig();
+  const row = await db.prepare(`SELECT enabled FROM whatsapp_platform_configs WHERE id = 1`).get();
+  return {
+    configured: cfg.configured,
+    enabled: Number(row?.enabled ?? 0) === 1,
+    source: cfg.source,
+    phone_number_id: cfg.phoneNumberId,
+    business_account_id: cfg.businessAccountId,
+    meta_app_id: cfg.metaAppId,
+    api_version: cfg.apiVersion,
+    access_token_configured: Boolean(cfg.accessToken),
+    access_token_masked: maskSecret(cfg.accessToken),
+    app_secret_configured: Boolean(cfg.appSecret),
+    app_secret_masked: maskSecret(cfg.appSecret),
+    verify_token_configured: Boolean(cfg.verifyToken),
+    verify_token_masked: maskSecret(cfg.verifyToken),
+    sender_name: cfg.senderName,
+    business_display_name: cfg.businessDisplayName,
+    webhook_status: cfg.webhookStatus,
+    connection_status: cfg.connectionStatus,
+    last_tested_at: cfg.lastTestedAt,
+    last_webhook_at: cfg.lastWebhookAt,
+    last_error: cfg.lastError,
+    retry_max_attempts: cfg.retryMaxAttempts,
+    retry_interval_seconds: cfg.retryIntervalSeconds,
+    rate_limit_per_minute: cfg.rateLimitPerMinute,
+    daily_school_limit: cfg.dailySchoolLimit,
+    updated_at: cfg.updatedAt
+  };
+}
+async function saveWhatsappPlatformConfig(payload, actorUserId) {
+  await ensureWhatsappConfigRows();
+  const prev = await db.prepare(`SELECT * FROM whatsapp_platform_configs WHERE id = 1`).get();
+  const keepOrEncrypt = (incoming, existingEnc, clearFlag) => {
+    if (clearFlag === true) return "";
+    if (typeof incoming !== "string") return String(existingEnc || "");
+    const trimmed = incoming.trim();
+    if (!trimmed || trimmed.includes("\u2022\u2022\u2022\u2022")) return String(existingEnc || "");
+    return encryptInfraSecret(trimmed);
+  };
+  const apiVersionRaw = String(payload.api_version ?? prev?.api_version ?? DEFAULT_META_API_VERSION).trim();
+  const apiVersion = /^v\d+\.\d+$/.test(apiVersionRaw) ? apiVersionRaw : DEFAULT_META_API_VERSION;
+  const clamp = (raw, fallback, min, max) => {
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+  };
+  const nextPhoneId = payload.phone_number_id !== void 0 ? String(payload.phone_number_id || "").trim() : String(prev?.phone_number_id || "");
+  const nextTokenEnc = keepOrEncrypt(payload.access_token, prev?.access_token_enc, payload.clear_access_token);
+  const nextSecretEnc = keepOrEncrypt(payload.app_secret, prev?.app_secret_enc, payload.clear_app_secret);
+  const nextVerifyEnc = keepOrEncrypt(payload.verify_token, prev?.verify_token_enc, payload.clear_verify_token);
+  const hasCreds = Boolean(
+    (nextPhoneId || process.env.WHATSAPP_PHONE_NUMBER_ID?.trim()) && (nextTokenEnc || process.env.WHATSAPP_ACCESS_TOKEN?.trim())
+  );
+  await db.prepare(
+    `UPDATE whatsapp_platform_configs SET
+        enabled = ?,
+        phone_number_id = ?,
+        business_account_id = ?,
+        meta_app_id = ?,
+        api_version = ?,
+        access_token_enc = ?,
+        app_secret_enc = ?,
+        verify_token_enc = ?,
+        sender_name = ?,
+        business_display_name = ?,
+        connection_status = ?,
+        retry_max_attempts = ?,
+        retry_interval_seconds = ?,
+        rate_limit_per_minute = ?,
+        daily_school_limit = ?,
+        updated_by = ?,
+        updated_at = ?
+       WHERE id = 1`
+  ).run(
+    payload.enabled !== void 0 ? payload.enabled ? 1 : 0 : Number(prev?.enabled ?? 0),
+    nextPhoneId,
+    payload.business_account_id !== void 0 ? String(payload.business_account_id || "").trim() : String(prev?.business_account_id || ""),
+    payload.meta_app_id !== void 0 ? String(payload.meta_app_id || "").trim() : String(prev?.meta_app_id || ""),
+    apiVersion,
+    nextTokenEnc,
+    nextSecretEnc,
+    nextVerifyEnc,
+    payload.sender_name !== void 0 ? String(payload.sender_name || "KRR GLOBAL").trim().slice(0, 100) || "KRR GLOBAL" : String(prev?.sender_name || "KRR GLOBAL"),
+    payload.business_display_name !== void 0 ? String(payload.business_display_name || "").trim().slice(0, 120) : String(prev?.business_display_name || "KRR GLOBAL Academic Portal"),
+    hasCreds ? String(prev?.connection_status || "") === "OPERATIONAL" ? "OPERATIONAL" : "CONFIGURED" : "AWAITING_CREDENTIALS",
+    clamp(payload.retry_max_attempts, Number(prev?.retry_max_attempts ?? 3), 1, 10),
+    clamp(payload.retry_interval_seconds, Number(prev?.retry_interval_seconds ?? 120), 15, 3600),
+    clamp(payload.rate_limit_per_minute, Number(prev?.rate_limit_per_minute ?? 30), 1, 600),
+    clamp(payload.daily_school_limit, Number(prev?.daily_school_limit ?? 500), 1, 5e4),
+    actorUserId,
+    (/* @__PURE__ */ new Date()).toISOString()
+  );
+  return getPublicSafeWhatsappPlatformConfig();
+}
+async function testWhatsappCloudConnection() {
+  const cfg = await getResolvedWhatsappConfig();
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  if (!cfg.configured) {
+    await db.prepare(
+      `UPDATE whatsapp_platform_configs
+         SET connection_status = 'AWAITING_CREDENTIALS', last_tested_at = ?, last_error = ?
+         WHERE id = 1`
+    ).run(nowIso, "WhatsApp Phone Number ID or Access Token is not configured.");
+    return {
+      status: "AWAITING_CREDENTIALS",
+      detail: "WhatsApp Phone Number ID or Access Token is awaiting configuration.",
+      apiVersion: cfg.apiVersion
+    };
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12e3);
+    let resp;
+    try {
+      resp = await fetch(
+        `https://graph.facebook.com/${cfg.apiVersion}/${encodeURIComponent(cfg.phoneNumberId)}?fields=id,display_phone_number,verified_name,quality_rating`,
+        {
+          headers: { Authorization: `Bearer ${cfg.accessToken}` },
+          signal: controller.signal
+        }
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+    const bodyText = await resp.text();
+    if (!resp.ok) {
+      const errDetail = `Meta Graph API HTTP ${resp.status}: ${bodyText.slice(0, 220)}`;
+      await db.prepare(
+        `UPDATE whatsapp_platform_configs
+           SET connection_status = 'CONNECTION_FAILED', last_tested_at = ?, last_error = ?
+           WHERE id = 1`
+      ).run(nowIso, errDetail);
+      return { status: "CONNECTION_FAILED", detail: errDetail, apiVersion: cfg.apiVersion };
+    }
+    let parsed = {};
+    try {
+      parsed = JSON.parse(bodyText);
+    } catch {
+    }
+    const detail = `Verified phone ${String(parsed.display_phone_number || cfg.phoneNumberId)} (${String(
+      parsed.verified_name || cfg.businessDisplayName
+    )}) via Meta Graph API ${cfg.apiVersion}.`;
+    await db.prepare(
+      `UPDATE whatsapp_platform_configs
+         SET connection_status = 'OPERATIONAL', last_tested_at = ?, last_error = ''
+         WHERE id = 1`
+    ).run(nowIso);
+    return {
+      status: "OPERATIONAL",
+      detail,
+      verifiedName: parsed.verified_name ? String(parsed.verified_name) : void 0,
+      displayPhoneNumber: parsed.display_phone_number ? String(parsed.display_phone_number) : void 0,
+      apiVersion: cfg.apiVersion
+    };
+  } catch (err) {
+    const errDetail = err.message || "Meta Graph API connection failed.";
+    await db.prepare(
+      `UPDATE whatsapp_platform_configs
+         SET connection_status = 'CONNECTION_FAILED', last_tested_at = ?, last_error = ?
+         WHERE id = 1`
+    ).run(nowIso, errDetail.slice(0, 260));
+    return { status: "CONNECTION_FAILED", detail: errDetail, apiVersion: cfg.apiVersion };
+  }
+}
+async function syncMetaTemplates() {
+  const cfg = await getResolvedWhatsappConfig();
+  if (!cfg.configured || !cfg.businessAccountId) {
+    return {
+      ok: false,
+      synced: 0,
+      detail: "WhatsApp Access Token and Business Account ID (WABA ID) are required to sync templates from Meta."
+    };
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15e3);
+    let resp;
+    try {
+      resp = await fetch(
+        `https://graph.facebook.com/${cfg.apiVersion}/${encodeURIComponent(cfg.businessAccountId)}/message_templates?limit=100`,
+        {
+          headers: { Authorization: `Bearer ${cfg.accessToken}` },
+          signal: controller.signal
+        }
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+    const txt = await resp.text();
+    if (!resp.ok) {
+      return { ok: false, synced: 0, detail: `Meta API HTTP ${resp.status}: ${txt.slice(0, 220)}` };
+    }
+    const json = JSON.parse(txt);
+    const items = Array.isArray(json.data) ? json.data : [];
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+    let synced = 0;
+    for (const item of items) {
+      const lang = String(item.language || "en").slice(0, 10);
+      const header = item.components?.find((c) => c.type === "HEADER")?.text || "";
+      const body = item.components?.find((c) => c.type === "BODY")?.text || "";
+      const footer = item.components?.find((c) => c.type === "FOOTER")?.text || "";
+      const statusRaw = String(item.status || "PENDING").toUpperCase();
+      const metaStatus = ["APPROVED", "PENDING", "REJECTED"].includes(statusRaw) ? statusRaw : "PENDING";
+      const existing = await db.prepare(`SELECT id FROM whatsapp_templates WHERE school_id IS NULL AND name = ? AND language = ? LIMIT 1`).get(item.name, lang);
+      if (existing) {
+        await db.prepare(
+          `UPDATE whatsapp_templates
+             SET meta_template_id = ?, meta_status = ?, category = ?, header_text = ?, body_text = ?, footer_text = ?,
+                 synced_at = ?, updated_at = ?
+             WHERE id = ?`
+        ).run(item.id, metaStatus, item.category || "UTILITY", header, body || "(Meta template)", footer, nowIso, nowIso, existing.id);
+      } else {
+        await db.prepare(
+          `INSERT INTO whatsapp_templates (
+              school_id, name, category, language, header_text, body_text, footer_text,
+              variables_json, meta_template_id, meta_status, is_active, synced_at
+            ) VALUES (NULL, ?, ?, ?, ?, ?, ?, '[]', ?, ?, 1, ?)`
+        ).run(item.name, item.category || "UTILITY", lang, header, body || "(Meta template)", footer, item.id, metaStatus, nowIso);
+      }
+      synced += 1;
+    }
+    return {
+      ok: true,
+      synced,
+      detail: `Synced ${synced} template(s) from Meta WhatsApp Business Account.`
+    };
+  } catch (err) {
+    return { ok: false, synced: 0, detail: err.message || "Template sync failed." };
+  }
+}
+function renderWhatsappTemplate(text2, vars) {
+  let out = String(text2 || "");
+  for (const [key, val] of Object.entries(vars)) {
+    const safeVal = val === void 0 || val === null ? "" : String(val);
+    out = out.split(`{{${key}}}`).join(safeVal);
+    out = out.split(`{${key}}`).join(safeVal);
+  }
+  return out;
+}
+async function getSchoolWhatsappConfig(schoolId) {
+  const row = await db.prepare(`SELECT * FROM whatsapp_school_configs WHERE school_id = ?`).get(schoolId);
+  const platformCfg = await getResolvedWhatsappConfig();
+  return {
+    school_id: schoolId,
+    enabled: row ? Number(row.enabled) === 1 : true,
+    allow_bulk: row ? Number(row.allow_bulk) === 1 : true,
+    daily_limit: row ? Number(row.daily_limit) : Math.min(250, platformCfg.dailySchoolLimit),
+    sender_label: row ? String(row.sender_label || "") : "",
+    notification_rules: (() => {
+      try {
+        return row?.notification_rules_json ? JSON.parse(String(row.notification_rules_json)) : {};
+      } catch {
+        return {};
+      }
+    })(),
+    updated_at: row?.updated_at ? String(row.updated_at) : null
+  };
+}
+async function sendMetaCloudMessage(params) {
+  const toDigits = toMetaRecipientDigits(params.toPhoneE164);
+  if (!toDigits) {
+    return {
+      ok: false,
+      providerMessageId: null,
+      errorCode: "INVALID_PHONE",
+      errorMessage: "Recipient phone number is invalid for WhatsApp E.164 format.",
+      rawResponse: "",
+      httpStatus: 0
+    };
+  }
+  let payload;
+  const mType = String(params.messageType || "TEXT").toUpperCase();
+  if (mType === "TEMPLATE" && params.templateName) {
+    const components = [];
+    if (params.templateParameters && params.templateParameters.length > 0) {
+      components.push({
+        type: "body",
+        parameters: params.templateParameters.map((p) => ({ type: "text", text: String(p).slice(0, 1024) }))
+      });
+    }
+    payload = {
+      messaging_product: "whatsapp",
+      to: toDigits,
+      type: "template",
+      template: {
+        name: params.templateName,
+        language: { code: params.templateLanguage || "en" },
+        ...components.length > 0 ? { components } : {}
+      }
+    };
+  } else if ((mType === "DOCUMENT" || params.mediaUrl && params.mediaMime === "application/pdf") && params.mediaUrl) {
+    payload = {
+      messaging_product: "whatsapp",
+      to: toDigits,
+      type: "document",
+      document: {
+        link: params.mediaUrl,
+        caption: params.bodyText.slice(0, 1024),
+        filename: params.mediaFilename || "document.pdf"
+      }
+    };
+  } else if ((mType === "IMAGE" || params.mediaUrl && String(params.mediaMime || "").startsWith("image/")) && params.mediaUrl) {
+    payload = {
+      messaging_product: "whatsapp",
+      to: toDigits,
+      type: "image",
+      image: {
+        link: params.mediaUrl,
+        caption: params.bodyText.slice(0, 1024)
+      }
+    };
+  } else {
+    payload = {
+      messaging_product: "whatsapp",
+      to: toDigits,
+      type: "text",
+      text: {
+        preview_url: false,
+        body: params.bodyText.slice(0, 4096)
+      }
+    };
+  }
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15e3);
+    let resp;
+    try {
+      resp = await fetch(
+        `https://graph.facebook.com/${params.cfg.apiVersion}/${encodeURIComponent(params.cfg.phoneNumberId)}/messages`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${params.cfg.accessToken}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload),
+          signal: controller.signal
+        }
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+    const rawText = await resp.text();
+    let parsed = {};
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+    }
+    if (!resp.ok) {
+      const errObj = parsed.error || {};
+      return {
+        ok: false,
+        providerMessageId: null,
+        errorCode: String(errObj.code || resp.status),
+        errorMessage: String(errObj.message || rawText.slice(0, 260)),
+        rawResponse: rawText.slice(0, 1e3),
+        httpStatus: resp.status
+      };
+    }
+    const msgs = Array.isArray(parsed.messages) ? parsed.messages : [];
+    const providerId = msgs[0]?.id ? String(msgs[0].id) : null;
+    return {
+      ok: true,
+      providerMessageId: providerId,
+      errorCode: "",
+      errorMessage: "",
+      rawResponse: rawText.slice(0, 1e3),
+      httpStatus: resp.status
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      providerMessageId: null,
+      errorCode: "NETWORK_ERROR",
+      errorMessage: err.message || "Network failure contacting Meta Graph API.",
+      rawResponse: "",
+      httpStatus: 0
+    };
+  }
+}
+async function isPhoneOptedOut(phoneE164, schoolId) {
+  try {
+    const rows = await db.prepare(
+      `SELECT school_id, opted_in, opt_out_reason
+         FROM whatsapp_consents
+         WHERE phone_e164 = ? AND (school_id IS NULL OR school_id = ?)
+         ORDER BY CASE WHEN school_id IS NULL THEN 1 ELSE 0 END ASC`
+    ).all(phoneE164, schoolId ?? 0);
+    const optOut = rows.find((r) => Number(r.opted_in) === 0);
+    if (optOut) {
+      return { optedOut: true, reason: optOut.opt_out_reason || "Recipient opted out of WhatsApp messages" };
+    }
+  } catch {
+  }
+  return { optedOut: false, reason: "" };
+}
+async function setWhatsappConsent(params) {
+  const phoneE164 = normalizePhoneE164(params.phone);
+  if (!phoneE164) throw new Error("Invalid phone number for WhatsApp consent record.");
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const existing = params.schoolId === null ? await db.prepare(`SELECT id, role FROM whatsapp_consents WHERE phone_e164 = ? AND school_id IS NULL LIMIT 1`).get(phoneE164) : await db.prepare(`SELECT id, role FROM whatsapp_consents WHERE phone_e164 = ? AND school_id = ? LIMIT 1`).get(phoneE164, params.schoolId);
+  if (existing) {
+    await db.prepare(
+      `UPDATE whatsapp_consents
+         SET opted_in = ?, opt_out_reason = ?, source = ?, user_id = COALESCE(?, user_id),
+             role = ?, updated_at = ?
+         WHERE id = ?`
+    ).run(
+      params.optedIn ? 1 : 0,
+      params.reason || "",
+      params.source || "ADMIN",
+      params.userId ?? null,
+      params.role || existing.role || "",
+      nowIso,
+      existing.id
+    );
+  } else {
+    await db.prepare(
+      `INSERT INTO whatsapp_consents (school_id, phone_e164, user_id, role, opted_in, opt_out_reason, source, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      params.schoolId,
+      phoneE164,
+      params.userId ?? null,
+      params.role || "",
+      params.optedIn ? 1 : 0,
+      params.reason || "",
+      params.source || "ADMIN",
+      nowIso
+    );
+  }
+  if (params.schoolId) {
+    await db.prepare(
+      `UPDATE parents SET whatsapp_opt_in = ?
+         WHERE school_id = ? AND (whatsapp_number = ? OR phone = ? OR whatsapp_number = ?)`
+    ).run(params.optedIn ? 1 : 0, params.schoolId, phoneE164, phoneE164, phoneE164.replace(/^\+/, ""));
+  }
+  return phoneE164;
+}
+async function resolveCampaignRecipients(params) {
+  const { schoolId } = params;
+  let target = { ...params.target };
+  if (schoolId && Array.isArray(target.group_ids) && target.group_ids.length > 0) {
+    for (const gid of target.group_ids) {
+      const grp = await db.prepare(
+        `SELECT member_filter_json, manual_recipients_json
+           FROM whatsapp_recipient_groups WHERE id = ? AND school_id = ?`
+      ).get(Number(gid), schoolId);
+      if (!grp) continue;
+      try {
+        const filter = JSON.parse(grp.member_filter_json || "{}");
+        target.all_parents = target.all_parents || filter.all_parents;
+        target.all_students = target.all_students || filter.all_students;
+        target.all_staff = target.all_staff || filter.all_staff;
+        target.all_eligible = target.all_eligible || filter.all_eligible;
+        target.roles = Array.from(/* @__PURE__ */ new Set([...target.roles || [], ...filter.roles || []]));
+        target.department_ids = Array.from(/* @__PURE__ */ new Set([...target.department_ids || [], ...filter.department_ids || []]));
+        target.class_ids = Array.from(/* @__PURE__ */ new Set([...target.class_ids || [], ...filter.class_ids || []]));
+        target.user_ids = Array.from(/* @__PURE__ */ new Set([...target.user_ids || [], ...filter.user_ids || []]));
+      } catch {
+      }
+      try {
+        const manual = JSON.parse(grp.manual_recipients_json || "[]");
+        target.manual_phones = [...target.manual_phones || [], ...manual];
+      } catch {
+      }
+    }
+  }
+  let schoolName = "KRR GLOBAL";
+  if (schoolId) {
+    const sc = await db.prepare(`SELECT name FROM schools WHERE id = ?`).get(schoolId);
+    if (sc?.name) schoolName = sc.name;
+  }
+  const byPhone = /* @__PURE__ */ new Map();
+  const addCandidate = async (cand) => {
+    const phone = normalizePhoneE164(cand.rawPhone);
+    if (!phone) return;
+    if (byPhone.has(phone)) return;
+    const consent = await isPhoneOptedOut(phone, cand.schoolId);
+    const optedIn = cand.explicitOptIn === false ? false : !consent.optedOut;
+    byPhone.set(phone, {
+      phone,
+      name: cand.name || "Member",
+      role: cand.role || "member",
+      userId: cand.userId,
+      schoolId: cand.schoolId,
+      optedIn,
+      optOutReason: cand.explicitOptIn === false ? "Opted out in parent communication preferences" : consent.optedOut ? consent.reason : void 0,
+      schoolName: cand.schoolName || schoolName,
+      source: cand.source
+    });
+  };
+  const schoolClause = schoolId ? `u.school_id = ? AND u.is_active = 1` : `u.is_active = 1`;
+  const baseParams = schoolId ? [schoolId] : [];
+  if (target.all_eligible) {
+    const users2 = await db.prepare(
+      `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
+         FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
+         WHERE ${schoolClause} AND COALESCE(u.phone, '') != ''`
+    ).all(...baseParams);
+    for (const u of users2) {
+      await addCandidate({
+        rawPhone: String(u.phone || ""),
+        name: String(u.full_name || ""),
+        role: String(u.role || ""),
+        userId: Number(u.id),
+        schoolId: u.school_id ? Number(u.school_id) : null,
+        schoolName: u.school_name ? String(u.school_name) : schoolName,
+        source: "ALL_ELIGIBLE"
+      });
+    }
+  }
+  if (target.all_staff) {
+    const staffUsers = await db.prepare(
+      `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
+         FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
+         WHERE ${schoolClause} AND u.role NOT IN ('parent', 'student') AND COALESCE(u.phone, '') != ''`
+    ).all(...baseParams);
+    for (const u of staffUsers) {
+      await addCandidate({
+        rawPhone: String(u.phone || ""),
+        name: String(u.full_name || ""),
+        role: String(u.role || ""),
+        userId: Number(u.id),
+        schoolId: u.school_id ? Number(u.school_id) : null,
+        schoolName: u.school_name ? String(u.school_name) : schoolName,
+        source: "ALL_STAFF"
+      });
+    }
+  }
+  if (target.all_parents || target.all_eligible) {
+    const parents2 = await db.prepare(
+      `SELECT p.id, p.school_id, p.user_id, p.full_name, p.phone, p.whatsapp_number, p.whatsapp_opt_in, sc.name AS school_name
+         FROM parents p LEFT JOIN schools sc ON sc.id = p.school_id
+         WHERE ${schoolId ? "p.school_id = ?" : "1=1"}
+           AND (COALESCE(p.whatsapp_number, '') != '' OR COALESCE(p.phone, '') != '')`
+    ).all(...schoolId ? [schoolId] : []);
+    for (const p of parents2) {
+      await addCandidate({
+        rawPhone: String(p.whatsapp_number || p.phone || ""),
+        name: String(p.full_name || "Parent"),
+        role: "parent",
+        userId: p.user_id ? Number(p.user_id) : null,
+        schoolId: p.school_id ? Number(p.school_id) : null,
+        schoolName: p.school_name ? String(p.school_name) : schoolName,
+        explicitOptIn: Number(p.whatsapp_opt_in ?? 1) === 1,
+        source: "ALL_PARENTS"
+      });
+    }
+  }
+  if (target.all_students) {
+    const students2 = await db.prepare(
+      `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
+         FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
+         WHERE ${schoolClause} AND u.role = 'student' AND COALESCE(u.phone, '') != ''`
+    ).all(...baseParams);
+    for (const u of students2) {
+      await addCandidate({
+        rawPhone: String(u.phone || ""),
+        name: String(u.full_name || "Student"),
+        role: "student",
+        userId: Number(u.id),
+        schoolId: u.school_id ? Number(u.school_id) : null,
+        schoolName: u.school_name ? String(u.school_name) : schoolName,
+        source: "ALL_STUDENTS"
+      });
+    }
+  }
+  if (Array.isArray(target.roles) && target.roles.length > 0) {
+    const cleanRoles = target.roles.map((r) => String(r || "").trim()).filter(Boolean);
+    if (cleanRoles.length > 0) {
+      const ph = cleanRoles.map(() => "?").join(",");
+      const roleUsers = await db.prepare(
+        `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
+           FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
+           WHERE ${schoolClause} AND u.role IN (${ph}) AND COALESCE(u.phone, '') != ''`
+      ).all(...baseParams, ...cleanRoles);
+      for (const u of roleUsers) {
+        await addCandidate({
+          rawPhone: String(u.phone || ""),
+          name: String(u.full_name || ""),
+          role: String(u.role || ""),
+          userId: Number(u.id),
+          schoolId: u.school_id ? Number(u.school_id) : null,
+          schoolName: u.school_name ? String(u.school_name) : schoolName,
+          source: `ROLE:${u.role}`
+        });
+      }
+      const rbacUsers = await db.prepare(
+        `SELECT DISTINCT u.id, u.school_id, u.full_name, u.phone, r.code AS assigned_role, sc.name AS school_name
+           FROM user_role_assignments ura
+           JOIN rbac_roles r ON r.id = ura.role_id
+           JOIN users u ON u.id = ura.user_id
+           LEFT JOIN schools sc ON sc.id = u.school_id
+           WHERE ${schoolClause} AND r.code IN (${ph}) AND COALESCE(u.phone, '') != ''`
+      ).all(...baseParams, ...cleanRoles);
+      for (const u of rbacUsers) {
+        await addCandidate({
+          rawPhone: String(u.phone || ""),
+          name: String(u.full_name || ""),
+          role: String(u.assigned_role || ""),
+          userId: Number(u.id),
+          schoolId: u.school_id ? Number(u.school_id) : null,
+          schoolName: u.school_name ? String(u.school_name) : schoolName,
+          source: `RBAC_ROLE:${u.assigned_role}`
+        });
+      }
+    }
+  }
+  if (Array.isArray(target.department_ids) && target.department_ids.length > 0) {
+    const ids = target.department_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    if (ids.length > 0) {
+      const ph = ids.map(() => "?").join(",");
+      const deptUsers = await db.prepare(
+        `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
+           FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
+           WHERE ${schoolClause} AND u.department_id IN (${ph}) AND COALESCE(u.phone, '') != ''`
+      ).all(...baseParams, ...ids);
+      for (const u of deptUsers) {
+        await addCandidate({
+          rawPhone: String(u.phone || ""),
+          name: String(u.full_name || ""),
+          role: String(u.role || ""),
+          userId: Number(u.id),
+          schoolId: u.school_id ? Number(u.school_id) : null,
+          schoolName: u.school_name ? String(u.school_name) : schoolName,
+          source: "DEPARTMENT"
+        });
+      }
+    }
+  }
+  if (Array.isArray(target.class_ids) && target.class_ids.length > 0) {
+    const ids = target.class_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    if (ids.length > 0) {
+      const ph = ids.map(() => "?").join(",");
+      const clsParents = await db.prepare(
+        `SELECT DISTINCT p.id, p.school_id, p.user_id, p.full_name, p.phone, p.whatsapp_number, p.whatsapp_opt_in, sc.name AS school_name
+           FROM students st
+           JOIN parents p ON p.id = st.parent_id
+           LEFT JOIN schools sc ON sc.id = p.school_id
+           WHERE ${schoolId ? "st.school_id = ? AND" : ""} st.class_id IN (${ph})
+             AND (COALESCE(p.whatsapp_number, '') != '' OR COALESCE(p.phone, '') != '')`
+      ).all(...schoolId ? [schoolId, ...ids] : ids);
+      for (const p of clsParents) {
+        await addCandidate({
+          rawPhone: String(p.whatsapp_number || p.phone || ""),
+          name: String(p.full_name || "Parent"),
+          role: "parent",
+          userId: p.user_id ? Number(p.user_id) : null,
+          schoolId: p.school_id ? Number(p.school_id) : null,
+          schoolName: p.school_name ? String(p.school_name) : schoolName,
+          explicitOptIn: Number(p.whatsapp_opt_in ?? 1) === 1,
+          source: "CLASS_PARENTS"
+        });
+      }
+      const clsStudents = await db.prepare(
+        `SELECT DISTINCT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
+           FROM students st
+           JOIN users u ON u.id = st.user_id
+           LEFT JOIN schools sc ON sc.id = u.school_id
+           WHERE ${schoolId ? "st.school_id = ? AND" : ""} st.class_id IN (${ph})
+             AND COALESCE(u.phone, '') != ''`
+      ).all(...schoolId ? [schoolId, ...ids] : ids);
+      for (const u of clsStudents) {
+        await addCandidate({
+          rawPhone: String(u.phone || ""),
+          name: String(u.full_name || "Student"),
+          role: "student",
+          userId: Number(u.id),
+          schoolId: u.school_id ? Number(u.school_id) : null,
+          schoolName: u.school_name ? String(u.school_name) : schoolName,
+          source: "CLASS_STUDENTS"
+        });
+      }
+    }
+  }
+  if (Array.isArray(target.user_ids) && target.user_ids.length > 0) {
+    const ids = target.user_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    if (ids.length > 0) {
+      const ph = ids.map(() => "?").join(",");
+      const users2 = await db.prepare(
+        `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
+           FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
+           WHERE ${schoolClause} AND u.id IN (${ph}) AND COALESCE(u.phone, '') != ''`
+      ).all(...baseParams, ...ids);
+      for (const u of users2) {
+        await addCandidate({
+          rawPhone: String(u.phone || ""),
+          name: String(u.full_name || ""),
+          role: String(u.role || ""),
+          userId: Number(u.id),
+          schoolId: u.school_id ? Number(u.school_id) : null,
+          schoolName: u.school_name ? String(u.school_name) : schoolName,
+          source: "INDIVIDUAL_USER"
+        });
+      }
+    }
+  }
+  if (Array.isArray(target.manual_phones)) {
+    for (const m of target.manual_phones) {
+      await addCandidate({
+        rawPhone: String(m.phone || ""),
+        name: String(m.name || "Recipient"),
+        role: String(m.role || "external"),
+        userId: null,
+        schoolId,
+        schoolName,
+        source: "MANUAL"
+      });
+    }
+  }
+  return Array.from(byPhone.values());
+}
+async function refreshCampaignCounters(campaignId) {
+  const stats = await db.prepare(
+    `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN status IN ('SENT', 'ACCEPTED', 'DELIVERED', 'READ') THEN 1 ELSE 0 END) AS sent_cnt,
+              SUM(CASE WHEN status IN ('DELIVERED', 'READ') THEN 1 ELSE 0 END) AS deliv_cnt,
+              SUM(CASE WHEN status = 'READ' THEN 1 ELSE 0 END) AS read_cnt,
+              SUM(CASE WHEN status IN ('FAILED', 'QUEUED_NO_WHATSAPP') THEN 1 ELSE 0 END) AS fail_cnt,
+              SUM(CASE WHEN status = 'SKIPPED_OPT_OUT' THEN 1 ELSE 0 END) AS skip_cnt,
+              SUM(CASE WHEN status IN ('QUEUED', 'SCHEDULED', 'PROCESSING') THEN 1 ELSE 0 END) AS pending_cnt,
+              SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END) AS cancel_cnt
+       FROM whatsapp_messages WHERE campaign_id = ?`
+  ).get(campaignId);
+  if (!stats) return;
+  const total = Number(stats.total ?? 0);
+  const sent = Number(stats.sent_cnt ?? 0);
+  const delivered = Number(stats.deliv_cnt ?? 0);
+  const read = Number(stats.read_cnt ?? 0);
+  const failed = Number(stats.fail_cnt ?? 0);
+  const skipped = Number(stats.skip_cnt ?? 0);
+  const pending = Number(stats.pending_cnt ?? 0);
+  const cancelled = Number(stats.cancel_cnt ?? 0);
+  let status = "COMPLETED";
+  if (total === 0) status = "COMPLETED";
+  else if (cancelled === total) status = "CANCELLED";
+  else if (pending > 0) status = sent > 0 || failed > 0 ? "PROCESSING" : "SCHEDULED";
+  else if (failed > 0 && sent > 0) status = "PARTIAL";
+  else if (failed > 0 && sent === 0) status = "FAILED";
+  await db.prepare(
+    `UPDATE whatsapp_campaigns
+       SET status = ?, total_recipients = ?, sent_count = ?, delivered_count = ?,
+           read_count = ?, failed_count = ?, skipped_count = ?, updated_at = ?
+       WHERE id = ?`
+  ).run(status, total, sent, delivered, read, failed, skipped, (/* @__PURE__ */ new Date()).toISOString(), campaignId);
+}
+async function enqueueWhatsappCampaign(params) {
+  const cfg = await getResolvedWhatsappConfig();
+  if (params.schoolId) {
+    const schoolCfg = await getSchoolWhatsappConfig(params.schoolId);
+    if (!schoolCfg.enabled) {
+      throw new Error("WhatsApp messaging is disabled for this school by administrator policy.");
+    }
+    const recipientsCheck = await resolveCampaignRecipients({ schoolId: params.schoolId, target: params.target });
+    if (recipientsCheck.length > 1 && !schoolCfg.allow_bulk) {
+      throw new Error("Bulk WhatsApp messaging is disabled for this school.");
+    }
+    const todayPrefix = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+    const todayRow = await db.prepare(
+      `SELECT COUNT(*) AS cnt FROM whatsapp_messages
+         WHERE school_id = ? AND direction = 'OUTBOUND' AND created_at >= ? AND status NOT IN ('CANCELLED', 'SKIPPED_OPT_OUT')`
+    ).get(params.schoolId, `${todayPrefix} 00:00:00`);
+    const usedToday = Number(todayRow?.cnt ?? 0);
+    const maxLimit = Math.min(schoolCfg.daily_limit, cfg.dailySchoolLimit);
+    if (usedToday + recipientsCheck.filter((r) => r.optedIn).length > maxLimit) {
+      throw new Error(
+        `Daily school WhatsApp limit exceeded (${usedToday}/${maxLimit} already used today). Reduce recipients or contact Platform Super Admin.`
+      );
+    }
+  }
+  const recipients = await resolveCampaignRecipients({ schoolId: params.schoolId, target: params.target });
+  if (recipients.length === 0) {
+    throw new Error("No eligible recipients with valid WhatsApp phone numbers matched your selection.");
+  }
+  let tpl;
+  if (params.templateId) {
+    tpl = await db.prepare(`SELECT id, name, body_text, language, meta_status FROM whatsapp_templates WHERE id = ?`).get(params.templateId);
+  }
+  const isScheduled = Boolean(params.scheduledAt && Date.parse(params.scheduledAt) > Date.now() + 3e4);
+  const normalizedScheduled = isScheduled ? new Date(params.scheduledAt).toISOString() : null;
+  const initialCampaignStatus = isScheduled ? "SCHEDULED" : "PROCESSING";
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const mediaType = params.mediaUrl ? String(params.mediaMime || "").startsWith("image/") ? "IMAGE" : "DOCUMENT" : tpl && tpl.meta_status === "APPROVED" ? "TEMPLATE" : "TEXT";
+  const campIns = await db.prepare(
+    `INSERT INTO whatsapp_campaigns (
+        school_id, created_by, title, category, notification_type, targeting_json,
+        message_body, template_id, media_file_uuid, media_url, media_filename, media_mime,
+        scheduled_at, status, total_recipients, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    params.schoolId,
+    params.createdBy,
+    params.title.slice(0, 180),
+    params.category.slice(0, 60),
+    mediaType,
+    JSON.stringify(params.target),
+    params.messageBody,
+    tpl?.id ?? null,
+    params.mediaFileUuid || "",
+    params.mediaUrl || "",
+    params.mediaFilename || "",
+    params.mediaMime || "",
+    normalizedScheduled,
+    initialCampaignStatus,
+    recipients.length,
+    nowIso,
+    nowIso
+  );
+  const campaignId = Number(campIns.lastInsertRowid);
+  let queued = 0;
+  let skippedOptOut = 0;
+  const portalUrl = params.portalUrl || process.env.APP_URL || "https://krrglobal.online";
+  for (const r of recipients) {
+    const renderedBody = renderWhatsappTemplate(params.messageBody || tpl?.body_text || "", {
+      name: r.name,
+      school_name: r.schoolName || "KRR GLOBAL",
+      portal_url: portalUrl,
+      message: params.messageBody
+    });
+    const idemKey = `camp:${campaignId}:${r.phone}`;
+    if (!r.optedIn) {
+      await db.prepare(
+        `INSERT OR IGNORE INTO whatsapp_messages (
+            campaign_id, school_id, recipient_user_id, recipient_role, recipient_name, recipient_phone,
+            direction, sender_kind, category, template_id, template_name, message_type,
+            body_text, media_file_uuid, media_url, media_mime, media_filename,
+            idempotency_key, status, max_attempts, error_message, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, 'OUTBOUND', 'CAMPAIGN', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SKIPPED_OPT_OUT', 1, ?, ?, ?)`
+      ).run(
+        campaignId,
+        r.schoolId ?? params.schoolId,
+        r.userId,
+        r.role,
+        r.name,
+        r.phone,
+        params.category,
+        tpl?.id ?? null,
+        tpl?.name || "",
+        mediaType,
+        renderedBody,
+        params.mediaFileUuid || "",
+        params.mediaUrl || "",
+        params.mediaMime || "",
+        params.mediaFilename || "",
+        idemKey,
+        r.optOutReason || "Opted out",
+        nowIso,
+        nowIso
+      );
+      skippedOptOut += 1;
+      continue;
+    }
+    await db.prepare(
+      `INSERT OR IGNORE INTO whatsapp_messages (
+          campaign_id, school_id, recipient_user_id, recipient_role, recipient_name, recipient_phone,
+          direction, sender_kind, category, template_id, template_name, message_type,
+          body_text, media_file_uuid, media_url, media_mime, media_filename,
+          idempotency_key, status, attempts, max_attempts, next_attempt_at, scheduled_at,
+          created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, 'OUTBOUND', 'CAMPAIGN', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`
+    ).run(
+      campaignId,
+      r.schoolId ?? params.schoolId,
+      r.userId,
+      r.role,
+      r.name,
+      r.phone,
+      params.category,
+      tpl?.id ?? null,
+      tpl?.name || "",
+      mediaType,
+      renderedBody,
+      params.mediaFileUuid || "",
+      params.mediaUrl || "",
+      params.mediaMime || "",
+      params.mediaFilename || "",
+      idemKey,
+      isScheduled ? "SCHEDULED" : "QUEUED",
+      cfg.retryMaxAttempts,
+      normalizedScheduled || nowIso,
+      normalizedScheduled,
+      nowIso,
+      nowIso
+    );
+    queued += 1;
+  }
+  await refreshCampaignCounters(campaignId);
+  return {
+    campaignId,
+    total: recipients.length,
+    queued,
+    skippedOptOut,
+    status: initialCampaignStatus
+  };
+}
+async function enqueueSingleWhatsappMessage(params) {
+  const phone = normalizePhoneE164(params.toPhone);
+  if (!phone) {
+    throw new Error("Invalid recipient WhatsApp phone number.");
+  }
+  const cfg = await getResolvedWhatsappConfig();
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  if (!params.skipConsentCheck) {
+    const optOut = await isPhoneOptedOut(phone, params.schoolId);
+    if (optOut.optedOut) {
+      const ins2 = await db.prepare(
+        `INSERT INTO whatsapp_messages (
+            school_id, conversation_id, recipient_user_id, recipient_role, recipient_name, recipient_phone,
+            direction, sender_kind, category, template_id, template_name, message_type,
+            body_text, idempotency_key, status, max_attempts, error_message, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, 'OUTBOUND', ?, ?, ?, ?, ?, ?, ?, 'SKIPPED_OPT_OUT', 1, ?, ?, ?)`
+      ).run(
+        params.schoolId,
+        params.conversationId ?? null,
+        params.recipientUserId ?? null,
+        params.recipientRole || "",
+        params.recipientName || "",
+        phone,
+        params.senderKind || "SYSTEM",
+        params.category || "GENERAL",
+        params.templateId ?? null,
+        params.templateName || "",
+        params.messageType || "TEXT",
+        params.bodyText,
+        params.idempotencyKey || `single:${crypto8.randomUUID()}`,
+        optOut.reason,
+        nowIso,
+        nowIso
+      );
+      return { id: Number(ins2.lastInsertRowid), status: "SKIPPED_OPT_OUT", phone };
+    }
+  }
+  const idemKey = params.idempotencyKey || `single:${crypto8.randomUUID()}`;
+  const ins = await db.prepare(
+    `INSERT INTO whatsapp_messages (
+        school_id, conversation_id, recipient_user_id, recipient_role, recipient_name, recipient_phone,
+        direction, sender_kind, category, template_id, template_name, message_type,
+        body_text, idempotency_key, status, attempts, max_attempts, next_attempt_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 'OUTBOUND', ?, ?, ?, ?, ?, ?, ?, 'QUEUED', 0, ?, ?, ?, ?)
+      ON CONFLICT (idempotency_key) DO NOTHING`
+  ).run(
+    params.schoolId,
+    params.conversationId ?? null,
+    params.recipientUserId ?? null,
+    params.recipientRole || "",
+    params.recipientName || "",
+    phone,
+    params.senderKind || "SYSTEM",
+    params.category || "GENERAL",
+    params.templateId ?? null,
+    params.templateName || "",
+    params.messageType || "TEXT",
+    params.bodyText,
+    idemKey,
+    cfg.retryMaxAttempts,
+    nowIso,
+    nowIso,
+    nowIso
+  );
+  return { id: Number(ins.lastInsertRowid), status: "QUEUED", phone };
+}
+async function cancelWhatsappCampaign(campaignId, schoolId) {
+  const camp = await db.prepare(`SELECT id, school_id FROM whatsapp_campaigns WHERE id = ?`).get(campaignId);
+  if (!camp) {
+    throw Object.assign(new Error("Campaign not found."), { status: 404 });
+  }
+  if (schoolId !== null && camp.school_id !== schoolId) {
+    throw Object.assign(new Error("Cross-tenant access denied."), { status: 403 });
+  }
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const upd = await db.prepare(
+    `UPDATE whatsapp_messages
+       SET status = 'CANCELLED', error_message = 'Cancelled prior to dispatch', updated_at = ?
+       WHERE campaign_id = ? AND status IN ('QUEUED', 'SCHEDULED')`
+  ).run(nowIso, campaignId);
+  await refreshCampaignCounters(campaignId);
+  return { cancelledMessages: Number(upd.changes ?? 0) };
+}
+async function processWhatsappQueueBatch(limit = 20) {
+  const cfg = await getResolvedWhatsappConfig();
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const effectiveLimit = Math.max(1, Math.min(limit, cfg.rateLimitPerMinute));
+  const dueRows = await db.prepare(
+    `SELECT id, campaign_id, school_id, recipient_phone, recipient_name, sender_kind, category,
+              template_id, template_name, message_type, body_text, media_url, media_mime, media_filename,
+              attempts, max_attempts
+       FROM whatsapp_messages
+       WHERE direction = 'OUTBOUND'
+         AND status IN ('QUEUED', 'SCHEDULED')
+         AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+       ORDER BY id ASC
+       LIMIT ?`
+  ).all(nowIso, effectiveLimit);
+  let processed = 0;
+  let sent = 0;
+  let failed = 0;
+  let requeued = 0;
+  let skipped = 0;
+  const touchedCampaigns = /* @__PURE__ */ new Set();
+  for (const row of dueRows) {
+    const claim = await db.prepare(
+      `UPDATE whatsapp_messages
+         SET status = 'PROCESSING', attempts = attempts + 1, updated_at = ?
+         WHERE id = ? AND status IN ('QUEUED', 'SCHEDULED')`
+    ).run((/* @__PURE__ */ new Date()).toISOString(), row.id);
+    if (!claim.changes) continue;
+    processed += 1;
+    if (row.campaign_id) touchedCampaigns.add(row.campaign_id);
+    if (row.sender_kind !== "TEST") {
+      const optOut = await isPhoneOptedOut(row.recipient_phone, row.school_id);
+      if (optOut.optedOut) {
+        await db.prepare(
+          `UPDATE whatsapp_messages
+             SET status = 'SKIPPED_OPT_OUT', error_message = ?, updated_at = ?
+             WHERE id = ?`
+        ).run(optOut.reason, (/* @__PURE__ */ new Date()).toISOString(), row.id);
+        skipped += 1;
+        continue;
+      }
+    }
+    if (!cfg.configured || !cfg.enabled) {
+      const reason = !cfg.configured ? "WhatsApp Cloud API credentials are awaiting configuration." : "WhatsApp Cloud API integration is currently disabled by Super Administrator.";
+      await db.prepare(
+        `UPDATE whatsapp_messages
+           SET status = 'QUEUED_NO_WHATSAPP', error_code = ?, error_message = ?, updated_at = ?
+           WHERE id = ?`
+      ).run(!cfg.configured ? "AWAITING_CREDENTIALS" : "INTEGRATION_DISABLED", reason, (/* @__PURE__ */ new Date()).toISOString(), row.id);
+      failed += 1;
+      continue;
+    }
+    let templateLang = "en";
+    let sendType = row.message_type;
+    if (sendType === "TEMPLATE" && row.template_id) {
+      const tplRow = await db.prepare(`SELECT language, meta_status FROM whatsapp_templates WHERE id = ?`).get(row.template_id);
+      if (tplRow) {
+        templateLang = tplRow.language || "en";
+        if (tplRow.meta_status !== "APPROVED") {
+          sendType = "TEXT";
+        }
+      }
+    }
+    const res = await sendMetaCloudMessage({
+      cfg,
+      toPhoneE164: row.recipient_phone,
+      messageType: sendType,
+      bodyText: row.body_text,
+      templateName: row.template_name,
+      templateLanguage: templateLang,
+      mediaUrl: row.media_url,
+      mediaMime: row.media_mime,
+      mediaFilename: row.media_filename
+    });
+    const ts = (/* @__PURE__ */ new Date()).toISOString();
+    if (res.ok) {
+      await db.prepare(
+        `UPDATE whatsapp_messages
+           SET status = 'SENT', provider_message_id = ?, provider_response_json = ?,
+               error_code = '', error_message = '', sent_at = ?, updated_at = ?
+           WHERE id = ?`
+      ).run(res.providerMessageId, res.rawResponse, ts, ts, row.id);
+      sent += 1;
+    } else {
+      const nextAttempt = row.attempts + 1;
+      const isTransient = res.httpStatus === 0 || res.httpStatus === 429 || res.httpStatus >= 500;
+      if (isTransient && nextAttempt < row.max_attempts) {
+        const delayMs = cfg.retryIntervalSeconds * 1e3 * nextAttempt;
+        await db.prepare(
+          `UPDATE whatsapp_messages
+             SET status = 'QUEUED', next_attempt_at = ?, error_code = ?, error_message = ?,
+                 provider_response_json = ?, updated_at = ?
+             WHERE id = ?`
+        ).run(new Date(Date.now() + delayMs).toISOString(), res.errorCode, res.errorMessage, res.rawResponse, ts, row.id);
+        requeued += 1;
+      } else {
+        await db.prepare(
+          `UPDATE whatsapp_messages
+             SET status = 'FAILED', error_code = ?, error_message = ?,
+                 provider_response_json = ?, updated_at = ?
+             WHERE id = ?`
+        ).run(res.errorCode, res.errorMessage, res.rawResponse, ts, row.id);
+        failed += 1;
+      }
+    }
+  }
+  for (const cid of touchedCampaigns) {
+    await refreshCampaignCounters(cid);
+  }
+  return { processed, sent, failed, requeued, skipped };
+}
+function verifyMetaWebhookSignature(rawBody, signatureHeader, appSecret) {
+  if (!appSecret) return false;
+  if (!rawBody || !signatureHeader || !signatureHeader.startsWith("sha256=")) return false;
+  const expectedHex = crypto8.createHmac("sha256", appSecret).update(rawBody).digest("hex");
+  const providedHex = signatureHeader.slice(7).trim();
+  const a = Buffer.from(expectedHex, "hex");
+  const b = Buffer.from(providedHex, "hex");
+  if (a.length !== b.length) return false;
+  return crypto8.timingSafeEqual(a, b);
+}
+async function resolveContactByPhone(phoneE164) {
+  const cleanDigits = phoneE164.replace(/^\+/, "");
+  try {
+    const user = await db.prepare(
+      `SELECT id, school_id, full_name, role FROM users
+         WHERE is_active = 1 AND (phone = ? OR phone = ? OR REPLACE(REPLACE(phone, ' ', ''), '-', '') LIKE ?)
+         ORDER BY id ASC LIMIT 1`
+    ).get(phoneE164, cleanDigits, `%${cleanDigits.slice(-9)}`);
+    if (user) {
+      return {
+        schoolId: user.school_id,
+        userId: user.id,
+        name: user.full_name,
+        role: user.role
+      };
+    }
+    const parent = await db.prepare(
+      `SELECT user_id, school_id, full_name FROM parents
+         WHERE whatsapp_number = ? OR phone = ? OR whatsapp_number = ? OR phone = ?
+         ORDER BY id ASC LIMIT 1`
+    ).get(phoneE164, phoneE164, cleanDigits, cleanDigits);
+    if (parent) {
+      return {
+        schoolId: parent.school_id,
+        userId: parent.user_id,
+        name: parent.full_name,
+        role: "parent"
+      };
+    }
+  } catch {
+  }
+  return { schoolId: null, userId: null, name: "", role: "" };
+}
+async function getOrCreateConversation(params) {
+  const existing = await db.prepare(
+    `SELECT id, school_id, contact_phone, contact_name, contact_role, status, language
+       FROM whatsapp_conversations WHERE contact_phone = ? ORDER BY id DESC LIMIT 1`
+  ).get(params.phoneE164);
+  if (existing) {
+    return { ...existing, isNew: false };
+  }
+  const matched = await resolveContactByPhone(params.phoneE164);
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const ins = await db.prepare(
+    `INSERT INTO whatsapp_conversations (
+        school_id, contact_phone, contact_name, contact_user_id, contact_role,
+        language, status, last_message_at, last_inbound_at, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 'AI_ACTIVE', ?, ?, ?, ?)`
+  ).run(
+    matched.schoolId,
+    params.phoneE164,
+    params.contactName || matched.name || "",
+    matched.userId,
+    matched.role || "",
+    params.language || "en",
+    nowIso,
+    nowIso,
+    nowIso,
+    nowIso
+  );
+  return {
+    id: Number(ins.lastInsertRowid),
+    school_id: matched.schoolId,
+    contact_phone: params.phoneE164,
+    contact_name: params.contactName || matched.name || "",
+    contact_role: matched.role || "",
+    status: "AI_ACTIVE",
+    language: params.language || "en",
+    isNew: true
+  };
+}
+async function handleMetaWebhookPayload(payload) {
+  const entries = Array.isArray(payload.entry) ? payload.entry : [];
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  let statusesProcessed = 0;
+  let messagesProcessed = 0;
+  let duplicatesSkipped = 0;
+  let aiRepliesQueued = 0;
+  await db.prepare(`UPDATE whatsapp_platform_configs SET webhook_status = 'VERIFIED', last_webhook_at = ? WHERE id = 1`).run(nowIso);
+  const aiCfg = await getWhatsappAiConfig();
+  for (const entry of entries) {
+    const changes = Array.isArray(entry.changes) ? entry.changes : [];
+    for (const change of changes) {
+      const val = change.value || {};
+      const contacts = Array.isArray(val.contacts) ? val.contacts : [];
+      const contactNames = /* @__PURE__ */ new Map();
+      for (const c of contacts) {
+        const waId = String(c.wa_id || "");
+        const prof = c.profile || {};
+        if (waId && prof.name) contactNames.set(waId, String(prof.name));
+      }
+      const statuses = Array.isArray(val.statuses) ? val.statuses : [];
+      for (const st of statuses) {
+        const wamid = String(st.id || "").trim();
+        const statusStr = String(st.status || "").toUpperCase();
+        const tsStr = String(st.timestamp || "");
+        const eventKey = `status:${wamid}:${statusStr}:${tsStr}`;
+        if (!wamid || !statusStr) continue;
+        const insEvt = await db.prepare(
+          `INSERT INTO whatsapp_delivery_events (provider_event_key, provider_message_id, event_type, status, payload_json, received_at)
+             VALUES (?, ?, 'STATUS', ?, ?, ?)
+             ON CONFLICT (provider_event_key) DO NOTHING`
+        ).run(eventKey, wamid, statusStr, JSON.stringify(st).slice(0, 4e3), nowIso);
+        if (!insEvt.changes) {
+          duplicatesSkipped += 1;
+          continue;
+        }
+        const msgRow = await db.prepare(`SELECT id, campaign_id, school_id, status FROM whatsapp_messages WHERE provider_message_id = ?`).get(wamid);
+        if (msgRow) {
+          await db.prepare(`UPDATE whatsapp_delivery_events SET school_id = ? WHERE provider_event_key = ?`).run(msgRow.school_id, eventKey);
+          const mapped = ["SENT", "ACCEPTED", "DELIVERED", "READ", "FAILED"].includes(statusStr) ? statusStr : msgRow.status;
+          const errs = Array.isArray(st.errors) ? st.errors : [];
+          const errCode = errs[0]?.code ? String(errs[0].code) : "";
+          const errMsg = errs[0]?.title ? String(errs[0].title) : errs[0]?.message ? String(errs[0].message) : "";
+          const rank = { QUEUED: 0, SENT: 1, ACCEPTED: 1, DELIVERED: 2, READ: 3, FAILED: 4 };
+          const nextStatus = (rank[mapped] ?? 0) >= (rank[msgRow.status] ?? 0) ? mapped : msgRow.status;
+          const currentRow = await db.prepare(`SELECT delivered_at, read_at, error_code, error_message FROM whatsapp_messages WHERE id = ?`).get(msgRow.id);
+          const nextDeliveredAt = (nextStatus === "DELIVERED" || nextStatus === "READ") && !currentRow?.delivered_at ? nowIso : currentRow?.delivered_at ?? null;
+          const nextReadAt = nextStatus === "READ" && !currentRow?.read_at ? nowIso : currentRow?.read_at ?? null;
+          const nextErrorCode = errCode || currentRow?.error_code || "";
+          const nextErrorMessage = errMsg || currentRow?.error_message || "";
+          await db.prepare(
+            `UPDATE whatsapp_messages
+               SET status = ?, delivered_at = ?, read_at = ?, error_code = ?, error_message = ?, updated_at = ?
+               WHERE id = ?`
+          ).run(nextStatus, nextDeliveredAt, nextReadAt, nextErrorCode, nextErrorMessage, nowIso, msgRow.id);
+          if (msgRow.campaign_id) {
+            await refreshCampaignCounters(msgRow.campaign_id);
+          }
+        }
+        statusesProcessed += 1;
+      }
+      const messages = Array.isArray(val.messages) ? val.messages : [];
+      for (const m of messages) {
+        const wamid = String(m.id || "").trim();
+        const fromRaw = String(m.from || "").trim();
+        const phoneE164 = normalizePhoneE164(fromRaw.startsWith("+") ? fromRaw : `+${fromRaw}`);
+        if (!wamid || !phoneE164) continue;
+        const eventKey = `inbound:${wamid}`;
+        const insEvt = await db.prepare(
+          `INSERT INTO whatsapp_delivery_events (provider_event_key, provider_message_id, event_type, status, payload_json, received_at)
+             VALUES (?, ?, 'INBOUND', 'RECEIVED', ?, ?)
+             ON CONFLICT (provider_event_key) DO NOTHING`
+        ).run(eventKey, wamid, JSON.stringify(m).slice(0, 4e3), nowIso);
+        if (!insEvt.changes) {
+          duplicatesSkipped += 1;
+          continue;
+        }
+        const msgType = String(m.type || "text").toUpperCase();
+        const textBody = msgType === "TEXT" ? String((m.text || {}).body || "") : msgType === "BUTTON" ? String((m.button || {}).text || "") : `[${msgType} message received]`;
+        const detectedLang = detectLanguage(textBody, aiCfg.default_language);
+        const conv = await getOrCreateConversation({
+          phoneE164,
+          contactName: contactNames.get(fromRaw) || "",
+          language: detectedLang
+        });
+        await db.prepare(`UPDATE whatsapp_delivery_events SET school_id = ? WHERE provider_event_key = ?`).run(conv.school_id, eventKey);
+        await db.prepare(
+          `INSERT INTO whatsapp_messages (
+              school_id, conversation_id, recipient_role, recipient_name, recipient_phone,
+              direction, sender_kind, category, message_type, body_text,
+              provider_message_id, idempotency_key, status, max_attempts, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, 'INBOUND', 'CONTACT', 'INBOUND', ?, ?, ?, ?, 'RECEIVED', 1, ?, ?)
+            ON CONFLICT (idempotency_key) DO NOTHING`
+        ).run(
+          conv.school_id,
+          conv.id,
+          conv.contact_role,
+          conv.contact_name,
+          phoneE164,
+          msgType,
+          textBody,
+          wamid,
+          eventKey,
+          nowIso,
+          nowIso
+        );
+        await db.prepare(
+          `UPDATE whatsapp_conversations SET last_message_at = ?, last_inbound_at = ?, language = ?, updated_at = ? WHERE id = ?`
+        ).run(nowIso, nowIso, detectedLang, nowIso, conv.id);
+        messagesProcessed += 1;
+        const tokenWord = textBody.trim().toUpperCase();
+        if (OPT_OUT_KEYWORDS.has(tokenWord)) {
+          await setWhatsappConsent({
+            schoolId: conv.school_id,
+            phone: phoneE164,
+            optedIn: false,
+            reason: `Opted out via WhatsApp keyword (${tokenWord})`,
+            source: "WHATSAPP_KEYWORD"
+          });
+          await enqueueSingleWhatsappMessage({
+            schoolId: conv.school_id,
+            conversationId: conv.id,
+            toPhone: phoneE164,
+            senderKind: "SYSTEM",
+            category: "OPT_OUT_CONFIRMATION",
+            bodyText: detectedLang === "fr" ? "Vous \xEAtes d\xE9sormais d\xE9sinscrit des notifications WhatsApp automatis\xE9es. R\xE9pondez START pour vous r\xE9inscrire." : "You have been unsubscribed from automated WhatsApp notifications. Reply START anytime to opt back in.",
+            idempotencyKey: `optout-ack:${wamid}`,
+            skipConsentCheck: true
+          });
+          aiRepliesQueued += 1;
+          continue;
+        }
+        if (OPT_IN_KEYWORDS.has(tokenWord)) {
+          await setWhatsappConsent({
+            schoolId: conv.school_id,
+            phone: phoneE164,
+            optedIn: true,
+            reason: "",
+            source: "WHATSAPP_KEYWORD"
+          });
+          await enqueueSingleWhatsappMessage({
+            schoolId: conv.school_id,
+            conversationId: conv.id,
+            toPhone: phoneE164,
+            senderKind: "SYSTEM",
+            category: "OPT_IN_CONFIRMATION",
+            bodyText: detectedLang === "fr" ? "Merci. Votre inscription aux notifications WhatsApp est r\xE9activ\xE9e." : "Thank you. Your WhatsApp notifications have been re-enabled.",
+            idempotencyKey: `optin-ack:${wamid}`,
+            skipConsentCheck: true
+          });
+          aiRepliesQueued += 1;
+          continue;
+        }
+        if (Number(aiCfg.enabled) === 1 && conv.status === "AI_ACTIVE" && msgType === "TEXT" && textBody.trim()) {
+          const aiRes = await generateWhatsappAiReply({
+            userMessage: textBody,
+            conversationId: conv.id,
+            schoolId: conv.school_id,
+            contactRole: conv.contact_role,
+            contactName: conv.contact_name,
+            languageHint: aiCfg.default_language
+          });
+          if (aiRes.shouldEscalate) {
+            await db.prepare(`UPDATE whatsapp_conversations SET status = 'PENDING_HUMAN', updated_at = ? WHERE id = ?`).run(nowIso, conv.id);
+            await createSupportTicketIfOpenMissing({
+              conversationId: conv.id,
+              schoolId: conv.school_id,
+              contactPhone: phoneE164,
+              contactName: conv.contact_name,
+              subject: aiRes.escalationReason || "WhatsApp Support Escalation",
+              summary: textBody
+            });
+          }
+          await enqueueSingleWhatsappMessage({
+            schoolId: conv.school_id,
+            conversationId: conv.id,
+            toPhone: phoneE164,
+            senderKind: "AI",
+            category: "AI_ASSISTANT",
+            bodyText: aiRes.reply,
+            idempotencyKey: `ai-reply:${wamid}`
+          });
+          aiRepliesQueued += 1;
+        }
+      }
+    }
+  }
+  return { statusesProcessed, messagesProcessed, duplicatesSkipped, aiRepliesQueued };
+}
+var DEFAULT_META_API_VERSION, OPT_OUT_KEYWORDS, OPT_IN_KEYWORDS;
+var init_whatsappService = __esm({
+  "server/services/whatsappService.ts"() {
+    init_db();
+    init_security();
+    init_whatsappAiService();
+    DEFAULT_META_API_VERSION = "v22.0";
+    OPT_OUT_KEYWORDS = /* @__PURE__ */ new Set(["STOP", "ARRET", "ARR\xCAT", "UNSUBSCRIBE", "STOPALL", "CANCEL", "END", "QUIT"]);
+    OPT_IN_KEYWORDS = /* @__PURE__ */ new Set(["START", "UNSTOP", "REPRENDRE", "SUBSCRIBE", "OUI"]);
   }
 });
 
@@ -10172,13 +11782,59 @@ async function seedSchoolReportCardDefaults(schoolId) {
       );
     }
   }
-  const existingTpl = await db.prepare(`SELECT id FROM report_card_templates WHERE school_id = ? LIMIT 1`).get(schoolId);
-  if (!existingTpl) {
-    const school = await db.prepare(
-      `SELECT name, slogan, ministry_name_en, ministry_name_fr, regional_delegation_en, regional_delegation_fr,
-                divisional_delegation_en, divisional_delegation_fr, academic_programmes, public_description
-         FROM schools WHERE id = ?`
-    ).get(schoolId);
+  const school = await db.prepare(
+    `SELECT name, slogan, ministry_name_en, ministry_name_fr, regional_delegation_en, regional_delegation_fr,
+              divisional_delegation_en, divisional_delegation_fr, academic_programmes, public_description
+       FROM schools WHERE id = ?`
+  ).get(schoolId);
+  const programmesJson = JSON.stringify(
+    school?.academic_programmes ? school.academic_programmes.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean).slice(0, 8) : []
+  );
+  const templateSpecs = [
+    {
+      code: "STANDARD_A4",
+      name: "Secondary General A4 Packet (Executive Navy & Forest)",
+      headerStyle: "SECONDARY_GENERAL",
+      bannerColor: "#0F2942",
+      accentColor: "#15803D",
+      isDefault: 1,
+      headlineEn: school?.name ? `${school.name} \u2014 Academic Excellence & Character` : "General Secondary Academic Profile",
+      headlineFr: school?.name ? `${school.name} \u2014 Excellence Acad\xE9mique & Discipline` : "Profil Secondaire G\xE9n\xE9ral"
+    },
+    {
+      code: "SECONDARY_TECHNICAL_A4",
+      name: "Secondary Technical A4 Packet (Prestige Golden Edition)",
+      headerStyle: "SECONDARY_TECHNICAL",
+      bannerColor: "#854D0E",
+      accentColor: "#B45309",
+      isDefault: 0,
+      headlineEn: school?.name ? `${school.name} \u2014 Technical & Vocational Excellence` : "Technical & Vocational Profile",
+      headlineFr: school?.name ? `${school.name} \u2014 Excellence Technique & Professionnelle` : "Profil Technique & Professionnel"
+    },
+    {
+      code: "PRIMARY_A4",
+      name: "Primary School A4 Packet (Royal Sky & Terracotta)",
+      headerStyle: "PRIMARY",
+      bannerColor: "#0369A1",
+      accentColor: "#C2410C",
+      isDefault: 0,
+      headlineEn: school?.name ? `${school.name} \u2014 Primary Foundations & Growth` : "Primary Education Profile",
+      headlineFr: school?.name ? `${school.name} \u2014 Apprentissages du Primaire` : "Profil Enseignement Primaire"
+    },
+    {
+      code: "NURSERY_A4",
+      name: "Nursery Early Years A4 Booklet (Botanical Teal & Honey)",
+      headerStyle: "NURSERY",
+      bannerColor: "#0F766E",
+      accentColor: "#D97706",
+      isDefault: 0,
+      headlineEn: school?.name ? `${school.name} \u2014 Early Years Discovery & Care` : "Nursery Early Years Profile",
+      headlineFr: school?.name ? `${school.name} \u2014 \xC9veil & Petite Enfance` : "Profil Enseignement Maternel"
+    }
+  ];
+  for (const spec of templateSpecs) {
+    const existing = await db.prepare(`SELECT id FROM report_card_templates WHERE school_id = ? AND template_code = ? LIMIT 1`).get(schoolId, spec.code);
+    if (existing) continue;
     await db.prepare(
       `INSERT INTO report_card_templates (
           school_id, name, template_code, header_style, banner_color, accent_color,
@@ -10188,10 +11844,14 @@ async function seedSchoolReportCardDefaults(schoolId) {
           include_conduct_section, include_back_cover, back_cover_headline_en, back_cover_headline_fr,
           back_cover_body_en, back_cover_body_fr, back_cover_programmes_json, footer_note_en, footer_note_fr,
           is_default, is_active
-        ) VALUES (?, ?, 'STANDARD_A4', 'BILINGUAL_INSTITUTIONAL', '#0F2942', '#15803D', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 1, 1, 1, ?, ?, ?, ?, ?, ?, ?, 1, 1)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 1, 1, 1, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
     ).run(
       schoolId,
-      "Standard A4 Bilingual Packet",
+      spec.name,
+      spec.code,
+      spec.headerStyle,
+      spec.bannerColor,
+      spec.accentColor,
       school?.ministry_name_en || "",
       school?.ministry_name_fr || "",
       school?.regional_delegation_en || "",
@@ -10201,15 +11861,14 @@ async function seedSchoolReportCardDefaults(schoolId) {
       school?.slogan || "",
       school?.slogan || "",
       JSON.stringify(["front_cover", "academic_pages", "grading_reference", "comment_bank", "back_cover"]),
-      school?.name ? `${school.name} \u2014 Academic Excellence & Character` : "Institutional Profile & Academic Programmes",
-      school?.name ? `${school.name} \u2014 Excellence Acad\xE9mique & Discipline` : "Pr\xE9sentation de l\u2019\xC9tablissement & Programmes",
+      spec.headlineEn,
+      spec.headlineFr,
       school?.public_description || "Official academic progress booklet issued under school administration authority.",
       school?.public_description || "Livret scolaire officiel d\xE9livr\xE9 sous l\u2019autorit\xE9 de la direction de l\u2019\xE9tablissement.",
-      JSON.stringify(
-        school?.academic_programmes ? school.academic_programmes.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean).slice(0, 8) : []
-      ),
+      programmesJson,
       "Verify authenticity by scanning the QR code or entering the verification code on the official portal.",
-      "V\xE9rifiez l\u2019authenticit\xE9 de ce bulletin en scannant le QR code ou via le portail officiel."
+      "V\xE9rifiez l\u2019authenticit\xE9 de ce bulletin en scannant le QR code ou via le portail officiel.",
+      spec.isDefault
     );
   }
 }
@@ -10615,6 +12274,116 @@ var init_reportCardDefaults = __esm({
   }
 });
 
+// server/services/reportCardDesignProfiles.ts
+function resolveReportCardDesignProfile(input) {
+  const level = String(input.educationLevelCode || "").trim().toUpperCase();
+  const pathway = String(input.pathwayType || "").trim().toUpperCase();
+  const clsHay = `${input.className || ""} ${input.academicSection || ""} ${input.tradeOrStreamLabel || ""}`.toLowerCase();
+  if (level === "NURSERY" || /\b(nursery|pre-?nursery|maternelle|kinder|kg\s*\d?|petite section|moyenne section|grande section)\b/i.test(clsHay)) {
+    return "NURSERY";
+  }
+  if (level === "PRIMARY" || /\b(primary|primaire|class\s*[1-6]|grade\s*[1-6]|sil\b|cp\b|ce[12]\b|cm[12]\b)\b/i.test(clsHay)) {
+    return "PRIMARY";
+  }
+  if (pathway === "TECHNICAL" || pathway === "VOCATIONAL" || input.tradeId !== void 0 && input.tradeId !== null && Number(input.tradeId) > 0 || /\b(technical|technique|vocational|cap\b|bep\b|bt\b|bac\s*tech|lyc[ée]e\s*tech|workshop|atelier|industrial|commercial|f[1-4]\b|esf\b|stt\b|cg\b|acc\b|elec|auto|plumb|carpentry|masonry|bc\b)\b/i.test(
+    clsHay
+  )) {
+    return "SECONDARY_TECHNICAL";
+  }
+  return "SECONDARY_GENERAL";
+}
+function getDesignTheme(profile) {
+  const key = String(profile || "SECONDARY_GENERAL").toUpperCase();
+  return REPORT_CARD_DESIGN_THEMES[key] || REPORT_CARD_DESIGN_THEMES.SECONDARY_GENERAL;
+}
+var REPORT_CARD_DESIGN_THEMES;
+var init_reportCardDesignProfiles = __esm({
+  "server/services/reportCardDesignProfiles.ts"() {
+    REPORT_CARD_DESIGN_THEMES = {
+      NURSERY: {
+        profile: "NURSERY",
+        templateCode: "NURSERY_A4",
+        templateName: "Nursery Early Years Booklet (Botanical Teal & Honey)",
+        bannerColor: "#0F766E",
+        accentColor: "#D97706",
+        secondaryAccentHex: "#14B8A6",
+        surfaceBgHex: "#F0FDFA",
+        borderHex: "#5EEAD4",
+        badgeBgHex: "#FEF3C7",
+        bannerSubtextHex: "#FEF08A",
+        headerBorderStyle: "rounded",
+        headerTagEn: "Early Years & Developmental Progress Booklet",
+        headerTagFr: "Livret de D\xE9veloppement \u2014 Enseignement Maternel",
+        titleEn: "NURSERY PROGRESS & DEVELOPMENT REPORT CARD",
+        titleFr: "LIVRET DE PROGRESSION ET D\u2019\xC9VEIL \u2014 MATERNELLE",
+        subtitleEn: "Holistic Early Childhood Milestones & Observations",
+        subtitleFr: "Acquis de la Petite Enfance & Observations P\xE9dagogiques",
+        isGolden: false
+      },
+      PRIMARY: {
+        profile: "PRIMARY",
+        templateCode: "PRIMARY_A4",
+        templateName: "Primary School Report Card (Royal Sky & Terracotta)",
+        bannerColor: "#0369A1",
+        accentColor: "#C2410C",
+        secondaryAccentHex: "#0EA5E9",
+        surfaceBgHex: "#F0F9FF",
+        borderHex: "#7DD3FC",
+        badgeBgHex: "#FFEDD5",
+        bannerSubtextHex: "#BAE6FD",
+        headerBorderStyle: "solid",
+        headerTagEn: "Primary Education Academic Report Card",
+        headerTagFr: "Bulletin Scolaire de l\u2019Enseignement Primaire",
+        titleEn: "PRIMARY SCHOOL ACADEMIC REPORT CARD",
+        titleFr: "BULLETIN SCOLAIRE OFFICIEL \u2014 PRIMAIRE",
+        subtitleEn: "Foundational Literacy, Numeracy & Competencies",
+        subtitleFr: "Apprentissages Fondamentaux & Comp\xE9tences du Primaire",
+        isGolden: false
+      },
+      SECONDARY_TECHNICAL: {
+        profile: "SECONDARY_TECHNICAL",
+        templateCode: "SECONDARY_TECHNICAL_A4",
+        templateName: "Secondary Technical Report Card (Prestige Golden Edition)",
+        bannerColor: "#854D0E",
+        accentColor: "#B45309",
+        secondaryAccentHex: "#D4AF37",
+        surfaceBgHex: "#FFFBEB",
+        borderHex: "#D97706",
+        badgeBgHex: "#FEF3C7",
+        bannerSubtextHex: "#FDE68A",
+        headerBorderStyle: "double",
+        headerTagEn: "Technical & Vocational Secondary Education \u2014 Golden Edition",
+        headerTagFr: "Enseignement Secondaire Technique et Professionnel \u2014 \xC9dition Dor\xE9e",
+        titleEn: "TECHNICAL & VOCATIONAL REPORT CARD",
+        titleFr: "BULLETIN DE L\u2019ENSEIGNEMENT TECHNIQUE & PROFESSIONNEL",
+        subtitleEn: "Academic Mastery, Workshop Practicals & Trade Competencies",
+        subtitleFr: "Ma\xEEtrise Acad\xE9mique, Travaux Pratiques d\u2019Atelier & Comp\xE9tences M\xE9tier",
+        isGolden: true
+      },
+      SECONDARY_GENERAL: {
+        profile: "SECONDARY_GENERAL",
+        templateCode: "STANDARD_A4",
+        templateName: "Secondary General Report Card (Executive Navy & Forest)",
+        bannerColor: "#0F2942",
+        accentColor: "#15803D",
+        secondaryAccentHex: "#1D4ED8",
+        surfaceBgHex: "#F8FAFC",
+        borderHex: "#94A3B8",
+        badgeBgHex: "#EFF6FF",
+        bannerSubtextHex: "#E2E8F0",
+        headerBorderStyle: "solid",
+        headerTagEn: "General Secondary Education Academic Transcript",
+        headerTagFr: "Bulletin de l\u2019Enseignement Secondaire G\xE9n\xE9ral",
+        titleEn: "GENERAL SECONDARY REPORT CARD",
+        titleFr: "BULLETIN SCOLAIRE \u2014 SECONDAIRE G\xC9N\xC9RAL",
+        subtitleEn: "Academic Evaluation, Class Ranking & Council Decision",
+        subtitleFr: "\xC9valuation Acad\xE9mique, Rang de Classe & D\xE9cision du Conseil",
+        isGolden: false
+      }
+    };
+  }
+});
+
 // server/services/reportCardDocxService.ts
 var reportCardDocxService_exports = {};
 __export(reportCardDocxService_exports, {
@@ -10726,8 +12495,11 @@ async function generateMultiPageReportCardDocx(packet) {
     packet.student.photoDocumentId ? db.prepare(`SELECT stored_filename FROM documents WHERE id = ? AND school_id = ?`).get(packet.student.photoDocumentId, schoolId) : Promise.resolve(void 0)
   ]);
   const studentPhotoImg = studentPhotoRow?.stored_filename ? await resolveImageForDocx(studentPhotoRow.stored_filename, schoolId, DOCUMENTS_DIR) : null;
-  const bannerHex = cleanHex(packet.template.bannerColor, "0F2942");
-  const accentHex = cleanHex(packet.template.accentColor, "15803D");
+  const activeTheme = packet.designTheme || getDesignTheme(packet.designProfile || packet.template.headerStyle);
+  const bannerHex = cleanHex(packet.template.bannerColor || activeTheme.bannerColor, "0F2942");
+  const accentHex = cleanHex(packet.template.accentColor || activeTheme.accentColor, "15803D");
+  const surfaceHex = cleanHex(activeTheme.surfaceBgHex, "F8FAFC");
+  const borderHex = cleanHex(activeTheme.isGolden ? activeTheme.secondaryAccentHex : activeTheme.borderHex, "CBD5E1");
   const coverLayout = packet.template.coverLayout;
   const marginMm = Math.min(28, Math.max(8, Number(coverLayout?.front?.marginMm ?? 12)));
   const marginTwips = mmToTwips(marginMm);
@@ -11216,7 +12988,7 @@ async function generateMultiPageReportCardDocx(packet) {
                     new Paragraph({
                       children: [
                         new TextRun({
-                          text: `ACADEMIC TRANSCRIPT / RELEV\xC9 DE NOTES \u2014 ${packet.term} (${packet.academicYearName})`,
+                          text: `${activeTheme.headerTagEn} \u2014 ${packet.term} (${packet.academicYearName})`,
                           bold: true,
                           size: 20,
                           color: "FFFFFF"
@@ -11230,8 +13002,8 @@ async function generateMultiPageReportCardDocx(packet) {
             new TableRow({
               children: [
                 new TableCell({
-                  shading: { type: ShadingType.CLEAR, fill: "F8FAFC" },
-                  borders: cellBorder("CBD5E1", 4),
+                  shading: { type: ShadingType.CLEAR, fill: surfaceHex },
+                  borders: cellBorder(borderHex, activeTheme.isGolden ? 8 : 4),
                   margins: { top: 70, bottom: 70, left: 120, right: 120 },
                   children: [
                     new Paragraph({
@@ -11261,6 +13033,76 @@ async function generateMultiPageReportCardDocx(packet) {
         }),
         new Paragraph({ spacing: { after: 100 }, children: [] })
       );
+      if (packet.designProfile === "NURSERY" && Array.isArray(packet.nurseryAssessments) && packet.nurseryAssessments.length > 0) {
+        const nurWidths = [36, 20, 44];
+        const nurHeaders = ["Learning Area / Domaine", "Indicator / Niveau", "Observation"];
+        children.push(
+          new Paragraph({
+            spacing: { after: 60 },
+            children: [
+              new TextRun({
+                text: "Early Years Developmental Milestones / Acquis de D\xE9veloppement (Maternelle)",
+                bold: true,
+                size: 17,
+                color: bannerHex
+              })
+            ]
+          }),
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            layout: TableLayoutType.FIXED,
+            rows: [
+              new TableRow({
+                tableHeader: true,
+                children: nurHeaders.map(
+                  (h, i) => new TableCell({
+                    width: { size: nurWidths[i], type: WidthType.PERCENTAGE },
+                    shading: { type: ShadingType.CLEAR, fill: surfaceHex },
+                    borders: cellBorder(borderHex, 4),
+                    margins: { top: 55, bottom: 55, left: 70, right: 70 },
+                    children: [
+                      new Paragraph({
+                        alignment: i === 1 ? AlignmentType.CENTER : AlignmentType.LEFT,
+                        children: [new TextRun({ text: h, bold: true, size: 15, color: bannerHex })]
+                      })
+                    ]
+                  })
+                )
+              }),
+              ...packet.nurseryAssessments.map((na, idx) => {
+                const fill = idx % 2 === 1 ? surfaceHex : "FFFFFF";
+                const areaLabel = packet.languageMode === "fr" ? na.areaNameFr || na.areaNameEn : packet.languageMode === "en" ? na.areaNameEn : `${na.areaNameEn}${na.areaNameFr ? ` / ${na.areaNameFr}` : ""}`;
+                const indLabel = packet.languageMode === "fr" ? na.indicatorLabelFr || na.indicatorLabelEn || na.indicatorCode : packet.languageMode === "en" ? na.indicatorLabelEn || na.indicatorCode : `${na.indicatorLabelEn || na.indicatorCode}${na.indicatorLabelFr ? ` / ${na.indicatorLabelFr}` : ""}`;
+                const vals = [areaLabel, indLabel, na.teacherComment || "\u2014"];
+                return new TableRow({
+                  children: vals.map(
+                    (val, cIdx) => new TableCell({
+                      width: { size: nurWidths[cIdx], type: WidthType.PERCENTAGE },
+                      shading: { type: ShadingType.CLEAR, fill },
+                      borders: cellBorder(borderHex, 4),
+                      margins: { top: 48, bottom: 48, left: 70, right: 70 },
+                      children: [
+                        new Paragraph({
+                          alignment: cIdx === 1 ? AlignmentType.CENTER : AlignmentType.LEFT,
+                          children: [
+                            new TextRun({
+                              text: val,
+                              bold: cIdx === 0 || cIdx === 1,
+                              size: 14,
+                              color: cIdx === 1 ? accentHex : "0F172A"
+                            })
+                          ]
+                        })
+                      ]
+                    })
+                  )
+                });
+              })
+            ]
+          }),
+          new Paragraph({ spacing: { after: 110 }, children: [] })
+        );
+      }
       const colWidths = [26, 7, 7, 7, 8, 6, 7, 7, 7, 9, 9];
       const headers = ["Subject / Mati\xE8re", "CA", "Prac", "Exam", "Score", "Coef", "Wtd", "Grade", "Comp", "Min/Max", "Rank / Obs"];
       children.push(
@@ -11969,7 +13811,15 @@ async function generateMultiPageReportCardDocx(packet) {
               bottom: marginTwips,
               left: marginTwips,
               right: marginTwips
-            }
+            },
+            ...activeTheme.isGolden || activeTheme.profile === "NURSERY" || activeTheme.profile === "PRIMARY" ? {
+              borders: {
+                pageBorderTop: { style: activeTheme.isGolden ? BorderStyle.DOUBLE : BorderStyle.SINGLE, size: activeTheme.isGolden ? 12 : 8, color: borderHex, space: 18 },
+                pageBorderBottom: { style: activeTheme.isGolden ? BorderStyle.DOUBLE : BorderStyle.SINGLE, size: activeTheme.isGolden ? 12 : 8, color: borderHex, space: 18 },
+                pageBorderLeft: { style: activeTheme.isGolden ? BorderStyle.DOUBLE : BorderStyle.SINGLE, size: activeTheme.isGolden ? 12 : 8, color: borderHex, space: 18 },
+                pageBorderRight: { style: activeTheme.isGolden ? BorderStyle.DOUBLE : BorderStyle.SINGLE, size: activeTheme.isGolden ? 12 : 8, color: borderHex, space: 18 }
+              }
+            } : {}
           }
         },
         headers: {
@@ -12018,6 +13868,7 @@ var A4_WIDTH_TWIPS, A4_HEIGHT_TWIPS;
 var init_reportCardDocxService = __esm({
   "server/services/reportCardDocxService.ts"() {
     init_db();
+    init_reportCardDesignProfiles();
     init_storageService();
     A4_WIDTH_TWIPS = 11906;
     A4_HEIGHT_TWIPS = 16838;
@@ -13010,7 +14861,7 @@ async function computeClassAndAnnualStats(params) {
     subjectStats
   };
 }
-async function loadSchoolGradingAndTemplateConfig(schoolId, educationSystem = "ALL") {
+async function loadSchoolGradingAndTemplateConfig(schoolId, educationSystem = "ALL", designProfile) {
   await seedSchoolReportCardDefaults(schoolId);
   const scaleRow = await db.prepare(
     `SELECT * FROM grading_scales
@@ -13086,14 +14937,24 @@ async function loadSchoolGradingAndTemplateConfig(schoolId, educationSystem = "A
       }))
     };
   });
-  const tplRow = await db.prepare(`SELECT * FROM report_card_templates WHERE school_id = ? AND is_active = 1 ORDER BY is_default DESC, id DESC LIMIT 1`).get(schoolId);
+  const desiredTemplateCode = designProfile ? getDesignTheme(designProfile).templateCode : "STANDARD_A4";
+  const tplRow = await db.prepare(
+    `SELECT * FROM report_card_templates
+       WHERE school_id = ? AND is_active = 1
+       ORDER BY CASE WHEN template_code = ? THEN 0 WHEN is_default = 1 THEN 1 ELSE 2 END ASC, id DESC
+       LIMIT 1`
+  ).get(schoolId, desiredTemplateCode) || await db.prepare(`SELECT * FROM report_card_templates WHERE school_id = ? AND is_active = 1 ORDER BY is_default DESC, id DESC LIMIT 1`).get(schoolId);
+  const resolvedTheme = designProfile ? getDesignTheme(designProfile) : null;
+  const tplCode = String(tplRow.template_code || "STANDARD_A4");
+  const templateBannerColor = resolvedTheme && tplCode !== resolvedTheme.templateCode ? resolvedTheme.bannerColor : String(tplRow.banner_color || resolvedTheme?.bannerColor || "#0F2942");
+  const templateAccentColor = resolvedTheme && tplCode !== resolvedTheme.templateCode ? resolvedTheme.accentColor : String(tplRow.accent_color || resolvedTheme?.accentColor || "#15803D");
   const template = {
     id: Number(tplRow.id),
     name: String(tplRow.name),
-    templateCode: String(tplRow.template_code || "STANDARD_A4"),
-    headerStyle: String(tplRow.header_style || "BILINGUAL_INSTITUTIONAL"),
-    bannerColor: String(tplRow.banner_color || "#0F2942"),
-    accentColor: String(tplRow.accent_color || "#15803D"),
+    templateCode: tplCode,
+    headerStyle: resolvedTheme ? resolvedTheme.profile : String(tplRow.header_style || "BILINGUAL_INSTITUTIONAL"),
+    bannerColor: templateBannerColor,
+    accentColor: templateAccentColor,
     ministryNameEn: String(tplRow.ministry_name_en || ""),
     ministryNameFr: String(tplRow.ministry_name_fr || ""),
     regionalDelegationEn: String(tplRow.regional_delegation_en || ""),
@@ -13147,6 +15008,8 @@ async function buildStudentReportCardPacket(params) {
   const { schoolId, studentId, term, actorUser } = params;
   const student = await db.prepare(
     `SELECT st.*, c.name AS class_name, c.academic_section, c.education_system AS class_edu_system,
+              c.pathway_type AS class_pathway_type, c.trade_id AS class_trade_id,
+              el.code AS education_level_code,
               ay.name AS academic_year_name,
               tt.code AS trade_code, tt.name_en AS trade_name,
               es.code AS stream_code, es.name_en AS stream_name,
@@ -13161,6 +15024,7 @@ async function buildStudentReportCardPacket(params) {
        JOIN schools sc ON sc.id = st.school_id
        LEFT JOIN parents p ON p.id = st.parent_id
        LEFT JOIN classes c ON c.id = st.class_id
+       LEFT JOIN education_levels el ON el.id = COALESCE(st.education_level_id, c.education_level_id)
        LEFT JOIN academic_years ay ON ay.id = st.academic_year_id
        LEFT JOIN technical_trades tt ON tt.id = COALESCE(st.trade_id, c.trade_id)
        LEFT JOIN education_streams es ON es.id = COALESCE(st.stream_id, c.stream_id)
@@ -13225,7 +15089,16 @@ async function buildStudentReportCardPacket(params) {
     }
   }
   const eduSystem = String(student.education_system || student.class_edu_system || "ANGLOPHONE").toUpperCase();
-  const cfg = await loadSchoolGradingAndTemplateConfig(schoolId, eduSystem);
+  const resolvedProfile = resolveReportCardDesignProfile({
+    educationLevelCode: String(student.education_level_code || ""),
+    pathwayType: String(student.pathway_type || student.class_pathway_type || ""),
+    className: String(student.class_name || ""),
+    academicSection: String(student.academic_section || ""),
+    tradeId: student.trade_id ? Number(student.trade_id) : student.class_trade_id ? Number(student.class_trade_id) : null,
+    tradeOrStreamLabel: String(student.trade_name || student.stream_name || "")
+  });
+  const designTheme = getDesignTheme(resolvedProfile);
+  const cfg = await loadSchoolGradingAndTemplateConfig(schoolId, eduSystem, resolvedProfile);
   const currencyCfg = await getSchoolCurrencyConfig(schoolId);
   const langRes = await resolveStudentReportLanguage({
     schoolId,
@@ -13234,6 +15107,32 @@ async function buildStudentReportCardPacket(params) {
     requestedMode: params.requestedLanguageMode || null
   });
   const scannerCfg = await getOrInitScannerConfig(schoolId);
+  let nurseryAssessments = [];
+  if (resolvedProfile === "NURSERY" && targetYearId) {
+    try {
+      const nRows = await db.prepare(
+        `SELECT na.indicator_code, na.indicator_label_en, na.indicator_label_fr, na.teacher_comment,
+                  la.name_en, la.name_fr, la.category, sc.color_hex
+           FROM nursery_assessments na
+           JOIN nursery_learning_areas la ON la.id = na.learning_area_id
+           LEFT JOIN nursery_assessment_scales sc ON sc.id = na.scale_id
+           WHERE na.school_id = ? AND na.student_id = ? AND na.academic_year_id = ? AND na.term_label = ?
+           ORDER BY la.sort_order ASC`
+      ).all(schoolId, studentId, targetYearId, term);
+      nurseryAssessments = nRows.map((nr) => ({
+        areaNameEn: String(nr.name_en || ""),
+        areaNameFr: String(nr.name_fr || nr.name_en || ""),
+        category: String(nr.category || ""),
+        indicatorCode: String(nr.indicator_code || ""),
+        indicatorLabelEn: String(nr.indicator_label_en || ""),
+        indicatorLabelFr: String(nr.indicator_label_fr || nr.indicator_label_en || ""),
+        colorHex: String(nr.color_hex || designTheme.accentColor),
+        teacherComment: String(nr.teacher_comment || "")
+      }));
+    } catch {
+      nurseryAssessments = [];
+    }
+  }
   const enrolments = await db.prepare(
     `SELECT sse.*, s.name AS live_subject_name, s.name_en, s.name_fr, s.code AS live_subject_code
        FROM student_subject_enrolments sse
@@ -13583,6 +15482,9 @@ async function buildStudentReportCardPacket(params) {
     competencyRemarks: cfg.competencyRemarks,
     performanceLevels: cfg.performanceLevels,
     commentCategories: cfg.commentCategories,
+    designProfile: resolvedProfile,
+    designTheme,
+    nurseryAssessments: resolvedProfile === "NURSERY" ? nurseryAssessments : void 0,
     template: cfg.template,
     brandingAssets,
     signatures,
@@ -13892,8 +15794,9 @@ async function generateMultiPageReportCardPdf(packet) {
     packet.student.photoDocumentId ? db.prepare(`SELECT stored_filename FROM documents WHERE id = ? AND school_id = ?`).get(packet.student.photoDocumentId, schoolId) : Promise.resolve(void 0)
   ]);
   const studentPhotoBuf = studentPhotoRow?.stored_filename ? await resolveOptionalAssetBuffer(studentPhotoRow.stored_filename, schoolId, DOCUMENTS_DIR) : null;
-  const bannerColor = packet.template.bannerColor || "#0F2942";
-  const accentColor = packet.template.accentColor || "#15803D";
+  const activeTheme = packet.designTheme || getDesignTheme(packet.designProfile || packet.template.headerStyle);
+  const bannerColor = packet.template.bannerColor || activeTheme.bannerColor || "#0F2942";
+  const accentColor = packet.template.accentColor || activeTheme.accentColor || "#15803D";
   const coverLayout = packet.template.coverLayout || normalizeCoverLayout(null, bannerColor, accentColor);
   const isOfficial = packet.workflowStatus === "APPROVED" || packet.workflowStatus === "PUBLISHED";
   return new Promise((resolve, reject) => {
@@ -13960,10 +15863,14 @@ async function generateMultiPageReportCardPdf(packet) {
           doc.rect(0, 0, W, H).fill(frontBg);
           drawDraftWatermarkIfNeeded();
         }
-        const bBorder = frontCfg.borderHex || bannerColor;
-        const bWidth = Math.max(0.5, frontCfg.borderWidthPt || 1.5);
+        const bBorder = activeTheme.isGolden ? activeTheme.secondaryAccentHex : frontCfg.borderHex || activeTheme.borderHex || bannerColor;
+        const bWidth = activeTheme.isGolden ? 2.5 : Math.max(0.5, frontCfg.borderWidthPt || 1.5);
         doc.rect(margin * 0.55, margin * 0.55, W - margin * 1.1, H - margin * 1.1).lineWidth(bWidth).stroke(bBorder);
-        doc.rect(margin * 0.7, margin * 0.7, W - margin * 1.4, H - margin * 1.4).lineWidth(0.5).stroke("#94A3B8");
+        doc.rect(margin * 0.72, margin * 0.72, W - margin * 1.44, H - margin * 1.44).lineWidth(activeTheme.isGolden ? 1 : 0.5).stroke(activeTheme.isGolden ? bannerColor : activeTheme.borderHex || "#94A3B8");
+        if (activeTheme.isGolden || activeTheme.profile === "NURSERY" || activeTheme.profile === "PRIMARY") {
+          doc.rect(margin * 0.55, margin * 0.55, W - margin * 1.1, 8).fill(activeTheme.isGolden ? activeTheme.secondaryAccentHex : bannerColor);
+          doc.rect(margin * 0.55, H - margin * 0.55 - 8, W - margin * 1.1, 8).fill(activeTheme.isGolden ? activeTheme.secondaryAccentHex : accentColor);
+        }
         const fBlock = (id) => frontCfg.blocks.find((b) => b.id === id);
         const headerBlk = fBlock("ministry_header");
         const bannerBlk = fBlock("school_banner");
@@ -14009,9 +15916,9 @@ async function generateMultiPageReportCardPdf(packet) {
           y += 78;
         }
         if (!titleBlk || titleBlk.visible) {
-          doc.fillColor(titleBlk?.colorHex || bannerColor).font("Helvetica-Bold").fontSize(titleBlk?.fontSizePt || 18).text(
+          doc.fillColor(titleBlk?.colorHex || bannerColor).font("Helvetica-Bold").fontSize(titleBlk?.fontSizePt || 16).text(
             pdfSafeText(
-              titleBlk?.customTextEn || (packet.languageMode === "fr" ? "BULLETIN DE NOTES OFFICIEL" : packet.languageMode === "en" ? "OFFICIAL ACADEMIC REPORT CARD" : "BULLETIN DE NOTES OFFICIEL / OFFICIAL ACADEMIC REPORT CARD")
+              titleBlk?.customTextEn || (packet.languageMode === "fr" ? activeTheme.titleFr : packet.languageMode === "en" ? activeTheme.titleEn : `${activeTheme.titleFr} / ${activeTheme.titleEn}`)
             ),
             margin,
             y,
@@ -14103,15 +16010,51 @@ async function generateMultiPageReportCardPdf(packet) {
       }
       if (section === "academic_pages") {
         startPage();
+        if (activeTheme.isGolden || activeTheme.profile === "NURSERY" || activeTheme.profile === "PRIMARY") {
+          doc.rect(margin * 0.55, margin * 0.55, W - margin * 1.1, H - margin * 1.1).lineWidth(activeTheme.isGolden ? 1.5 : 1).stroke(activeTheme.isGolden ? activeTheme.secondaryAccentHex : activeTheme.borderHex);
+        }
         let y = drawOfficialBilingualHeader(34);
         doc.rect(margin, y, innerW, 28).fill(bannerColor);
-        doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(11).text(
-          pdfSafeText(`ACADEMIC TRANSCRIPT / RELEV\xC9 DE NOTES \u2014 ${packet.term} (${packet.academicYearName})`),
+        doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(10.5).text(
+          pdfSafeText(`${activeTheme.headerTagEn} \u2014 ${packet.term} (${packet.academicYearName})`),
           margin + 10,
           y + 8,
           { width: innerW - 20 }
         );
         y += 34;
+        if (packet.designProfile === "NURSERY" && packet.nurseryAssessments && packet.nurseryAssessments.length > 0) {
+          doc.rect(margin, y, innerW, 18).fill(activeTheme.surfaceBgHex).stroke(activeTheme.borderHex);
+          doc.font("Helvetica-Bold").fontSize(8.2).fillColor(bannerColor).text(
+            pdfSafeText("EARLY YEARS DEVELOPMENTAL MILESTONES / ACQUIS DE LA PETITE ENFANCE"),
+            margin + 8,
+            y + 5,
+            { width: innerW - 16 }
+          );
+          y += 20;
+          for (const item of packet.nurseryAssessments.slice(0, 12)) {
+            doc.rect(margin, y, innerW, 16).fill("#FFFFFF").stroke("#E2E8F0");
+            doc.font("Helvetica-Bold").fontSize(7.5).fillColor("#0F172A").text(
+              pdfSafeText(item.areaNameEn + (item.areaNameFr && item.areaNameFr !== item.areaNameEn ? ` / ${item.areaNameFr}` : "")),
+              margin + 6,
+              y + 4,
+              { width: 210 }
+            );
+            doc.font("Helvetica-Bold").fontSize(7.5).fillColor(item.colorHex || accentColor).text(
+              pdfSafeText(`${item.indicatorCode} \u2014 ${item.indicatorLabelEn}`),
+              margin + 220,
+              y + 4,
+              { width: 150 }
+            );
+            doc.font("Helvetica").fontSize(7.2).fillColor("#475569").text(
+              pdfSafeText(item.teacherComment || "-"),
+              margin + 375,
+              y + 4,
+              { width: innerW - 382 }
+            );
+            y += 16;
+          }
+          y += 8;
+        }
         doc.rect(margin, y, innerW, 38).fill("#F8FAFC").stroke("#CBD5E1");
         doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#0F172A").text(
           pdfSafeText(`${packet.student.fullName}  |  ID: ${packet.student.studentRegNo}  |  Class: ${packet.student.className}`),
@@ -15014,6 +16957,7 @@ var init_reportCardService = __esm({
     init_db();
     init_currencyAndI18nService();
     init_reportCardDefaults();
+    init_reportCardDesignProfiles();
     init_reportCardDocxService();
     init_reportCardScannerService();
     init_storageService();
@@ -15072,6 +17016,762 @@ var init_reportCardService = __esm({
   }
 });
 
+// server/services/virtualClassroomService.ts
+var virtualClassroomService_exports = {};
+__export(virtualClassroomService_exports, {
+  ALL_WHITEBOARD_TEMPLATE_GROUPS: () => ALL_WHITEBOARD_TEMPLATE_GROUPS,
+  buildIceServersList: () => buildIceServersList,
+  canUserAccessClassroom: () => canUserAccessClassroom,
+  computeAttendanceStatus: () => computeAttendanceStatus,
+  createLiveKitRoomToken: () => createLiveKitRoomToken,
+  createWhiteboardVersionSnapshot: () => createWhiteboardVersionSnapshot,
+  ensureDefaultWhiteboard: () => ensureDefaultWhiteboard,
+  generateRoomUuid: () => generateRoomUuid,
+  getClassroomById: () => getClassroomById,
+  getMaskedVirtualClassroomPlatformConfig: () => getMaskedVirtualClassroomPlatformConfig,
+  getSchoolVirtualClassroomConfig: () => getSchoolVirtualClassroomConfig,
+  getVirtualClassroomAnalytics: () => getVirtualClassroomAnalytics,
+  getVirtualClassroomPlatformConfig: () => getVirtualClassroomPlatformConfig,
+  inviteClassStudentsToRoom: () => inviteClassStudentsToRoom,
+  isClassroomModerator: () => isClassroomModerator,
+  isLevelEnabledByPlatform: () => isLevelEnabledByPlatform,
+  isSchoolAdminRole: () => isSchoolAdminRole,
+  isTeacherOrCoordinatorRole: () => isTeacherOrCoordinatorRole,
+  logClassroomEvent: () => logClassroomEvent,
+  normalizeHttpUrlForLiveKit: () => normalizeHttpUrlForLiveKit,
+  normalizeTemplateGroups: () => normalizeTemplateGroups,
+  normalizeWhiteboardMode: () => normalizeWhiteboardMode,
+  nowUtcSql: () => nowUtcSql,
+  resolveStudentClassIdsForUser: () => resolveStudentClassIdsForUser,
+  safeJsonParse: () => safeJsonParse,
+  saveVirtualClassroomPlatformConfig: () => saveVirtualClassroomPlatformConfig,
+  syncLiveKitEnvToDatabase: () => syncLiveKitEnvToDatabase,
+  testLiveKitConnection: () => testLiveKitConnection,
+  tryStartLiveKitEgress: () => tryStartLiveKitEgress,
+  tryStopLiveKitEgress: () => tryStopLiveKitEgress
+});
+import crypto19 from "crypto";
+import { AccessToken, EncodedFileOutput, EncodedFileType, EgressClient, RoomServiceClient } from "livekit-server-sdk";
+function normalizeWhiteboardMode(val) {
+  const s = String(val || "TEACHER_ONLY").toUpperCase();
+  if (s === "COLLABORATIVE" || s === "READ_ONLY") return s;
+  return "TEACHER_ONLY";
+}
+function normalizeTemplateGroups(raw) {
+  const arr = Array.isArray(raw) ? raw : typeof raw === "string" ? safeJsonParse(raw, [...ALL_WHITEBOARD_TEMPLATE_GROUPS]) : [...ALL_WHITEBOARD_TEMPLATE_GROUPS];
+  const valid = arr.map((x) => String(x || "").toUpperCase()).filter((x) => ALL_WHITEBOARD_TEMPLATE_GROUPS.includes(x));
+  return valid.length ? Array.from(new Set(valid)) : [...ALL_WHITEBOARD_TEMPLATE_GROUPS];
+}
+function safeJsonParse(raw, fallback) {
+  if (typeof raw !== "string" || !raw.trim()) return fallback;
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
+function nowUtcSql() {
+  return (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
+}
+function generateRoomUuid() {
+  return `krr-vc-${crypto19.randomUUID().replace(/-/g, "")}`;
+}
+function isSchoolAdminRole(user) {
+  return hasUserRole(
+    user,
+    "platform_super_admin",
+    "school_owner",
+    "principal",
+    "school_administrator",
+    "vice_principal",
+    "head_teacher",
+    "academic_coordinator",
+    "nursery_coordinator",
+    "primary_coordinator"
+  );
+}
+function isTeacherOrCoordinatorRole(user) {
+  return isSchoolAdminRole(user) || hasUserRole(user, "teacher", "nursery_teacher", "primary_teacher", "hod", "exam_officer");
+}
+function normalizeHttpUrlForLiveKit(wsUrl) {
+  const clean = wsUrl.trim().replace(/\/+$/, "");
+  if (clean.startsWith("wss://")) return `https://${clean.slice(6)}`;
+  if (clean.startsWith("ws://")) return `http://${clean.slice(5)}`;
+  return clean;
+}
+async function syncLiveKitEnvToDatabase(forceOverwrite = false) {
+  await db.prepare(`INSERT INTO virtual_classroom_platform_configs (id) VALUES (1) ON CONFLICT (id) DO NOTHING`).run();
+  const row = await db.prepare(`SELECT * FROM virtual_classroom_platform_configs WHERE id = 1`).get();
+  const envLkUrl = String(process.env.LIVEKIT_URL || "").trim();
+  const envLkKey = String(process.env.LIVEKIT_API_KEY || "").trim();
+  const envLkSecret = String(process.env.LIVEKIT_API_SECRET || "").trim();
+  const hasEnvLk = Boolean(envLkUrl && envLkKey && envLkSecret);
+  const envTurnUrl = String(process.env.WEBRTC_TURN_URL || "").trim();
+  const envTurnUser = String(process.env.WEBRTC_TURN_USERNAME || "").trim();
+  const envTurnCred = String(process.env.WEBRTC_TURN_CREDENTIAL || "").trim();
+  const dbLkUrl = String(row?.livekit_url || "").trim();
+  const dbLkKey = String(row?.livekit_api_key || "").trim();
+  const dbLkSecretEnc = String(row?.livekit_api_secret_encrypted || "").trim();
+  const hasDbLk = Boolean(dbLkUrl && dbLkKey && dbLkSecretEnc);
+  if (!hasEnvLk) {
+    return {
+      synced: false,
+      source: hasDbLk ? "DB" : "NONE",
+      message: hasDbLk ? "No complete LiveKit environment variables found; keeping saved database credentials." : "LIVEKIT_URL, LIVEKIT_API_KEY, and LIVEKIT_API_SECRET are not all set in environment variables."
+    };
+  }
+  const needsSync = forceOverwrite || !hasDbLk || String(row?.provider || "WEBRTC_DIRECT") !== "LIVEKIT" && !dbLkUrl;
+  if (!needsSync) {
+    return {
+      synced: false,
+      source: "DB",
+      message: "LiveKit credentials are already saved in the database."
+    };
+  }
+  const nextTurnUrl = envTurnUrl || String(row?.turn_url || "").trim();
+  const nextTurnUser = envTurnUser || String(row?.turn_username || "").trim();
+  const nextTurnCredEnc = envTurnCred ? encryptInfraSecret(envTurnCred) : String(row?.turn_credential_encrypted || "").trim();
+  await db.prepare(
+    `UPDATE virtual_classroom_platform_configs
+       SET provider = 'LIVEKIT',
+           livekit_url = ?,
+           livekit_api_key = ?,
+           livekit_api_secret_encrypted = ?,
+           turn_url = ?,
+           turn_username = ?,
+           turn_credential_encrypted = ?,
+           updated_at = ?
+       WHERE id = 1`
+  ).run(
+    envLkUrl,
+    envLkKey,
+    encryptInfraSecret(envLkSecret),
+    nextTurnUrl,
+    nextTurnUser,
+    nextTurnCredEnc,
+    nowUtcSql()
+  );
+  return {
+    synced: true,
+    source: "ENV",
+    message: "LiveKit environment credentials encrypted, saved permanently to the database, and activated."
+  };
+}
+async function getVirtualClassroomPlatformConfig() {
+  if (!livekitEnvAutoSyncDone) {
+    livekitEnvAutoSyncDone = true;
+    try {
+      await syncLiveKitEnvToDatabase(false);
+    } catch (err) {
+      console.warn("[VirtualClassroom] LiveKit env auto-sync skipped:", err.message);
+    }
+  }
+  await db.prepare(`INSERT INTO virtual_classroom_platform_configs (id) VALUES (1) ON CONFLICT (id) DO NOTHING`).run();
+  const row = await db.prepare(`SELECT * FROM virtual_classroom_platform_configs WHERE id = 1`).get();
+  const dbLkUrl = String(row?.livekit_url || "").trim();
+  const dbLkKey = String(row?.livekit_api_key || "").trim();
+  const dbLkSecret = row?.livekit_api_secret_encrypted ? decryptInfraSecret(String(row.livekit_api_secret_encrypted)) : "";
+  const envLkUrl = String(process.env.LIVEKIT_URL || "").trim();
+  const envLkKey = String(process.env.LIVEKIT_API_KEY || "").trim();
+  const envLkSecret = String(process.env.LIVEKIT_API_SECRET || "").trim();
+  const livekitUrl = dbLkUrl || envLkUrl;
+  const livekitApiKey = dbLkKey || envLkKey;
+  const livekitApiSecret = dbLkSecret || envLkSecret;
+  let livekitSource = "NONE";
+  if (dbLkUrl && dbLkKey && dbLkSecret) livekitSource = "DB";
+  else if (livekitUrl && livekitApiKey && livekitApiSecret) livekitSource = "ENV";
+  const dbTurnCred = row?.turn_credential_encrypted ? decryptInfraSecret(String(row.turn_credential_encrypted)) : "";
+  const turnUrl = String(row?.turn_url || process.env.WEBRTC_TURN_URL || "").trim();
+  const turnUsername = String(row?.turn_username || process.env.WEBRTC_TURN_USERNAME || "").trim();
+  const turnCredential = dbTurnCred || String(process.env.WEBRTC_TURN_CREDENTIAL || "").trim();
+  const requestedProvider = String(row?.provider || "WEBRTC_DIRECT") === "LIVEKIT" ? "LIVEKIT" : "WEBRTC_DIRECT";
+  const hasLiveKit = Boolean(livekitUrl && livekitApiKey && livekitApiSecret);
+  const effectiveProvider = hasLiveKit && (requestedProvider === "LIVEKIT" || livekitSource === "ENV") ? "LIVEKIT" : "WEBRTC_DIRECT";
+  const stunRaw = safeJsonParse(
+    row?.stun_servers_json,
+    ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"]
+  );
+  const stunServers = Array.isArray(stunRaw) ? stunRaw.map((s) => String(s || "").trim()).filter((s) => /^stuns?:/i.test(s)) : ["stun:stun.l.google.com:19302"];
+  const qRaw = String(row?.default_video_quality || "AUTO").toUpperCase();
+  const defaultQuality = qRaw === "LOW" || qRaw === "AUDIO_ONLY" || qRaw === "HD" ? qRaw : "AUTO";
+  return {
+    enabled_globally: Number(row?.enabled_globally ?? 1) ? 1 : 0,
+    provider: requestedProvider,
+    effective_provider: effectiveProvider,
+    livekit_url: livekitUrl,
+    livekit_api_key: livekitApiKey,
+    livekit_api_secret: livekitApiSecret,
+    livekit_source: livekitSource,
+    stun_servers: stunServers.length ? stunServers : ["stun:stun.l.google.com:19302"],
+    turn_url: turnUrl,
+    turn_username: turnUsername,
+    turn_credential: turnCredential,
+    default_max_participants: Math.max(2, Math.min(500, Number(row?.default_max_participants ?? 60))),
+    max_lesson_duration_minutes: Math.max(15, Math.min(480, Number(row?.max_lesson_duration_minutes ?? 120))),
+    max_concurrent_rooms_per_school: Math.max(1, Math.min(100, Number(row?.max_concurrent_rooms_per_school ?? 10))),
+    allow_recording_global: Number(row?.allow_recording_global ?? 1) ? 1 : 0,
+    recording_retention_days: Math.max(7, Math.min(730, Number(row?.recording_retention_days ?? 90))),
+    require_guardian_consent: Number(row?.require_guardian_consent ?? 1) ? 1 : 0,
+    default_video_quality: defaultQuality,
+    waiting_room_default: Number(row?.waiting_room_default ?? 1) ? 1 : 0,
+    allow_chat_default: Number(row?.allow_chat_default ?? 1) ? 1 : 0,
+    allow_whiteboard_default: Number(row?.allow_whiteboard_default ?? 1) ? 1 : 0,
+    min_attendance_percent: Math.max(10, Math.min(100, Number(row?.min_attendance_percent ?? 60))),
+    nursery_enabled: Number(row?.nursery_enabled ?? 1) ? 1 : 0,
+    primary_enabled: Number(row?.primary_enabled ?? 1) ? 1 : 0,
+    secondary_enabled: Number(row?.secondary_enabled ?? 1) ? 1 : 0,
+    whiteboard_enabled_global: Number(row?.whiteboard_enabled_global ?? 1) ? 1 : 0,
+    whiteboard_max_pages: Math.max(5, Math.min(100, Number(row?.whiteboard_max_pages ?? 40))),
+    whiteboard_max_asset_mb: Math.max(2, Math.min(100, Number(row?.whiteboard_max_asset_mb ?? 25))),
+    whiteboard_pdf_import_enabled: Number(row?.whiteboard_pdf_import_enabled ?? 1) ? 1 : 0,
+    whiteboard_default_mode: normalizeWhiteboardMode(row?.whiteboard_default_mode),
+    whiteboard_allowed_templates: normalizeTemplateGroups(row?.whiteboard_allowed_templates_json),
+    whiteboard_storage_quota_mb: Math.max(100, Math.min(5e4, Number(row?.whiteboard_storage_quota_mb ?? 2048))),
+    last_tested_at: row?.last_tested_at ? String(row.last_tested_at) : null,
+    last_test_status: String(row?.last_test_status || "UNTESTED"),
+    last_test_message: String(row?.last_test_message || ""),
+    updated_at: String(row?.updated_at || nowUtcSql())
+  };
+}
+async function getMaskedVirtualClassroomPlatformConfig() {
+  const cfg = await getVirtualClassroomPlatformConfig();
+  return {
+    enabled_globally: cfg.enabled_globally,
+    provider: cfg.provider,
+    effective_provider: cfg.effective_provider,
+    livekit_configured: Boolean(cfg.livekit_url && cfg.livekit_api_key && cfg.livekit_api_secret),
+    livekit_source: cfg.livekit_source,
+    livekit_url: cfg.livekit_url,
+    livekit_api_key: cfg.livekit_api_key,
+    livekit_api_secret_masked: cfg.livekit_api_secret ? maskSecret(cfg.livekit_api_secret) : "",
+    stun_servers: cfg.stun_servers,
+    turn_url: cfg.turn_url,
+    turn_username: cfg.turn_username,
+    turn_credential_configured: Boolean(cfg.turn_credential),
+    turn_credential_masked: cfg.turn_credential ? maskSecret(cfg.turn_credential) : "",
+    default_max_participants: cfg.default_max_participants,
+    max_lesson_duration_minutes: cfg.max_lesson_duration_minutes,
+    max_concurrent_rooms_per_school: cfg.max_concurrent_rooms_per_school,
+    allow_recording_global: cfg.allow_recording_global,
+    recording_retention_days: cfg.recording_retention_days,
+    require_guardian_consent: cfg.require_guardian_consent,
+    default_video_quality: cfg.default_video_quality,
+    waiting_room_default: cfg.waiting_room_default,
+    allow_chat_default: cfg.allow_chat_default,
+    allow_whiteboard_default: cfg.allow_whiteboard_default,
+    min_attendance_percent: cfg.min_attendance_percent,
+    nursery_enabled: cfg.nursery_enabled,
+    primary_enabled: cfg.primary_enabled,
+    secondary_enabled: cfg.secondary_enabled,
+    whiteboard_enabled_global: cfg.whiteboard_enabled_global,
+    whiteboard_max_pages: cfg.whiteboard_max_pages,
+    whiteboard_max_asset_mb: cfg.whiteboard_max_asset_mb,
+    whiteboard_pdf_import_enabled: cfg.whiteboard_pdf_import_enabled,
+    whiteboard_default_mode: cfg.whiteboard_default_mode,
+    whiteboard_allowed_templates: cfg.whiteboard_allowed_templates,
+    whiteboard_storage_quota_mb: cfg.whiteboard_storage_quota_mb,
+    last_tested_at: cfg.last_tested_at,
+    last_test_status: cfg.last_test_status,
+    last_test_message: cfg.last_test_message,
+    updated_at: cfg.updated_at
+  };
+}
+async function saveVirtualClassroomPlatformConfig(payload, actorUserId) {
+  await db.prepare(`INSERT INTO virtual_classroom_platform_configs (id) VALUES (1) ON CONFLICT (id) DO NOTHING`).run();
+  const existing = await db.prepare(`SELECT * FROM virtual_classroom_platform_configs WHERE id = 1`).get();
+  const livekitSecretEncrypted = payload.clear_livekit_secret ? "" : typeof payload.livekit_api_secret === "string" && payload.livekit_api_secret.trim() ? encryptInfraSecret(payload.livekit_api_secret.trim()) : String(existing.livekit_api_secret_encrypted || "");
+  const turnCredentialEncrypted = payload.clear_turn_credential ? "" : typeof payload.turn_credential === "string" && payload.turn_credential.trim() ? encryptInfraSecret(payload.turn_credential.trim()) : String(existing.turn_credential_encrypted || "");
+  const stunServers = Array.isArray(payload.stun_servers) ? payload.stun_servers.map((s) => String(s || "").trim()).filter((s) => /^stuns?:/i.test(s)) : typeof payload.stun_servers_json === "string" ? safeJsonParse(payload.stun_servers_json, []) : safeJsonParse(existing.stun_servers_json, ["stun:stun.l.google.com:19302"]);
+  const provider = payload.provider === "LIVEKIT" || payload.provider === "WEBRTC_DIRECT" ? payload.provider : String(existing.provider || "WEBRTC_DIRECT");
+  const qualityRaw = String(payload.default_video_quality ?? existing.default_video_quality ?? "AUTO").toUpperCase();
+  const defaultVideoQuality = qualityRaw === "LOW" || qualityRaw === "AUDIO_ONLY" || qualityRaw === "HD" ? qualityRaw : "AUTO";
+  const toBit = (val, fallback) => val === void 0 ? Number(fallback ?? 0) ? 1 : 0 : val === true || val === 1 || val === "1" ? 1 : 0;
+  await db.prepare(
+    `UPDATE virtual_classroom_platform_configs SET
+        enabled_globally = ?,
+        provider = ?,
+        livekit_url = ?,
+        livekit_api_key = ?,
+        livekit_api_secret_encrypted = ?,
+        stun_servers_json = ?,
+        turn_url = ?,
+        turn_username = ?,
+        turn_credential_encrypted = ?,
+        default_max_participants = ?,
+        max_lesson_duration_minutes = ?,
+        max_concurrent_rooms_per_school = ?,
+        allow_recording_global = ?,
+        recording_retention_days = ?,
+        require_guardian_consent = ?,
+        default_video_quality = ?,
+        waiting_room_default = ?,
+        allow_chat_default = ?,
+        allow_whiteboard_default = ?,
+        min_attendance_percent = ?,
+        nursery_enabled = ?,
+        primary_enabled = ?,
+        secondary_enabled = ?,
+        whiteboard_enabled_global = ?,
+        whiteboard_max_pages = ?,
+        whiteboard_max_asset_mb = ?,
+        whiteboard_pdf_import_enabled = ?,
+        whiteboard_default_mode = ?,
+        whiteboard_allowed_templates_json = ?,
+        whiteboard_storage_quota_mb = ?,
+        updated_by = ?,
+        updated_at = ?
+       WHERE id = 1`
+  ).run(
+    toBit(payload.enabled_globally, existing.enabled_globally),
+    provider,
+    payload.livekit_url !== void 0 ? String(payload.livekit_url).trim() : String(existing.livekit_url || ""),
+    payload.livekit_api_key !== void 0 ? String(payload.livekit_api_key).trim() : String(existing.livekit_api_key || ""),
+    livekitSecretEncrypted,
+    JSON.stringify(stunServers.length ? stunServers : ["stun:stun.l.google.com:19302"]),
+    payload.turn_url !== void 0 ? String(payload.turn_url).trim() : String(existing.turn_url || ""),
+    payload.turn_username !== void 0 ? String(payload.turn_username).trim() : String(existing.turn_username || ""),
+    turnCredentialEncrypted,
+    Math.max(2, Math.min(500, Number(payload.default_max_participants ?? existing.default_max_participants ?? 60))),
+    Math.max(15, Math.min(480, Number(payload.max_lesson_duration_minutes ?? existing.max_lesson_duration_minutes ?? 120))),
+    Math.max(1, Math.min(100, Number(payload.max_concurrent_rooms_per_school ?? existing.max_concurrent_rooms_per_school ?? 10))),
+    toBit(payload.allow_recording_global, existing.allow_recording_global),
+    Math.max(7, Math.min(730, Number(payload.recording_retention_days ?? existing.recording_retention_days ?? 90))),
+    toBit(payload.require_guardian_consent, existing.require_guardian_consent),
+    defaultVideoQuality,
+    toBit(payload.waiting_room_default, existing.waiting_room_default),
+    toBit(payload.allow_chat_default, existing.allow_chat_default),
+    toBit(payload.allow_whiteboard_default, existing.allow_whiteboard_default),
+    Math.max(10, Math.min(100, Number(payload.min_attendance_percent ?? existing.min_attendance_percent ?? 60))),
+    toBit(payload.nursery_enabled, existing.nursery_enabled),
+    toBit(payload.primary_enabled, existing.primary_enabled),
+    toBit(payload.secondary_enabled, existing.secondary_enabled),
+    toBit(payload.whiteboard_enabled_global, existing.whiteboard_enabled_global ?? 1),
+    Math.max(5, Math.min(100, Number(payload.whiteboard_max_pages ?? existing.whiteboard_max_pages ?? 40))),
+    Math.max(2, Math.min(100, Number(payload.whiteboard_max_asset_mb ?? existing.whiteboard_max_asset_mb ?? 25))),
+    toBit(payload.whiteboard_pdf_import_enabled, existing.whiteboard_pdf_import_enabled ?? 1),
+    normalizeWhiteboardMode(payload.whiteboard_default_mode ?? existing.whiteboard_default_mode),
+    JSON.stringify(
+      normalizeTemplateGroups(
+        payload.whiteboard_allowed_templates ?? payload.whiteboard_allowed_templates_json ?? existing.whiteboard_allowed_templates_json
+      )
+    ),
+    Math.max(100, Math.min(5e4, Number(payload.whiteboard_storage_quota_mb ?? existing.whiteboard_storage_quota_mb ?? 2048))),
+    actorUserId,
+    nowUtcSql()
+  );
+  return getMaskedVirtualClassroomPlatformConfig();
+}
+async function testLiveKitConnection() {
+  const cfg = await getVirtualClassroomPlatformConfig();
+  const checkedAt = nowUtcSql();
+  if (!cfg.livekit_url || !cfg.livekit_api_key || !cfg.livekit_api_secret) {
+    const msg = "LiveKit SFU credentials are not configured yet. Built-in Direct WebRTC + WebSocket classroom mode remains active.";
+    await db.prepare(
+      `UPDATE virtual_classroom_platform_configs
+         SET last_tested_at = ?, last_test_status = 'FALLBACK_ACTIVE', last_test_message = ?
+         WHERE id = 1`
+    ).run(checkedAt, msg);
+    return { ok: true, provider: "WEBRTC_DIRECT", status: "FALLBACK_ACTIVE", message: msg };
+  }
+  try {
+    const httpUrl = normalizeHttpUrlForLiveKit(cfg.livekit_url);
+    const client = new RoomServiceClient(httpUrl, cfg.livekit_api_key, cfg.livekit_api_secret);
+    const rooms = await client.listRooms();
+    const msg = `Connected to LiveKit SFU (${rooms.length} active room${rooms.length === 1 ? "" : "s"}).`;
+    await db.prepare(
+      `UPDATE virtual_classroom_platform_configs
+         SET last_tested_at = ?, last_test_status = 'OK', last_test_message = ?
+         WHERE id = 1`
+    ).run(checkedAt, msg);
+    return { ok: true, provider: "LIVEKIT", status: "OK", message: msg, roomCount: rooms.length };
+  } catch (err) {
+    const detail = err.message || "Unable to reach LiveKit server.";
+    const msg = `LiveKit probe failed: ${detail.slice(0, 260)}`;
+    await db.prepare(
+      `UPDATE virtual_classroom_platform_configs
+         SET last_tested_at = ?, last_test_status = 'FAILED', last_test_message = ?
+         WHERE id = 1`
+    ).run(checkedAt, msg);
+    return { ok: false, provider: "LIVEKIT", status: "FAILED", message: msg };
+  }
+}
+async function getSchoolVirtualClassroomConfig(schoolId) {
+  const plat = await getVirtualClassroomPlatformConfig();
+  const row = await db.prepare(`SELECT * FROM virtual_classroom_school_configs WHERE school_id = ?`).get(schoolId);
+  const allowedLevelsRaw = safeJsonParse(
+    row?.allowed_levels_json,
+    ["NURSERY", "PRIMARY", "SECONDARY"]
+  );
+  const allowedLevels = (Array.isArray(allowedLevelsRaw) ? allowedLevelsRaw : ["NURSERY", "PRIMARY", "SECONDARY"]).map((l) => String(l).toUpperCase()).filter((l) => l === "NURSERY" || l === "PRIMARY" || l === "SECONDARY");
+  const qRaw = String(row?.default_video_quality || plat.default_video_quality || "AUTO").toUpperCase();
+  const quality = qRaw === "LOW" || qRaw === "AUDIO_ONLY" || qRaw === "HD" ? qRaw : "AUTO";
+  return {
+    school_id: schoolId,
+    enabled: row ? Number(row.enabled) ? 1 : 0 : 1,
+    allow_recording: row ? Number(row.allow_recording) ? 1 : 0 : plat.allow_recording_global,
+    require_guardian_consent: row ? Number(row.require_guardian_consent) ? 1 : 0 : plat.require_guardian_consent,
+    max_participants: Math.min(
+      plat.default_max_participants,
+      Math.max(2, Number(row?.max_participants ?? plat.default_max_participants))
+    ),
+    max_concurrent_rooms: Math.min(
+      plat.max_concurrent_rooms_per_school,
+      Math.max(1, Number(row?.max_concurrent_rooms ?? plat.max_concurrent_rooms_per_school))
+    ),
+    waiting_room_default: row ? Number(row.waiting_room_default) ? 1 : 0 : plat.waiting_room_default,
+    min_attendance_minutes: Math.max(1, Math.min(180, Number(row?.min_attendance_minutes ?? 15))),
+    default_video_quality: quality,
+    allowed_levels: allowedLevels.length ? allowedLevels : ["NURSERY", "PRIMARY", "SECONDARY"],
+    teacher_can_create: row ? Number(row.teacher_can_create) ? 1 : 0 : 1,
+    teacher_can_record: row ? Number(row.teacher_can_record) ? 1 : 0 : 1,
+    whiteboard_enabled: plat.whiteboard_enabled_global ? row ? Number(row.whiteboard_enabled ?? 1) ? 1 : 0 : 1 : 0,
+    whiteboard_max_pages: Math.min(
+      plat.whiteboard_max_pages,
+      Math.max(5, Number(row?.whiteboard_max_pages ?? plat.whiteboard_max_pages))
+    ),
+    whiteboard_max_asset_mb: Math.min(
+      plat.whiteboard_max_asset_mb,
+      Math.max(2, Number(row?.whiteboard_max_asset_mb ?? plat.whiteboard_max_asset_mb))
+    ),
+    whiteboard_pdf_import_enabled: plat.whiteboard_pdf_import_enabled ? row ? Number(row.whiteboard_pdf_import_enabled ?? 1) ? 1 : 0 : 1 : 0,
+    whiteboard_default_mode: normalizeWhiteboardMode(row?.whiteboard_default_mode ?? plat.whiteboard_default_mode),
+    whiteboard_allowed_templates: normalizeTemplateGroups(
+      row?.whiteboard_allowed_templates_json ?? plat.whiteboard_allowed_templates
+    ).filter((t) => plat.whiteboard_allowed_templates.includes(t)),
+    whiteboard_storage_quota_mb: Math.min(
+      plat.whiteboard_storage_quota_mb,
+      Math.max(100, Number(row?.whiteboard_storage_quota_mb ?? 1024))
+    ),
+    updated_at: row?.updated_at ? String(row.updated_at) : void 0
+  };
+}
+function isLevelEnabledByPlatform(plat, level) {
+  const code = String(level || "SECONDARY").toUpperCase();
+  if (code === "NURSERY") return plat.nursery_enabled === 1;
+  if (code === "PRIMARY") return plat.primary_enabled === 1;
+  return plat.secondary_enabled === 1;
+}
+function buildIceServersList(plat) {
+  const servers = [
+    { urls: plat.stun_servers.length ? plat.stun_servers : ["stun:stun.l.google.com:19302"] }
+  ];
+  if (plat.turn_url) {
+    servers.push({
+      urls: plat.turn_url,
+      ...plat.turn_username ? { username: plat.turn_username } : {},
+      ...plat.turn_credential ? { credential: plat.turn_credential } : {}
+    });
+  }
+  return servers;
+}
+async function createLiveKitRoomToken(params) {
+  const plat = await getVirtualClassroomPlatformConfig();
+  if (plat.effective_provider !== "LIVEKIT" || !plat.livekit_url || !plat.livekit_api_key || !plat.livekit_api_secret) {
+    return null;
+  }
+  const at = new AccessToken(plat.livekit_api_key, plat.livekit_api_secret, {
+    identity: `user-${params.userId}`,
+    name: params.userName,
+    ttl: params.ttlSeconds ?? 3600,
+    metadata: JSON.stringify({ userId: params.userId, role: params.roleInRoom })
+  });
+  at.addGrant({
+    roomJoin: true,
+    room: params.roomUuid,
+    canPublish: params.canPublish,
+    canSubscribe: true,
+    canPublishData: params.canPublishData,
+    roomAdmin: params.roleInRoom === "TEACHER" || params.roleInRoom === "CO_TEACHER"
+  });
+  const token = await at.toJwt();
+  return { token, url: plat.livekit_url };
+}
+async function tryStartLiveKitEgress(roomUuid, filePrefix) {
+  const plat = await getVirtualClassroomPlatformConfig();
+  if (plat.effective_provider !== "LIVEKIT" || !plat.livekit_url || !plat.livekit_api_key || !plat.livekit_api_secret) {
+    return null;
+  }
+  try {
+    const httpUrl = normalizeHttpUrlForLiveKit(plat.livekit_url);
+    const client = new EgressClient(httpUrl, plat.livekit_api_key, plat.livekit_api_secret);
+    const output = new EncodedFileOutput({
+      fileType: EncodedFileType.MP4,
+      filepath: `${filePrefix}.mp4`
+    });
+    const info = await client.startRoomCompositeEgress(roomUuid, { file: output });
+    return info.egressId || null;
+  } catch (err) {
+    console.warn("[VirtualClassroom] LiveKit egress unavailable, falling back to browser recording:", err.message);
+    return null;
+  }
+}
+async function tryStopLiveKitEgress(egressId) {
+  if (!egressId) return false;
+  const plat = await getVirtualClassroomPlatformConfig();
+  if (plat.effective_provider !== "LIVEKIT" || !plat.livekit_url || !plat.livekit_api_key || !plat.livekit_api_secret) {
+    return false;
+  }
+  try {
+    const httpUrl = normalizeHttpUrlForLiveKit(plat.livekit_url);
+    const client = new EgressClient(httpUrl, plat.livekit_api_key, plat.livekit_api_secret);
+    await client.stopEgress(egressId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function getClassroomById(classroomId) {
+  return await db.prepare(`SELECT * FROM virtual_classrooms WHERE id = ?`).get(classroomId);
+}
+function isClassroomModerator(user, room) {
+  if (user.role === "platform_super_admin") return true;
+  if (user.school_id !== room.school_id) return false;
+  if (room.teacher_user_id === user.id) return true;
+  const coTeachers = safeJsonParse(room.co_teacher_user_ids_json, []);
+  if (Array.isArray(coTeachers) && coTeachers.includes(user.id)) return true;
+  return isSchoolAdminRole(user);
+}
+async function resolveStudentClassIdsForUser(schoolId, userId) {
+  const rows = await db.prepare(
+    `SELECT DISTINCT s.class_id
+       FROM students s
+       WHERE s.school_id = ? AND s.user_id = ? AND s.class_id IS NOT NULL`
+  ).all(schoolId, userId);
+  return rows.map((r) => Number(r.class_id)).filter((n) => Number.isFinite(n));
+}
+async function canUserAccessClassroom(user, room) {
+  if (user.role === "platform_super_admin") {
+    return { allowed: true, roleInRoom: "OBSERVER" };
+  }
+  if (user.school_id !== room.school_id) {
+    return { allowed: false, roleInRoom: "STUDENT", reason: "Cross-school access denied." };
+  }
+  if (room.teacher_user_id === user.id) {
+    return { allowed: true, roleInRoom: "TEACHER" };
+  }
+  const coTeachers = safeJsonParse(room.co_teacher_user_ids_json, []);
+  if (Array.isArray(coTeachers) && coTeachers.includes(user.id)) {
+    return { allowed: true, roleInRoom: "CO_TEACHER" };
+  }
+  if (isSchoolAdminRole(user)) {
+    return { allowed: true, roleInRoom: "OBSERVER" };
+  }
+  if (hasUserRole(user, "student")) {
+    if (!room.class_id) {
+      return { allowed: true, roleInRoom: "STUDENT" };
+    }
+    const classIds = await resolveStudentClassIdsForUser(room.school_id, user.id);
+    if (classIds.includes(Number(room.class_id))) {
+      return { allowed: true, roleInRoom: "STUDENT" };
+    }
+    const invited = await db.prepare(`SELECT id FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`).get(room.id, user.id);
+    if (invited) {
+      return { allowed: true, roleInRoom: "STUDENT" };
+    }
+    return { allowed: false, roleInRoom: "STUDENT", reason: "You are not enrolled in this class." };
+  }
+  if (hasUserRole(user, "teacher", "nursery_teacher", "primary_teacher", "hod", "exam_officer")) {
+    const invited = await db.prepare(`SELECT id, role_in_room FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`).get(room.id, user.id);
+    if (invited) return { allowed: true, roleInRoom: invited.role_in_room || "CO_TEACHER" };
+    if (room.class_id) {
+      const ta = await db.prepare(`SELECT id FROM teacher_assignments WHERE school_id = ? AND teacher_user_id = ? AND class_id = ? LIMIT 1`).get(room.school_id, user.id, room.class_id);
+      if (ta) return { allowed: true, roleInRoom: "OBSERVER" };
+    }
+  }
+  return { allowed: false, roleInRoom: "STUDENT", reason: "Not authorized for this virtual classroom." };
+}
+function computeAttendanceStatus(params) {
+  const minSec = Math.max(60, params.minAttendanceMinutes * 60);
+  if (params.durationSeconds <= 0 && !params.joinedAt) return "ABSENT";
+  if (params.durationSeconds >= minSec) {
+    if (params.startedAt && params.joinedAt) {
+      const startMs = Date.parse(params.startedAt.replace(" ", "T") + (params.startedAt.includes("Z") ? "" : "Z"));
+      const joinMs = Date.parse(params.joinedAt.replace(" ", "T") + (params.joinedAt.includes("Z") ? "" : "Z"));
+      if (Number.isFinite(startMs) && Number.isFinite(joinMs) && joinMs - startMs > 10 * 60 * 1e3) {
+        return "LATE";
+      }
+    }
+    return "PRESENT";
+  }
+  return "PARTIAL";
+}
+async function logClassroomEvent(params) {
+  try {
+    await db.prepare(
+      `INSERT INTO virtual_classroom_events_log (classroom_id, school_id, actor_user_id, event_type, details_json)
+         VALUES (?, ?, ?, ?, ?)`
+    ).run(
+      params.classroomId,
+      params.schoolId,
+      params.actorUserId,
+      params.eventType,
+      JSON.stringify(params.details ?? {})
+    );
+  } catch (err) {
+    console.warn("[VirtualClassroom] Event log warning:", err.message);
+  }
+}
+async function ensureDefaultWhiteboard(classroomId, schoolId, userId) {
+  const room = await getClassroomById(classroomId);
+  const schoolCfg = await getSchoolVirtualClassroomConfig(schoolId);
+  await db.prepare(
+    `INSERT INTO virtual_classroom_whiteboards (
+         classroom_id, school_id, title, board_mode, subject_id, class_id, term_label,
+         pages_json, active_page_index, version, updated_by
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?)
+       ON CONFLICT (classroom_id) DO NOTHING`
+  ).run(
+    classroomId,
+    schoolId,
+    room ? `${room.title} \u2014 Board` : "Main Whiteboard",
+    schoolCfg.whiteboard_default_mode || "TEACHER_ONLY",
+    room?.subject_id ?? null,
+    room?.class_id ?? null,
+    room?.term_label ?? "Term 1",
+    JSON.stringify([{ id: "page-1", name: "Page 1", background: "plain", bgColor: "#ffffff", gridColor: "#cbd5e1", gridSize: 32, strokes: [] }]),
+    userId
+  );
+  return await db.prepare(`SELECT * FROM virtual_classroom_whiteboards WHERE classroom_id = ?`).get(classroomId);
+}
+async function createWhiteboardVersionSnapshot(params) {
+  const inserted = await db.prepare(
+    `INSERT INTO virtual_classroom_whiteboard_versions (
+         whiteboard_id, classroom_id, school_id, version_number, label, pages_json, active_page_index, created_by
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       RETURNING id, whiteboard_id, version_number, label, active_page_index, created_by, created_at`
+  ).get(
+    params.whiteboardId,
+    params.classroomId,
+    params.schoolId,
+    params.versionNumber,
+    String(params.label || "Snapshot").slice(0, 120),
+    params.pagesJson,
+    params.activePageIndex,
+    params.userId
+  );
+  await db.prepare(
+    `DELETE FROM virtual_classroom_whiteboard_versions
+       WHERE whiteboard_id = ?
+         AND id NOT IN (
+           SELECT id FROM virtual_classroom_whiteboard_versions
+           WHERE whiteboard_id = ?
+           ORDER BY id DESC
+           LIMIT 30
+         )`
+  ).run(params.whiteboardId, params.whiteboardId);
+  return inserted ?? null;
+}
+async function inviteClassStudentsToRoom(room) {
+  if (!room.class_id) return 0;
+  const students2 = await db.prepare(
+    `SELECT DISTINCT s.user_id
+       FROM students s
+       WHERE s.school_id = ? AND s.class_id = ? AND s.user_id IS NOT NULL`
+  ).all(room.school_id, room.class_id);
+  let added = 0;
+  for (const st of students2) {
+    const uid = Number(st.user_id);
+    if (!uid) continue;
+    const consent = await db.prepare(
+      `SELECT recording_consent FROM virtual_classroom_consents WHERE school_id = ? AND student_user_id = ?`
+    ).get(room.school_id, uid);
+    const r = await db.prepare(
+      `INSERT INTO virtual_classroom_participants (
+           classroom_id, school_id, user_id, role_in_room, admission_status,
+           guardian_consent_verified, attendance_status
+         ) VALUES (?, ?, ?, 'STUDENT', ?, ?, 'ABSENT')
+         ON CONFLICT (classroom_id, user_id) DO NOTHING`
+    ).run(
+      room.id,
+      room.school_id,
+      uid,
+      room.waiting_room_enabled ? "WAITING" : "ADMITTED",
+      Number(consent?.recording_consent ?? 0) ? 1 : 0
+    );
+    if (Number(r.changes ?? 0) > 0) added++;
+  }
+  return added;
+}
+async function getVirtualClassroomAnalytics(schoolId) {
+  const where = schoolId ? `WHERE school_id = ?` : "";
+  const params = schoolId ? [schoolId] : [];
+  const counts = await db.prepare(
+    `SELECT
+         COUNT(*) AS total_classes,
+         SUM(CASE WHEN status = 'SCHEDULED' THEN 1 ELSE 0 END) AS upcoming_classes,
+         SUM(CASE WHEN status = 'LIVE' THEN 1 ELSE 0 END) AS active_classes,
+         SUM(CASE WHEN status = 'PAUSED' THEN 1 ELSE 0 END) AS paused_classes,
+         SUM(CASE WHEN status = 'ENDED' THEN 1 ELSE 0 END) AS completed_classes,
+         SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelled_classes
+       FROM virtual_classrooms ${where}`
+  ).get(...params);
+  const attendance2 = await db.prepare(
+    `SELECT
+         COUNT(*) AS total_records,
+         COALESCE(SUM(total_duration_seconds), 0) AS total_seconds,
+         SUM(CASE WHEN attendance_status = 'PRESENT' THEN 1 ELSE 0 END) AS present_count,
+         SUM(CASE WHEN attendance_status = 'LATE' THEN 1 ELSE 0 END) AS late_count,
+         SUM(CASE WHEN attendance_status = 'PARTIAL' THEN 1 ELSE 0 END) AS partial_count,
+         SUM(CASE WHEN attendance_status = 'ABSENT' THEN 1 ELSE 0 END) AS absent_count,
+         COALESCE(SUM(engagement_events_count), 0) AS engagement_events
+       FROM virtual_classroom_participants ${where}`
+  ).get(...params);
+  const recordings = await db.prepare(
+    `SELECT
+         COUNT(*) AS total_recordings,
+         COALESCE(SUM(size_bytes), 0) AS total_bytes,
+         SUM(CASE WHEN status = 'FAILED' THEN 1 ELSE 0 END) AS failed_recordings
+       FROM virtual_classroom_recordings ${where}`
+  ).get(...params);
+  const levelBreakdown = await db.prepare(
+    `SELECT education_level_code, COUNT(*) AS cnt
+       FROM virtual_classrooms ${where}
+       GROUP BY education_level_code`
+  ).all(...params);
+  const totalHours = Math.round(Number(attendance2?.total_seconds ?? 0) / 3600 * 10) / 10;
+  const totalAtt = Number(attendance2?.total_records ?? 0);
+  const attended = Number(attendance2?.present_count ?? 0) + Number(attendance2?.late_count ?? 0);
+  const attendanceRate = totalAtt > 0 ? Math.round(attended / totalAtt * 100) : 0;
+  return {
+    totalClasses: Number(counts?.total_classes ?? 0),
+    upcomingClasses: Number(counts?.upcoming_classes ?? 0),
+    activeClasses: Number(counts?.active_classes ?? 0),
+    pausedClasses: Number(counts?.paused_classes ?? 0),
+    completedClasses: Number(counts?.completed_classes ?? 0),
+    cancelledClasses: Number(counts?.cancelled_classes ?? 0),
+    totalParticipantHours: totalHours,
+    attendanceRate,
+    presentCount: Number(attendance2?.present_count ?? 0),
+    lateCount: Number(attendance2?.late_count ?? 0),
+    partialCount: Number(attendance2?.partial_count ?? 0),
+    absentCount: Number(attendance2?.absent_count ?? 0),
+    engagementEvents: Number(attendance2?.engagement_events ?? 0),
+    totalRecordings: Number(recordings?.total_recordings ?? 0),
+    recordingStorageMb: Math.round(Number(recordings?.total_bytes ?? 0) / (1024 * 1024) * 10) / 10,
+    failedRecordings: Number(recordings?.failed_recordings ?? 0),
+    byEducationLevel: levelBreakdown.map((r) => ({
+      level: String(r.education_level_code || "SECONDARY"),
+      count: Number(r.cnt ?? 0)
+    }))
+  };
+}
+var ALL_WHITEBOARD_TEMPLATE_GROUPS, livekitEnvAutoSyncDone;
+var init_virtualClassroomService = __esm({
+  "server/services/virtualClassroomService.ts"() {
+    init_db();
+    init_security();
+    init_whatsappService();
+    ALL_WHITEBOARD_TEMPLATE_GROUPS = [
+      "GENERAL",
+      "MATH_SCIENCE",
+      "TECHNICAL_CONSTRUCTION",
+      "NURSERY_PRIMARY"
+    ];
+    livekitEnvAutoSyncDone = false;
+  }
+});
+
 // server/netlify/apiHandler.ts
 import serverless from "serverless-http";
 
@@ -15084,12 +17784,337 @@ import fs7 from "fs";
 // server/routes/academicAndConfig.ts
 init_db();
 init_security();
-init_feeSnapshotService();
-init_storageService();
 import crypto6 from "crypto";
 import { Router } from "express";
 import multer from "multer";
 import path4 from "path";
+
+// server/services/feeSnapshotService.ts
+init_db();
+init_currencyAndI18nService();
+import crypto5 from "crypto";
+import PDFDocument from "pdfkit";
+var FEE_CATEGORIES = [
+  "REGISTRATION",
+  "RE_REGISTRATION",
+  "ADMISSION_APPLICATION",
+  "LATE_REGISTRATION",
+  "TUITION",
+  "EXAMINATION",
+  "PRACTICAL_WORKSHOP",
+  "LABORATORY",
+  "DEVELOPMENT",
+  "LIBRARY",
+  "ICT_COMPUTER",
+  "SPORTS",
+  "UNIFORM",
+  "TEXTBOOKS",
+  "TRANSPORT",
+  "BOARDING",
+  "OTHER"
+];
+var CAMEROON_PATHWAY_PRESETS = {
+  ANGLOPHONE_TECHNICAL: {
+    systemCode: "ANGLOPHONE",
+    pathwayType: "TECHNICAL",
+    code: "TECH_ANGLOPHONE",
+    nameEn: "Technical Education \u2014 Anglophone System",
+    nameFr: "Enseignement Technique \u2014 Syst\xE8me Anglophone",
+    levels: [
+      { code: "TECH-EN-Y1", nameEn: "Year 1", nameFr: "Year 1 (Technique Anglophone)", section: "Technical", order: 101, exam: "School Promotion" },
+      { code: "TECH-EN-Y2", nameEn: "Year 2", nameFr: "Year 2 (Technique Anglophone)", section: "Technical", order: 102, exam: "School Promotion" },
+      { code: "TECH-EN-Y3", nameEn: "Year 3", nameFr: "Year 3 (Technique Anglophone)", section: "Technical", order: 103, exam: "School Promotion" },
+      { code: "TECH-EN-Y4", nameEn: "Year 4", nameFr: "Year 4 (Technique Anglophone)", section: "Technical", order: 104, exam: "Intermediate Technical" },
+      { code: "TECH-EN-Y5", nameEn: "Year 5", nameFr: "Year 5 (Technique Anglophone)", section: "Technical", order: 105, exam: "GCE Technical Ordinary Level" },
+      { code: "TECH-EN-Y6", nameEn: "Year 6", nameFr: "Year 6 (Technique Anglophone)", section: "Technical", order: 106, exam: "Lower Technical Advanced" },
+      { code: "TECH-EN-Y7", nameEn: "Year 7", nameFr: "Year 7 (Technique Anglophone)", section: "Technical", order: 107, exam: "GCE Technical Advanced Level" }
+    ]
+  },
+  FRANCOPHONE_TECHNICAL: {
+    systemCode: "FRANCOPHONE",
+    pathwayType: "TECHNICAL",
+    code: "TECH_FRANCOPHONE",
+    nameEn: "Technical Education \u2014 Francophone System",
+    nameFr: "Enseignement Technique \u2014 Syst\xE8me Francophone",
+    levels: [
+      { code: "TECH-FR-1A", nameEn: "Premi\xE8re Ann\xE9e (Technical)", nameFr: "Premi\xE8re Ann\xE9e", section: "Technique", order: 201, exam: "Passage" },
+      { code: "TECH-FR-2A", nameEn: "Deuxi\xE8me Ann\xE9e (Technical)", nameFr: "Deuxi\xE8me Ann\xE9e", section: "Technique", order: 202, exam: "Passage" },
+      { code: "TECH-FR-3A", nameEn: "Troisi\xE8me Ann\xE9e (Technical)", nameFr: "Troisi\xE8me Ann\xE9e", section: "Technique", order: 203, exam: "Passage" },
+      { code: "TECH-FR-4A", nameEn: "Quatri\xE8me Ann\xE9e (Technical)", nameFr: "Quatri\xE8me Ann\xE9e", section: "Technique", order: 204, exam: "CAP / BEPC Technique" },
+      { code: "TECH-FR-PROB", nameEn: "Premi\xE8re Ann\xE9e de Probatoire", nameFr: "Premi\xE8re Ann\xE9e de Probatoire", section: "Technique", order: 205, exam: "Probatoire Technique / BT" },
+      { code: "TECH-FR-TLE", nameEn: "Terminale Technique", nameFr: "Terminale", section: "Technique", order: 206, exam: "Baccalaur\xE9at Technique / BT" }
+    ]
+  },
+  ANGLOPHONE_GENERAL: {
+    systemCode: "ANGLOPHONE",
+    pathwayType: "GENERAL",
+    code: "GEN_ANGLOPHONE",
+    nameEn: "General Education \u2014 Anglophone System",
+    nameFr: "Enseignement G\xE9n\xE9ral \u2014 Syst\xE8me Anglophone",
+    levels: [
+      { code: "GEN-EN-F1", nameEn: "Form 1", nameFr: "Form 1", section: "General", order: 301, exam: "Internal Promotion" },
+      { code: "GEN-EN-F2", nameEn: "Form 2", nameFr: "Form 2", section: "General", order: 302, exam: "Internal Promotion" },
+      { code: "GEN-EN-F3", nameEn: "Form 3", nameFr: "Form 3", section: "General", order: 303, exam: "Internal Promotion" },
+      { code: "GEN-EN-F4", nameEn: "Form 4", nameFr: "Form 4", section: "General", order: 304, exam: "Internal Promotion" },
+      { code: "GEN-EN-F5", nameEn: "Form 5", nameFr: "Form 5", section: "General", order: 305, exam: "GCE Ordinary Level" },
+      { code: "GEN-EN-LS", nameEn: "Lower Sixth", nameFr: "Lower Sixth", section: "General", order: 306, exam: "Internal Promotion" },
+      { code: "GEN-EN-US", nameEn: "Upper Sixth", nameFr: "Upper Sixth", section: "General", order: 307, exam: "GCE Advanced Level" }
+    ]
+  },
+  FRANCOPHONE_GENERAL: {
+    systemCode: "FRANCOPHONE",
+    pathwayType: "GENERAL",
+    code: "GEN_FRANCOPHONE",
+    nameEn: "General Education \u2014 Francophone System",
+    nameFr: "Enseignement G\xE9n\xE9ral \u2014 Syst\xE8me Francophone",
+    levels: [
+      { code: "GEN-FR-6E", nameEn: "6\xE8me", nameFr: "6\xE8me", section: "G\xE9n\xE9ral", order: 401, exam: "Passage" },
+      { code: "GEN-FR-5E", nameEn: "5\xE8me", nameFr: "5\xE8me", section: "G\xE9n\xE9ral", order: 402, exam: "Passage" },
+      { code: "GEN-FR-4E", nameEn: "4\xE8me", nameFr: "4\xE8me", section: "G\xE9n\xE9ral", order: 403, exam: "Passage" },
+      { code: "GEN-FR-3E", nameEn: "3\xE8me", nameFr: "3\xE8me", section: "G\xE9n\xE9ral", order: 404, exam: "BEPC" },
+      { code: "GEN-FR-2DE", nameEn: "Seconde", nameFr: "Seconde", section: "G\xE9n\xE9ral", order: 405, exam: "Passage" },
+      { code: "GEN-FR-1RE", nameEn: "Premi\xE8re", nameFr: "Premi\xE8re", section: "G\xE9n\xE9ral", order: 406, exam: "Probatoire" },
+      { code: "GEN-FR-TLE", nameEn: "Terminale", nameFr: "Terminale", section: "G\xE9n\xE9ral", order: 407, exam: "Baccalaur\xE9at" }
+    ]
+  }
+};
+async function seedEducationPreset(params) {
+  const { schoolId, academicYearId, presetKey } = params;
+  const preset = CAMEROON_PATHWAY_PRESETS[presetKey];
+  return db.transaction(async () => {
+    await db.prepare(
+      `INSERT OR IGNORE INTO education_systems (school_id, code, name_en, name_fr, is_active)
+       VALUES (?, ?, ?, ?, 1)`
+    ).run(
+      schoolId,
+      preset.systemCode,
+      preset.systemCode === "ANGLOPHONE" ? "Anglophone Education System" : "Francophone Education System",
+      preset.systemCode === "ANGLOPHONE" ? "Syst\xE8me \xC9ducatif Anglophone" : "Syst\xE8me \xC9ducatif Francophone"
+    );
+    await db.prepare(
+      `INSERT OR IGNORE INTO education_pathways (school_id, system_code, pathway_type, code, name_en, name_fr, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, 1)`
+    ).run(schoolId, preset.systemCode, preset.pathwayType, preset.code, preset.nameEn, preset.nameFr);
+    const pathway = await db.prepare(`SELECT id FROM education_pathways WHERE school_id = ? AND code = ?`).get(schoolId, preset.code);
+    let createdCount = 0;
+    const insertedOrExisting = [];
+    const insertCls = db.prepare(
+      `INSERT OR IGNORE INTO classes (
+        school_id, academic_year_id, name, section, level_order, min_promotion_average,
+        education_system, pathway_type, pathway_id, level_code, name_en, name_fr,
+        exam_category, admission_eligible, is_active
+      ) VALUES (?, ?, ?, ?, ?, 10.0, ?, ?, ?, ?, ?, ?, ?, 1, 1)`
+    );
+    const createdByCode = /* @__PURE__ */ new Map();
+    for (const lvl of preset.levels) {
+      const displayName = preset.systemCode === "FRANCOPHONE" ? lvl.nameFr : lvl.nameEn;
+      const res = await insertCls.run(
+        schoolId,
+        academicYearId,
+        displayName,
+        lvl.section,
+        lvl.order,
+        preset.systemCode,
+        preset.pathwayType,
+        pathway.id,
+        lvl.code,
+        lvl.nameEn,
+        lvl.nameFr,
+        lvl.exam
+      );
+      if (res.changes > 0) createdCount += 1;
+      const row = await db.prepare(`SELECT id, name FROM classes WHERE school_id = ? AND academic_year_id = ? AND name = ? AND section = ?`).get(schoolId, academicYearId, displayName, lvl.section);
+      if (row) {
+        createdByCode.set(lvl.code, row.id);
+        insertedOrExisting.push(row);
+      }
+    }
+    for (let i = 0; i < preset.levels.length - 1; i += 1) {
+      const currId = createdByCode.get(preset.levels[i].code);
+      const nextId = createdByCode.get(preset.levels[i + 1].code);
+      if (currId && nextId) {
+        await db.prepare(`UPDATE classes SET next_class_id = COALESCE(next_class_id, ?) WHERE id = ? AND school_id = ?`).run(nextId, currId, schoolId);
+      }
+    }
+    return { pathwayId: pathway.id, createdCount, classes: insertedOrExisting };
+  });
+}
+async function resolveApplicableFeesForClass(params) {
+  const {
+    schoolId,
+    academicYearId,
+    classRow,
+    tradeId,
+    streamId,
+    studentCategory = "NEW",
+    optionalFeeIds = [],
+    asOfDate
+  } = params;
+  const checkDate = asOfDate || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const effectiveTradeId = tradeId ?? classRow.trade_id ?? null;
+  const effectiveStreamId = streamId ?? classRow.stream_id ?? null;
+  const candidates = await db.prepare(
+    `SELECT * FROM fee_structures
+       WHERE school_id = ? AND academic_year_id = ? AND COALESCE(is_active, 1) = 1`
+  ).all(schoolId, academicYearId);
+  return candidates.filter((fee) => {
+    if (fee.effective_start_date && fee.effective_start_date > checkDate) return false;
+    if (fee.expiry_date && fee.expiry_date < checkDate) return false;
+    const feeStuCat = String(fee.student_category || "ALL").toUpperCase();
+    if (feeStuCat !== "ALL" && feeStuCat !== studentCategory.toUpperCase()) return false;
+    if (fee.trade_id && fee.trade_id !== effectiveTradeId) return false;
+    if (fee.stream_id && fee.stream_id !== effectiveStreamId) return false;
+    let multiClassIds = [];
+    try {
+      const parsed = JSON.parse(fee.class_ids_json || "[]");
+      if (Array.isArray(parsed)) multiClassIds = parsed.map(Number).filter((n) => !Number.isNaN(n));
+    } catch {
+      multiClassIds = [];
+    }
+    const targetsSpecificClass = fee.class_id === classRow.id || multiClassIds.includes(classRow.id);
+    const hasExplicitClassScope = Boolean(fee.class_id) || multiClassIds.length > 0;
+    if (hasExplicitClassScope) {
+      if (!targetsSpecificClass) return false;
+    } else {
+      if (fee.education_system && classRow.education_system && fee.education_system !== classRow.education_system) {
+        return false;
+      }
+      if (fee.pathway_type && classRow.pathway_type && fee.pathway_type !== classRow.pathway_type) {
+        return false;
+      }
+    }
+    if (fee.is_mandatory === 1) return true;
+    return optionalFeeIds.includes(fee.id);
+  });
+}
+async function createStudentFeeSnapshotAndInvoices(params) {
+  const {
+    schoolId,
+    studentId,
+    academicYearId,
+    classRow,
+    tradeId,
+    streamId,
+    studentCategory = "NEW",
+    optionalFeeIds = [],
+    actorUserId
+  } = params;
+  const effectiveTradeId = tradeId ?? classRow.trade_id ?? null;
+  const effectiveStreamId = streamId ?? classRow.stream_id ?? null;
+  const fees = await resolveApplicableFeesForClass({
+    schoolId,
+    academicYearId,
+    classRow,
+    tradeId: effectiveTradeId,
+    streamId: effectiveStreamId,
+    studentCategory,
+    optionalFeeIds
+  });
+  const matchingPolicy = await db.prepare(
+    `SELECT * FROM installment_policies
+         WHERE school_id = ? AND academic_year_id = ? AND is_active = 1
+           AND (class_id = ? OR class_id IS NULL)
+         ORDER BY CASE WHEN class_id = ? THEN 0 ELSE 1 END, id DESC LIMIT 1`
+  ).get(schoolId, academicYearId, classRow.id, classRow.id) || {};
+  let runningBalance = 0;
+  const billedItems = [];
+  const schoolCurrency = await getSchoolCurrencyConfig(schoolId);
+  for (const fee of fees) {
+    const invNo = `INV-${schoolId}-${studentId}-${fee.id}-${crypto5.randomBytes(2).toString("hex").toUpperCase()}`;
+    const snapCode = String(fee.currency || schoolCurrency.currency || "XAF").toUpperCase();
+    const snapLabel = snapCode === schoolCurrency.currency ? schoolCurrency.symbol : snapCode;
+    await db.prepare(
+      `INSERT INTO student_invoices (
+        school_id, student_id, academic_year_id, invoice_number, title, category, total_amount, confirmed_paid, status, due_date, currency_snapshot, currency_label_snapshot
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 'UNPAID', ?, ?, ?)`
+    ).run(schoolId, studentId, academicYearId, invNo, fee.title, fee.category, fee.amount, fee.due_date, snapCode, snapLabel);
+    const prev = runningBalance;
+    runningBalance += fee.amount;
+    await db.prepare(
+      `INSERT INTO financial_ledger (
+        school_id, student_id, transaction_id, entry_type, amount, previous_balance, new_balance, reference, description, created_by
+      ) VALUES (?, ?, NULL, 'INVOICE_DEBIT', ?, ?, ?, ?, ?, ?)`
+    ).run(schoolId, studentId, fee.amount, prev, runningBalance, invNo, fee.title, actorUserId);
+    billedItems.push({
+      feeId: fee.id,
+      invoiceNumber: invNo,
+      title: fee.title,
+      category: fee.category,
+      amount: fee.amount,
+      currency: fee.currency,
+      dueDate: fee.due_date,
+      isMandatory: Boolean(fee.is_mandatory)
+    });
+  }
+  const snapRes = await db.prepare(
+    `INSERT INTO student_fee_snapshots (
+        school_id, student_id, academic_year_id, class_id, education_system, pathway_type,
+        trade_id, stream_id, student_category, fee_items_json, installment_policy_json, total_billed, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    schoolId,
+    studentId,
+    academicYearId,
+    classRow.id,
+    classRow.education_system || "",
+    classRow.pathway_type || "",
+    effectiveTradeId,
+    effectiveStreamId,
+    studentCategory,
+    JSON.stringify(billedItems),
+    JSON.stringify(matchingPolicy),
+    runningBalance,
+    actorUserId
+  );
+  return {
+    invoiceCount: billedItems.length,
+    totalBilled: runningBalance,
+    snapshotId: Number(snapRes.lastInsertRowid)
+  };
+}
+async function generateFeeSchedulePdfBuffer(params) {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: "A4", margin: 42 });
+    const chunks = [];
+    doc.on("data", (c) => chunks.push(c));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", (err) => reject(err));
+    const width = doc.page.width - 84;
+    doc.rect(42, 42, width, 60).fill("#0F2942");
+    doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(15).text(params.schoolName, 56, 54);
+    doc.font("Helvetica").fontSize(9.5).fillColor("#E2E8F0").text(`${params.scheduleTitle} \xB7 Academic Year: ${params.academicYearName} \xB7 Currency: ${params.currency}`, 56, 76);
+    let y = 120;
+    doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#334155");
+    doc.text("Class / Scope", 42, y);
+    doc.text("System / Pathway", 155, y);
+    doc.text("Category", 265, y);
+    doc.text("Fee Description", 345, y);
+    doc.text("Amount", 465, y, { width: 70, align: "right" });
+    y += 14;
+    doc.moveTo(42, y).lineTo(42 + width, y).stroke("#CBD5E1");
+    y += 8;
+    for (const r of params.rows) {
+      if (y > doc.page.height - 70) {
+        doc.addPage();
+        y = 50;
+      }
+      doc.font("Helvetica").fontSize(8).fillColor("#0F172A");
+      doc.text(r.className, 42, y, { width: 108 });
+      doc.text(`${r.system || "All"} / ${r.pathway || "All"}`, 155, y, { width: 105 });
+      doc.text(`${r.category}${r.mandatory ? "" : " (Opt)"}`, 265, y, { width: 76 });
+      doc.text(`${r.title} (Due ${r.dueDate})`, 345, y, { width: 118 });
+      doc.font("Helvetica-Bold").text(`${r.amount.toLocaleString("en-US")} ${params.currency}`, 465, y, {
+        width: 70,
+        align: "right"
+      });
+      y += 20;
+    }
+    doc.end();
+  });
+}
+
+// server/routes/academicAndConfig.ts
+init_storageService();
 var academicAndConfigRouter = wrapRouterAsync(Router());
 var uploadBranding = multer({
   storage: multer.memoryStorage(),
@@ -16850,7 +19875,6 @@ academicAndConfigRouter.get("/school/website-readiness", authenticate, requireSc
 // server/routes/admissionsAndAcademics.ts
 init_db();
 init_security();
-init_feeSnapshotService();
 import crypto10 from "crypto";
 import { Router as Router2 } from "express";
 import multer2 from "multer";
@@ -17137,1913 +20161,8 @@ async function generateCurriculumPdfBuffer(params) {
 // server/services/notificationService.ts
 init_db();
 init_security();
+init_whatsappService();
 import nodemailer from "nodemailer";
-
-// server/services/whatsappService.ts
-init_db();
-init_security();
-import crypto8 from "crypto";
-
-// server/services/whatsappAiService.ts
-init_db();
-init_whatsappDefaults();
-init_storageService();
-import crypto7 from "crypto";
-import { GoogleGenAI } from "@google/genai";
-var ALLOWED_WHATSAPP_AI_MODELS = [
-  "gemini-helium",
-  "gemini-4-hydrogen",
-  "gemini-3.5-flash-lite"
-];
-var ALLOWED_THINKING_LEVELS = ["minimal", "low", "medium", "high"];
-function isGeminiApiKeyConfigured() {
-  return getResolvedGeminiConfig().configured;
-}
-function normalizeAiModel(model) {
-  const clean = String(model || "").trim();
-  if (ALLOWED_WHATSAPP_AI_MODELS.includes(clean)) {
-    return clean;
-  }
-  return "gemini-helium";
-}
-function normalizeThinkingLevel(level) {
-  const clean = String(level || "").trim().toLowerCase();
-  if (ALLOWED_THINKING_LEVELS.includes(clean)) {
-    return clean;
-  }
-  return "minimal";
-}
-function parseOperatingHours(raw) {
-  const fallback = {
-    timezone: "Africa/Douala",
-    days: [1, 2, 3, 4, 5, 6],
-    start: "07:30",
-    end: "19:00"
-  };
-  if (!raw) return fallback;
-  try {
-    const parsed = JSON.parse(raw);
-    const days = Array.isArray(parsed.days) ? parsed.days.map((d) => Number(d)).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : fallback.days;
-    const tz = typeof parsed.timezone === "string" && parsed.timezone.trim() ? parsed.timezone.trim() : fallback.timezone;
-    const start = typeof parsed.start === "string" && /^\d{2}:\d{2}$/.test(parsed.start) ? parsed.start : fallback.start;
-    const end = typeof parsed.end === "string" && /^\d{2}:\d{2}$/.test(parsed.end) ? parsed.end : fallback.end;
-    return { timezone: tz, days: days.length > 0 ? days : fallback.days, start, end };
-  } catch {
-    return fallback;
-  }
-}
-function isWithinOperatingHours(cfg, now = /* @__PURE__ */ new Date()) {
-  if (!cfg.operating_hours_enabled) return true;
-  const oh = parseOperatingHours(cfg.operating_hours_json);
-  try {
-    const fmt = new Intl.DateTimeFormat("en-US", {
-      timeZone: oh.timezone,
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false
-    });
-    const parts = fmt.formatToParts(now);
-    const weekday = parts.find((p) => p.type === "weekday")?.value || "Mon";
-    const hour = Number(parts.find((p) => p.type === "hour")?.value || "0");
-    const minute = Number(parts.find((p) => p.type === "minute")?.value || "0");
-    const dayMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
-    const dayIdx = dayMap[weekday] ?? now.getUTCDay();
-    if (!oh.days.includes(dayIdx)) return false;
-    const currentMins = (hour === 24 ? 0 : hour) * 60 + minute;
-    const [sh, sm] = oh.start.split(":").map(Number);
-    const [eh, em] = oh.end.split(":").map(Number);
-    const startMins = sh * 60 + sm;
-    const endMins = eh * 60 + em;
-    if (startMins <= endMins) {
-      return currentMins >= startMins && currentMins <= endMins;
-    }
-    return currentMins >= startMins || currentMins <= endMins;
-  } catch {
-    return true;
-  }
-}
-function detectLanguage(text2, defaultLang) {
-  if (defaultLang === "fr") return "fr";
-  if (defaultLang === "en") return "en";
-  const lower = ` ${text2.toLowerCase()} `;
-  const frHints = [
-    " bonjour ",
-    " salut ",
-    " merci ",
-    " comment ",
-    " \xE9cole ",
-    " ecole ",
-    " inscription ",
-    " abonnement ",
-    " paiement ",
-    " re\xE7u ",
-    " recu ",
-    " bulletin ",
-    " parent ",
-    " \xE9l\xE8ve ",
-    " eleve ",
-    " mot de passe ",
-    " frais ",
-    " aide ",
-    " s'il ",
-    " svp ",
-    " pour ",
-    " avec ",
-    " mon ",
-    " ma ",
-    " mes ",
-    " je ",
-    " nous ",
-    " vous ",
-    " est ",
-    " les ",
-    " des ",
-    " une ",
-    " arr\xEAt ",
-    " arret "
-  ];
-  let frScore = 0;
-  for (const h of frHints) {
-    if (lower.includes(h)) frScore += 1;
-  }
-  return frScore >= 2 || /[éèêëàâùûôîïç]/.test(lower) ? "fr" : "en";
-}
-function userRequestsHumanSupport(text2) {
-  const lower = text2.toLowerCase();
-  return /\b(human|agent|representative|support team|escalate|speak to someone|call me|parler à un humain|parler a un humain|conseiller|administrateur humain|assistance humaine|agent humain|réclamation|reclamation)\b/i.test(
-    lower
-  );
-}
-async function getWhatsappAiConfig() {
-  await db.prepare(`INSERT OR IGNORE INTO whatsapp_ai_configs (id) VALUES (1)`).run();
-  const row = await db.prepare(`SELECT * FROM whatsapp_ai_configs WHERE id = 1`).get();
-  return row || {
-    id: 1,
-    enabled: 0,
-    model_name: "gemini-helium",
-    ...DEFAULT_WHATSAPP_AI_CONFIG,
-    updated_at: (/* @__PURE__ */ new Date()).toISOString()
-  };
-}
-async function buildGroundedContextPrompt(params) {
-  const lines = [];
-  try {
-    const plat = await db.prepare(
-      `SELECT platform_name, company_legal_name, support_email, support_phone, company_address,
-                default_currency, mtn_momo_enabled, orange_money_enabled, registration_enabled
-         FROM saas_platform_settings WHERE id = 1`
-    ).get();
-    if (plat) {
-      lines.push("=== OFFICIAL PLATFORM INFORMATION ===");
-      lines.push(`Platform Name: ${plat.platform_name || "KRR GLOBAL"}`);
-      if (plat.company_legal_name) lines.push(`Organization: ${plat.company_legal_name}`);
-      if (plat.support_email) lines.push(`Official Support Email: ${plat.support_email}`);
-      if (plat.support_phone) lines.push(`Official Support Phone: ${plat.support_phone}`);
-      if (plat.company_address) lines.push(`Address: ${plat.company_address}`);
-      lines.push(`School Registration Open: ${Number(plat.registration_enabled ?? 1) === 1 ? "Yes" : "No"}`);
-      lines.push(
-        `Configured Payment Channels: ${[
-          Number(plat.mtn_momo_enabled ?? 0) === 1 ? "MTN Mobile Money" : "",
-          Number(plat.orange_money_enabled ?? 0) === 1 ? "Orange Money" : ""
-        ].filter(Boolean).join(", ") || "Check portal payment instructions"}`
-      );
-      if (plat.default_currency) lines.push(`Default Currency: ${plat.default_currency}`);
-    }
-  } catch {
-  }
-  try {
-    const plans = await db.prepare(
-      `SELECT code, name_en, name_fr, price, currency, billing_period, duration_days,
-                max_students, max_staff, trial_enabled, trial_days
-         FROM saas_subscription_plans WHERE is_active = 1 ORDER BY sort_order ASC, id ASC LIMIT 12`
-    ).all();
-    if (plans.length > 0) {
-      lines.push("");
-      lines.push("=== ACTIVE SUBSCRIPTION PACKAGES ===");
-      for (const p of plans) {
-        lines.push(
-          `- ${p.name_en} / ${p.name_fr} (${p.code}): ${p.price} ${p.currency} / ${p.billing_period} (${p.duration_days} days), up to ${p.max_students} students & ${p.max_staff} staff${Number(p.trial_enabled) === 1 ? `, ${p.trial_days}-day trial` : ""}`
-        );
-      }
-    }
-  } catch {
-  }
-  if (params.schoolId) {
-    try {
-      const school = await db.prepare(`SELECT name, slug, city, country, email, phone, is_active FROM schools WHERE id = ?`).get(params.schoolId);
-      if (school) {
-        lines.push("");
-        lines.push("=== AUTHORIZED TENANT SCHOOL CONTEXT ===");
-        lines.push(`School Name: ${school.name}`);
-        if (school.city || school.country) lines.push(`Location: ${[school.city, school.country].filter(Boolean).join(", ")}`);
-        if (school.email) lines.push(`School Office Email: ${school.email}`);
-        if (school.phone) lines.push(`School Office Phone: ${school.phone}`);
-        if (params.contactRole) lines.push(`Verified Sender Role: ${params.contactRole}`);
-        if (params.contactName) lines.push(`Sender Name: ${params.contactName}`);
-        lines.push(
-          "Reminder: Do NOT disclose confidential student grades, individual balances, payment confirmations, or credentials over WhatsApp."
-        );
-      }
-    } catch {
-    }
-  }
-  try {
-    const articles = await db.prepare(
-      `SELECT category, title_en, title_fr, content_en, content_fr, keywords, escalation_contact
-         FROM whatsapp_knowledge_base
-         WHERE is_published = 1
-         ORDER BY sort_order ASC, id ASC
-         LIMIT 40`
-    ).all();
-    const terms = params.userMessage.toLowerCase().split(/[^a-z0-9àâéèêëîïôùûüç]+/).filter((t) => t.length >= 3);
-    const scored = articles.map((a) => {
-      const hay = `${a.category} ${a.title_en} ${a.title_fr} ${a.keywords} ${a.content_en} ${a.content_fr}`.toLowerCase();
-      let score = 0;
-      for (const t of terms) {
-        if (hay.includes(t)) score += 1;
-      }
-      return { a, score };
-    }).sort((x, y) => y.score - x.score).slice(0, 8);
-    if (scored.length > 0) {
-      lines.push("");
-      lines.push("=== PUBLISHED KNOWLEDGE BASE ===");
-      for (const { a } of scored) {
-        lines.push(`[${a.category}] ${a.title_en}${a.title_fr ? ` / ${a.title_fr}` : ""}`);
-        lines.push(`EN: ${a.content_en}`);
-        if (a.content_fr) lines.push(`FR: ${a.content_fr}`);
-        if (a.escalation_contact) lines.push(`Escalation Contact: ${a.escalation_contact}`);
-      }
-    }
-  } catch {
-  }
-  return lines.join("\n");
-}
-function getStyleAndLengthInstruction(cfg, lang) {
-  const lengthHint = cfg.response_length === "brief" ? "Keep replies very brief (2-3 short sentences)." : cfg.response_length === "detailed" ? "Provide thorough, well-structured step-by-step guidance." : "Keep replies concise and readable for WhatsApp (3-6 short lines).";
-  const styleHint = cfg.response_style === "warm" ? "Use a warm, welcoming, helpful tone." : cfg.response_style === "formal" ? "Use a formal institutional tone." : "Use a clear, respectful, professional tone.";
-  const langHint = cfg.default_language === "fr" ? "Respond in French." : cfg.default_language === "en" ? "Respond in English." : `Preferred response language based on the message: ${lang === "fr" ? "French" : "English"}.`;
-  return `${langHint} ${styleHint} ${lengthHint}`;
-}
-function extractEscalationMarker(rawText) {
-  const match = rawText.match(/\[\[ESCALATE:\s*([^\]]*)\]\]/i);
-  if (!match) {
-    return { cleanedText: rawText.trim(), shouldEscalate: false, reason: "" };
-  }
-  const cleanedText = rawText.replace(/\[\[ESCALATE:[^\]]*\]\]/gi, "").trim();
-  return {
-    cleanedText,
-    shouldEscalate: true,
-    reason: String(match[1] || "Needs human administrator review").trim()
-  };
-}
-async function testGeminiAiConnection(modelOverride) {
-  const started = Date.now();
-  const cfg = await getWhatsappAiConfig();
-  const model = normalizeAiModel(modelOverride || cfg.model_name);
-  const apiKey = getResolvedGeminiConfig().apiKey;
-  if (!apiKey) {
-    return {
-      ok: false,
-      status: "NOT_CONFIGURED",
-      model,
-      detail: "GEMINI_API_KEY is not configured in server environment variables.",
-      latencyMs: Date.now() - started
-    };
-  }
-  try {
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: { "User-Agent": "aistudio-build" },
-        timeout: 2e4
-      }
-    });
-    const interaction = await ai.interactions.create({
-      model,
-      input: "Reply with exactly: OK",
-      store: false,
-      generation_config: { thinking_level: "minimal" }
-    });
-    const output = (interaction.output_text || "").trim();
-    if (!output) {
-      return {
-        ok: false,
-        status: "CONNECTION_FAILED",
-        model,
-        detail: "Gemini API returned an empty response.",
-        latencyMs: Date.now() - started
-      };
-    }
-    return {
-      ok: true,
-      status: "OPERATIONAL",
-      model,
-      detail: `Connected to ${model} via Gemini Interactions API.`,
-      latencyMs: Date.now() - started
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      status: "CONNECTION_FAILED",
-      model,
-      detail: err.message || "Gemini API request failed.",
-      latencyMs: Date.now() - started
-    };
-  }
-}
-async function generateWhatsappAiReply(params) {
-  const cfg = await getWhatsappAiConfig();
-  const lang = detectLanguage(params.userMessage, params.languageHint || cfg.default_language);
-  const model = normalizeAiModel(cfg.model_name);
-  const thinkingLevel = normalizeThinkingLevel(cfg.thinking_level);
-  if (!params.isPreview && !isWithinOperatingHours(cfg)) {
-    const msg = lang === "fr" ? cfg.outside_hours_message_fr || DEFAULT_WHATSAPP_AI_CONFIG.outside_hours_message_fr : cfg.outside_hours_message_en || DEFAULT_WHATSAPP_AI_CONFIG.outside_hours_message_en;
-    return {
-      ok: true,
-      reply: msg,
-      language: lang,
-      shouldEscalate: true,
-      escalationReason: "Message received outside configured AI operating hours",
-      model,
-      outsideHours: true
-    };
-  }
-  if (userRequestsHumanSupport(params.userMessage) && !params.isPreview) {
-    return {
-      ok: true,
-      reply: lang === "fr" ? "Votre demande a \xE9t\xE9 transmise \xE0 notre \xE9quipe d\u2019assistance humaine. Un administrateur vous r\xE9pondra d\xE8s que possible dans cette conversation." : "Your request has been escalated to our human support team. An authorized administrator will reply to you here as soon as possible.",
-      language: lang,
-      shouldEscalate: true,
-      escalationReason: "User requested human support",
-      model
-    };
-  }
-  const apiKey = getResolvedGeminiConfig().apiKey;
-  if (!apiKey) {
-    const fallback = lang === "fr" ? cfg.fallback_message_fr || DEFAULT_WHATSAPP_AI_CONFIG.fallback_message_fr : cfg.fallback_message_en || DEFAULT_WHATSAPP_AI_CONFIG.fallback_message_en;
-    return {
-      ok: false,
-      reply: fallback,
-      language: lang,
-      shouldEscalate: !params.isPreview,
-      escalationReason: "GEMINI_API_KEY not configured on server",
-      model,
-      error: "GEMINI_API_KEY is not configured in the server environment."
-    };
-  }
-  let historyText = "";
-  if (params.conversationId) {
-    try {
-      const recent = await db.prepare(
-        `SELECT direction, sender_kind, body_text
-           FROM whatsapp_messages
-           WHERE conversation_id = ? AND body_text != ''
-           ORDER BY id DESC LIMIT 8`
-      ).all(params.conversationId);
-      if (recent.length > 0) {
-        historyText = recent.reverse().map((m) => `${m.direction === "INBOUND" ? "User" : m.sender_kind === "HUMAN" ? "Admin" : "Assistant"}: ${m.body_text.slice(0, 600)}`).join("\n");
-      }
-    } catch {
-      historyText = "";
-    }
-  }
-  const groundedContext = await buildGroundedContextPrompt({
-    schoolId: params.schoolId,
-    contactRole: params.contactRole,
-    contactName: params.contactName,
-    userMessage: params.userMessage
-  });
-  const systemInstruction = [
-    cfg.system_instructions?.trim() || DEFAULT_WHATSAPP_AI_CONFIG.system_instructions,
-    `Assistant Name: ${cfg.assistant_name || "KRR GLOBAL Assistant"}.`,
-    getStyleAndLengthInstruction(cfg, lang),
-    "",
-    groundedContext
-  ].join("\n");
-  const inputText = historyText ? `Recent conversation:
-${historyText}
-
-Latest user message:
-${params.userMessage}` : params.userMessage;
-  try {
-    const ai = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: { "User-Agent": "aistudio-build" },
-        timeout: 25e3
-      }
-    });
-    const interaction = await ai.interactions.create({
-      model,
-      input: inputText,
-      system_instruction: systemInstruction,
-      store: false,
-      generation_config: { thinking_level: thinkingLevel }
-    });
-    const rawText = (interaction.output_text || "").trim();
-    if (!rawText) {
-      throw new Error("Gemini returned an empty response.");
-    }
-    const extracted = extractEscalationMarker(rawText);
-    return {
-      ok: true,
-      reply: extracted.cleanedText || (lang === "fr" ? cfg.fallback_message_fr : cfg.fallback_message_en),
-      language: lang,
-      shouldEscalate: extracted.shouldEscalate,
-      escalationReason: extracted.reason,
-      model
-    };
-  } catch (err) {
-    const fallback = lang === "fr" ? cfg.fallback_message_fr || DEFAULT_WHATSAPP_AI_CONFIG.fallback_message_fr : cfg.fallback_message_en || DEFAULT_WHATSAPP_AI_CONFIG.fallback_message_en;
-    return {
-      ok: false,
-      reply: fallback,
-      language: lang,
-      shouldEscalate: !params.isPreview,
-      escalationReason: `AI error: ${err.message.slice(0, 120)}`,
-      model,
-      error: err.message || "AI generation failed."
-    };
-  }
-}
-async function createSupportTicketIfOpenMissing(params) {
-  const existing = await db.prepare(
-    `SELECT ticket_ref FROM whatsapp_support_tickets
-       WHERE conversation_id = ? AND status IN ('OPEN', 'PENDING', 'IN_PROGRESS')
-       ORDER BY id DESC LIMIT 1`
-  ).get(params.conversationId);
-  if (existing) return existing.ticket_ref;
-  const ref = `WA-${crypto7.randomBytes(3).toString("hex").toUpperCase()}-${Date.now().toString().slice(-4)}`;
-  await db.prepare(
-    `INSERT INTO whatsapp_support_tickets (
-        ticket_ref, conversation_id, school_id, contact_phone, contact_name,
-        subject, summary, status, priority
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'OPEN', ?)`
-  ).run(
-    ref,
-    params.conversationId,
-    params.schoolId,
-    params.contactPhone,
-    params.contactName || "",
-    params.subject.slice(0, 180),
-    params.summary.slice(0, 1e3),
-    params.priority || "NORMAL"
-  );
-  return ref;
-}
-
-// server/services/whatsappService.ts
-var DEFAULT_META_API_VERSION = "v22.0";
-var OPT_OUT_KEYWORDS = /* @__PURE__ */ new Set(["STOP", "ARRET", "ARR\xCAT", "UNSUBSCRIBE", "STOPALL", "CANCEL", "END", "QUIT"]);
-var OPT_IN_KEYWORDS = /* @__PURE__ */ new Set(["START", "UNSTOP", "REPRENDRE", "SUBSCRIBE", "OUI"]);
-function maskSecret(value) {
-  const clean = String(value || "").trim();
-  if (!clean) return "";
-  if (clean.length <= 6) return "\u2022\u2022\u2022\u2022\u2022\u2022";
-  return `${clean.slice(0, 3)}\u2022\u2022\u2022\u2022${clean.slice(-3)}`;
-}
-function normalizePhoneE164(raw, defaultCountryCode = "237") {
-  if (!raw) return "";
-  let s = String(raw).trim();
-  if (!s) return "";
-  const hasPlus = s.startsWith("+");
-  s = s.replace(/[^\d]/g, "");
-  if (!s) return "";
-  if (s.startsWith("00")) {
-    s = s.slice(2);
-  } else if (!hasPlus && s.length === 9 && defaultCountryCode) {
-    s = `${defaultCountryCode}${s}`;
-  } else if (!hasPlus && s.startsWith("0") && s.length === 10 && defaultCountryCode) {
-    s = `${defaultCountryCode}${s.slice(1)}`;
-  }
-  if (s.length < 8 || s.length > 15) return "";
-  return `+${s}`;
-}
-function toMetaRecipientDigits(phoneE164) {
-  return phoneE164.replace(/^\+/, "").replace(/[^\d]/g, "");
-}
-async function ensureWhatsappConfigRows() {
-  await db.prepare(`INSERT OR IGNORE INTO whatsapp_platform_configs (id) VALUES (1)`).run();
-  await db.prepare(`INSERT OR IGNORE INTO whatsapp_ai_configs (id) VALUES (1)`).run();
-}
-async function getResolvedWhatsappConfig() {
-  await ensureWhatsappConfigRows();
-  const row = await db.prepare(`SELECT * FROM whatsapp_platform_configs WHERE id = 1`).get();
-  const envPhone = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim() || "";
-  const envWaba = process.env.WHATSAPP_BUSINESS_ACCOUNT_ID?.trim() || "";
-  const envAppId = process.env.WHATSAPP_APP_ID?.trim() || "";
-  const envToken = process.env.WHATSAPP_ACCESS_TOKEN?.trim() || "";
-  const envSecret = process.env.WHATSAPP_APP_SECRET?.trim() || "";
-  const envVerify = process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN?.trim() || "";
-  const envVer = process.env.WHATSAPP_API_VERSION?.trim() || "";
-  const dbPhone = String(row?.phone_number_id || "").trim();
-  const dbWaba = String(row?.business_account_id || "").trim();
-  const dbAppId = String(row?.meta_app_id || "").trim();
-  const dbToken = row?.access_token_enc ? decryptInfraSecret(String(row.access_token_enc)) : "";
-  const dbSecret = row?.app_secret_enc ? decryptInfraSecret(String(row.app_secret_enc)) : "";
-  const dbVerify = row?.verify_token_enc ? decryptInfraSecret(String(row.verify_token_enc)) : "";
-  const dbVer = String(row?.api_version || "").trim();
-  const phoneNumberId = dbPhone || envPhone;
-  const businessAccountId = dbWaba || envWaba;
-  const metaAppId = dbAppId || envAppId;
-  const accessToken = dbToken || envToken;
-  const appSecret = dbSecret || envSecret;
-  const verifyToken = dbVerify || envVerify;
-  const apiVersion = /^v\d+\.\d+$/.test(dbVer) ? dbVer : /^v\d+\.\d+$/.test(envVer) ? envVer : DEFAULT_META_API_VERSION;
-  const configured = Boolean(phoneNumberId && accessToken);
-  const usedDb = Boolean(dbPhone || dbToken || dbWaba || dbSecret || dbVerify);
-  const usedEnv = Boolean(!dbPhone && envPhone || !dbToken && envToken);
-  const source = !configured ? "UNCONFIGURED" : usedDb && usedEnv ? "MIXED" : usedDb ? "DB" : "ENV";
-  const enabledFlag = Number(row?.enabled ?? 0) === 1;
-  return {
-    configured,
-    enabled: configured ? enabledFlag : false,
-    source,
-    phoneNumberId,
-    businessAccountId,
-    metaAppId,
-    apiVersion,
-    accessToken,
-    appSecret,
-    verifyToken,
-    senderName: String(row?.sender_name || "KRR GLOBAL").trim() || "KRR GLOBAL",
-    businessDisplayName: String(row?.business_display_name || "KRR GLOBAL Academic Portal").trim(),
-    webhookStatus: String(row?.webhook_status || "NOT_VERIFIED"),
-    connectionStatus: configured ? String(row?.connection_status || "CONFIGURED") : "AWAITING_CREDENTIALS",
-    lastTestedAt: row?.last_tested_at ? String(row.last_tested_at) : null,
-    lastWebhookAt: row?.last_webhook_at ? String(row.last_webhook_at) : null,
-    lastError: String(row?.last_error || ""),
-    retryMaxAttempts: Math.max(1, Math.min(10, Number(row?.retry_max_attempts ?? 3))),
-    retryIntervalSeconds: Math.max(15, Math.min(3600, Number(row?.retry_interval_seconds ?? 120))),
-    rateLimitPerMinute: Math.max(1, Math.min(600, Number(row?.rate_limit_per_minute ?? 30))),
-    dailySchoolLimit: Math.max(1, Math.min(5e4, Number(row?.daily_school_limit ?? 500))),
-    updatedAt: row?.updated_at ? String(row.updated_at) : null
-  };
-}
-async function getPublicSafeWhatsappPlatformConfig() {
-  const cfg = await getResolvedWhatsappConfig();
-  const row = await db.prepare(`SELECT enabled FROM whatsapp_platform_configs WHERE id = 1`).get();
-  return {
-    configured: cfg.configured,
-    enabled: Number(row?.enabled ?? 0) === 1,
-    source: cfg.source,
-    phone_number_id: cfg.phoneNumberId,
-    business_account_id: cfg.businessAccountId,
-    meta_app_id: cfg.metaAppId,
-    api_version: cfg.apiVersion,
-    access_token_configured: Boolean(cfg.accessToken),
-    access_token_masked: maskSecret(cfg.accessToken),
-    app_secret_configured: Boolean(cfg.appSecret),
-    app_secret_masked: maskSecret(cfg.appSecret),
-    verify_token_configured: Boolean(cfg.verifyToken),
-    verify_token_masked: maskSecret(cfg.verifyToken),
-    sender_name: cfg.senderName,
-    business_display_name: cfg.businessDisplayName,
-    webhook_status: cfg.webhookStatus,
-    connection_status: cfg.connectionStatus,
-    last_tested_at: cfg.lastTestedAt,
-    last_webhook_at: cfg.lastWebhookAt,
-    last_error: cfg.lastError,
-    retry_max_attempts: cfg.retryMaxAttempts,
-    retry_interval_seconds: cfg.retryIntervalSeconds,
-    rate_limit_per_minute: cfg.rateLimitPerMinute,
-    daily_school_limit: cfg.dailySchoolLimit,
-    updated_at: cfg.updatedAt
-  };
-}
-async function saveWhatsappPlatformConfig(payload, actorUserId) {
-  await ensureWhatsappConfigRows();
-  const prev = await db.prepare(`SELECT * FROM whatsapp_platform_configs WHERE id = 1`).get();
-  const keepOrEncrypt = (incoming, existingEnc, clearFlag) => {
-    if (clearFlag === true) return "";
-    if (typeof incoming !== "string") return String(existingEnc || "");
-    const trimmed = incoming.trim();
-    if (!trimmed || trimmed.includes("\u2022\u2022\u2022\u2022")) return String(existingEnc || "");
-    return encryptInfraSecret(trimmed);
-  };
-  const apiVersionRaw = String(payload.api_version ?? prev?.api_version ?? DEFAULT_META_API_VERSION).trim();
-  const apiVersion = /^v\d+\.\d+$/.test(apiVersionRaw) ? apiVersionRaw : DEFAULT_META_API_VERSION;
-  const clamp = (raw, fallback, min, max) => {
-    const n = Number(raw);
-    return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
-  };
-  const nextPhoneId = payload.phone_number_id !== void 0 ? String(payload.phone_number_id || "").trim() : String(prev?.phone_number_id || "");
-  const nextTokenEnc = keepOrEncrypt(payload.access_token, prev?.access_token_enc, payload.clear_access_token);
-  const nextSecretEnc = keepOrEncrypt(payload.app_secret, prev?.app_secret_enc, payload.clear_app_secret);
-  const nextVerifyEnc = keepOrEncrypt(payload.verify_token, prev?.verify_token_enc, payload.clear_verify_token);
-  const hasCreds = Boolean(
-    (nextPhoneId || process.env.WHATSAPP_PHONE_NUMBER_ID?.trim()) && (nextTokenEnc || process.env.WHATSAPP_ACCESS_TOKEN?.trim())
-  );
-  await db.prepare(
-    `UPDATE whatsapp_platform_configs SET
-        enabled = ?,
-        phone_number_id = ?,
-        business_account_id = ?,
-        meta_app_id = ?,
-        api_version = ?,
-        access_token_enc = ?,
-        app_secret_enc = ?,
-        verify_token_enc = ?,
-        sender_name = ?,
-        business_display_name = ?,
-        connection_status = ?,
-        retry_max_attempts = ?,
-        retry_interval_seconds = ?,
-        rate_limit_per_minute = ?,
-        daily_school_limit = ?,
-        updated_by = ?,
-        updated_at = ?
-       WHERE id = 1`
-  ).run(
-    payload.enabled !== void 0 ? payload.enabled ? 1 : 0 : Number(prev?.enabled ?? 0),
-    nextPhoneId,
-    payload.business_account_id !== void 0 ? String(payload.business_account_id || "").trim() : String(prev?.business_account_id || ""),
-    payload.meta_app_id !== void 0 ? String(payload.meta_app_id || "").trim() : String(prev?.meta_app_id || ""),
-    apiVersion,
-    nextTokenEnc,
-    nextSecretEnc,
-    nextVerifyEnc,
-    payload.sender_name !== void 0 ? String(payload.sender_name || "KRR GLOBAL").trim().slice(0, 100) || "KRR GLOBAL" : String(prev?.sender_name || "KRR GLOBAL"),
-    payload.business_display_name !== void 0 ? String(payload.business_display_name || "").trim().slice(0, 120) : String(prev?.business_display_name || "KRR GLOBAL Academic Portal"),
-    hasCreds ? String(prev?.connection_status || "") === "OPERATIONAL" ? "OPERATIONAL" : "CONFIGURED" : "AWAITING_CREDENTIALS",
-    clamp(payload.retry_max_attempts, Number(prev?.retry_max_attempts ?? 3), 1, 10),
-    clamp(payload.retry_interval_seconds, Number(prev?.retry_interval_seconds ?? 120), 15, 3600),
-    clamp(payload.rate_limit_per_minute, Number(prev?.rate_limit_per_minute ?? 30), 1, 600),
-    clamp(payload.daily_school_limit, Number(prev?.daily_school_limit ?? 500), 1, 5e4),
-    actorUserId,
-    (/* @__PURE__ */ new Date()).toISOString()
-  );
-  return getPublicSafeWhatsappPlatformConfig();
-}
-async function testWhatsappCloudConnection() {
-  const cfg = await getResolvedWhatsappConfig();
-  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-  if (!cfg.configured) {
-    await db.prepare(
-      `UPDATE whatsapp_platform_configs
-         SET connection_status = 'AWAITING_CREDENTIALS', last_tested_at = ?, last_error = ?
-         WHERE id = 1`
-    ).run(nowIso, "WhatsApp Phone Number ID or Access Token is not configured.");
-    return {
-      status: "AWAITING_CREDENTIALS",
-      detail: "WhatsApp Phone Number ID or Access Token is awaiting configuration.",
-      apiVersion: cfg.apiVersion
-    };
-  }
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12e3);
-    let resp;
-    try {
-      resp = await fetch(
-        `https://graph.facebook.com/${cfg.apiVersion}/${encodeURIComponent(cfg.phoneNumberId)}?fields=id,display_phone_number,verified_name,quality_rating`,
-        {
-          headers: { Authorization: `Bearer ${cfg.accessToken}` },
-          signal: controller.signal
-        }
-      );
-    } finally {
-      clearTimeout(timer);
-    }
-    const bodyText = await resp.text();
-    if (!resp.ok) {
-      const errDetail = `Meta Graph API HTTP ${resp.status}: ${bodyText.slice(0, 220)}`;
-      await db.prepare(
-        `UPDATE whatsapp_platform_configs
-           SET connection_status = 'CONNECTION_FAILED', last_tested_at = ?, last_error = ?
-           WHERE id = 1`
-      ).run(nowIso, errDetail);
-      return { status: "CONNECTION_FAILED", detail: errDetail, apiVersion: cfg.apiVersion };
-    }
-    let parsed = {};
-    try {
-      parsed = JSON.parse(bodyText);
-    } catch {
-    }
-    const detail = `Verified phone ${String(parsed.display_phone_number || cfg.phoneNumberId)} (${String(
-      parsed.verified_name || cfg.businessDisplayName
-    )}) via Meta Graph API ${cfg.apiVersion}.`;
-    await db.prepare(
-      `UPDATE whatsapp_platform_configs
-         SET connection_status = 'OPERATIONAL', last_tested_at = ?, last_error = ''
-         WHERE id = 1`
-    ).run(nowIso);
-    return {
-      status: "OPERATIONAL",
-      detail,
-      verifiedName: parsed.verified_name ? String(parsed.verified_name) : void 0,
-      displayPhoneNumber: parsed.display_phone_number ? String(parsed.display_phone_number) : void 0,
-      apiVersion: cfg.apiVersion
-    };
-  } catch (err) {
-    const errDetail = err.message || "Meta Graph API connection failed.";
-    await db.prepare(
-      `UPDATE whatsapp_platform_configs
-         SET connection_status = 'CONNECTION_FAILED', last_tested_at = ?, last_error = ?
-         WHERE id = 1`
-    ).run(nowIso, errDetail.slice(0, 260));
-    return { status: "CONNECTION_FAILED", detail: errDetail, apiVersion: cfg.apiVersion };
-  }
-}
-async function syncMetaTemplates() {
-  const cfg = await getResolvedWhatsappConfig();
-  if (!cfg.configured || !cfg.businessAccountId) {
-    return {
-      ok: false,
-      synced: 0,
-      detail: "WhatsApp Access Token and Business Account ID (WABA ID) are required to sync templates from Meta."
-    };
-  }
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15e3);
-    let resp;
-    try {
-      resp = await fetch(
-        `https://graph.facebook.com/${cfg.apiVersion}/${encodeURIComponent(cfg.businessAccountId)}/message_templates?limit=100`,
-        {
-          headers: { Authorization: `Bearer ${cfg.accessToken}` },
-          signal: controller.signal
-        }
-      );
-    } finally {
-      clearTimeout(timer);
-    }
-    const txt = await resp.text();
-    if (!resp.ok) {
-      return { ok: false, synced: 0, detail: `Meta API HTTP ${resp.status}: ${txt.slice(0, 220)}` };
-    }
-    const json = JSON.parse(txt);
-    const items = Array.isArray(json.data) ? json.data : [];
-    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-    let synced = 0;
-    for (const item of items) {
-      const lang = String(item.language || "en").slice(0, 10);
-      const header = item.components?.find((c) => c.type === "HEADER")?.text || "";
-      const body = item.components?.find((c) => c.type === "BODY")?.text || "";
-      const footer = item.components?.find((c) => c.type === "FOOTER")?.text || "";
-      const statusRaw = String(item.status || "PENDING").toUpperCase();
-      const metaStatus = ["APPROVED", "PENDING", "REJECTED"].includes(statusRaw) ? statusRaw : "PENDING";
-      const existing = await db.prepare(`SELECT id FROM whatsapp_templates WHERE school_id IS NULL AND name = ? AND language = ? LIMIT 1`).get(item.name, lang);
-      if (existing) {
-        await db.prepare(
-          `UPDATE whatsapp_templates
-             SET meta_template_id = ?, meta_status = ?, category = ?, header_text = ?, body_text = ?, footer_text = ?,
-                 synced_at = ?, updated_at = ?
-             WHERE id = ?`
-        ).run(item.id, metaStatus, item.category || "UTILITY", header, body || "(Meta template)", footer, nowIso, nowIso, existing.id);
-      } else {
-        await db.prepare(
-          `INSERT INTO whatsapp_templates (
-              school_id, name, category, language, header_text, body_text, footer_text,
-              variables_json, meta_template_id, meta_status, is_active, synced_at
-            ) VALUES (NULL, ?, ?, ?, ?, ?, ?, '[]', ?, ?, 1, ?)`
-        ).run(item.name, item.category || "UTILITY", lang, header, body || "(Meta template)", footer, item.id, metaStatus, nowIso);
-      }
-      synced += 1;
-    }
-    return {
-      ok: true,
-      synced,
-      detail: `Synced ${synced} template(s) from Meta WhatsApp Business Account.`
-    };
-  } catch (err) {
-    return { ok: false, synced: 0, detail: err.message || "Template sync failed." };
-  }
-}
-function renderWhatsappTemplate(text2, vars) {
-  let out = String(text2 || "");
-  for (const [key, val] of Object.entries(vars)) {
-    const safeVal = val === void 0 || val === null ? "" : String(val);
-    out = out.split(`{{${key}}}`).join(safeVal);
-    out = out.split(`{${key}}`).join(safeVal);
-  }
-  return out;
-}
-async function getSchoolWhatsappConfig(schoolId) {
-  const row = await db.prepare(`SELECT * FROM whatsapp_school_configs WHERE school_id = ?`).get(schoolId);
-  const platformCfg = await getResolvedWhatsappConfig();
-  return {
-    school_id: schoolId,
-    enabled: row ? Number(row.enabled) === 1 : true,
-    allow_bulk: row ? Number(row.allow_bulk) === 1 : true,
-    daily_limit: row ? Number(row.daily_limit) : Math.min(250, platformCfg.dailySchoolLimit),
-    sender_label: row ? String(row.sender_label || "") : "",
-    notification_rules: (() => {
-      try {
-        return row?.notification_rules_json ? JSON.parse(String(row.notification_rules_json)) : {};
-      } catch {
-        return {};
-      }
-    })(),
-    updated_at: row?.updated_at ? String(row.updated_at) : null
-  };
-}
-async function sendMetaCloudMessage(params) {
-  const toDigits = toMetaRecipientDigits(params.toPhoneE164);
-  if (!toDigits) {
-    return {
-      ok: false,
-      providerMessageId: null,
-      errorCode: "INVALID_PHONE",
-      errorMessage: "Recipient phone number is invalid for WhatsApp E.164 format.",
-      rawResponse: "",
-      httpStatus: 0
-    };
-  }
-  let payload;
-  const mType = String(params.messageType || "TEXT").toUpperCase();
-  if (mType === "TEMPLATE" && params.templateName) {
-    const components = [];
-    if (params.templateParameters && params.templateParameters.length > 0) {
-      components.push({
-        type: "body",
-        parameters: params.templateParameters.map((p) => ({ type: "text", text: String(p).slice(0, 1024) }))
-      });
-    }
-    payload = {
-      messaging_product: "whatsapp",
-      to: toDigits,
-      type: "template",
-      template: {
-        name: params.templateName,
-        language: { code: params.templateLanguage || "en" },
-        ...components.length > 0 ? { components } : {}
-      }
-    };
-  } else if ((mType === "DOCUMENT" || params.mediaUrl && params.mediaMime === "application/pdf") && params.mediaUrl) {
-    payload = {
-      messaging_product: "whatsapp",
-      to: toDigits,
-      type: "document",
-      document: {
-        link: params.mediaUrl,
-        caption: params.bodyText.slice(0, 1024),
-        filename: params.mediaFilename || "document.pdf"
-      }
-    };
-  } else if ((mType === "IMAGE" || params.mediaUrl && String(params.mediaMime || "").startsWith("image/")) && params.mediaUrl) {
-    payload = {
-      messaging_product: "whatsapp",
-      to: toDigits,
-      type: "image",
-      image: {
-        link: params.mediaUrl,
-        caption: params.bodyText.slice(0, 1024)
-      }
-    };
-  } else {
-    payload = {
-      messaging_product: "whatsapp",
-      to: toDigits,
-      type: "text",
-      text: {
-        preview_url: false,
-        body: params.bodyText.slice(0, 4096)
-      }
-    };
-  }
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15e3);
-    let resp;
-    try {
-      resp = await fetch(
-        `https://graph.facebook.com/${params.cfg.apiVersion}/${encodeURIComponent(params.cfg.phoneNumberId)}/messages`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${params.cfg.accessToken}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(payload),
-          signal: controller.signal
-        }
-      );
-    } finally {
-      clearTimeout(timer);
-    }
-    const rawText = await resp.text();
-    let parsed = {};
-    try {
-      parsed = JSON.parse(rawText);
-    } catch {
-    }
-    if (!resp.ok) {
-      const errObj = parsed.error || {};
-      return {
-        ok: false,
-        providerMessageId: null,
-        errorCode: String(errObj.code || resp.status),
-        errorMessage: String(errObj.message || rawText.slice(0, 260)),
-        rawResponse: rawText.slice(0, 1e3),
-        httpStatus: resp.status
-      };
-    }
-    const msgs = Array.isArray(parsed.messages) ? parsed.messages : [];
-    const providerId = msgs[0]?.id ? String(msgs[0].id) : null;
-    return {
-      ok: true,
-      providerMessageId: providerId,
-      errorCode: "",
-      errorMessage: "",
-      rawResponse: rawText.slice(0, 1e3),
-      httpStatus: resp.status
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      providerMessageId: null,
-      errorCode: "NETWORK_ERROR",
-      errorMessage: err.message || "Network failure contacting Meta Graph API.",
-      rawResponse: "",
-      httpStatus: 0
-    };
-  }
-}
-async function isPhoneOptedOut(phoneE164, schoolId) {
-  try {
-    const rows = await db.prepare(
-      `SELECT school_id, opted_in, opt_out_reason
-         FROM whatsapp_consents
-         WHERE phone_e164 = ? AND (school_id IS NULL OR school_id = ?)
-         ORDER BY CASE WHEN school_id IS NULL THEN 1 ELSE 0 END ASC`
-    ).all(phoneE164, schoolId ?? 0);
-    const optOut = rows.find((r) => Number(r.opted_in) === 0);
-    if (optOut) {
-      return { optedOut: true, reason: optOut.opt_out_reason || "Recipient opted out of WhatsApp messages" };
-    }
-  } catch {
-  }
-  return { optedOut: false, reason: "" };
-}
-async function setWhatsappConsent(params) {
-  const phoneE164 = normalizePhoneE164(params.phone);
-  if (!phoneE164) throw new Error("Invalid phone number for WhatsApp consent record.");
-  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-  const existing = params.schoolId === null ? await db.prepare(`SELECT id, role FROM whatsapp_consents WHERE phone_e164 = ? AND school_id IS NULL LIMIT 1`).get(phoneE164) : await db.prepare(`SELECT id, role FROM whatsapp_consents WHERE phone_e164 = ? AND school_id = ? LIMIT 1`).get(phoneE164, params.schoolId);
-  if (existing) {
-    await db.prepare(
-      `UPDATE whatsapp_consents
-         SET opted_in = ?, opt_out_reason = ?, source = ?, user_id = COALESCE(?, user_id),
-             role = ?, updated_at = ?
-         WHERE id = ?`
-    ).run(
-      params.optedIn ? 1 : 0,
-      params.reason || "",
-      params.source || "ADMIN",
-      params.userId ?? null,
-      params.role || existing.role || "",
-      nowIso,
-      existing.id
-    );
-  } else {
-    await db.prepare(
-      `INSERT INTO whatsapp_consents (school_id, phone_e164, user_id, role, opted_in, opt_out_reason, source, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(
-      params.schoolId,
-      phoneE164,
-      params.userId ?? null,
-      params.role || "",
-      params.optedIn ? 1 : 0,
-      params.reason || "",
-      params.source || "ADMIN",
-      nowIso
-    );
-  }
-  if (params.schoolId) {
-    await db.prepare(
-      `UPDATE parents SET whatsapp_opt_in = ?
-         WHERE school_id = ? AND (whatsapp_number = ? OR phone = ? OR whatsapp_number = ?)`
-    ).run(params.optedIn ? 1 : 0, params.schoolId, phoneE164, phoneE164, phoneE164.replace(/^\+/, ""));
-  }
-  return phoneE164;
-}
-async function resolveCampaignRecipients(params) {
-  const { schoolId } = params;
-  let target = { ...params.target };
-  if (schoolId && Array.isArray(target.group_ids) && target.group_ids.length > 0) {
-    for (const gid of target.group_ids) {
-      const grp = await db.prepare(
-        `SELECT member_filter_json, manual_recipients_json
-           FROM whatsapp_recipient_groups WHERE id = ? AND school_id = ?`
-      ).get(Number(gid), schoolId);
-      if (!grp) continue;
-      try {
-        const filter = JSON.parse(grp.member_filter_json || "{}");
-        target.all_parents = target.all_parents || filter.all_parents;
-        target.all_students = target.all_students || filter.all_students;
-        target.all_staff = target.all_staff || filter.all_staff;
-        target.all_eligible = target.all_eligible || filter.all_eligible;
-        target.roles = Array.from(/* @__PURE__ */ new Set([...target.roles || [], ...filter.roles || []]));
-        target.department_ids = Array.from(/* @__PURE__ */ new Set([...target.department_ids || [], ...filter.department_ids || []]));
-        target.class_ids = Array.from(/* @__PURE__ */ new Set([...target.class_ids || [], ...filter.class_ids || []]));
-        target.user_ids = Array.from(/* @__PURE__ */ new Set([...target.user_ids || [], ...filter.user_ids || []]));
-      } catch {
-      }
-      try {
-        const manual = JSON.parse(grp.manual_recipients_json || "[]");
-        target.manual_phones = [...target.manual_phones || [], ...manual];
-      } catch {
-      }
-    }
-  }
-  let schoolName = "KRR GLOBAL";
-  if (schoolId) {
-    const sc = await db.prepare(`SELECT name FROM schools WHERE id = ?`).get(schoolId);
-    if (sc?.name) schoolName = sc.name;
-  }
-  const byPhone = /* @__PURE__ */ new Map();
-  const addCandidate = async (cand) => {
-    const phone = normalizePhoneE164(cand.rawPhone);
-    if (!phone) return;
-    if (byPhone.has(phone)) return;
-    const consent = await isPhoneOptedOut(phone, cand.schoolId);
-    const optedIn = cand.explicitOptIn === false ? false : !consent.optedOut;
-    byPhone.set(phone, {
-      phone,
-      name: cand.name || "Member",
-      role: cand.role || "member",
-      userId: cand.userId,
-      schoolId: cand.schoolId,
-      optedIn,
-      optOutReason: cand.explicitOptIn === false ? "Opted out in parent communication preferences" : consent.optedOut ? consent.reason : void 0,
-      schoolName: cand.schoolName || schoolName,
-      source: cand.source
-    });
-  };
-  const schoolClause = schoolId ? `u.school_id = ? AND u.is_active = 1` : `u.is_active = 1`;
-  const baseParams = schoolId ? [schoolId] : [];
-  if (target.all_eligible) {
-    const users2 = await db.prepare(
-      `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
-         FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
-         WHERE ${schoolClause} AND COALESCE(u.phone, '') != ''`
-    ).all(...baseParams);
-    for (const u of users2) {
-      await addCandidate({
-        rawPhone: String(u.phone || ""),
-        name: String(u.full_name || ""),
-        role: String(u.role || ""),
-        userId: Number(u.id),
-        schoolId: u.school_id ? Number(u.school_id) : null,
-        schoolName: u.school_name ? String(u.school_name) : schoolName,
-        source: "ALL_ELIGIBLE"
-      });
-    }
-  }
-  if (target.all_staff) {
-    const staffUsers = await db.prepare(
-      `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
-         FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
-         WHERE ${schoolClause} AND u.role NOT IN ('parent', 'student') AND COALESCE(u.phone, '') != ''`
-    ).all(...baseParams);
-    for (const u of staffUsers) {
-      await addCandidate({
-        rawPhone: String(u.phone || ""),
-        name: String(u.full_name || ""),
-        role: String(u.role || ""),
-        userId: Number(u.id),
-        schoolId: u.school_id ? Number(u.school_id) : null,
-        schoolName: u.school_name ? String(u.school_name) : schoolName,
-        source: "ALL_STAFF"
-      });
-    }
-  }
-  if (target.all_parents || target.all_eligible) {
-    const parents2 = await db.prepare(
-      `SELECT p.id, p.school_id, p.user_id, p.full_name, p.phone, p.whatsapp_number, p.whatsapp_opt_in, sc.name AS school_name
-         FROM parents p LEFT JOIN schools sc ON sc.id = p.school_id
-         WHERE ${schoolId ? "p.school_id = ?" : "1=1"}
-           AND (COALESCE(p.whatsapp_number, '') != '' OR COALESCE(p.phone, '') != '')`
-    ).all(...schoolId ? [schoolId] : []);
-    for (const p of parents2) {
-      await addCandidate({
-        rawPhone: String(p.whatsapp_number || p.phone || ""),
-        name: String(p.full_name || "Parent"),
-        role: "parent",
-        userId: p.user_id ? Number(p.user_id) : null,
-        schoolId: p.school_id ? Number(p.school_id) : null,
-        schoolName: p.school_name ? String(p.school_name) : schoolName,
-        explicitOptIn: Number(p.whatsapp_opt_in ?? 1) === 1,
-        source: "ALL_PARENTS"
-      });
-    }
-  }
-  if (target.all_students) {
-    const students2 = await db.prepare(
-      `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
-         FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
-         WHERE ${schoolClause} AND u.role = 'student' AND COALESCE(u.phone, '') != ''`
-    ).all(...baseParams);
-    for (const u of students2) {
-      await addCandidate({
-        rawPhone: String(u.phone || ""),
-        name: String(u.full_name || "Student"),
-        role: "student",
-        userId: Number(u.id),
-        schoolId: u.school_id ? Number(u.school_id) : null,
-        schoolName: u.school_name ? String(u.school_name) : schoolName,
-        source: "ALL_STUDENTS"
-      });
-    }
-  }
-  if (Array.isArray(target.roles) && target.roles.length > 0) {
-    const cleanRoles = target.roles.map((r) => String(r || "").trim()).filter(Boolean);
-    if (cleanRoles.length > 0) {
-      const ph = cleanRoles.map(() => "?").join(",");
-      const roleUsers = await db.prepare(
-        `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
-           FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
-           WHERE ${schoolClause} AND u.role IN (${ph}) AND COALESCE(u.phone, '') != ''`
-      ).all(...baseParams, ...cleanRoles);
-      for (const u of roleUsers) {
-        await addCandidate({
-          rawPhone: String(u.phone || ""),
-          name: String(u.full_name || ""),
-          role: String(u.role || ""),
-          userId: Number(u.id),
-          schoolId: u.school_id ? Number(u.school_id) : null,
-          schoolName: u.school_name ? String(u.school_name) : schoolName,
-          source: `ROLE:${u.role}`
-        });
-      }
-      const rbacUsers = await db.prepare(
-        `SELECT DISTINCT u.id, u.school_id, u.full_name, u.phone, r.code AS assigned_role, sc.name AS school_name
-           FROM user_role_assignments ura
-           JOIN rbac_roles r ON r.id = ura.role_id
-           JOIN users u ON u.id = ura.user_id
-           LEFT JOIN schools sc ON sc.id = u.school_id
-           WHERE ${schoolClause} AND r.code IN (${ph}) AND COALESCE(u.phone, '') != ''`
-      ).all(...baseParams, ...cleanRoles);
-      for (const u of rbacUsers) {
-        await addCandidate({
-          rawPhone: String(u.phone || ""),
-          name: String(u.full_name || ""),
-          role: String(u.assigned_role || ""),
-          userId: Number(u.id),
-          schoolId: u.school_id ? Number(u.school_id) : null,
-          schoolName: u.school_name ? String(u.school_name) : schoolName,
-          source: `RBAC_ROLE:${u.assigned_role}`
-        });
-      }
-    }
-  }
-  if (Array.isArray(target.department_ids) && target.department_ids.length > 0) {
-    const ids = target.department_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0);
-    if (ids.length > 0) {
-      const ph = ids.map(() => "?").join(",");
-      const deptUsers = await db.prepare(
-        `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
-           FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
-           WHERE ${schoolClause} AND u.department_id IN (${ph}) AND COALESCE(u.phone, '') != ''`
-      ).all(...baseParams, ...ids);
-      for (const u of deptUsers) {
-        await addCandidate({
-          rawPhone: String(u.phone || ""),
-          name: String(u.full_name || ""),
-          role: String(u.role || ""),
-          userId: Number(u.id),
-          schoolId: u.school_id ? Number(u.school_id) : null,
-          schoolName: u.school_name ? String(u.school_name) : schoolName,
-          source: "DEPARTMENT"
-        });
-      }
-    }
-  }
-  if (Array.isArray(target.class_ids) && target.class_ids.length > 0) {
-    const ids = target.class_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0);
-    if (ids.length > 0) {
-      const ph = ids.map(() => "?").join(",");
-      const clsParents = await db.prepare(
-        `SELECT DISTINCT p.id, p.school_id, p.user_id, p.full_name, p.phone, p.whatsapp_number, p.whatsapp_opt_in, sc.name AS school_name
-           FROM students st
-           JOIN parents p ON p.id = st.parent_id
-           LEFT JOIN schools sc ON sc.id = p.school_id
-           WHERE ${schoolId ? "st.school_id = ? AND" : ""} st.class_id IN (${ph})
-             AND (COALESCE(p.whatsapp_number, '') != '' OR COALESCE(p.phone, '') != '')`
-      ).all(...schoolId ? [schoolId, ...ids] : ids);
-      for (const p of clsParents) {
-        await addCandidate({
-          rawPhone: String(p.whatsapp_number || p.phone || ""),
-          name: String(p.full_name || "Parent"),
-          role: "parent",
-          userId: p.user_id ? Number(p.user_id) : null,
-          schoolId: p.school_id ? Number(p.school_id) : null,
-          schoolName: p.school_name ? String(p.school_name) : schoolName,
-          explicitOptIn: Number(p.whatsapp_opt_in ?? 1) === 1,
-          source: "CLASS_PARENTS"
-        });
-      }
-      const clsStudents = await db.prepare(
-        `SELECT DISTINCT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
-           FROM students st
-           JOIN users u ON u.id = st.user_id
-           LEFT JOIN schools sc ON sc.id = u.school_id
-           WHERE ${schoolId ? "st.school_id = ? AND" : ""} st.class_id IN (${ph})
-             AND COALESCE(u.phone, '') != ''`
-      ).all(...schoolId ? [schoolId, ...ids] : ids);
-      for (const u of clsStudents) {
-        await addCandidate({
-          rawPhone: String(u.phone || ""),
-          name: String(u.full_name || "Student"),
-          role: "student",
-          userId: Number(u.id),
-          schoolId: u.school_id ? Number(u.school_id) : null,
-          schoolName: u.school_name ? String(u.school_name) : schoolName,
-          source: "CLASS_STUDENTS"
-        });
-      }
-    }
-  }
-  if (Array.isArray(target.user_ids) && target.user_ids.length > 0) {
-    const ids = target.user_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0);
-    if (ids.length > 0) {
-      const ph = ids.map(() => "?").join(",");
-      const users2 = await db.prepare(
-        `SELECT u.id, u.school_id, u.full_name, u.phone, u.role, sc.name AS school_name
-           FROM users u LEFT JOIN schools sc ON sc.id = u.school_id
-           WHERE ${schoolClause} AND u.id IN (${ph}) AND COALESCE(u.phone, '') != ''`
-      ).all(...baseParams, ...ids);
-      for (const u of users2) {
-        await addCandidate({
-          rawPhone: String(u.phone || ""),
-          name: String(u.full_name || ""),
-          role: String(u.role || ""),
-          userId: Number(u.id),
-          schoolId: u.school_id ? Number(u.school_id) : null,
-          schoolName: u.school_name ? String(u.school_name) : schoolName,
-          source: "INDIVIDUAL_USER"
-        });
-      }
-    }
-  }
-  if (Array.isArray(target.manual_phones)) {
-    for (const m of target.manual_phones) {
-      await addCandidate({
-        rawPhone: String(m.phone || ""),
-        name: String(m.name || "Recipient"),
-        role: String(m.role || "external"),
-        userId: null,
-        schoolId,
-        schoolName,
-        source: "MANUAL"
-      });
-    }
-  }
-  return Array.from(byPhone.values());
-}
-async function refreshCampaignCounters(campaignId) {
-  const stats = await db.prepare(
-    `SELECT COUNT(*) AS total,
-              SUM(CASE WHEN status IN ('SENT', 'ACCEPTED', 'DELIVERED', 'READ') THEN 1 ELSE 0 END) AS sent_cnt,
-              SUM(CASE WHEN status IN ('DELIVERED', 'READ') THEN 1 ELSE 0 END) AS deliv_cnt,
-              SUM(CASE WHEN status = 'READ' THEN 1 ELSE 0 END) AS read_cnt,
-              SUM(CASE WHEN status IN ('FAILED', 'QUEUED_NO_WHATSAPP') THEN 1 ELSE 0 END) AS fail_cnt,
-              SUM(CASE WHEN status = 'SKIPPED_OPT_OUT' THEN 1 ELSE 0 END) AS skip_cnt,
-              SUM(CASE WHEN status IN ('QUEUED', 'SCHEDULED', 'PROCESSING') THEN 1 ELSE 0 END) AS pending_cnt,
-              SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END) AS cancel_cnt
-       FROM whatsapp_messages WHERE campaign_id = ?`
-  ).get(campaignId);
-  if (!stats) return;
-  const total = Number(stats.total ?? 0);
-  const sent = Number(stats.sent_cnt ?? 0);
-  const delivered = Number(stats.deliv_cnt ?? 0);
-  const read = Number(stats.read_cnt ?? 0);
-  const failed = Number(stats.fail_cnt ?? 0);
-  const skipped = Number(stats.skip_cnt ?? 0);
-  const pending = Number(stats.pending_cnt ?? 0);
-  const cancelled = Number(stats.cancel_cnt ?? 0);
-  let status = "COMPLETED";
-  if (total === 0) status = "COMPLETED";
-  else if (cancelled === total) status = "CANCELLED";
-  else if (pending > 0) status = sent > 0 || failed > 0 ? "PROCESSING" : "SCHEDULED";
-  else if (failed > 0 && sent > 0) status = "PARTIAL";
-  else if (failed > 0 && sent === 0) status = "FAILED";
-  await db.prepare(
-    `UPDATE whatsapp_campaigns
-       SET status = ?, total_recipients = ?, sent_count = ?, delivered_count = ?,
-           read_count = ?, failed_count = ?, skipped_count = ?, updated_at = ?
-       WHERE id = ?`
-  ).run(status, total, sent, delivered, read, failed, skipped, (/* @__PURE__ */ new Date()).toISOString(), campaignId);
-}
-async function enqueueWhatsappCampaign(params) {
-  const cfg = await getResolvedWhatsappConfig();
-  if (params.schoolId) {
-    const schoolCfg = await getSchoolWhatsappConfig(params.schoolId);
-    if (!schoolCfg.enabled) {
-      throw new Error("WhatsApp messaging is disabled for this school by administrator policy.");
-    }
-    const recipientsCheck = await resolveCampaignRecipients({ schoolId: params.schoolId, target: params.target });
-    if (recipientsCheck.length > 1 && !schoolCfg.allow_bulk) {
-      throw new Error("Bulk WhatsApp messaging is disabled for this school.");
-    }
-    const todayPrefix = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
-    const todayRow = await db.prepare(
-      `SELECT COUNT(*) AS cnt FROM whatsapp_messages
-         WHERE school_id = ? AND direction = 'OUTBOUND' AND created_at >= ? AND status NOT IN ('CANCELLED', 'SKIPPED_OPT_OUT')`
-    ).get(params.schoolId, `${todayPrefix} 00:00:00`);
-    const usedToday = Number(todayRow?.cnt ?? 0);
-    const maxLimit = Math.min(schoolCfg.daily_limit, cfg.dailySchoolLimit);
-    if (usedToday + recipientsCheck.filter((r) => r.optedIn).length > maxLimit) {
-      throw new Error(
-        `Daily school WhatsApp limit exceeded (${usedToday}/${maxLimit} already used today). Reduce recipients or contact Platform Super Admin.`
-      );
-    }
-  }
-  const recipients = await resolveCampaignRecipients({ schoolId: params.schoolId, target: params.target });
-  if (recipients.length === 0) {
-    throw new Error("No eligible recipients with valid WhatsApp phone numbers matched your selection.");
-  }
-  let tpl;
-  if (params.templateId) {
-    tpl = await db.prepare(`SELECT id, name, body_text, language, meta_status FROM whatsapp_templates WHERE id = ?`).get(params.templateId);
-  }
-  const isScheduled = Boolean(params.scheduledAt && Date.parse(params.scheduledAt) > Date.now() + 3e4);
-  const normalizedScheduled = isScheduled ? new Date(params.scheduledAt).toISOString() : null;
-  const initialCampaignStatus = isScheduled ? "SCHEDULED" : "PROCESSING";
-  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-  const mediaType = params.mediaUrl ? String(params.mediaMime || "").startsWith("image/") ? "IMAGE" : "DOCUMENT" : tpl && tpl.meta_status === "APPROVED" ? "TEMPLATE" : "TEXT";
-  const campIns = await db.prepare(
-    `INSERT INTO whatsapp_campaigns (
-        school_id, created_by, title, category, notification_type, targeting_json,
-        message_body, template_id, media_file_uuid, media_url, media_filename, media_mime,
-        scheduled_at, status, total_recipients, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    params.schoolId,
-    params.createdBy,
-    params.title.slice(0, 180),
-    params.category.slice(0, 60),
-    mediaType,
-    JSON.stringify(params.target),
-    params.messageBody,
-    tpl?.id ?? null,
-    params.mediaFileUuid || "",
-    params.mediaUrl || "",
-    params.mediaFilename || "",
-    params.mediaMime || "",
-    normalizedScheduled,
-    initialCampaignStatus,
-    recipients.length,
-    nowIso,
-    nowIso
-  );
-  const campaignId = Number(campIns.lastInsertRowid);
-  let queued = 0;
-  let skippedOptOut = 0;
-  const portalUrl = params.portalUrl || process.env.APP_URL || "https://krrglobal.online";
-  for (const r of recipients) {
-    const renderedBody = renderWhatsappTemplate(params.messageBody || tpl?.body_text || "", {
-      name: r.name,
-      school_name: r.schoolName || "KRR GLOBAL",
-      portal_url: portalUrl,
-      message: params.messageBody
-    });
-    const idemKey = `camp:${campaignId}:${r.phone}`;
-    if (!r.optedIn) {
-      await db.prepare(
-        `INSERT OR IGNORE INTO whatsapp_messages (
-            campaign_id, school_id, recipient_user_id, recipient_role, recipient_name, recipient_phone,
-            direction, sender_kind, category, template_id, template_name, message_type,
-            body_text, media_file_uuid, media_url, media_mime, media_filename,
-            idempotency_key, status, max_attempts, error_message, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, 'OUTBOUND', 'CAMPAIGN', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SKIPPED_OPT_OUT', 1, ?, ?, ?)`
-      ).run(
-        campaignId,
-        r.schoolId ?? params.schoolId,
-        r.userId,
-        r.role,
-        r.name,
-        r.phone,
-        params.category,
-        tpl?.id ?? null,
-        tpl?.name || "",
-        mediaType,
-        renderedBody,
-        params.mediaFileUuid || "",
-        params.mediaUrl || "",
-        params.mediaMime || "",
-        params.mediaFilename || "",
-        idemKey,
-        r.optOutReason || "Opted out",
-        nowIso,
-        nowIso
-      );
-      skippedOptOut += 1;
-      continue;
-    }
-    await db.prepare(
-      `INSERT OR IGNORE INTO whatsapp_messages (
-          campaign_id, school_id, recipient_user_id, recipient_role, recipient_name, recipient_phone,
-          direction, sender_kind, category, template_id, template_name, message_type,
-          body_text, media_file_uuid, media_url, media_mime, media_filename,
-          idempotency_key, status, attempts, max_attempts, next_attempt_at, scheduled_at,
-          created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, 'OUTBOUND', 'CAMPAIGN', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`
-    ).run(
-      campaignId,
-      r.schoolId ?? params.schoolId,
-      r.userId,
-      r.role,
-      r.name,
-      r.phone,
-      params.category,
-      tpl?.id ?? null,
-      tpl?.name || "",
-      mediaType,
-      renderedBody,
-      params.mediaFileUuid || "",
-      params.mediaUrl || "",
-      params.mediaMime || "",
-      params.mediaFilename || "",
-      idemKey,
-      isScheduled ? "SCHEDULED" : "QUEUED",
-      cfg.retryMaxAttempts,
-      normalizedScheduled || nowIso,
-      normalizedScheduled,
-      nowIso,
-      nowIso
-    );
-    queued += 1;
-  }
-  await refreshCampaignCounters(campaignId);
-  return {
-    campaignId,
-    total: recipients.length,
-    queued,
-    skippedOptOut,
-    status: initialCampaignStatus
-  };
-}
-async function enqueueSingleWhatsappMessage(params) {
-  const phone = normalizePhoneE164(params.toPhone);
-  if (!phone) {
-    throw new Error("Invalid recipient WhatsApp phone number.");
-  }
-  const cfg = await getResolvedWhatsappConfig();
-  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-  if (!params.skipConsentCheck) {
-    const optOut = await isPhoneOptedOut(phone, params.schoolId);
-    if (optOut.optedOut) {
-      const ins2 = await db.prepare(
-        `INSERT INTO whatsapp_messages (
-            school_id, conversation_id, recipient_user_id, recipient_role, recipient_name, recipient_phone,
-            direction, sender_kind, category, template_id, template_name, message_type,
-            body_text, idempotency_key, status, max_attempts, error_message, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, 'OUTBOUND', ?, ?, ?, ?, ?, ?, ?, 'SKIPPED_OPT_OUT', 1, ?, ?, ?)`
-      ).run(
-        params.schoolId,
-        params.conversationId ?? null,
-        params.recipientUserId ?? null,
-        params.recipientRole || "",
-        params.recipientName || "",
-        phone,
-        params.senderKind || "SYSTEM",
-        params.category || "GENERAL",
-        params.templateId ?? null,
-        params.templateName || "",
-        params.messageType || "TEXT",
-        params.bodyText,
-        params.idempotencyKey || `single:${crypto8.randomUUID()}`,
-        optOut.reason,
-        nowIso,
-        nowIso
-      );
-      return { id: Number(ins2.lastInsertRowid), status: "SKIPPED_OPT_OUT", phone };
-    }
-  }
-  const idemKey = params.idempotencyKey || `single:${crypto8.randomUUID()}`;
-  const ins = await db.prepare(
-    `INSERT INTO whatsapp_messages (
-        school_id, conversation_id, recipient_user_id, recipient_role, recipient_name, recipient_phone,
-        direction, sender_kind, category, template_id, template_name, message_type,
-        body_text, idempotency_key, status, attempts, max_attempts, next_attempt_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, 'OUTBOUND', ?, ?, ?, ?, ?, ?, ?, 'QUEUED', 0, ?, ?, ?, ?)
-      ON CONFLICT (idempotency_key) DO NOTHING`
-  ).run(
-    params.schoolId,
-    params.conversationId ?? null,
-    params.recipientUserId ?? null,
-    params.recipientRole || "",
-    params.recipientName || "",
-    phone,
-    params.senderKind || "SYSTEM",
-    params.category || "GENERAL",
-    params.templateId ?? null,
-    params.templateName || "",
-    params.messageType || "TEXT",
-    params.bodyText,
-    idemKey,
-    cfg.retryMaxAttempts,
-    nowIso,
-    nowIso,
-    nowIso
-  );
-  return { id: Number(ins.lastInsertRowid), status: "QUEUED", phone };
-}
-async function cancelWhatsappCampaign(campaignId, schoolId) {
-  const camp = await db.prepare(`SELECT id, school_id FROM whatsapp_campaigns WHERE id = ?`).get(campaignId);
-  if (!camp) {
-    throw Object.assign(new Error("Campaign not found."), { status: 404 });
-  }
-  if (schoolId !== null && camp.school_id !== schoolId) {
-    throw Object.assign(new Error("Cross-tenant access denied."), { status: 403 });
-  }
-  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-  const upd = await db.prepare(
-    `UPDATE whatsapp_messages
-       SET status = 'CANCELLED', error_message = 'Cancelled prior to dispatch', updated_at = ?
-       WHERE campaign_id = ? AND status IN ('QUEUED', 'SCHEDULED')`
-  ).run(nowIso, campaignId);
-  await refreshCampaignCounters(campaignId);
-  return { cancelledMessages: Number(upd.changes ?? 0) };
-}
-async function processWhatsappQueueBatch(limit = 20) {
-  const cfg = await getResolvedWhatsappConfig();
-  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-  const effectiveLimit = Math.max(1, Math.min(limit, cfg.rateLimitPerMinute));
-  const dueRows = await db.prepare(
-    `SELECT id, campaign_id, school_id, recipient_phone, recipient_name, sender_kind, category,
-              template_id, template_name, message_type, body_text, media_url, media_mime, media_filename,
-              attempts, max_attempts
-       FROM whatsapp_messages
-       WHERE direction = 'OUTBOUND'
-         AND status IN ('QUEUED', 'SCHEDULED')
-         AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
-       ORDER BY id ASC
-       LIMIT ?`
-  ).all(nowIso, effectiveLimit);
-  let processed = 0;
-  let sent = 0;
-  let failed = 0;
-  let requeued = 0;
-  let skipped = 0;
-  const touchedCampaigns = /* @__PURE__ */ new Set();
-  for (const row of dueRows) {
-    const claim = await db.prepare(
-      `UPDATE whatsapp_messages
-         SET status = 'PROCESSING', attempts = attempts + 1, updated_at = ?
-         WHERE id = ? AND status IN ('QUEUED', 'SCHEDULED')`
-    ).run((/* @__PURE__ */ new Date()).toISOString(), row.id);
-    if (!claim.changes) continue;
-    processed += 1;
-    if (row.campaign_id) touchedCampaigns.add(row.campaign_id);
-    if (row.sender_kind !== "TEST") {
-      const optOut = await isPhoneOptedOut(row.recipient_phone, row.school_id);
-      if (optOut.optedOut) {
-        await db.prepare(
-          `UPDATE whatsapp_messages
-             SET status = 'SKIPPED_OPT_OUT', error_message = ?, updated_at = ?
-             WHERE id = ?`
-        ).run(optOut.reason, (/* @__PURE__ */ new Date()).toISOString(), row.id);
-        skipped += 1;
-        continue;
-      }
-    }
-    if (!cfg.configured || !cfg.enabled) {
-      const reason = !cfg.configured ? "WhatsApp Cloud API credentials are awaiting configuration." : "WhatsApp Cloud API integration is currently disabled by Super Administrator.";
-      await db.prepare(
-        `UPDATE whatsapp_messages
-           SET status = 'QUEUED_NO_WHATSAPP', error_code = ?, error_message = ?, updated_at = ?
-           WHERE id = ?`
-      ).run(!cfg.configured ? "AWAITING_CREDENTIALS" : "INTEGRATION_DISABLED", reason, (/* @__PURE__ */ new Date()).toISOString(), row.id);
-      failed += 1;
-      continue;
-    }
-    let templateLang = "en";
-    let sendType = row.message_type;
-    if (sendType === "TEMPLATE" && row.template_id) {
-      const tplRow = await db.prepare(`SELECT language, meta_status FROM whatsapp_templates WHERE id = ?`).get(row.template_id);
-      if (tplRow) {
-        templateLang = tplRow.language || "en";
-        if (tplRow.meta_status !== "APPROVED") {
-          sendType = "TEXT";
-        }
-      }
-    }
-    const res = await sendMetaCloudMessage({
-      cfg,
-      toPhoneE164: row.recipient_phone,
-      messageType: sendType,
-      bodyText: row.body_text,
-      templateName: row.template_name,
-      templateLanguage: templateLang,
-      mediaUrl: row.media_url,
-      mediaMime: row.media_mime,
-      mediaFilename: row.media_filename
-    });
-    const ts = (/* @__PURE__ */ new Date()).toISOString();
-    if (res.ok) {
-      await db.prepare(
-        `UPDATE whatsapp_messages
-           SET status = 'SENT', provider_message_id = ?, provider_response_json = ?,
-               error_code = '', error_message = '', sent_at = ?, updated_at = ?
-           WHERE id = ?`
-      ).run(res.providerMessageId, res.rawResponse, ts, ts, row.id);
-      sent += 1;
-    } else {
-      const nextAttempt = row.attempts + 1;
-      const isTransient = res.httpStatus === 0 || res.httpStatus === 429 || res.httpStatus >= 500;
-      if (isTransient && nextAttempt < row.max_attempts) {
-        const delayMs = cfg.retryIntervalSeconds * 1e3 * nextAttempt;
-        await db.prepare(
-          `UPDATE whatsapp_messages
-             SET status = 'QUEUED', next_attempt_at = ?, error_code = ?, error_message = ?,
-                 provider_response_json = ?, updated_at = ?
-             WHERE id = ?`
-        ).run(new Date(Date.now() + delayMs).toISOString(), res.errorCode, res.errorMessage, res.rawResponse, ts, row.id);
-        requeued += 1;
-      } else {
-        await db.prepare(
-          `UPDATE whatsapp_messages
-             SET status = 'FAILED', error_code = ?, error_message = ?,
-                 provider_response_json = ?, updated_at = ?
-             WHERE id = ?`
-        ).run(res.errorCode, res.errorMessage, res.rawResponse, ts, row.id);
-        failed += 1;
-      }
-    }
-  }
-  for (const cid of touchedCampaigns) {
-    await refreshCampaignCounters(cid);
-  }
-  return { processed, sent, failed, requeued, skipped };
-}
-function verifyMetaWebhookSignature(rawBody, signatureHeader, appSecret) {
-  if (!appSecret) return false;
-  if (!rawBody || !signatureHeader || !signatureHeader.startsWith("sha256=")) return false;
-  const expectedHex = crypto8.createHmac("sha256", appSecret).update(rawBody).digest("hex");
-  const providedHex = signatureHeader.slice(7).trim();
-  const a = Buffer.from(expectedHex, "hex");
-  const b = Buffer.from(providedHex, "hex");
-  if (a.length !== b.length) return false;
-  return crypto8.timingSafeEqual(a, b);
-}
-async function resolveContactByPhone(phoneE164) {
-  const cleanDigits = phoneE164.replace(/^\+/, "");
-  try {
-    const user = await db.prepare(
-      `SELECT id, school_id, full_name, role FROM users
-         WHERE is_active = 1 AND (phone = ? OR phone = ? OR REPLACE(REPLACE(phone, ' ', ''), '-', '') LIKE ?)
-         ORDER BY id ASC LIMIT 1`
-    ).get(phoneE164, cleanDigits, `%${cleanDigits.slice(-9)}`);
-    if (user) {
-      return {
-        schoolId: user.school_id,
-        userId: user.id,
-        name: user.full_name,
-        role: user.role
-      };
-    }
-    const parent = await db.prepare(
-      `SELECT user_id, school_id, full_name FROM parents
-         WHERE whatsapp_number = ? OR phone = ? OR whatsapp_number = ? OR phone = ?
-         ORDER BY id ASC LIMIT 1`
-    ).get(phoneE164, phoneE164, cleanDigits, cleanDigits);
-    if (parent) {
-      return {
-        schoolId: parent.school_id,
-        userId: parent.user_id,
-        name: parent.full_name,
-        role: "parent"
-      };
-    }
-  } catch {
-  }
-  return { schoolId: null, userId: null, name: "", role: "" };
-}
-async function getOrCreateConversation(params) {
-  const existing = await db.prepare(
-    `SELECT id, school_id, contact_phone, contact_name, contact_role, status, language
-       FROM whatsapp_conversations WHERE contact_phone = ? ORDER BY id DESC LIMIT 1`
-  ).get(params.phoneE164);
-  if (existing) {
-    return { ...existing, isNew: false };
-  }
-  const matched = await resolveContactByPhone(params.phoneE164);
-  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-  const ins = await db.prepare(
-    `INSERT INTO whatsapp_conversations (
-        school_id, contact_phone, contact_name, contact_user_id, contact_role,
-        language, status, last_message_at, last_inbound_at, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, 'AI_ACTIVE', ?, ?, ?, ?)`
-  ).run(
-    matched.schoolId,
-    params.phoneE164,
-    params.contactName || matched.name || "",
-    matched.userId,
-    matched.role || "",
-    params.language || "en",
-    nowIso,
-    nowIso,
-    nowIso,
-    nowIso
-  );
-  return {
-    id: Number(ins.lastInsertRowid),
-    school_id: matched.schoolId,
-    contact_phone: params.phoneE164,
-    contact_name: params.contactName || matched.name || "",
-    contact_role: matched.role || "",
-    status: "AI_ACTIVE",
-    language: params.language || "en",
-    isNew: true
-  };
-}
-async function handleMetaWebhookPayload(payload) {
-  const entries = Array.isArray(payload.entry) ? payload.entry : [];
-  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-  let statusesProcessed = 0;
-  let messagesProcessed = 0;
-  let duplicatesSkipped = 0;
-  let aiRepliesQueued = 0;
-  await db.prepare(`UPDATE whatsapp_platform_configs SET webhook_status = 'VERIFIED', last_webhook_at = ? WHERE id = 1`).run(nowIso);
-  const aiCfg = await getWhatsappAiConfig();
-  for (const entry of entries) {
-    const changes = Array.isArray(entry.changes) ? entry.changes : [];
-    for (const change of changes) {
-      const val = change.value || {};
-      const contacts = Array.isArray(val.contacts) ? val.contacts : [];
-      const contactNames = /* @__PURE__ */ new Map();
-      for (const c of contacts) {
-        const waId = String(c.wa_id || "");
-        const prof = c.profile || {};
-        if (waId && prof.name) contactNames.set(waId, String(prof.name));
-      }
-      const statuses = Array.isArray(val.statuses) ? val.statuses : [];
-      for (const st of statuses) {
-        const wamid = String(st.id || "").trim();
-        const statusStr = String(st.status || "").toUpperCase();
-        const tsStr = String(st.timestamp || "");
-        const eventKey = `status:${wamid}:${statusStr}:${tsStr}`;
-        if (!wamid || !statusStr) continue;
-        const insEvt = await db.prepare(
-          `INSERT INTO whatsapp_delivery_events (provider_event_key, provider_message_id, event_type, status, payload_json, received_at)
-             VALUES (?, ?, 'STATUS', ?, ?, ?)
-             ON CONFLICT (provider_event_key) DO NOTHING`
-        ).run(eventKey, wamid, statusStr, JSON.stringify(st).slice(0, 4e3), nowIso);
-        if (!insEvt.changes) {
-          duplicatesSkipped += 1;
-          continue;
-        }
-        const msgRow = await db.prepare(`SELECT id, campaign_id, school_id, status FROM whatsapp_messages WHERE provider_message_id = ?`).get(wamid);
-        if (msgRow) {
-          await db.prepare(`UPDATE whatsapp_delivery_events SET school_id = ? WHERE provider_event_key = ?`).run(msgRow.school_id, eventKey);
-          const mapped = ["SENT", "ACCEPTED", "DELIVERED", "READ", "FAILED"].includes(statusStr) ? statusStr : msgRow.status;
-          const errs = Array.isArray(st.errors) ? st.errors : [];
-          const errCode = errs[0]?.code ? String(errs[0].code) : "";
-          const errMsg = errs[0]?.title ? String(errs[0].title) : errs[0]?.message ? String(errs[0].message) : "";
-          const rank = { QUEUED: 0, SENT: 1, ACCEPTED: 1, DELIVERED: 2, READ: 3, FAILED: 4 };
-          const nextStatus = (rank[mapped] ?? 0) >= (rank[msgRow.status] ?? 0) ? mapped : msgRow.status;
-          const currentRow = await db.prepare(`SELECT delivered_at, read_at, error_code, error_message FROM whatsapp_messages WHERE id = ?`).get(msgRow.id);
-          const nextDeliveredAt = (nextStatus === "DELIVERED" || nextStatus === "READ") && !currentRow?.delivered_at ? nowIso : currentRow?.delivered_at ?? null;
-          const nextReadAt = nextStatus === "READ" && !currentRow?.read_at ? nowIso : currentRow?.read_at ?? null;
-          const nextErrorCode = errCode || currentRow?.error_code || "";
-          const nextErrorMessage = errMsg || currentRow?.error_message || "";
-          await db.prepare(
-            `UPDATE whatsapp_messages
-               SET status = ?, delivered_at = ?, read_at = ?, error_code = ?, error_message = ?, updated_at = ?
-               WHERE id = ?`
-          ).run(nextStatus, nextDeliveredAt, nextReadAt, nextErrorCode, nextErrorMessage, nowIso, msgRow.id);
-          if (msgRow.campaign_id) {
-            await refreshCampaignCounters(msgRow.campaign_id);
-          }
-        }
-        statusesProcessed += 1;
-      }
-      const messages = Array.isArray(val.messages) ? val.messages : [];
-      for (const m of messages) {
-        const wamid = String(m.id || "").trim();
-        const fromRaw = String(m.from || "").trim();
-        const phoneE164 = normalizePhoneE164(fromRaw.startsWith("+") ? fromRaw : `+${fromRaw}`);
-        if (!wamid || !phoneE164) continue;
-        const eventKey = `inbound:${wamid}`;
-        const insEvt = await db.prepare(
-          `INSERT INTO whatsapp_delivery_events (provider_event_key, provider_message_id, event_type, status, payload_json, received_at)
-             VALUES (?, ?, 'INBOUND', 'RECEIVED', ?, ?)
-             ON CONFLICT (provider_event_key) DO NOTHING`
-        ).run(eventKey, wamid, JSON.stringify(m).slice(0, 4e3), nowIso);
-        if (!insEvt.changes) {
-          duplicatesSkipped += 1;
-          continue;
-        }
-        const msgType = String(m.type || "text").toUpperCase();
-        const textBody = msgType === "TEXT" ? String((m.text || {}).body || "") : msgType === "BUTTON" ? String((m.button || {}).text || "") : `[${msgType} message received]`;
-        const detectedLang = detectLanguage(textBody, aiCfg.default_language);
-        const conv = await getOrCreateConversation({
-          phoneE164,
-          contactName: contactNames.get(fromRaw) || "",
-          language: detectedLang
-        });
-        await db.prepare(`UPDATE whatsapp_delivery_events SET school_id = ? WHERE provider_event_key = ?`).run(conv.school_id, eventKey);
-        await db.prepare(
-          `INSERT INTO whatsapp_messages (
-              school_id, conversation_id, recipient_role, recipient_name, recipient_phone,
-              direction, sender_kind, category, message_type, body_text,
-              provider_message_id, idempotency_key, status, max_attempts, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, 'INBOUND', 'CONTACT', 'INBOUND', ?, ?, ?, ?, 'RECEIVED', 1, ?, ?)
-            ON CONFLICT (idempotency_key) DO NOTHING`
-        ).run(
-          conv.school_id,
-          conv.id,
-          conv.contact_role,
-          conv.contact_name,
-          phoneE164,
-          msgType,
-          textBody,
-          wamid,
-          eventKey,
-          nowIso,
-          nowIso
-        );
-        await db.prepare(
-          `UPDATE whatsapp_conversations SET last_message_at = ?, last_inbound_at = ?, language = ?, updated_at = ? WHERE id = ?`
-        ).run(nowIso, nowIso, detectedLang, nowIso, conv.id);
-        messagesProcessed += 1;
-        const tokenWord = textBody.trim().toUpperCase();
-        if (OPT_OUT_KEYWORDS.has(tokenWord)) {
-          await setWhatsappConsent({
-            schoolId: conv.school_id,
-            phone: phoneE164,
-            optedIn: false,
-            reason: `Opted out via WhatsApp keyword (${tokenWord})`,
-            source: "WHATSAPP_KEYWORD"
-          });
-          await enqueueSingleWhatsappMessage({
-            schoolId: conv.school_id,
-            conversationId: conv.id,
-            toPhone: phoneE164,
-            senderKind: "SYSTEM",
-            category: "OPT_OUT_CONFIRMATION",
-            bodyText: detectedLang === "fr" ? "Vous \xEAtes d\xE9sormais d\xE9sinscrit des notifications WhatsApp automatis\xE9es. R\xE9pondez START pour vous r\xE9inscrire." : "You have been unsubscribed from automated WhatsApp notifications. Reply START anytime to opt back in.",
-            idempotencyKey: `optout-ack:${wamid}`,
-            skipConsentCheck: true
-          });
-          aiRepliesQueued += 1;
-          continue;
-        }
-        if (OPT_IN_KEYWORDS.has(tokenWord)) {
-          await setWhatsappConsent({
-            schoolId: conv.school_id,
-            phone: phoneE164,
-            optedIn: true,
-            reason: "",
-            source: "WHATSAPP_KEYWORD"
-          });
-          await enqueueSingleWhatsappMessage({
-            schoolId: conv.school_id,
-            conversationId: conv.id,
-            toPhone: phoneE164,
-            senderKind: "SYSTEM",
-            category: "OPT_IN_CONFIRMATION",
-            bodyText: detectedLang === "fr" ? "Merci. Votre inscription aux notifications WhatsApp est r\xE9activ\xE9e." : "Thank you. Your WhatsApp notifications have been re-enabled.",
-            idempotencyKey: `optin-ack:${wamid}`,
-            skipConsentCheck: true
-          });
-          aiRepliesQueued += 1;
-          continue;
-        }
-        if (Number(aiCfg.enabled) === 1 && conv.status === "AI_ACTIVE" && msgType === "TEXT" && textBody.trim()) {
-          const aiRes = await generateWhatsappAiReply({
-            userMessage: textBody,
-            conversationId: conv.id,
-            schoolId: conv.school_id,
-            contactRole: conv.contact_role,
-            contactName: conv.contact_name,
-            languageHint: aiCfg.default_language
-          });
-          if (aiRes.shouldEscalate) {
-            await db.prepare(`UPDATE whatsapp_conversations SET status = 'PENDING_HUMAN', updated_at = ? WHERE id = ?`).run(nowIso, conv.id);
-            await createSupportTicketIfOpenMissing({
-              conversationId: conv.id,
-              schoolId: conv.school_id,
-              contactPhone: phoneE164,
-              contactName: conv.contact_name,
-              subject: aiRes.escalationReason || "WhatsApp Support Escalation",
-              summary: textBody
-            });
-          }
-          await enqueueSingleWhatsappMessage({
-            schoolId: conv.school_id,
-            conversationId: conv.id,
-            toPhone: phoneE164,
-            senderKind: "AI",
-            category: "AI_ASSISTANT",
-            bodyText: aiRes.reply,
-            idempotencyKey: `ai-reply:${wamid}`
-          });
-          aiRepliesQueued += 1;
-        }
-      }
-    }
-  }
-  return { statusesProcessed, messagesProcessed, duplicatesSkipped, aiRepliesQueued };
-}
-
-// server/services/notificationService.ts
 async function getResolvedSmtpConfig() {
   const envHost = process.env.SMTP_HOST?.trim() || "";
   const envUser = process.env.SMTP_USER?.trim() || "";
@@ -19481,7 +20600,6 @@ init_ocrService();
 
 // server/services/saasService.ts
 init_db();
-init_feeSnapshotService();
 init_currencyAndI18nService();
 init_rbacService();
 init_reportCardDefaults();
@@ -19490,40 +20608,14 @@ import crypto9 from "crypto";
 function slugify(input) {
   return input.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
 }
-async function seedStandardSchoolStructure(schoolId, currency) {
-  const yearRes = await db.prepare(
-    `INSERT INTO academic_years (school_id, name, start_date, end_date, is_current)
-       VALUES (?, '2026-2027', '2026-09-01', '2027-06-30', 1)`
-  ).run(schoolId);
-  const academicYearId = Number(yearRes.lastInsertRowid);
-  await ensureCompleteCameroonClassesForSchool(schoolId, academicYearId);
-  const subjectDefs = [
-    ["Mathematics", "MATH", 4],
-    ["English Language", "ENG", 3],
-    ["French Language", "FR", 3],
-    ["Sciences / Physics & Chemistry", "SCI", 3],
-    ["History & Civics", "HIST", 2],
-    ["Computer Science / ICT", "ICT", 2]
-  ];
-  const insertSubject = db.prepare(
-    `INSERT INTO subjects (school_id, name, code, coefficient) VALUES (?, ?, ?, ?)`
-  );
-  for (const [name, code, coef] of subjectDefs) {
-    await insertSubject.run(schoolId, name, code, coef);
+async function seedStandardSchoolStructure(schoolId, _currency) {
+  const existingYear = await db.prepare(`SELECT id FROM academic_years WHERE school_id = ? LIMIT 1`).get(schoolId);
+  if (!existingYear) {
+    await db.prepare(
+      `INSERT INTO academic_years (school_id, name, start_date, end_date, is_current)
+         VALUES (?, '2026-2027', '2026-09-01', '2027-06-30', 1)`
+    ).run(schoolId);
   }
-  const defaultTuition = currency === "XAF" ? 15e4 : 450;
-  const defaultReg = currency === "XAF" ? 25e3 : 60;
-  await db.prepare(
-    `INSERT INTO fee_structures (school_id, academic_year_id, class_id, category, title, amount, currency, due_date, is_mandatory)
-     VALUES (?, ?, NULL, 'REGISTRATION', 'Annual Registration & Enrollment Fee', ?, ?, '2026-09-15', 1),
-            (?, ?, NULL, 'TUITION', 'Annual Tuition Fee', ?, ?, '2027-03-31', 1)`
-  ).run(schoolId, academicYearId, defaultReg, currency, schoolId, academicYearId, defaultTuition, currency);
-  await db.prepare(
-    `INSERT INTO installment_policies (
-      school_id, academic_year_id, name, min_initial_payment_pct, num_installments,
-      min_installment_amount, max_period_days, grace_days, allow_custom_dates, is_active
-    ) VALUES (?, ?, 'Standard 3-Tranche School Fee Plan', 30, 3, ?, 210, 5, 1, 1)`
-  ).run(schoolId, academicYearId, currency === "XAF" ? 15e3 : 50);
   await seedSchoolOrganizationDefaults(schoolId);
   await seedSchoolReportCardDefaults(schoolId);
 }
@@ -21474,10 +22566,9 @@ admissionsAndAcademicsRouter.post(
 init_db();
 init_security();
 init_domainConfigService();
-init_feeSnapshotService();
-init_currencyAndI18nService();
 import crypto11 from "crypto";
 import { Router as Router3 } from "express";
+init_currencyAndI18nService();
 init_rbacService();
 var authAndSchoolsRouter = wrapRouterAsync(Router3());
 async function buildAuthUserResponse(userRow) {
@@ -24324,7 +25415,8 @@ currencyI18nAndReportCardConfigRouter.post(
       res.status(404).json({ error: "Active template not found." });
       return;
     }
-    const nextVer = Number(tpl.version_number ?? 1) + 1;
+    const maxVerRow = await db.prepare(`SELECT COALESCE(MAX(version_number), 0) AS max_ver FROM report_card_template_versions WHERE template_id = ?`).get(tpl.id);
+    const nextVer = Math.max(Number(tpl.version_number ?? 1), Number(maxVerRow?.max_ver ?? 0)) + 1;
     const normalizedCover = normalizeCoverLayout(
       coverSnap,
       String(snap.bannerColor || "#0F2942"),
@@ -24367,7 +25459,7 @@ currencyI18nAndReportCardConfigRouter.post(
         ) VALUES (?, ?, ?, ?, ?, ?, ?)`
     ).run(
       sid,
-      updated.template.id,
+      tpl.id,
       nextVer,
       `Restored from v${verRow.version_number}`,
       JSON.stringify(updated.template),
@@ -29765,540 +30857,10 @@ developerApiRouter.post("/v1/admissions", authenticateDeveloperApiKey("admission
 // server/routes/infrastructureAndFiles.ts
 init_db();
 init_security();
+init_virtualClassroomService();
 import { Router as Router8 } from "express";
 import multer5 from "multer";
 import path9 from "path";
-
-// server/services/virtualClassroomService.ts
-init_db();
-init_security();
-import crypto19 from "crypto";
-import { AccessToken, EncodedFileOutput, EncodedFileType, EgressClient, RoomServiceClient } from "livekit-server-sdk";
-function safeJsonParse(raw, fallback) {
-  if (typeof raw !== "string" || !raw.trim()) return fallback;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return fallback;
-  }
-}
-function nowUtcSql() {
-  return (/* @__PURE__ */ new Date()).toISOString().replace("T", " ").slice(0, 19);
-}
-function generateRoomUuid() {
-  return `krr-vc-${crypto19.randomUUID().replace(/-/g, "")}`;
-}
-function isSchoolAdminRole(user) {
-  return hasUserRole(
-    user,
-    "platform_super_admin",
-    "school_owner",
-    "principal",
-    "school_administrator",
-    "vice_principal",
-    "head_teacher",
-    "academic_coordinator",
-    "nursery_coordinator",
-    "primary_coordinator"
-  );
-}
-function isTeacherOrCoordinatorRole(user) {
-  return isSchoolAdminRole(user) || hasUserRole(user, "teacher", "nursery_teacher", "primary_teacher", "hod", "exam_officer");
-}
-function normalizeHttpUrlForLiveKit(wsUrl) {
-  const clean = wsUrl.trim().replace(/\/+$/, "");
-  if (clean.startsWith("wss://")) return `https://${clean.slice(6)}`;
-  if (clean.startsWith("ws://")) return `http://${clean.slice(5)}`;
-  return clean;
-}
-async function getVirtualClassroomPlatformConfig() {
-  await db.prepare(`INSERT INTO virtual_classroom_platform_configs (id) VALUES (1) ON CONFLICT (id) DO NOTHING`).run();
-  const row = await db.prepare(`SELECT * FROM virtual_classroom_platform_configs WHERE id = 1`).get();
-  const dbLkUrl = String(row?.livekit_url || "").trim();
-  const dbLkKey = String(row?.livekit_api_key || "").trim();
-  const dbLkSecret = row?.livekit_api_secret_encrypted ? decryptInfraSecret(String(row.livekit_api_secret_encrypted)) : "";
-  const envLkUrl = String(process.env.LIVEKIT_URL || "").trim();
-  const envLkKey = String(process.env.LIVEKIT_API_KEY || "").trim();
-  const envLkSecret = String(process.env.LIVEKIT_API_SECRET || "").trim();
-  const livekitUrl = dbLkUrl || envLkUrl;
-  const livekitApiKey = dbLkKey || envLkKey;
-  const livekitApiSecret = dbLkSecret || envLkSecret;
-  let livekitSource = "NONE";
-  if (dbLkUrl && dbLkKey && dbLkSecret) livekitSource = "DB";
-  else if (livekitUrl && livekitApiKey && livekitApiSecret) livekitSource = "ENV";
-  const dbTurnCred = row?.turn_credential_encrypted ? decryptInfraSecret(String(row.turn_credential_encrypted)) : "";
-  const turnUrl = String(row?.turn_url || process.env.WEBRTC_TURN_URL || "").trim();
-  const turnUsername = String(row?.turn_username || process.env.WEBRTC_TURN_USERNAME || "").trim();
-  const turnCredential = dbTurnCred || String(process.env.WEBRTC_TURN_CREDENTIAL || "").trim();
-  const requestedProvider = String(row?.provider || "WEBRTC_DIRECT") === "LIVEKIT" ? "LIVEKIT" : "WEBRTC_DIRECT";
-  const hasLiveKit = Boolean(livekitUrl && livekitApiKey && livekitApiSecret);
-  const effectiveProvider = requestedProvider === "LIVEKIT" && hasLiveKit ? "LIVEKIT" : hasLiveKit && livekitSource !== "NONE" && requestedProvider === "LIVEKIT" ? "LIVEKIT" : "WEBRTC_DIRECT";
-  const stunRaw = safeJsonParse(
-    row?.stun_servers_json,
-    ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"]
-  );
-  const stunServers = Array.isArray(stunRaw) ? stunRaw.map((s) => String(s || "").trim()).filter((s) => /^stuns?:/i.test(s)) : ["stun:stun.l.google.com:19302"];
-  const qRaw = String(row?.default_video_quality || "AUTO").toUpperCase();
-  const defaultQuality = qRaw === "LOW" || qRaw === "AUDIO_ONLY" || qRaw === "HD" ? qRaw : "AUTO";
-  return {
-    enabled_globally: Number(row?.enabled_globally ?? 1) ? 1 : 0,
-    provider: requestedProvider,
-    effective_provider: effectiveProvider,
-    livekit_url: livekitUrl,
-    livekit_api_key: livekitApiKey,
-    livekit_api_secret: livekitApiSecret,
-    livekit_source: livekitSource,
-    stun_servers: stunServers.length ? stunServers : ["stun:stun.l.google.com:19302"],
-    turn_url: turnUrl,
-    turn_username: turnUsername,
-    turn_credential: turnCredential,
-    default_max_participants: Math.max(2, Math.min(500, Number(row?.default_max_participants ?? 60))),
-    max_lesson_duration_minutes: Math.max(15, Math.min(480, Number(row?.max_lesson_duration_minutes ?? 120))),
-    max_concurrent_rooms_per_school: Math.max(1, Math.min(100, Number(row?.max_concurrent_rooms_per_school ?? 10))),
-    allow_recording_global: Number(row?.allow_recording_global ?? 1) ? 1 : 0,
-    recording_retention_days: Math.max(7, Math.min(730, Number(row?.recording_retention_days ?? 90))),
-    require_guardian_consent: Number(row?.require_guardian_consent ?? 1) ? 1 : 0,
-    default_video_quality: defaultQuality,
-    waiting_room_default: Number(row?.waiting_room_default ?? 1) ? 1 : 0,
-    allow_chat_default: Number(row?.allow_chat_default ?? 1) ? 1 : 0,
-    allow_whiteboard_default: Number(row?.allow_whiteboard_default ?? 1) ? 1 : 0,
-    min_attendance_percent: Math.max(10, Math.min(100, Number(row?.min_attendance_percent ?? 60))),
-    nursery_enabled: Number(row?.nursery_enabled ?? 1) ? 1 : 0,
-    primary_enabled: Number(row?.primary_enabled ?? 1) ? 1 : 0,
-    secondary_enabled: Number(row?.secondary_enabled ?? 1) ? 1 : 0,
-    last_tested_at: row?.last_tested_at ? String(row.last_tested_at) : null,
-    last_test_status: String(row?.last_test_status || "UNTESTED"),
-    last_test_message: String(row?.last_test_message || ""),
-    updated_at: String(row?.updated_at || nowUtcSql())
-  };
-}
-async function getMaskedVirtualClassroomPlatformConfig() {
-  const cfg = await getVirtualClassroomPlatformConfig();
-  return {
-    enabled_globally: cfg.enabled_globally,
-    provider: cfg.provider,
-    effective_provider: cfg.effective_provider,
-    livekit_configured: Boolean(cfg.livekit_url && cfg.livekit_api_key && cfg.livekit_api_secret),
-    livekit_source: cfg.livekit_source,
-    livekit_url: cfg.livekit_url,
-    livekit_api_key: cfg.livekit_api_key,
-    livekit_api_secret_masked: cfg.livekit_api_secret ? maskSecret(cfg.livekit_api_secret) : "",
-    stun_servers: cfg.stun_servers,
-    turn_url: cfg.turn_url,
-    turn_username: cfg.turn_username,
-    turn_credential_configured: Boolean(cfg.turn_credential),
-    turn_credential_masked: cfg.turn_credential ? maskSecret(cfg.turn_credential) : "",
-    default_max_participants: cfg.default_max_participants,
-    max_lesson_duration_minutes: cfg.max_lesson_duration_minutes,
-    max_concurrent_rooms_per_school: cfg.max_concurrent_rooms_per_school,
-    allow_recording_global: cfg.allow_recording_global,
-    recording_retention_days: cfg.recording_retention_days,
-    require_guardian_consent: cfg.require_guardian_consent,
-    default_video_quality: cfg.default_video_quality,
-    waiting_room_default: cfg.waiting_room_default,
-    allow_chat_default: cfg.allow_chat_default,
-    allow_whiteboard_default: cfg.allow_whiteboard_default,
-    min_attendance_percent: cfg.min_attendance_percent,
-    nursery_enabled: cfg.nursery_enabled,
-    primary_enabled: cfg.primary_enabled,
-    secondary_enabled: cfg.secondary_enabled,
-    last_tested_at: cfg.last_tested_at,
-    last_test_status: cfg.last_test_status,
-    last_test_message: cfg.last_test_message,
-    updated_at: cfg.updated_at
-  };
-}
-async function saveVirtualClassroomPlatformConfig(payload, actorUserId) {
-  await db.prepare(`INSERT INTO virtual_classroom_platform_configs (id) VALUES (1) ON CONFLICT (id) DO NOTHING`).run();
-  const existing = await db.prepare(`SELECT * FROM virtual_classroom_platform_configs WHERE id = 1`).get();
-  const livekitSecretEncrypted = payload.clear_livekit_secret ? "" : typeof payload.livekit_api_secret === "string" && payload.livekit_api_secret.trim() ? encryptInfraSecret(payload.livekit_api_secret.trim()) : String(existing.livekit_api_secret_encrypted || "");
-  const turnCredentialEncrypted = payload.clear_turn_credential ? "" : typeof payload.turn_credential === "string" && payload.turn_credential.trim() ? encryptInfraSecret(payload.turn_credential.trim()) : String(existing.turn_credential_encrypted || "");
-  const stunServers = Array.isArray(payload.stun_servers) ? payload.stun_servers.map((s) => String(s || "").trim()).filter((s) => /^stuns?:/i.test(s)) : typeof payload.stun_servers_json === "string" ? safeJsonParse(payload.stun_servers_json, []) : safeJsonParse(existing.stun_servers_json, ["stun:stun.l.google.com:19302"]);
-  const provider = payload.provider === "LIVEKIT" || payload.provider === "WEBRTC_DIRECT" ? payload.provider : String(existing.provider || "WEBRTC_DIRECT");
-  const qualityRaw = String(payload.default_video_quality ?? existing.default_video_quality ?? "AUTO").toUpperCase();
-  const defaultVideoQuality = qualityRaw === "LOW" || qualityRaw === "AUDIO_ONLY" || qualityRaw === "HD" ? qualityRaw : "AUTO";
-  const toBit = (val, fallback) => val === void 0 ? Number(fallback ?? 0) ? 1 : 0 : val === true || val === 1 || val === "1" ? 1 : 0;
-  await db.prepare(
-    `UPDATE virtual_classroom_platform_configs SET
-        enabled_globally = ?,
-        provider = ?,
-        livekit_url = ?,
-        livekit_api_key = ?,
-        livekit_api_secret_encrypted = ?,
-        stun_servers_json = ?,
-        turn_url = ?,
-        turn_username = ?,
-        turn_credential_encrypted = ?,
-        default_max_participants = ?,
-        max_lesson_duration_minutes = ?,
-        max_concurrent_rooms_per_school = ?,
-        allow_recording_global = ?,
-        recording_retention_days = ?,
-        require_guardian_consent = ?,
-        default_video_quality = ?,
-        waiting_room_default = ?,
-        allow_chat_default = ?,
-        allow_whiteboard_default = ?,
-        min_attendance_percent = ?,
-        nursery_enabled = ?,
-        primary_enabled = ?,
-        secondary_enabled = ?,
-        updated_by = ?,
-        updated_at = ?
-       WHERE id = 1`
-  ).run(
-    toBit(payload.enabled_globally, existing.enabled_globally),
-    provider,
-    payload.livekit_url !== void 0 ? String(payload.livekit_url).trim() : String(existing.livekit_url || ""),
-    payload.livekit_api_key !== void 0 ? String(payload.livekit_api_key).trim() : String(existing.livekit_api_key || ""),
-    livekitSecretEncrypted,
-    JSON.stringify(stunServers.length ? stunServers : ["stun:stun.l.google.com:19302"]),
-    payload.turn_url !== void 0 ? String(payload.turn_url).trim() : String(existing.turn_url || ""),
-    payload.turn_username !== void 0 ? String(payload.turn_username).trim() : String(existing.turn_username || ""),
-    turnCredentialEncrypted,
-    Math.max(2, Math.min(500, Number(payload.default_max_participants ?? existing.default_max_participants ?? 60))),
-    Math.max(15, Math.min(480, Number(payload.max_lesson_duration_minutes ?? existing.max_lesson_duration_minutes ?? 120))),
-    Math.max(1, Math.min(100, Number(payload.max_concurrent_rooms_per_school ?? existing.max_concurrent_rooms_per_school ?? 10))),
-    toBit(payload.allow_recording_global, existing.allow_recording_global),
-    Math.max(7, Math.min(730, Number(payload.recording_retention_days ?? existing.recording_retention_days ?? 90))),
-    toBit(payload.require_guardian_consent, existing.require_guardian_consent),
-    defaultVideoQuality,
-    toBit(payload.waiting_room_default, existing.waiting_room_default),
-    toBit(payload.allow_chat_default, existing.allow_chat_default),
-    toBit(payload.allow_whiteboard_default, existing.allow_whiteboard_default),
-    Math.max(10, Math.min(100, Number(payload.min_attendance_percent ?? existing.min_attendance_percent ?? 60))),
-    toBit(payload.nursery_enabled, existing.nursery_enabled),
-    toBit(payload.primary_enabled, existing.primary_enabled),
-    toBit(payload.secondary_enabled, existing.secondary_enabled),
-    actorUserId,
-    nowUtcSql()
-  );
-  return getMaskedVirtualClassroomPlatformConfig();
-}
-async function testLiveKitConnection() {
-  const cfg = await getVirtualClassroomPlatformConfig();
-  const checkedAt = nowUtcSql();
-  if (!cfg.livekit_url || !cfg.livekit_api_key || !cfg.livekit_api_secret) {
-    const msg = "LiveKit SFU credentials are not configured yet. Built-in Direct WebRTC + WebSocket classroom mode remains active.";
-    await db.prepare(
-      `UPDATE virtual_classroom_platform_configs
-         SET last_tested_at = ?, last_test_status = 'FALLBACK_ACTIVE', last_test_message = ?
-         WHERE id = 1`
-    ).run(checkedAt, msg);
-    return { ok: true, provider: "WEBRTC_DIRECT", status: "FALLBACK_ACTIVE", message: msg };
-  }
-  try {
-    const httpUrl = normalizeHttpUrlForLiveKit(cfg.livekit_url);
-    const client = new RoomServiceClient(httpUrl, cfg.livekit_api_key, cfg.livekit_api_secret);
-    const rooms = await client.listRooms();
-    const msg = `Connected to LiveKit SFU (${rooms.length} active room${rooms.length === 1 ? "" : "s"}).`;
-    await db.prepare(
-      `UPDATE virtual_classroom_platform_configs
-         SET last_tested_at = ?, last_test_status = 'OK', last_test_message = ?
-         WHERE id = 1`
-    ).run(checkedAt, msg);
-    return { ok: true, provider: "LIVEKIT", status: "OK", message: msg, roomCount: rooms.length };
-  } catch (err) {
-    const detail = err.message || "Unable to reach LiveKit server.";
-    const msg = `LiveKit probe failed: ${detail.slice(0, 260)}`;
-    await db.prepare(
-      `UPDATE virtual_classroom_platform_configs
-         SET last_tested_at = ?, last_test_status = 'FAILED', last_test_message = ?
-         WHERE id = 1`
-    ).run(checkedAt, msg);
-    return { ok: false, provider: "LIVEKIT", status: "FAILED", message: msg };
-  }
-}
-async function getSchoolVirtualClassroomConfig(schoolId) {
-  const plat = await getVirtualClassroomPlatformConfig();
-  const row = await db.prepare(`SELECT * FROM virtual_classroom_school_configs WHERE school_id = ?`).get(schoolId);
-  const allowedLevelsRaw = safeJsonParse(
-    row?.allowed_levels_json,
-    ["NURSERY", "PRIMARY", "SECONDARY"]
-  );
-  const allowedLevels = (Array.isArray(allowedLevelsRaw) ? allowedLevelsRaw : ["NURSERY", "PRIMARY", "SECONDARY"]).map((l) => String(l).toUpperCase()).filter((l) => l === "NURSERY" || l === "PRIMARY" || l === "SECONDARY");
-  const qRaw = String(row?.default_video_quality || plat.default_video_quality || "AUTO").toUpperCase();
-  const quality = qRaw === "LOW" || qRaw === "AUDIO_ONLY" || qRaw === "HD" ? qRaw : "AUTO";
-  return {
-    school_id: schoolId,
-    enabled: row ? Number(row.enabled) ? 1 : 0 : 1,
-    allow_recording: row ? Number(row.allow_recording) ? 1 : 0 : plat.allow_recording_global,
-    require_guardian_consent: row ? Number(row.require_guardian_consent) ? 1 : 0 : plat.require_guardian_consent,
-    max_participants: Math.min(
-      plat.default_max_participants,
-      Math.max(2, Number(row?.max_participants ?? plat.default_max_participants))
-    ),
-    max_concurrent_rooms: Math.min(
-      plat.max_concurrent_rooms_per_school,
-      Math.max(1, Number(row?.max_concurrent_rooms ?? plat.max_concurrent_rooms_per_school))
-    ),
-    waiting_room_default: row ? Number(row.waiting_room_default) ? 1 : 0 : plat.waiting_room_default,
-    min_attendance_minutes: Math.max(1, Math.min(180, Number(row?.min_attendance_minutes ?? 15))),
-    default_video_quality: quality,
-    allowed_levels: allowedLevels.length ? allowedLevels : ["NURSERY", "PRIMARY", "SECONDARY"],
-    teacher_can_create: row ? Number(row.teacher_can_create) ? 1 : 0 : 1,
-    teacher_can_record: row ? Number(row.teacher_can_record) ? 1 : 0 : 1,
-    updated_at: row?.updated_at ? String(row.updated_at) : void 0
-  };
-}
-function isLevelEnabledByPlatform(plat, level) {
-  const code = String(level || "SECONDARY").toUpperCase();
-  if (code === "NURSERY") return plat.nursery_enabled === 1;
-  if (code === "PRIMARY") return plat.primary_enabled === 1;
-  return plat.secondary_enabled === 1;
-}
-function buildIceServersList(plat) {
-  const servers = [
-    { urls: plat.stun_servers.length ? plat.stun_servers : ["stun:stun.l.google.com:19302"] }
-  ];
-  if (plat.turn_url) {
-    servers.push({
-      urls: plat.turn_url,
-      ...plat.turn_username ? { username: plat.turn_username } : {},
-      ...plat.turn_credential ? { credential: plat.turn_credential } : {}
-    });
-  }
-  return servers;
-}
-async function createLiveKitRoomToken(params) {
-  const plat = await getVirtualClassroomPlatformConfig();
-  if (plat.effective_provider !== "LIVEKIT" || !plat.livekit_url || !plat.livekit_api_key || !plat.livekit_api_secret) {
-    return null;
-  }
-  const at = new AccessToken(plat.livekit_api_key, plat.livekit_api_secret, {
-    identity: `user-${params.userId}`,
-    name: params.userName,
-    ttl: params.ttlSeconds ?? 3600,
-    metadata: JSON.stringify({ userId: params.userId, role: params.roleInRoom })
-  });
-  at.addGrant({
-    roomJoin: true,
-    room: params.roomUuid,
-    canPublish: params.canPublish,
-    canSubscribe: true,
-    canPublishData: params.canPublishData,
-    roomAdmin: params.roleInRoom === "TEACHER" || params.roleInRoom === "CO_TEACHER"
-  });
-  const token = await at.toJwt();
-  return { token, url: plat.livekit_url };
-}
-async function tryStartLiveKitEgress(roomUuid, filePrefix) {
-  const plat = await getVirtualClassroomPlatformConfig();
-  if (plat.effective_provider !== "LIVEKIT" || !plat.livekit_url || !plat.livekit_api_key || !plat.livekit_api_secret) {
-    return null;
-  }
-  try {
-    const httpUrl = normalizeHttpUrlForLiveKit(plat.livekit_url);
-    const client = new EgressClient(httpUrl, plat.livekit_api_key, plat.livekit_api_secret);
-    const output = new EncodedFileOutput({
-      fileType: EncodedFileType.MP4,
-      filepath: `${filePrefix}.mp4`
-    });
-    const info = await client.startRoomCompositeEgress(roomUuid, { file: output });
-    return info.egressId || null;
-  } catch (err) {
-    console.warn("[VirtualClassroom] LiveKit egress unavailable, falling back to browser recording:", err.message);
-    return null;
-  }
-}
-async function tryStopLiveKitEgress(egressId) {
-  if (!egressId) return false;
-  const plat = await getVirtualClassroomPlatformConfig();
-  if (plat.effective_provider !== "LIVEKIT" || !plat.livekit_url || !plat.livekit_api_key || !plat.livekit_api_secret) {
-    return false;
-  }
-  try {
-    const httpUrl = normalizeHttpUrlForLiveKit(plat.livekit_url);
-    const client = new EgressClient(httpUrl, plat.livekit_api_key, plat.livekit_api_secret);
-    await client.stopEgress(egressId);
-    return true;
-  } catch {
-    return false;
-  }
-}
-async function getClassroomById(classroomId) {
-  return await db.prepare(`SELECT * FROM virtual_classrooms WHERE id = ?`).get(classroomId);
-}
-function isClassroomModerator(user, room) {
-  if (user.role === "platform_super_admin") return true;
-  if (user.school_id !== room.school_id) return false;
-  if (room.teacher_user_id === user.id) return true;
-  const coTeachers = safeJsonParse(room.co_teacher_user_ids_json, []);
-  if (Array.isArray(coTeachers) && coTeachers.includes(user.id)) return true;
-  return isSchoolAdminRole(user);
-}
-async function resolveStudentClassIdsForUser(schoolId, userId) {
-  const rows = await db.prepare(
-    `SELECT DISTINCT s.class_id
-       FROM students s
-       WHERE s.school_id = ? AND s.user_id = ? AND s.class_id IS NOT NULL`
-  ).all(schoolId, userId);
-  return rows.map((r) => Number(r.class_id)).filter((n) => Number.isFinite(n));
-}
-async function canUserAccessClassroom(user, room) {
-  if (user.role === "platform_super_admin") {
-    return { allowed: true, roleInRoom: "OBSERVER" };
-  }
-  if (user.school_id !== room.school_id) {
-    return { allowed: false, roleInRoom: "STUDENT", reason: "Cross-school access denied." };
-  }
-  if (room.teacher_user_id === user.id) {
-    return { allowed: true, roleInRoom: "TEACHER" };
-  }
-  const coTeachers = safeJsonParse(room.co_teacher_user_ids_json, []);
-  if (Array.isArray(coTeachers) && coTeachers.includes(user.id)) {
-    return { allowed: true, roleInRoom: "CO_TEACHER" };
-  }
-  if (isSchoolAdminRole(user)) {
-    return { allowed: true, roleInRoom: "OBSERVER" };
-  }
-  if (hasUserRole(user, "student")) {
-    if (!room.class_id) {
-      return { allowed: true, roleInRoom: "STUDENT" };
-    }
-    const classIds = await resolveStudentClassIdsForUser(room.school_id, user.id);
-    if (classIds.includes(Number(room.class_id))) {
-      return { allowed: true, roleInRoom: "STUDENT" };
-    }
-    const invited = await db.prepare(`SELECT id FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`).get(room.id, user.id);
-    if (invited) {
-      return { allowed: true, roleInRoom: "STUDENT" };
-    }
-    return { allowed: false, roleInRoom: "STUDENT", reason: "You are not enrolled in this class." };
-  }
-  if (hasUserRole(user, "teacher", "nursery_teacher", "primary_teacher", "hod", "exam_officer")) {
-    const invited = await db.prepare(`SELECT id, role_in_room FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`).get(room.id, user.id);
-    if (invited) return { allowed: true, roleInRoom: invited.role_in_room || "CO_TEACHER" };
-    if (room.class_id) {
-      const ta = await db.prepare(`SELECT id FROM teacher_assignments WHERE school_id = ? AND teacher_user_id = ? AND class_id = ? LIMIT 1`).get(room.school_id, user.id, room.class_id);
-      if (ta) return { allowed: true, roleInRoom: "OBSERVER" };
-    }
-  }
-  return { allowed: false, roleInRoom: "STUDENT", reason: "Not authorized for this virtual classroom." };
-}
-async function logClassroomEvent(params) {
-  try {
-    await db.prepare(
-      `INSERT INTO virtual_classroom_events_log (classroom_id, school_id, actor_user_id, event_type, details_json)
-         VALUES (?, ?, ?, ?, ?)`
-    ).run(
-      params.classroomId,
-      params.schoolId,
-      params.actorUserId,
-      params.eventType,
-      JSON.stringify(params.details ?? {})
-    );
-  } catch (err) {
-    console.warn("[VirtualClassroom] Event log warning:", err.message);
-  }
-}
-async function ensureDefaultWhiteboard(classroomId, schoolId, userId) {
-  await db.prepare(
-    `INSERT INTO virtual_classroom_whiteboards (classroom_id, school_id, title, pages_json, active_page_index, version, updated_by)
-       VALUES (?, ?, 'Main Whiteboard', ?, 0, 1, ?)
-       ON CONFLICT (classroom_id) DO NOTHING`
-  ).run(
-    classroomId,
-    schoolId,
-    JSON.stringify([{ id: "page-1", name: "Page 1", background: "plain", strokes: [] }]),
-    userId
-  );
-  return await db.prepare(`SELECT * FROM virtual_classroom_whiteboards WHERE classroom_id = ?`).get(classroomId);
-}
-async function inviteClassStudentsToRoom(room) {
-  if (!room.class_id) return 0;
-  const students2 = await db.prepare(
-    `SELECT DISTINCT s.user_id
-       FROM students s
-       WHERE s.school_id = ? AND s.class_id = ? AND s.user_id IS NOT NULL`
-  ).all(room.school_id, room.class_id);
-  let added = 0;
-  for (const st of students2) {
-    const uid = Number(st.user_id);
-    if (!uid) continue;
-    const consent = await db.prepare(
-      `SELECT recording_consent FROM virtual_classroom_consents WHERE school_id = ? AND student_user_id = ?`
-    ).get(room.school_id, uid);
-    const r = await db.prepare(
-      `INSERT INTO virtual_classroom_participants (
-           classroom_id, school_id, user_id, role_in_room, admission_status,
-           guardian_consent_verified, attendance_status
-         ) VALUES (?, ?, ?, 'STUDENT', ?, ?, 'ABSENT')
-         ON CONFLICT (classroom_id, user_id) DO NOTHING`
-    ).run(
-      room.id,
-      room.school_id,
-      uid,
-      room.waiting_room_enabled ? "WAITING" : "ADMITTED",
-      Number(consent?.recording_consent ?? 0) ? 1 : 0
-    );
-    if (Number(r.changes ?? 0) > 0) added++;
-  }
-  return added;
-}
-async function getVirtualClassroomAnalytics(schoolId) {
-  const where = schoolId ? `WHERE school_id = ?` : "";
-  const params = schoolId ? [schoolId] : [];
-  const counts = await db.prepare(
-    `SELECT
-         COUNT(*) AS total_classes,
-         SUM(CASE WHEN status = 'SCHEDULED' THEN 1 ELSE 0 END) AS upcoming_classes,
-         SUM(CASE WHEN status = 'LIVE' THEN 1 ELSE 0 END) AS active_classes,
-         SUM(CASE WHEN status = 'PAUSED' THEN 1 ELSE 0 END) AS paused_classes,
-         SUM(CASE WHEN status = 'ENDED' THEN 1 ELSE 0 END) AS completed_classes,
-         SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END) AS cancelled_classes
-       FROM virtual_classrooms ${where}`
-  ).get(...params);
-  const attendance2 = await db.prepare(
-    `SELECT
-         COUNT(*) AS total_records,
-         COALESCE(SUM(total_duration_seconds), 0) AS total_seconds,
-         SUM(CASE WHEN attendance_status = 'PRESENT' THEN 1 ELSE 0 END) AS present_count,
-         SUM(CASE WHEN attendance_status = 'LATE' THEN 1 ELSE 0 END) AS late_count,
-         SUM(CASE WHEN attendance_status = 'PARTIAL' THEN 1 ELSE 0 END) AS partial_count,
-         SUM(CASE WHEN attendance_status = 'ABSENT' THEN 1 ELSE 0 END) AS absent_count,
-         COALESCE(SUM(engagement_events_count), 0) AS engagement_events
-       FROM virtual_classroom_participants ${where}`
-  ).get(...params);
-  const recordings = await db.prepare(
-    `SELECT
-         COUNT(*) AS total_recordings,
-         COALESCE(SUM(size_bytes), 0) AS total_bytes,
-         SUM(CASE WHEN status = 'FAILED' THEN 1 ELSE 0 END) AS failed_recordings
-       FROM virtual_classroom_recordings ${where}`
-  ).get(...params);
-  const levelBreakdown = await db.prepare(
-    `SELECT education_level_code, COUNT(*) AS cnt
-       FROM virtual_classrooms ${where}
-       GROUP BY education_level_code`
-  ).all(...params);
-  const totalHours = Math.round(Number(attendance2?.total_seconds ?? 0) / 3600 * 10) / 10;
-  const totalAtt = Number(attendance2?.total_records ?? 0);
-  const attended = Number(attendance2?.present_count ?? 0) + Number(attendance2?.late_count ?? 0);
-  const attendanceRate = totalAtt > 0 ? Math.round(attended / totalAtt * 100) : 0;
-  return {
-    totalClasses: Number(counts?.total_classes ?? 0),
-    upcomingClasses: Number(counts?.upcoming_classes ?? 0),
-    activeClasses: Number(counts?.active_classes ?? 0),
-    pausedClasses: Number(counts?.paused_classes ?? 0),
-    completedClasses: Number(counts?.completed_classes ?? 0),
-    cancelledClasses: Number(counts?.cancelled_classes ?? 0),
-    totalParticipantHours: totalHours,
-    attendanceRate,
-    presentCount: Number(attendance2?.present_count ?? 0),
-    lateCount: Number(attendance2?.late_count ?? 0),
-    partialCount: Number(attendance2?.partial_count ?? 0),
-    absentCount: Number(attendance2?.absent_count ?? 0),
-    engagementEvents: Number(attendance2?.engagement_events ?? 0),
-    totalRecordings: Number(recordings?.total_recordings ?? 0),
-    recordingStorageMb: Math.round(Number(recordings?.total_bytes ?? 0) / (1024 * 1024) * 10) / 10,
-    failedRecordings: Number(recordings?.failed_recordings ?? 0),
-    byEducationLevel: levelBreakdown.map((r) => ({
-      level: String(r.education_level_code || "SECONDARY"),
-      count: Number(r.cnt ?? 0)
-    }))
-  };
-}
 
 // server/services/backupService.ts
 init_db();
@@ -30499,6 +31061,7 @@ async function getSchemaMigrationsLedger() {
 
 // server/routes/infrastructureAndFiles.ts
 init_storageService();
+init_whatsappService();
 var infrastructureAndFilesRouter = wrapRouterAsync(Router8());
 var uploadCloudFile = multer5({
   storage: multer5.memoryStorage(),
@@ -30637,7 +31200,7 @@ async function authorizeObjectAccess(fileUuid, user, effectiveSchoolId) {
   }
   if (user.role === "parent" || user.role === "student") {
     if (obj.owner_user_id !== user.id) {
-      if (obj.entity_type === "virtual_classroom_recording" || obj.entity_type === "virtual_classroom_material") {
+      if (obj.entity_type === "virtual_classroom_recording" || obj.entity_type === "virtual_classroom_material" || obj.entity_type === "virtual_classroom_whiteboard_asset") {
         const roomId = Number(obj.entity_id || 0);
         const room = roomId > 0 ? await getClassroomById(roomId) : null;
         if (room && room.school_id === effectiveSchoolId) {
@@ -41631,6 +42194,8 @@ init_whatsappDefaults();
 init_security();
 init_domainConfigService();
 init_storageService();
+init_whatsappAiService();
+init_whatsappService();
 import crypto27 from "crypto";
 import { Router as Router15 } from "express";
 import multer9 from "multer";
@@ -45391,14 +45956,17 @@ educationLevelsRouter.get("/portal/children/:studentId/primary-report-pdf", auth
 init_db();
 init_security();
 init_storageService();
+init_virtualClassroomService();
 import express from "express";
 import multer10 from "multer";
 import path13 from "path";
+import PDFDocument6 from "pdfkit";
 
 // server/services/virtualClassroomWs.ts
 init_db();
 init_security();
 init_rbacService();
+init_virtualClassroomService();
 import { WebSocket, WebSocketServer } from "ws";
 var roomClients = /* @__PURE__ */ new Map();
 function sendJson(ws, payload) {
@@ -45524,6 +46092,26 @@ virtualClassroomRouter.post(
     res.json(result);
   }
 );
+virtualClassroomRouter.post(
+  "/super-admin/virtual-classroom/config/sync-env",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const syncResult = await syncLiveKitEnvToDatabase(true);
+    const config = await getMaskedVirtualClassroomPlatformConfig();
+    await logInfrastructureAudit({
+      actorUserId: req.user.id,
+      actorEmail: req.user.email,
+      category: "VIRTUAL_CLASSROOM",
+      configKey: "livekit_env_sync",
+      previousValue: {},
+      newValue: { synced: syncResult.synced, source: syncResult.source, effective_provider: config.effective_provider },
+      status: syncResult.synced || config.livekit_configured ? "SUCCESS" : "FAILED",
+      ipAddress: req.ip || ""
+    });
+    res.json({ ...syncResult, config });
+  }
+);
 virtualClassroomRouter.get(
   "/super-admin/virtual-classroom/schools",
   authenticate,
@@ -45578,8 +46166,12 @@ virtualClassroomRouter.put(
            school_id, enabled, allow_recording, require_guardian_consent,
            max_participants, max_concurrent_rooms, waiting_room_default,
            min_attendance_minutes, default_video_quality, allowed_levels_json,
-           teacher_can_create, teacher_can_record, updated_by, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           teacher_can_create, teacher_can_record,
+           whiteboard_enabled, whiteboard_max_pages, whiteboard_max_asset_mb,
+           whiteboard_pdf_import_enabled, whiteboard_default_mode,
+           whiteboard_allowed_templates_json, whiteboard_storage_quota_mb,
+           updated_by, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (school_id) DO UPDATE SET
            enabled = EXCLUDED.enabled,
            allow_recording = EXCLUDED.allow_recording,
@@ -45592,6 +46184,13 @@ virtualClassroomRouter.put(
            allowed_levels_json = EXCLUDED.allowed_levels_json,
            teacher_can_create = EXCLUDED.teacher_can_create,
            teacher_can_record = EXCLUDED.teacher_can_record,
+           whiteboard_enabled = EXCLUDED.whiteboard_enabled,
+           whiteboard_max_pages = EXCLUDED.whiteboard_max_pages,
+           whiteboard_max_asset_mb = EXCLUDED.whiteboard_max_asset_mb,
+           whiteboard_pdf_import_enabled = EXCLUDED.whiteboard_pdf_import_enabled,
+           whiteboard_default_mode = EXCLUDED.whiteboard_default_mode,
+           whiteboard_allowed_templates_json = EXCLUDED.whiteboard_allowed_templates_json,
+           whiteboard_storage_quota_mb = EXCLUDED.whiteboard_storage_quota_mb,
            updated_by = EXCLUDED.updated_by,
            updated_at = EXCLUDED.updated_at`
     ).run(
@@ -45607,6 +46206,17 @@ virtualClassroomRouter.put(
       JSON.stringify(allowedLevels.length ? allowedLevels : ["NURSERY", "PRIMARY", "SECONDARY"]),
       toBit(body.teacher_can_create, existing.teacher_can_create),
       toBit(body.teacher_can_record, existing.teacher_can_record),
+      toBit(body.whiteboard_enabled, existing.whiteboard_enabled),
+      Math.max(5, Math.min(100, Number(body.whiteboard_max_pages ?? existing.whiteboard_max_pages))),
+      Math.max(2, Math.min(100, Number(body.whiteboard_max_asset_mb ?? existing.whiteboard_max_asset_mb))),
+      toBit(body.whiteboard_pdf_import_enabled, existing.whiteboard_pdf_import_enabled),
+      normalizeWhiteboardMode(body.whiteboard_default_mode ?? existing.whiteboard_default_mode),
+      JSON.stringify(
+        normalizeTemplateGroups(
+          body.whiteboard_allowed_templates ?? body.whiteboard_allowed_templates_json ?? existing.whiteboard_allowed_templates
+        )
+      ),
+      Math.max(100, Math.min(5e4, Number(body.whiteboard_storage_quota_mb ?? existing.whiteboard_storage_quota_mb))),
       req.user.id,
       nowUtcSql()
     );
@@ -45652,7 +46262,13 @@ virtualClassroomRouter.get(
         default_max_participants: plat.default_max_participants,
         max_concurrent_rooms_per_school: plat.max_concurrent_rooms_per_school,
         max_lesson_duration_minutes: plat.max_lesson_duration_minutes,
-        recording_retention_days: plat.recording_retention_days
+        recording_retention_days: plat.recording_retention_days,
+        whiteboard_enabled_global: plat.whiteboard_enabled_global,
+        whiteboard_max_pages: plat.whiteboard_max_pages,
+        whiteboard_max_asset_mb: plat.whiteboard_max_asset_mb,
+        whiteboard_pdf_import_enabled: plat.whiteboard_pdf_import_enabled,
+        whiteboard_allowed_templates: plat.whiteboard_allowed_templates,
+        whiteboard_storage_quota_mb: plat.whiteboard_storage_quota_mb
       }
     });
   }
@@ -45677,8 +46293,12 @@ virtualClassroomRouter.put(
            school_id, enabled, allow_recording, require_guardian_consent,
            max_participants, max_concurrent_rooms, waiting_room_default,
            min_attendance_minutes, default_video_quality, allowed_levels_json,
-           teacher_can_create, teacher_can_record, updated_by, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           teacher_can_create, teacher_can_record,
+           whiteboard_enabled, whiteboard_max_pages, whiteboard_max_asset_mb,
+           whiteboard_pdf_import_enabled, whiteboard_default_mode,
+           whiteboard_allowed_templates_json, whiteboard_storage_quota_mb,
+           updated_by, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (school_id) DO UPDATE SET
            enabled = EXCLUDED.enabled,
            allow_recording = EXCLUDED.allow_recording,
@@ -45691,6 +46311,13 @@ virtualClassroomRouter.put(
            allowed_levels_json = EXCLUDED.allowed_levels_json,
            teacher_can_create = EXCLUDED.teacher_can_create,
            teacher_can_record = EXCLUDED.teacher_can_record,
+           whiteboard_enabled = EXCLUDED.whiteboard_enabled,
+           whiteboard_max_pages = EXCLUDED.whiteboard_max_pages,
+           whiteboard_max_asset_mb = EXCLUDED.whiteboard_max_asset_mb,
+           whiteboard_pdf_import_enabled = EXCLUDED.whiteboard_pdf_import_enabled,
+           whiteboard_default_mode = EXCLUDED.whiteboard_default_mode,
+           whiteboard_allowed_templates_json = EXCLUDED.whiteboard_allowed_templates_json,
+           whiteboard_storage_quota_mb = EXCLUDED.whiteboard_storage_quota_mb,
            updated_by = EXCLUDED.updated_by,
            updated_at = EXCLUDED.updated_at`
     ).run(
@@ -45706,6 +46333,17 @@ virtualClassroomRouter.put(
       JSON.stringify(allowedLevels.length ? allowedLevels : ["NURSERY", "PRIMARY", "SECONDARY"]),
       toBit(body.teacher_can_create, existing.teacher_can_create),
       toBit(body.teacher_can_record, existing.teacher_can_record),
+      plat.whiteboard_enabled_global ? toBit(body.whiteboard_enabled, existing.whiteboard_enabled) : 0,
+      Math.min(plat.whiteboard_max_pages, Math.max(5, Number(body.whiteboard_max_pages ?? existing.whiteboard_max_pages))),
+      Math.min(plat.whiteboard_max_asset_mb, Math.max(2, Number(body.whiteboard_max_asset_mb ?? existing.whiteboard_max_asset_mb))),
+      plat.whiteboard_pdf_import_enabled ? toBit(body.whiteboard_pdf_import_enabled, existing.whiteboard_pdf_import_enabled) : 0,
+      normalizeWhiteboardMode(body.whiteboard_default_mode ?? existing.whiteboard_default_mode),
+      JSON.stringify(
+        normalizeTemplateGroups(
+          body.whiteboard_allowed_templates ?? body.whiteboard_allowed_templates_json ?? existing.whiteboard_allowed_templates
+        ).filter((t) => plat.whiteboard_allowed_templates.includes(t))
+      ),
+      Math.min(plat.whiteboard_storage_quota_mb, Math.max(100, Number(body.whiteboard_storage_quota_mb ?? existing.whiteboard_storage_quota_mb))),
       req.user.id,
       nowUtcSql()
     );
@@ -45741,27 +46379,86 @@ virtualClassroomRouter.get(
   async (req, res) => {
     const schoolId = req.effectiveSchoolId;
     const isAdmin = isSchoolAdminRole(req.user);
-    const classes2 = isAdmin ? await db.prepare(
-      `SELECT c.id, c.name, COALESCE(el.code, 'SECONDARY') AS education_level_code
-             FROM classes c
-             LEFT JOIN education_levels el ON el.id = c.education_level_id
-             WHERE c.school_id = ?
-             ORDER BY c.name ASC`
-    ).all(schoolId) : await db.prepare(
-      `SELECT DISTINCT c.id, c.name, COALESCE(el.code, 'SECONDARY') AS education_level_code
-             FROM teacher_assignments ta
-             JOIN classes c ON c.id = ta.class_id
-             LEFT JOIN education_levels el ON el.id = c.education_level_id
-             WHERE ta.school_id = ? AND ta.teacher_user_id = ?
-             ORDER BY c.name ASC`
-    ).all(schoolId, req.user.id);
-    const effectiveClasses = classes2.length > 0 ? classes2 : await db.prepare(
-      `SELECT c.id, c.name, COALESCE(el.code, 'SECONDARY') AS education_level_code
-               FROM classes c
-               LEFT JOIN education_levels el ON el.id = c.education_level_id
-               WHERE c.school_id = ?
-               ORDER BY c.name ASC`
+    const allClassesRaw = await db.prepare(
+      `SELECT c.id, c.name, c.level_order, c.section, c.education_level_id,
+                COALESCE(el.code, '') AS raw_level_code,
+                COALESCE(el.name_en, '') AS raw_level_name
+         FROM classes c
+         LEFT JOIN education_levels el ON el.id = c.education_level_id
+         WHERE c.school_id = ?
+         ORDER BY c.level_order ASC, c.name ASC`
     ).all(schoolId);
+    const inferLevel = (rawCode, name, section) => {
+      const code = rawCode.toUpperCase();
+      if (code === "NURSERY" || code === "PRIMARY" || code === "SECONDARY") return code;
+      const hay = `${name} ${section}`.toLowerCase();
+      if (/nursery|maternelle|pre-?nursery|kg|kinder|petite|moyenne|grande section|ecole maternelle/.test(hay)) return "NURSERY";
+      if (/primary|primaire|class\s*[1-6]|cp|ce[12]|cm[12]|sil\b|grade\s*[1-6]/.test(hay)) return "PRIMARY";
+      return "SECONDARY";
+    };
+    const assignedClassIds = /* @__PURE__ */ new Set();
+    const classSubjectMap = /* @__PURE__ */ new Map();
+    try {
+      const taRows = await db.prepare(`SELECT class_id, subject_id, teacher_user_id FROM teacher_assignments WHERE school_id = ?`).all(schoolId);
+      for (const ta of taRows) {
+        if (Number(ta.teacher_user_id) === req.user.id) assignedClassIds.add(Number(ta.class_id));
+        if (ta.subject_id) {
+          let s = classSubjectMap.get(Number(ta.class_id));
+          if (!s) {
+            s = /* @__PURE__ */ new Set();
+            classSubjectMap.set(Number(ta.class_id), s);
+          }
+          s.add(Number(ta.subject_id));
+        }
+      }
+    } catch {
+    }
+    try {
+      const csaRows = await db.prepare(`SELECT class_id, subject_id FROM class_subject_assignments WHERE school_id = ?`).all(schoolId);
+      for (const csa of csaRows) {
+        let s = classSubjectMap.get(Number(csa.class_id));
+        if (!s) {
+          s = /* @__PURE__ */ new Set();
+          classSubjectMap.set(Number(csa.class_id), s);
+        }
+        s.add(Number(csa.subject_id));
+      }
+    } catch {
+    }
+    const levelLabelMap = {
+      NURSERY: "Nursery / Maternelle",
+      PRIMARY: "Primary / Primaire",
+      SECONDARY: "Secondary / Secondaire"
+    };
+    const levelOrderMap = { NURSERY: 1, PRIMARY: 2, SECONDARY: 3 };
+    const effectiveClasses = allClassesRaw.map((c) => {
+      const levelCode = inferLevel(
+        String(c.raw_level_code || ""),
+        String(c.name || ""),
+        String(c.section || "")
+      );
+      const id = Number(c.id);
+      return {
+        id,
+        name: String(c.name || ""),
+        section: String(c.section || ""),
+        education_level_code: levelCode,
+        education_level_name: String(c.raw_level_name || levelLabelMap[levelCode]),
+        level_order: Number(c.level_order ?? 1),
+        is_assigned: isAdmin || assignedClassIds.has(id),
+        subject_ids: Array.from(classSubjectMap.get(id) || [])
+      };
+    }).sort((a, b) => {
+      const lo = levelOrderMap[a.education_level_code] - levelOrderMap[b.education_level_code];
+      if (lo !== 0) return lo;
+      if (a.level_order !== b.level_order) return a.level_order - b.level_order;
+      return a.name.localeCompare(b.name);
+    });
+    const educationLevels = ["NURSERY", "PRIMARY", "SECONDARY"].map((code) => ({
+      code,
+      label: levelLabelMap[code],
+      class_count: effectiveClasses.filter((c) => c.education_level_code === code).length
+    }));
     const subjects2 = await db.prepare(`SELECT id, name, code FROM subjects WHERE school_id = ? ORDER BY name ASC`).all(schoolId);
     const teachers = await db.prepare(
       `SELECT id, full_name, email, role FROM users
@@ -45769,7 +46466,7 @@ virtualClassroomRouter.get(
            AND role IN ('teacher','nursery_teacher','primary_teacher','hod','vice_principal','principal','academic_coordinator','nursery_coordinator','primary_coordinator')
          ORDER BY full_name ASC`
     ).all(schoolId);
-    res.json({ classes: effectiveClasses, subjects: subjects2, teachers });
+    res.json({ classes: effectiveClasses, education_levels: educationLevels, subjects: subjects2, teachers });
   }
 );
 virtualClassroomRouter.get(
@@ -45888,6 +46585,8 @@ virtualClassroomRouter.get(
       config: {
         enabled: plat.enabled_globally === 1 && schoolCfg.enabled === 1,
         effective_provider: plat.effective_provider,
+        livekit_configured: Boolean(plat.livekit_url && plat.livekit_api_key && plat.livekit_api_secret),
+        livekit_source: plat.livekit_source,
         teacher_can_create: schoolCfg.teacher_can_create === 1,
         allow_recording: plat.allow_recording_global === 1 && schoolCfg.allow_recording === 1,
         allowed_levels: schoolCfg.allowed_levels
@@ -46172,6 +46871,14 @@ virtualClassroomRouter.post("/virtual-classrooms/:id/end", authenticate, async (
   await db.prepare(`UPDATE virtual_classrooms SET status = 'ENDED', ended_at = ?, recording_active = 0, updated_at = ? WHERE id = ?`).run(endedAt, endedAt, room.id);
   const updated = await getClassroomById(room.id);
   broadcastToClassroom(room.id, { type: "room:status", status: "ENDED", classroom: updated });
+  const onlineIds = getOnlineUserIds(room.id);
+  setTimeout(() => {
+    for (const uid of onlineIds) {
+      if (uid !== room.teacher_user_id && uid !== req.user.id) {
+        disconnectUserFromClassroom(room.id, uid, "This class has ended.");
+      }
+    }
+  }, 150);
   await logClassroomEvent({
     classroomId: room.id,
     schoolId: room.school_id,
@@ -46194,6 +46901,23 @@ virtualClassroomRouter.post("/virtual-classrooms/:id/cancel", authenticate, asyn
   const updated = await getClassroomById(room.id);
   broadcastToClassroom(room.id, { type: "room:status", status: "CANCELLED", classroom: updated });
   res.json({ classroom: updated });
+});
+virtualClassroomRouter.delete("/virtual-classrooms/:id", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Virtual classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only the teacher or administrator can delete this class." });
+    return;
+  }
+  if (room.status === "LIVE") {
+    res.status(409).json({ error: "End the live class before deleting it." });
+    return;
+  }
+  await db.prepare(`DELETE FROM virtual_classrooms WHERE id = ?`).run(room.id);
+  res.json({ ok: true });
 });
 virtualClassroomRouter.post("/virtual-classrooms/:id/join-token", authenticate, async (req, res) => {
   const room = await getClassroomById(Number(req.params.id));
@@ -46422,7 +47146,43 @@ virtualClassroomRouter.post("/virtual-classrooms/:id/moderation", authenticate, 
         await db.prepare(`UPDATE virtual_classroom_participants SET hand_raised = 0, hand_raised_at = NULL WHERE classroom_id = ?`).run(room.id);
       }
       break;
-    case "ASSIGN_CO_TEACHER": {
+    case "LOWER_ALL_HANDS":
+      await db.prepare(`UPDATE virtual_classroom_participants SET hand_raised = 0, hand_raised_at = NULL WHERE classroom_id = ?`).run(room.id);
+      break;
+    case "ALLOW_ALL_WHITEBOARD":
+      await db.prepare(`UPDATE virtual_classroom_participants SET can_draw_whiteboard = 1 WHERE classroom_id = ? AND role_in_room = 'STUDENT'`).run(room.id);
+      await db.prepare(`UPDATE virtual_classroom_whiteboards SET board_mode = 'COLLABORATIVE', updated_by = ?, updated_at = ? WHERE classroom_id = ?`).run(req.user.id, nowUtcSql(), room.id);
+      broadcastToClassroom(room.id, { type: "whiteboard:mode", boardMode: "COLLABORATIVE", updatedBy: req.user.id });
+      break;
+    case "REVOKE_ALL_WHITEBOARD":
+      await db.prepare(`UPDATE virtual_classroom_participants SET can_draw_whiteboard = 0 WHERE classroom_id = ? AND role_in_room = 'STUDENT'`).run(room.id);
+      await db.prepare(`UPDATE virtual_classroom_whiteboards SET board_mode = 'TEACHER_ONLY', updated_by = ?, updated_at = ? WHERE classroom_id = ?`).run(req.user.id, nowUtcSql(), room.id);
+      broadcastToClassroom(room.id, { type: "whiteboard:mode", boardMode: "TEACHER_ONLY", updatedBy: req.user.id });
+      break;
+    case "SET_WHITEBOARD_MODE": {
+      const nextMode = normalizeWhiteboardMode(body.mode ?? body.boardMode);
+      await ensureDefaultWhiteboard(room.id, room.school_id, req.user.id);
+      await db.prepare(`UPDATE virtual_classroom_whiteboards SET board_mode = ?, updated_by = ?, updated_at = ? WHERE classroom_id = ?`).run(nextMode, req.user.id, nowUtcSql(), room.id);
+      broadcastToClassroom(room.id, { type: "whiteboard:mode", boardMode: nextMode, updatedBy: req.user.id });
+      break;
+    }
+    case "REQUEST_UNMUTE":
+      if (!targetUserId) {
+        res.status(400).json({ error: "target_user_id required." });
+        return;
+      }
+      await db.prepare(`UPDATE virtual_classroom_participants SET is_muted_by_host = 0 WHERE classroom_id = ? AND user_id = ?`).run(room.id, targetUserId);
+      broadcastToClassroom(
+        room.id,
+        { type: "media:request_unmute", fromUserId: req.user.id, fromUserName: req.user.full_name },
+        { targetUserIds: [targetUserId] }
+      );
+      break;
+    case "PIN_VIDEO":
+      broadcastToClassroom(room.id, { type: "room:pinned", targetUserId: targetUserId || null, byUserId: req.user.id });
+      break;
+    case "ASSIGN_CO_TEACHER":
+    case "PROMOTE_CO_TEACHER": {
       if (!targetUserId) {
         res.status(400).json({ error: "target_user_id required." });
         return;
@@ -46440,6 +47200,17 @@ virtualClassroomRouter.post("/virtual-classrooms/:id/moderation", authenticate, 
            VALUES (?, ?, ?, 'CO_TEACHER', 'ADMITTED', 1, 1)
            ON CONFLICT (classroom_id, user_id) DO UPDATE SET role_in_room = 'CO_TEACHER', admission_status = 'ADMITTED', can_draw_whiteboard = 1, can_share_screen = 1`
       ).run(room.id, room.school_id, targetUserId);
+      break;
+    }
+    case "DEMOTE_CO_TEACHER": {
+      if (!targetUserId) {
+        res.status(400).json({ error: "target_user_id required." });
+        return;
+      }
+      const co = new Set(safeJsonParse(room.co_teacher_user_ids_json, []));
+      co.delete(targetUserId);
+      await db.prepare(`UPDATE virtual_classrooms SET co_teacher_user_ids_json = ?, updated_at = ? WHERE id = ?`).run(JSON.stringify(Array.from(co)), nowUtcSql(), room.id);
+      await db.prepare(`UPDATE virtual_classroom_participants SET role_in_room = 'STUDENT', can_share_screen = 0 WHERE classroom_id = ? AND user_id = ?`).run(room.id, targetUserId);
       break;
     }
     default:
@@ -46469,6 +47240,93 @@ virtualClassroomRouter.post("/virtual-classrooms/:id/moderation", authenticate, 
   });
   res.json({ ok: true, classroom: updatedRoom, participants });
 });
+virtualClassroomRouter.get("/virtual-classrooms/whiteboards/library", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const isAdmin = isSchoolAdminRole(req.user);
+  const isTeacher = isTeacherOrCoordinatorRole(req.user);
+  const search = String(req.query.q || "").trim().toLowerCase();
+  const archivedFilter = req.query.archived === "1" ? 1 : 0;
+  const subjectId = req.query.subjectId ? Number(req.query.subjectId) : null;
+  const classId = req.query.classId ? Number(req.query.classId) : null;
+  const params = [schoolId, archivedFilter];
+  let where = `wb.school_id = ? AND wb.is_archived = ?`;
+  if (!isAdmin && !isTeacher) {
+    const studentClasses = await resolveStudentClassIdsForUser(req.user.id, schoolId);
+    if (studentClasses.length > 0) {
+      const ph = studentClasses.map(() => "?").join(",");
+      where += ` AND wb.is_published_to_students = 1 AND (vc.class_id IN (${ph}) OR EXISTS (SELECT 1 FROM virtual_classroom_participants p WHERE p.classroom_id = wb.classroom_id AND p.user_id = ?))`;
+      params.push(...studentClasses, req.user.id);
+    } else {
+      where += ` AND wb.is_published_to_students = 1 AND EXISTS (SELECT 1 FROM virtual_classroom_participants p WHERE p.classroom_id = wb.classroom_id AND p.user_id = ?)`;
+      params.push(req.user.id);
+    }
+  } else if (!isAdmin) {
+    where += ` AND (vc.teacher_user_id = ? OR EXISTS (SELECT 1 FROM virtual_classroom_participants p WHERE p.classroom_id = wb.classroom_id AND p.user_id = ?))`;
+    params.push(req.user.id, req.user.id);
+  }
+  if (subjectId) {
+    where += ` AND COALESCE(wb.subject_id, vc.subject_id) = ?`;
+    params.push(subjectId);
+  }
+  if (classId) {
+    where += ` AND COALESCE(wb.class_id, vc.class_id) = ?`;
+    params.push(classId);
+  }
+  const rows = await db.prepare(
+    `SELECT wb.id, wb.classroom_id, wb.school_id, wb.title, wb.board_mode,
+              COALESCE(wb.subject_id, vc.subject_id) AS subject_id,
+              COALESCE(wb.class_id, vc.class_id) AS class_id,
+              COALESCE(NULLIF(wb.term_label, ''), vc.term_label) AS term_label,
+              wb.is_archived, wb.is_published_to_students, wb.presentation_sync,
+              wb.active_page_index, wb.version, wb.last_saved_at, wb.updated_at, wb.created_at,
+              wb.pages_json,
+              vc.title AS classroom_title, vc.status AS classroom_status,
+              vc.education_level_code, vc.teacher_user_id,
+              u.full_name AS teacher_name,
+              c.name AS class_name,
+              s.name AS subject_name,
+              (SELECT COUNT(*) FROM virtual_classroom_whiteboard_versions v WHERE v.whiteboard_id = wb.id) AS version_count
+       FROM virtual_classroom_whiteboards wb
+       JOIN virtual_classrooms vc ON vc.id = wb.classroom_id
+       LEFT JOIN users u ON u.id = vc.teacher_user_id
+       LEFT JOIN classes c ON c.id = COALESCE(wb.class_id, vc.class_id)
+       LEFT JOIN subjects s ON s.id = COALESCE(wb.subject_id, vc.subject_id)
+       WHERE ${where}
+       ORDER BY wb.updated_at DESC
+       LIMIT 100`
+  ).all(...params);
+  const filtered = rows.filter((r) => {
+    if (!search) return true;
+    const hay = `${String(r.title || "")} ${String(r.classroom_title || "")} ${String(r.class_name || "")} ${String(r.subject_name || "")} ${String(r.teacher_name || "")}`.toLowerCase();
+    return hay.includes(search);
+  }).map((r) => {
+    const parsedPages = safeJsonParse(r.pages_json, []);
+    return {
+      id: r.id,
+      classroom_id: r.classroom_id,
+      title: r.title,
+      board_mode: normalizeWhiteboardMode(r.board_mode),
+      subject_id: r.subject_id,
+      class_id: r.class_id,
+      term_label: r.term_label,
+      is_archived: Number(r.is_archived ?? 0),
+      is_published_to_students: Number(r.is_published_to_students ?? 0),
+      presentation_sync: Number(r.presentation_sync ?? 1),
+      page_count: parsedPages.length,
+      version: Number(r.version ?? 1),
+      version_count: Number(r.version_count ?? 0),
+      last_saved_at: r.last_saved_at,
+      updated_at: r.updated_at,
+      classroom_title: r.classroom_title,
+      classroom_status: r.classroom_status,
+      education_level_code: r.education_level_code,
+      teacher_name: r.teacher_name,
+      class_name: r.class_name,
+      subject_name: r.subject_name
+    };
+  });
+  res.json({ boards: filtered });
+});
 virtualClassroomRouter.get("/virtual-classrooms/:id/whiteboard", authenticate, async (req, res) => {
   const room = await getClassroomById(Number(req.params.id));
   if (!room) {
@@ -46481,10 +47339,30 @@ virtualClassroomRouter.get("/virtual-classrooms/:id/whiteboard", authenticate, a
     return;
   }
   const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user.id);
+  const schoolCfg = await getSchoolVirtualClassroomConfig(room.school_id);
+  const assets = await db.prepare(
+    `SELECT id, file_uuid, asset_type, original_filename, page_count, mime_type, size_bytes, created_at
+       FROM virtual_classroom_whiteboard_assets
+       WHERE classroom_id = ? AND school_id = ?
+       ORDER BY id DESC`
+  ).all(room.id, room.school_id);
   res.json({
     whiteboard: {
       ...wb,
-      pages: safeJsonParse(wb.pages_json, [{ id: "page-1", name: "Page 1", background: "plain", strokes: [] }])
+      board_mode: normalizeWhiteboardMode(wb.board_mode),
+      presentation_sync: Number(wb.presentation_sync ?? 1) === 1,
+      is_archived: Number(wb.is_archived ?? 0) === 1,
+      is_published_to_students: Number(wb.is_published_to_students ?? 0) === 1,
+      settings: safeJsonParse(wb.settings_json, {}),
+      pages: safeJsonParse(wb.pages_json, [{ id: "page-1", name: "Page 1", background: "plain", strokes: [] }]),
+      assets
+    },
+    config: {
+      enabled: schoolCfg.whiteboard_enabled === 1,
+      maxPages: schoolCfg.whiteboard_max_pages,
+      maxAssetMb: schoolCfg.whiteboard_max_asset_mb,
+      pdfImportEnabled: schoolCfg.whiteboard_pdf_import_enabled === 1,
+      allowedTemplates: schoolCfg.whiteboard_allowed_templates
     }
   });
 });
@@ -46494,26 +47372,452 @@ virtualClassroomRouter.put("/virtual-classrooms/:id/whiteboard", authenticate, a
     res.status(404).json({ error: "Classroom not found." });
     return;
   }
+  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user.id);
+  const boardMode = normalizeWhiteboardMode(wb.board_mode);
   const isMod = isClassroomModerator(req.user, room);
   if (!isMod) {
-    const p = await db.prepare(`SELECT can_draw_whiteboard FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`).get(room.id, req.user.id);
-    if (Number(p?.can_draw_whiteboard ?? 0) !== 1) {
-      res.status(403).json({ error: "Whiteboard editing is locked for students." });
+    if (boardMode === "READ_ONLY") {
+      res.status(403).json({ error: "Whiteboard is in read-only mode." });
       return;
     }
+    if (boardMode !== "COLLABORATIVE") {
+      const p = await db.prepare(`SELECT can_draw_whiteboard FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`).get(room.id, req.user.id);
+      if (Number(p?.can_draw_whiteboard ?? 0) !== 1) {
+        res.status(403).json({ error: "Whiteboard editing is locked for students." });
+        return;
+      }
+    }
   }
+  const schoolCfg = await getSchoolVirtualClassroomConfig(room.school_id);
+  const maxPages = Math.max(5, Math.min(100, schoolCfg.whiteboard_max_pages || 40));
   const body = req.body ?? {};
-  const pages = Array.isArray(body.pages) ? body.pages.slice(0, 20) : [];
+  const pages = Array.isArray(body.pages) ? body.pages.slice(0, maxPages) : [];
+  if (pages.length === 0) {
+    res.status(400).json({ error: "At least one whiteboard page is required." });
+    return;
+  }
   const activeIdx = Math.max(0, Math.min(Math.max(0, pages.length - 1), Number(body.activePageIndex ?? 0)));
-  await ensureDefaultWhiteboard(room.id, room.school_id, req.user.id);
+  const savedAt = nowUtcSql();
+  const nextVersion = Number(wb.version ?? 1) + 1;
+  if (body.saveSnapshot === true) {
+    await createWhiteboardVersionSnapshot({
+      whiteboardId: Number(wb.id),
+      classroomId: room.id,
+      schoolId: room.school_id,
+      label: String(body.snapshotLabel || "Manual Save").slice(0, 120),
+      pagesJson: JSON.stringify(pages),
+      activePageIndex: activeIdx,
+      versionNumber: nextVersion,
+      userId: req.user.id
+    });
+  }
   await db.prepare(
     `UPDATE virtual_classroom_whiteboards
        SET pages_json = ?, active_page_index = ?, title = COALESCE(?, title),
-           version = version + 1, updated_by = ?, updated_at = ?
+           version = ?, updated_by = ?, updated_at = ?, last_saved_at = ?
        WHERE classroom_id = ?`
-  ).run(JSON.stringify(pages), activeIdx, body.title ? String(body.title).slice(0, 120) : null, req.user.id, nowUtcSql(), room.id);
-  broadcastToClassroom(room.id, { type: "whiteboard:state", pages, activePageIndex: activeIdx }, { excludeUserId: req.user.id });
-  res.json({ ok: true, activePageIndex: activeIdx });
+  ).run(
+    JSON.stringify(pages),
+    activeIdx,
+    body.title ? String(body.title).slice(0, 120) : null,
+    nextVersion,
+    req.user.id,
+    savedAt,
+    savedAt,
+    room.id
+  );
+  broadcastToClassroom(
+    room.id,
+    {
+      type: "whiteboard:state",
+      pages,
+      activePageIndex: activeIdx,
+      boardMode,
+      presentationSync: Number(wb.presentation_sync ?? 1) === 1,
+      version: nextVersion
+    },
+    { excludeUserId: req.user.id }
+  );
+  res.json({ ok: true, activePageIndex: activeIdx, version: nextVersion, last_saved_at: savedAt });
+});
+virtualClassroomRouter.patch("/virtual-classrooms/:id/whiteboard/meta", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only teachers or administrators can update whiteboard settings." });
+    return;
+  }
+  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user.id);
+  const body = req.body ?? {};
+  const nextTitle = body.title !== void 0 ? String(body.title).trim().slice(0, 120) || String(wb.title) : String(wb.title);
+  const nextMode = body.board_mode !== void 0 ? normalizeWhiteboardMode(body.board_mode) : normalizeWhiteboardMode(wb.board_mode);
+  const nextArchived = body.is_archived !== void 0 ? body.is_archived ? 1 : 0 : Number(wb.is_archived ?? 0);
+  const nextPublished = body.is_published_to_students !== void 0 ? body.is_published_to_students ? 1 : 0 : Number(wb.is_published_to_students ?? 0);
+  const nextSync = body.presentation_sync !== void 0 ? body.presentation_sync ? 1 : 0 : Number(wb.presentation_sync ?? 1);
+  const nextTerm = body.term_label !== void 0 ? String(body.term_label).slice(0, 40) : String(wb.term_label || "");
+  const updatedAt = nowUtcSql();
+  await db.prepare(
+    `UPDATE virtual_classroom_whiteboards
+       SET title = ?, board_mode = ?, is_archived = ?, is_published_to_students = ?,
+           presentation_sync = ?, term_label = ?, updated_by = ?, updated_at = ?
+       WHERE classroom_id = ?`
+  ).run(nextTitle, nextMode, nextArchived, nextPublished, nextSync, nextTerm, req.user.id, updatedAt, room.id);
+  broadcastToClassroom(room.id, {
+    type: "whiteboard:mode",
+    boardMode: nextMode,
+    presentationSync: nextSync === 1,
+    updatedBy: req.user.id
+  });
+  res.json({
+    ok: true,
+    meta: {
+      title: nextTitle,
+      board_mode: nextMode,
+      is_archived: nextArchived === 1,
+      is_published_to_students: nextPublished === 1,
+      presentation_sync: nextSync === 1,
+      term_label: nextTerm,
+      updated_at: updatedAt
+    }
+  });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/whiteboard/duplicate", authenticate, async (req, res) => {
+  const sourceRoom = await getClassroomById(Number(req.params.id));
+  if (!sourceRoom) {
+    res.status(404).json({ error: "Source classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, sourceRoom)) {
+    res.status(403).json({ error: "Only teachers or administrators can duplicate whiteboards." });
+    return;
+  }
+  const sourceWb = await ensureDefaultWhiteboard(sourceRoom.id, sourceRoom.school_id, req.user.id);
+  const newTitle = String(req.body?.title || `${String(sourceWb.title || sourceRoom.title)} (Copy)`).slice(0, 120);
+  const roomUuid = generateRoomUuid();
+  const nowSql = nowUtcSql();
+  const newRoom = await db.prepare(
+    `INSERT INTO virtual_classrooms (
+         room_uuid, school_id, term_label, class_id, subject_id, education_level_code,
+         teacher_user_id, title, description, scheduled_start, scheduled_end, status, language
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SCHEDULED', ?)
+       RETURNING id`
+  ).get(
+    roomUuid,
+    sourceRoom.school_id,
+    sourceRoom.term_label,
+    sourceRoom.class_id,
+    sourceRoom.subject_id,
+    sourceRoom.education_level_code,
+    req.user.id,
+    newTitle,
+    `Duplicated whiteboard from "${sourceRoom.title}".`,
+    nowSql,
+    nowSql,
+    sourceRoom.language || "en"
+  );
+  await db.prepare(
+    `INSERT INTO virtual_classroom_whiteboards (
+         classroom_id, school_id, title, board_mode, subject_id, class_id, term_label,
+         pages_json, active_page_index, version, updated_by, last_saved_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
+  ).run(
+    newRoom.id,
+    sourceRoom.school_id,
+    newTitle,
+    normalizeWhiteboardMode(sourceWb.board_mode),
+    sourceWb.subject_id ?? sourceRoom.subject_id,
+    sourceWb.class_id ?? sourceRoom.class_id,
+    sourceWb.term_label ?? sourceRoom.term_label,
+    sourceWb.pages_json,
+    Number(sourceWb.active_page_index ?? 0),
+    req.user.id,
+    nowSql
+  );
+  res.status(201).json({ ok: true, classroomId: newRoom.id, title: newTitle });
+});
+virtualClassroomRouter.get("/virtual-classrooms/:id/whiteboard/versions", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user.id);
+  const versions = await db.prepare(
+    `SELECT v.id, v.version_number, v.label, v.active_page_index, v.created_by, v.created_at,
+              u.full_name AS created_by_name
+       FROM virtual_classroom_whiteboard_versions v
+       LEFT JOIN users u ON u.id = v.created_by
+       WHERE v.whiteboard_id = ?
+       ORDER BY v.id DESC
+       LIMIT 30`
+  ).all(Number(wb.id));
+  res.json({ versions });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/whiteboard/versions", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only teachers can save named version snapshots." });
+    return;
+  }
+  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user.id);
+  const label = String(req.body?.label || `Snapshot v${Number(wb.version ?? 1)}`).trim().slice(0, 120);
+  const pagesJson = Array.isArray(req.body?.pages) ? JSON.stringify(req.body.pages) : String(wb.pages_json || "[]");
+  const snapshot = await createWhiteboardVersionSnapshot({
+    whiteboardId: Number(wb.id),
+    classroomId: room.id,
+    schoolId: room.school_id,
+    label,
+    pagesJson,
+    activePageIndex: Number(req.body?.activePageIndex ?? wb.active_page_index ?? 0),
+    versionNumber: Number(wb.version ?? 1),
+    userId: req.user.id
+  });
+  res.status(201).json({ version: snapshot });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/whiteboard/versions/:verId/restore", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only teachers can restore whiteboard versions." });
+    return;
+  }
+  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user.id);
+  const ver = await db.prepare(
+    `SELECT * FROM virtual_classroom_whiteboard_versions
+       WHERE id = ? AND whiteboard_id = ? AND school_id = ?`
+  ).get(Number(req.params.verId), Number(wb.id), room.school_id);
+  if (!ver) {
+    res.status(404).json({ error: "Snapshot not found." });
+    return;
+  }
+  await createWhiteboardVersionSnapshot({
+    whiteboardId: Number(wb.id),
+    classroomId: room.id,
+    schoolId: room.school_id,
+    label: `Auto-backup before restoring "${String(ver.label || "")}"`,
+    pagesJson: String(wb.pages_json || "[]"),
+    activePageIndex: Number(wb.active_page_index ?? 0),
+    versionNumber: Number(wb.version ?? 1),
+    userId: req.user.id
+  });
+  const nextVersion = Number(wb.version ?? 1) + 1;
+  const pages = safeJsonParse(ver.pages_json, [{ id: "page-1", name: "Page 1", background: "plain", strokes: [] }]);
+  const activeIdx = Math.max(0, Math.min(pages.length - 1, Number(ver.active_page_index ?? 0)));
+  const nowSql = nowUtcSql();
+  await db.prepare(
+    `UPDATE virtual_classroom_whiteboards
+       SET pages_json = ?, active_page_index = ?, version = ?, updated_by = ?, updated_at = ?, last_saved_at = ?
+       WHERE id = ?`
+  ).run(JSON.stringify(pages), activeIdx, nextVersion, req.user.id, nowSql, nowSql, Number(wb.id));
+  broadcastToClassroom(room.id, {
+    type: "whiteboard:state",
+    pages,
+    activePageIndex: activeIdx,
+    boardMode: normalizeWhiteboardMode(wb.board_mode),
+    version: nextVersion
+  });
+  res.json({ ok: true, pages, activePageIndex: activeIdx, version: nextVersion });
+});
+virtualClassroomRouter.get("/virtual-classrooms/:id/whiteboard/assets", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const assets = await db.prepare(
+    `SELECT id, file_uuid, asset_type, original_filename, page_count, mime_type, size_bytes, created_at
+       FROM virtual_classroom_whiteboard_assets
+       WHERE classroom_id = ? AND school_id = ?
+       ORDER BY id DESC`
+  ).all(room.id, room.school_id);
+  res.json({ assets });
+});
+virtualClassroomRouter.post(
+  "/virtual-classrooms/:id/whiteboard/assets",
+  authenticate,
+  uploadMemory.single("file"),
+  async (req, res) => {
+    const room = await getClassroomById(Number(req.params.id));
+    if (!room) {
+      res.status(404).json({ error: "Classroom not found." });
+      return;
+    }
+    if (!isClassroomModerator(req.user, room)) {
+      res.status(403).json({ error: "Only teachers can import documents or images onto the whiteboard." });
+      return;
+    }
+    const file = req.file;
+    if (!file) {
+      res.status(400).json({ error: "No file uploaded." });
+      return;
+    }
+    const schoolCfg = await getSchoolVirtualClassroomConfig(room.school_id);
+    const maxBytes = Math.max(2, schoolCfg.whiteboard_max_asset_mb || 25) * 1024 * 1024;
+    if (file.size > maxBytes) {
+      res.status(413).json({ error: `File exceeds maximum allowed whiteboard asset size (${schoolCfg.whiteboard_max_asset_mb} MB).` });
+      return;
+    }
+    const ext = getSafeExt(file.originalname);
+    const isPdf = ext === "pdf" || file.mimetype === "application/pdf";
+    const isImg = ["png", "jpg", "jpeg", "webp", "gif"].includes(ext) || file.mimetype.startsWith("image/");
+    if (!isPdf && !isImg) {
+      res.status(400).json({ error: "Only PDF documents and image files (PNG, JPG, WebP, GIF) are allowed on the whiteboard." });
+      return;
+    }
+    if (isPdf && !schoolCfg.whiteboard_pdf_import_enabled) {
+      res.status(403).json({ error: "PDF import is currently disabled by your school administrator." });
+      return;
+    }
+    const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user.id);
+    const stored = await uploadCloudObject({
+      schoolId: room.school_id,
+      ownerUserId: req.user.id,
+      bucket: "school-documents",
+      entityType: "virtual_classroom_whiteboard_asset",
+      entityId: room.id,
+      originalFilename: file.originalname,
+      buffer: file.buffer,
+      mimeType: isPdf ? "application/pdf" : file.mimetype,
+      ext,
+      isImageMedia: isImg,
+      accessLevel: "PRIVATE"
+    });
+    const pageCount = Math.max(1, Math.min(100, Number(req.body?.page_count ?? 1)));
+    const inserted = await db.prepare(
+      `INSERT INTO virtual_classroom_whiteboard_assets (
+           whiteboard_id, classroom_id, school_id, file_uuid, asset_type, original_filename,
+           page_count, mime_type, size_bytes, uploaded_by
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         RETURNING id, file_uuid, asset_type, original_filename, page_count, mime_type, size_bytes, created_at`
+    ).get(
+      Number(wb.id),
+      room.id,
+      room.school_id,
+      stored.file_uuid,
+      isPdf ? "PDF" : "IMAGE",
+      String(file.originalname || "").slice(0, 200),
+      pageCount,
+      isPdf ? "application/pdf" : file.mimetype,
+      file.size,
+      req.user.id
+    );
+    res.status(201).json({ asset: inserted });
+  }
+);
+virtualClassroomRouter.delete("/virtual-classrooms/:id/whiteboard/assets/:assetId", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only teachers can delete whiteboard assets." });
+    return;
+  }
+  const asset = await db.prepare(
+    `SELECT * FROM virtual_classroom_whiteboard_assets
+       WHERE id = ? AND classroom_id = ? AND school_id = ?`
+  ).get(Number(req.params.assetId), room.id, room.school_id);
+  if (!asset) {
+    res.status(404).json({ error: "Asset not found." });
+    return;
+  }
+  await db.prepare(`DELETE FROM virtual_classroom_whiteboard_assets WHERE id = ?`).run(asset.id);
+  if (asset.file_uuid) {
+    try {
+      const obj = await getCloudObjectByUuid(asset.file_uuid);
+      if (obj) await deleteCloudObject(obj);
+    } catch {
+    }
+  }
+  res.json({ ok: true });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/whiteboard/export-pdf", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user.id);
+  const body = req.body ?? {};
+  const boardTitle = String(body.title || wb.title || room.title || "KRR Whiteboard").slice(0, 140);
+  const pageImages = Array.isArray(body.pageImages) ? body.pageImages.slice(0, 40) : [];
+  const pdfDoc = new PDFDocument6({ layout: "landscape", size: "A4", margin: 28, autoFirstPage: false });
+  const chunks = [];
+  pdfDoc.on("data", (c) => chunks.push(c));
+  const done = new Promise((resolve, reject) => {
+    pdfDoc.on("end", () => resolve(Buffer.concat(chunks)));
+    pdfDoc.on("error", reject);
+  });
+  if (pageImages.length > 0) {
+    for (let i = 0; i < pageImages.length; i++) {
+      const entry = pageImages[i];
+      pdfDoc.addPage({ layout: "landscape", size: "A4", margin: 28 });
+      pdfDoc.fontSize(10).fillColor("#0f172a").text(`${boardTitle} \u2014 ${entry?.name || `Page ${i + 1}`}`, 28, 16, { width: 700 });
+      pdfDoc.fontSize(8).fillColor("#64748b").text(`Exported ${(/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace("T", " ")} UTC`, 650, 16, { align: "right", width: 164 });
+      const rawUrl = String(entry?.dataUrl || "");
+      const m = rawUrl.match(/^data:image\/(png|jpe?g);base64,(.+)$/i);
+      if (m) {
+        try {
+          const imgBuf = Buffer.from(m[2], "base64");
+          pdfDoc.image(imgBuf, 28, 36, { fit: [786, 530], align: "center", valign: "center" });
+        } catch {
+          pdfDoc.fontSize(11).fillColor("#991b1b").text("Unable to render image for this page.", 28, 100);
+        }
+      } else {
+        pdfDoc.fontSize(11).fillColor("#64748b").text("(Empty page)", 28, 100);
+      }
+    }
+  } else {
+    const storedPages = safeJsonParse(
+      wb.pages_json,
+      [{ name: "Page 1", background: "plain", strokes: [] }]
+    );
+    for (let i = 0; i < storedPages.length; i++) {
+      const pg2 = storedPages[i];
+      pdfDoc.addPage({ layout: "landscape", size: "A4", margin: 36 });
+      pdfDoc.fontSize(14).fillColor("#065f46").text(`${boardTitle} \u2014 ${pg2.name || `Page ${i + 1}`}`);
+      pdfDoc.moveDown(0.5);
+      pdfDoc.fontSize(9).fillColor("#475569").text(`Background: ${pg2.background || "plain"} | Objects: ${(pg2.strokes || []).length}`);
+      pdfDoc.moveDown(1);
+      for (const obj of (pg2.strokes || []).slice(0, 60)) {
+        if (obj.text) {
+          pdfDoc.fontSize(11).fillColor("#0f172a").text(`\u2022 ${String(obj.text)}`);
+        }
+      }
+    }
+  }
+  pdfDoc.end();
+  const buffer = await done;
+  const safeName = boardTitle.replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "whiteboard";
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `attachment; filename="${safeName}.pdf"`);
+  res.send(buffer);
 });
 virtualClassroomRouter.post("/virtual-classrooms/:id/whiteboard/stroke", authenticate, async (req, res) => {
   const room = await getClassroomById(Number(req.params.id));
@@ -46521,27 +47825,178 @@ virtualClassroomRouter.post("/virtual-classrooms/:id/whiteboard/stroke", authent
     res.status(404).json({ error: "Classroom not found." });
     return;
   }
+  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user.id);
+  const boardMode = normalizeWhiteboardMode(wb.board_mode);
   const isMod = isClassroomModerator(req.user, room);
   if (!isMod) {
-    const p = await db.prepare(`SELECT can_draw_whiteboard FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`).get(room.id, req.user.id);
-    if (Number(p?.can_draw_whiteboard ?? 0) !== 1) {
-      res.status(403).json({ error: "You do not have permission to draw on this whiteboard." });
+    if (boardMode === "READ_ONLY") {
+      res.status(403).json({ error: "Whiteboard is in read-only mode." });
       return;
     }
+    if (boardMode !== "COLLABORATIVE") {
+      const p = await db.prepare(`SELECT can_draw_whiteboard FROM virtual_classroom_participants WHERE classroom_id = ? AND user_id = ?`).get(room.id, req.user.id);
+      if (Number(p?.can_draw_whiteboard ?? 0) !== 1) {
+        res.status(403).json({ error: "You do not have permission to draw on this whiteboard." });
+        return;
+      }
+    }
   }
-  const wb = await ensureDefaultWhiteboard(room.id, room.school_id, req.user.id);
   const pages = safeJsonParse(
     wb.pages_json,
     [{ id: "page-1", name: "Page 1", background: "plain", strokes: [] }]
   );
   const idx = Math.max(0, Math.min(pages.length - 1, Number(req.body?.pageIndex ?? wb.active_page_index ?? 0)));
   if (req.body?.stroke && typeof req.body.stroke === "object") {
-    pages[idx].strokes = [...(pages[idx].strokes || []).slice(-1500), req.body.stroke];
+    const stroke = req.body.stroke;
+    const list = Array.isArray(pages[idx].strokes) ? pages[idx].strokes : [];
+    const sid = stroke.id ? String(stroke.id) : "";
+    const existingIdx = sid ? list.findIndex((o) => String(o?.id || "") === sid) : -1;
+    if (existingIdx >= 0) list[existingIdx] = stroke;
+    else list.push(stroke);
+    pages[idx].strokes = list.slice(-2500);
     await db.prepare(
-      `UPDATE virtual_classroom_whiteboards SET pages_json = ?, version = version + 1, updated_by = ?, updated_at = ? WHERE classroom_id = ?`
-    ).run(JSON.stringify(pages), req.user.id, nowUtcSql(), room.id);
-    broadcastToClassroom(room.id, { type: "whiteboard:stroke", pageIndex: idx, stroke: req.body.stroke }, { excludeUserId: req.user.id });
+      `UPDATE virtual_classroom_whiteboards SET pages_json = ?, version = version + 1, updated_by = ?, updated_at = ?, last_saved_at = ? WHERE classroom_id = ?`
+    ).run(JSON.stringify(pages), req.user.id, nowUtcSql(), nowUtcSql(), room.id);
+    broadcastToClassroom(room.id, { type: "whiteboard:object:upsert", pageIndex: idx, object: stroke }, { excludeUserId: req.user.id });
   }
+  res.json({ ok: true });
+});
+virtualClassroomRouter.get("/virtual-classrooms/:id/qa", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const rows = await db.prepare(
+    `SELECT * FROM virtual_classroom_questions
+       WHERE classroom_id = ? AND school_id = ?
+       ORDER BY is_pinned DESC, id DESC
+       LIMIT 200`
+  ).all(room.id, room.school_id);
+  res.json({
+    questions: rows.map((q) => {
+      const upvotes = safeJsonParse(q.upvote_user_ids_json, []);
+      return {
+        id: q.id,
+        classroom_id: q.classroom_id,
+        asked_by: q.asked_by,
+        asked_by_name: q.asked_by_name,
+        question_text: q.question_text,
+        answer_text: q.answer_text,
+        answered_by: q.answered_by,
+        answered_by_name: q.answered_by_name,
+        status: q.status,
+        is_pinned: Number(q.is_pinned ?? 0),
+        upvote_count: upvotes.length,
+        has_upvoted: upvotes.includes(req.user.id),
+        created_at: q.created_at,
+        answered_at: q.answered_at
+      };
+    })
+  });
+});
+virtualClassroomRouter.post("/virtual-classrooms/:id/qa", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const text2 = String(req.body?.question_text || "").trim().slice(0, 1e3);
+  if (!text2) {
+    res.status(400).json({ error: "Question text is required." });
+    return;
+  }
+  const inserted = await db.prepare(
+    `INSERT INTO virtual_classroom_questions (
+         classroom_id, school_id, asked_by, asked_by_name, question_text, status
+       ) VALUES (?, ?, ?, ?, ?, 'OPEN')
+       RETURNING *`
+  ).get(room.id, room.school_id, req.user.id, req.user.full_name || "Participant", text2);
+  broadcastToClassroom(room.id, { type: "qa:updated", questionId: inserted.id });
+  res.status(201).json({
+    question: {
+      ...inserted,
+      upvote_count: 0,
+      has_upvoted: false
+    }
+  });
+});
+virtualClassroomRouter.patch("/virtual-classrooms/:id/qa/:qaId", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const access = await canUserAccessClassroom(req.user, room);
+  if (!access.allowed) {
+    res.status(403).json({ error: "Access denied." });
+    return;
+  }
+  const qRow = await db.prepare(`SELECT * FROM virtual_classroom_questions WHERE id = ? AND classroom_id = ? AND school_id = ?`).get(Number(req.params.qaId), room.id, room.school_id);
+  if (!qRow) {
+    res.status(404).json({ error: "Question not found." });
+    return;
+  }
+  const body = req.body ?? {};
+  if (body.action === "upvote") {
+    const upvotes = new Set(safeJsonParse(qRow.upvote_user_ids_json, []));
+    if (upvotes.has(req.user.id)) upvotes.delete(req.user.id);
+    else upvotes.add(req.user.id);
+    await db.prepare(`UPDATE virtual_classroom_questions SET upvote_user_ids_json = ? WHERE id = ?`).run(JSON.stringify(Array.from(upvotes)), Number(qRow.id));
+    broadcastToClassroom(room.id, { type: "qa:updated", questionId: qRow.id });
+    res.json({ ok: true, upvote_count: upvotes.size, has_upvoted: upvotes.has(req.user.id) });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room)) {
+    res.status(403).json({ error: "Only teachers can answer, pin, or resolve questions." });
+    return;
+  }
+  const answerText = body.answer_text !== void 0 ? String(body.answer_text).trim().slice(0, 2e3) : String(qRow.answer_text || "");
+  const nextStatus = body.status === "ANSWERED" || body.status === "OPEN" || body.status === "DISMISSED" ? String(body.status) : answerText ? "ANSWERED" : String(qRow.status || "OPEN");
+  const nextPinned = body.is_pinned !== void 0 ? body.is_pinned ? 1 : 0 : Number(qRow.is_pinned ?? 0);
+  await db.prepare(
+    `UPDATE virtual_classroom_questions
+       SET answer_text = ?, answered_by = ?, answered_by_name = ?, status = ?, is_pinned = ?, answered_at = ?
+       WHERE id = ?`
+  ).run(
+    answerText,
+    answerText ? req.user.id : qRow.answered_by,
+    answerText ? req.user.full_name : String(qRow.answered_by_name || ""),
+    nextStatus,
+    nextPinned,
+    answerText ? nowUtcSql() : qRow.answered_at,
+    Number(qRow.id)
+  );
+  broadcastToClassroom(room.id, { type: "qa:updated", questionId: qRow.id });
+  res.json({ ok: true });
+});
+virtualClassroomRouter.delete("/virtual-classrooms/:id/qa/:qaId", authenticate, async (req, res) => {
+  const room = await getClassroomById(Number(req.params.id));
+  if (!room) {
+    res.status(404).json({ error: "Classroom not found." });
+    return;
+  }
+  const qRow = await db.prepare(`SELECT id, asked_by FROM virtual_classroom_questions WHERE id = ? AND classroom_id = ? AND school_id = ?`).get(Number(req.params.qaId), room.id, room.school_id);
+  if (!qRow) {
+    res.status(404).json({ error: "Question not found." });
+    return;
+  }
+  if (!isClassroomModerator(req.user, room) && qRow.asked_by !== req.user.id) {
+    res.status(403).json({ error: "Not authorized to delete this question." });
+    return;
+  }
+  await db.prepare(`DELETE FROM virtual_classroom_questions WHERE id = ?`).run(qRow.id);
+  broadcastToClassroom(room.id, { type: "qa:updated", questionId: qRow.id });
   res.json({ ok: true });
 });
 virtualClassroomRouter.get("/virtual-classrooms/:id/messages", authenticate, async (req, res) => {
@@ -47856,6 +49311,11 @@ async function ensureAppInitialized() {
   if (!initPromise) {
     initPromise = (async () => {
       await initializeDatabase();
+      try {
+        const { syncLiveKitEnvToDatabase: syncLiveKitEnvToDatabase2 } = await Promise.resolve().then(() => (init_virtualClassroomService(), virtualClassroomService_exports));
+        await syncLiveKitEnvToDatabase2(false);
+      } catch {
+      }
     })().catch((err) => {
       initPromise = null;
       throw err;
@@ -48168,8 +49628,8 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
         latencyMs: conn.latencyMs,
         appliedMigrations: Number(migRow?.cnt ?? 0),
         privateStorage: storageWritable ? "OPERATIONAL" : "NOT_WRITABLE",
-        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261230111937-local",
-        builtAt: "2026-12-30T11:19:37.822Z",
+        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261231090854-local",
+        builtAt: "2026-12-31T09:08:54.195Z",
         cloudStorage: {
           strictCloudEnforced: isStrictCloudStorageRequired(),
           supabaseConfigured: isSupabaseConfigured(),
