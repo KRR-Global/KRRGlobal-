@@ -232,8 +232,13 @@ export function GuidesSeoIntro({ lang }: { lang: Lang }) {
         </h2>
         <p className="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">
           {fr
-            ? 'Chaque article ci-dessous répond à une question concrète que se posent les parents, enseignants, intendants et directeurs : comment éviter les erreurs de reçus de scolarité, comment préparer les bulletins bilingues sans stress, ou comment organiser des cours en ligne clairs avec un tableau blanc. Tout est expliqué étape par étape, sans vocabulaire compliqué.'
-            : 'Every article below answers a practical question parents, teachers, bursars, and principals face every term: how to prevent tuition receipt confusion, how to prepare accurate bilingual report cards without last-minute panic, and how to run calm online lessons with a shared whiteboard. Every guide is written step by step in plain, everyday language.'}
+            ? 'Chaque article ci-dessous répond à une question concrète que se posent les parents, enseignants, intendants et directeurs : comment éviter les erreurs de reçus de scolarité, comment préparer les bulletins bilingues sans stress, comment réviser efficacement avec d’anciennes épreuves ou organiser des séances d’étude en ligne calmes. Tout est écrit étape par étape, sans jargon.'
+            : 'Every article below answers a practical question parents, teachers, bursars, students, and principals deal with every term: checking tuition receipts safely, preparing bilingual report cards without last-minute panic, revising with real past exam papers, and running calm online study sessions. Everything is written step by step in everyday language.'}
+        </p>
+        <p className="text-xs text-slate-500 dark:text-slate-400 pt-1">
+          {fr
+            ? 'Note éditoriale : nos guides sont relus et mis à jour selon les réalités concrètes des écoles anglophones, francophones et techniques. Aucun faux témoignage ni statistique inventée n’y figure.'
+            : 'Editorial note: our guides are reviewed and updated around the real day-to-day workflows of Anglophone, Francophone, and technical schools. We do not publish invented statistics or paid testimonials.'}
         </p>
       </div>
     </section>
@@ -274,6 +279,11 @@ export function AboutSeoGuide({ lang }: { lang: Lang }) {
           </p>
         </div>
       </div>
+      <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+        {fr
+          ? 'Comment ce site reste utile pour les visiteurs publics : nos guides gratuits (notation GCE/BEPC/BAC, révision sur annales, vérification Mobile Money, protection des archives) sont ouverts à tous sans création de compte. Les outils internes d’école commencent toujours par une base vierge afin que chaque établissement saisisse ses vraies classes, enseignants et élèves.'
+          : 'Our public resource library stays free for everyone without creating an account — covering GCE and BEPC/BAC grading, past-paper revision habits, Mobile Money safety, and student data protection. Every school workspace also starts completely clean so each institution registers only its own real classes, teachers, and students.'}
+      </p>
     </div>
   );
 }

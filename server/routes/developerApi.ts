@@ -613,6 +613,20 @@ developerApiRouter.get('/v1/openapi.json', async (req, res) => {
           responses: { '200': { description: 'Published fee schedule snapshot' } },
         },
       },
+      '/api/v1/schools/{slug}/announcements': {
+        get: {
+          summary: 'Get active public school announcements',
+          parameters: [{ name: 'slug', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { '200': { description: 'Array of published public announcements' } },
+        },
+      },
+      '/api/v1/schools/{slug}/past-questions': {
+        get: {
+          summary: 'List published past exam question metadata for a school',
+          parameters: [{ name: 'slug', in: 'path', required: true, schema: { type: 'string' } }],
+          responses: { '200': { description: 'Array of past exam paper metadata records' } },
+        },
+      },
       '/api/v1/verify/receipt/{code}': {
         get: {
           summary: 'Verify official tuition receipt',
@@ -759,6 +773,55 @@ developerApiRouter.post('/developer/logout', authenticateDeveloper, async (req, 
     await db.prepare(`DELETE FROM developer_sessions WHERE token_hash = ?`).run(hashToken(token));
   }
   res.json({ ok: true });
+});
+
+developerApiRouter.post('/developer/change-password', authenticateDeveloper, async (req, res) => {
+  const { currentPassword, newPassword } = req.body ?? {};
+  const nextPass = String(newPassword || '');
+  if (!currentPassword || nextPass.length < 8) {
+    res.status(400).json({ error: 'Current password and a new password of at least 8 characters are required.' });
+    return;
+  }
+  if (nextPass === String(currentPassword)) {
+    res.status(400).json({ error: 'New password must be different from your current password.' });
+    return;
+  }
+  const row = await db
+    .prepare(`SELECT id, password_hash FROM developer_accounts WHERE id = ?`)
+    .get<{ id: number; password_hash: string }>(req.developer!.id);
+  if (!row || !verifyPassword(String(currentPassword), row.password_hash)) {
+    res.status(401).json({ error: 'Current password is incorrect.' });
+    return;
+  }
+  await db
+    .prepare(`UPDATE developer_accounts SET password_hash = ?, updated_at = datetime('now') WHERE id = ?`)
+    .run(hashPassword(nextPass), req.developer!.id);
+
+  const activeToken = req.headers.authorization?.slice(7).trim();
+  if (activeToken) {
+    await db
+      .prepare(`DELETE FROM developer_sessions WHERE developer_id = ? AND token_hash != ?`)
+      .run(req.developer!.id, hashToken(activeToken));
+  } else {
+    await db.prepare(`DELETE FROM developer_sessions WHERE developer_id = ?`).run(req.developer!.id);
+  }
+  res.json({ ok: true, message: 'Password updated successfully.' });
+});
+
+developerApiRouter.get('/developer/usage-logs', authenticateDeveloper, async (req, res) => {
+  const limit = Math.min(200, Math.max(10, Number(req.query.limit || 100)));
+  const logs = await db
+    .prepare(
+      `SELECT l.id, l.endpoint, l.method, l.status_code, l.latency_ms, l.ip_address, l.created_at,
+              k.key_prefix, k.key_name AS key_label
+       FROM developer_api_usage_logs l
+       LEFT JOIN developer_api_keys k ON k.id = l.api_key_id
+       WHERE l.developer_id = ?
+       ORDER BY l.id DESC
+       LIMIT ?`
+    )
+    .all(req.developer!.id, limit);
+  res.json({ logs });
 });
 
 developerApiRouter.get('/developer/dashboard', authenticateDeveloper, async (req, res) => {
@@ -946,6 +1009,24 @@ developerApiRouter.patch('/developer/apps/:id', authenticateDeveloper, async (re
   res.json({ application: await db.prepare(`SELECT * FROM developer_applications WHERE id = ?`).get(appId) });
 });
 
+developerApiRouter.delete('/developer/apps/:id', authenticateDeveloper, async (req, res) => {
+  const appId = Number(req.params.id);
+  const existing = await db
+    .prepare(`SELECT id FROM developer_applications WHERE id = ? AND developer_id = ?`)
+    .get(appId, req.developer!.id);
+  if (!existing) {
+    res.status(404).json({ error: 'Developer application not found.' });
+    return;
+  }
+  await db
+    .prepare(`UPDATE developer_webhooks SET application_id = NULL WHERE application_id = ? AND developer_id = ?`)
+    .run(appId, req.developer!.id);
+  await db
+    .prepare(`DELETE FROM developer_applications WHERE id = ? AND developer_id = ?`)
+    .run(appId, req.developer!.id);
+  res.json({ ok: true });
+});
+
 // Developer Webhooks CRUD & Signed Delivery Tests
 developerApiRouter.post('/developer/webhooks', authenticateDeveloper, async (req, res) => {
   const { url, events, description, applicationId, apiKeyId } = req.body ?? {};
@@ -1044,6 +1125,33 @@ developerApiRouter.delete('/developer/webhooks/:id', authenticateDeveloper, asyn
   }
   await db.prepare(`DELETE FROM developer_webhooks WHERE id = ? AND developer_id = ?`).run(webhookId, req.developer!.id);
   res.json({ ok: true });
+});
+
+developerApiRouter.post('/developer/webhooks/:id/rotate-secret', authenticateDeveloper, async (req, res) => {
+  const webhookId = Number(req.params.id);
+  const existing = await db
+    .prepare(`SELECT id FROM developer_webhooks WHERE id = ? AND developer_id = ?`)
+    .get(webhookId, req.developer!.id);
+  if (!existing) {
+    res.status(404).json({ error: 'Webhook endpoint not found.' });
+    return;
+  }
+  const rawSecret = `whsec_${crypto.randomBytes(24).toString('hex')}`;
+  const secretPrefix = rawSecret.slice(0, 12);
+  const encrypted = encryptWebhookSecret(rawSecret);
+  await db
+    .prepare(
+      `UPDATE developer_webhooks
+       SET signing_secret_encrypted = ?, secret_prefix = ?, updated_at = datetime('now')
+       WHERE id = ? AND developer_id = ?`
+    )
+    .run(encrypted, secretPrefix, webhookId, req.developer!.id);
+  res.json({
+    ok: true,
+    secretPrefix,
+    signingSecret: rawSecret,
+    notice: 'Previous signing secret is now invalid. Save your new HMAC-SHA256 secret now.',
+  });
 });
 
 developerApiRouter.post('/developer/webhooks/:id/test', authenticateDeveloper, async (req, res) => {
@@ -2127,6 +2235,62 @@ developerApiRouter.get('/v1/schools/:slug/fee-schedule', authenticateDeveloperAp
       : null,
     activeMobileMoneyAccounts: paymentAccounts,
   });
+});
+
+developerApiRouter.get('/v1/schools/:slug/announcements', authenticateDeveloperApiKey('schools:read'), async (req, res) => {
+  const ctx = req.apiKeyCtx!;
+  const slug = String(req.params.slug || '').trim();
+  const school = await db
+    .prepare(`SELECT id, slug, name FROM schools WHERE slug = ? AND is_active = 1`)
+    .get<{ id: number; slug: string; name: string }>(slug);
+  if (!school) {
+    res.status(404).json({ error: 'School not found.' });
+    return;
+  }
+  if (ctx.schoolId && ctx.schoolId !== school.id) {
+    res.status(403).json({ error: 'API key is restricted to a different school tenant.' });
+    return;
+  }
+  const announcements = await db
+    .prepare(
+      `SELECT id, title, body, created_at
+       FROM announcements
+       WHERE school_id = ? AND is_public = 1
+       ORDER BY created_at DESC
+       LIMIT 25`
+    )
+    .all(school.id);
+  res.json({ school, announcements });
+});
+
+developerApiRouter.get('/v1/schools/:slug/past-questions', authenticateDeveloperApiKey('academics:read'), async (req, res) => {
+  const ctx = req.apiKeyCtx!;
+  const slug = String(req.params.slug || '').trim();
+  const school = await db
+    .prepare(`SELECT id, slug, name FROM schools WHERE slug = ? AND is_active = 1`)
+    .get<{ id: number; slug: string; name: string }>(slug);
+  if (!school) {
+    res.status(404).json({ error: 'School not found.' });
+    return;
+  }
+  if (ctx.schoolId && ctx.schoolId !== school.id) {
+    res.status(403).json({ error: 'API key is restricted to a different school tenant.' });
+    return;
+  }
+  const papers = await db
+    .prepare(
+      `SELECT pq.id, pq.title, pq.description, pq.exam_year, pq.exam_board, pq.paper_type,
+              pq.original_filename, pq.mime_type, pq.created_at,
+              c.name AS class_name, sub.name AS subject_name, sub.code AS subject_code
+       FROM past_exam_questions pq
+       LEFT JOIN classes c ON c.id = pq.class_id
+       LEFT JOIN subjects sub ON sub.id = pq.subject_id
+       WHERE pq.school_id = ?
+       ORDER BY pq.exam_year DESC, pq.created_at DESC
+       LIMIT 100`
+    )
+    .all(school.id);
+  res.json({ school, pastQuestions: papers });
 });
 
 developerApiRouter.get('/v1/verify/receipt/:code', authenticateDeveloperApiKey('verify:read'), async (req, res) => {

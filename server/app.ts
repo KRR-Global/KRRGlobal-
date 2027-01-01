@@ -27,6 +27,7 @@ import { teacherPortalRouter } from './routes/teacherPortal.ts';
 import { whatsappRouter } from './routes/whatsapp.ts';
 import { educationLevelsRouter } from './routes/educationLevels.ts';
 import { virtualClassroomRouter } from './routes/virtualClassroom.ts';
+import { aiAndPastQuestionsRouter } from './routes/aiAndPastQuestions.ts';
 import { wordpressBridgeRouter } from './routes/wordpressBridge.ts';
 import { extractSessionToken, hashToken, isAllowedSuperAdminEmailAsync } from './security.ts';
 import {
@@ -304,7 +305,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
       res.send(
         noindex
           ? `User-agent: *\nDisallow: /\n`
-          : `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /private_storage/\n${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml\n` : ''}`
+          : `User-agent: Mediapartners-Google\nAllow: /\n\nUser-agent: Googlebot\nAllow: /\n\nUser-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /private_storage/\n${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml\n` : ''}`
       );
     } catch (err) {
       next(err);
@@ -705,6 +706,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
   app.use('/api', whatsappRouter);
   app.use('/api', educationLevelsRouter);
   app.use('/api', virtualClassroomRouter);
+  app.use('/api', aiAndPastQuestionsRouter);
 
   // Deployment deliverables inventory endpoint
   app.get('/api/deployment/deliverables', (_req, res) => {

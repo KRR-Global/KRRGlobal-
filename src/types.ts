@@ -1277,6 +1277,10 @@ export interface SaasSchoolApplication {
   status: string;
   assigned_school_id: number | null;
   assigned_school_slug?: string | null;
+  admin_user_id?: number | null;
+  admin_has_password?: boolean;
+  admin_must_change_password?: boolean;
+  admin_is_active?: boolean;
   admin_notes: string;
   info_request_message: string;
   rejection_reason: string;

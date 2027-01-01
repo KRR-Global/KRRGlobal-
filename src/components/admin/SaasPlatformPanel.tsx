@@ -3,14 +3,17 @@ import {
   Bell,
   BookOpen,
   Building2,
+  Check,
   CheckCircle2,
   Clock,
   Code2,
+  Copy,
   CreditCard,
   Download,
   Eye,
   FileText,
   Globe,
+  KeyRound,
   Layers,
   Lock,
   Mail,
@@ -25,10 +28,11 @@ import {
   Smartphone,
   Trash2,
   Unlock,
+  Users,
   Video,
   XCircle,
 } from 'lucide-react';
-import { apiJson, fetchAuthenticatedBlob } from '../../api';
+import { apiJson, fetchAuthenticatedBlob, resolveApiUrl } from '../../api';
 import { DEFAULT_SAAS_SETTINGS } from '../../defaults/publicCatalogDefaults';
 import { formatMoney, Lang } from '../../i18n';
 import type {
@@ -401,6 +405,54 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
   const [smtpTesting, setSmtpTesting] = useState(false);
   const [smtpTestResult, setSmtpTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
+  const [activationTempPasswords, setActivationTempPasswords] = useState<Record<number, string>>({});
+  const [tempPwModal, setTempPwModal] = useState<{
+    mode: 'application' | 'school_user';
+    title: string;
+    subtitle: string;
+    appId?: number;
+    schoolId?: number;
+    userId?: number;
+    customPassword: string;
+    issued: {
+      email: string;
+      fullName: string;
+      role: string;
+      tempPassword: string;
+      pendingActivation?: boolean;
+      sessionsRevoked?: number;
+    } | null;
+  } | null>(null);
+  const [tempPwBusy, setTempPwBusy] = useState(false);
+  const [copiedTempPw, setCopiedTempPw] = useState(false);
+  const [schoolAccountsModal, setSchoolAccountsModal] = useState<{
+    school: School;
+    roleFilter: 'all' | 'parent' | 'admins' | 'staff';
+    search: string;
+    loading: boolean;
+    accounts: Array<{
+      id: number;
+      full_name: string;
+      email: string;
+      username: string;
+      phone: string;
+      role: string;
+      portal_key: string;
+      is_active: number;
+      must_change_password: number;
+      last_login_at: string | null;
+    }>;
+  } | null>(null);
+  const [replyModal, setReplyModal] = useState<{
+    inquiryId: number;
+    email: string;
+    fullName: string;
+    referenceCode: string;
+    subject: string;
+    message: string;
+    markResolved: boolean;
+  } | null>(null);
+
   async function loadAll(filterStatus = appStatusFilter) {
     setLoading(true);
     try {
@@ -631,13 +683,20 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
     try {
       const latestSub = app.paymentSubmissions?.[0];
       const confirmedVal = confirmedAmounts[app.id];
-      const res = await apiJson<{ ok: boolean; status: string; slug?: string }>(`/api/saas/applications/${app.id}/verify`, {
+      const optTempPw = (activationTempPasswords[app.id] || '').trim();
+      const res = await apiJson<{
+        ok: boolean;
+        status: string;
+        slug?: string;
+        tempPassword?: string;
+      }>(`/api/saas/applications/${app.id}/verify`, {
         method: 'POST',
         body: JSON.stringify({
           action,
           paymentSubmissionId: latestSub?.id,
           confirmedAmount: confirmedVal ? Number(confirmedVal) : latestSub?.amount_submitted,
           reasonOrNote: reviewNotes[app.id] || '',
+          ...(action === 'CONFIRM_ACTIVATE' && optTempPw ? { tempPassword: optTempPw } : {}),
         }),
       });
       onNotify(
@@ -646,12 +705,179 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
           ? `${app.school_name} verified and activated! Tenant slug: ${res.slug}.`
           : `Application ${app.application_number} updated to ${res.status}.`
       );
+      if (action === 'CONFIRM_ACTIVATE' && res.tempPassword) {
+        setActivationTempPasswords((prev) => ({ ...prev, [app.id]: '' }));
+        setCopiedTempPw(false);
+        setTempPwModal({
+          mode: 'application',
+          title: `Temporary Password Issued — ${app.school_name}`,
+          subtitle: app.admin_email,
+          appId: app.id,
+          customPassword: '',
+          issued: {
+            email: app.admin_email,
+            fullName: app.admin_full_name,
+            role: 'school_owner',
+            tempPassword: res.tempPassword,
+          },
+        });
+      }
       await loadAll();
       await onRefreshSchools();
     } catch (err) {
       onNotify('error', (err as Error).message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleExportCsv(endpoint: string, filename: string) {
+    try {
+      const { blobUrl } = await fetchAuthenticatedBlob(endpoint);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+      onNotify('success', `Downloaded ${filename}.`);
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    }
+  }
+
+  async function handleSendInquiryReply() {
+    if (!replyModal || !replyModal.message.trim()) return;
+    setSaving(true);
+    try {
+      const res = await apiJson<{ emailSent: boolean; smtpStatus: string }>(
+        `/api/saas/inquiries/${replyModal.inquiryId}/reply`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            subject: replyModal.subject,
+            message: replyModal.message.trim(),
+            markResolved: replyModal.markResolved,
+          }),
+        }
+      );
+      onNotify(
+        'success',
+        res.emailSent
+          ? `Reply sent via SMTP to ${replyModal.email}.`
+          : `Reply saved (${res.smtpStatus}). Configure SMTP to send emails live.`
+      );
+      setReplyModal(null);
+      await loadAll();
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteInquiry(id: number) {
+    setSaving(true);
+    try {
+      await apiJson(`/api/saas/inquiries/${id}`, { method: 'DELETE' });
+      onNotify('success', 'Inquiry deleted.');
+      await loadAll();
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function loadSchoolAccounts(
+    school: School,
+    roleFilter: 'all' | 'parent' | 'admins' | 'staff' = 'all',
+    search = ''
+  ) {
+    setSchoolAccountsModal({ school, roleFilter, search, loading: true, accounts: [] });
+    try {
+      const qs = new URLSearchParams();
+      if (roleFilter !== 'all') qs.set('role', roleFilter);
+      if (search.trim()) qs.set('q', search.trim());
+      const res = await apiJson<{
+        accounts: Array<{
+          id: number;
+          full_name: string;
+          email: string;
+          username: string;
+          phone: string;
+          role: string;
+          portal_key: string;
+          is_active: number;
+          must_change_password: number;
+          last_login_at: string | null;
+        }>;
+      }>(`/api/saas/schools/${school.id}/accounts?${qs.toString()}`);
+      setSchoolAccountsModal((prev) =>
+        prev && prev.school.id === school.id ? { ...prev, loading: false, accounts: res.accounts || [] } : prev
+      );
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+      setSchoolAccountsModal((prev) => (prev ? { ...prev, loading: false } : null));
+    }
+  }
+
+  async function handleIssueTempPassword(autoGenerate: boolean) {
+    if (!tempPwModal) return;
+    const custom = tempPwModal.customPassword.trim();
+    if (!autoGenerate && custom.length < 8) {
+      onNotify('error', 'Temporary password must be at least 8 characters.');
+      return;
+    }
+    setTempPwBusy(true);
+    setCopiedTempPw(false);
+    try {
+      const url =
+        tempPwModal.mode === 'application'
+          ? `/api/saas/applications/${tempPwModal.appId}/set-temp-password`
+          : `/api/saas/schools/${tempPwModal.schoolId}/users/${tempPwModal.userId}/set-temp-password`;
+      const res = await apiJson<{
+        ok: boolean;
+        email: string;
+        fullName: string;
+        role: string;
+        tempPassword: string;
+        pendingActivation?: boolean;
+        sessionsRevoked?: number;
+      }>(url, {
+        method: 'POST',
+        body: JSON.stringify(autoGenerate ? {} : { tempPassword: custom }),
+      });
+      setTempPwModal((prev) =>
+        prev
+          ? {
+              ...prev,
+              customPassword: '',
+              issued: {
+                email: res.email,
+                fullName: res.fullName,
+                role: res.role,
+                tempPassword: res.tempPassword,
+                pendingActivation: res.pendingActivation,
+                sessionsRevoked: res.sessionsRevoked,
+              },
+            }
+          : null
+      );
+      onNotify('success', `Temporary password issued for ${res.email}. They must change it on login.`);
+      await loadAll();
+      if (schoolAccountsModal && tempPwModal.schoolId === schoolAccountsModal.school.id) {
+        await loadSchoolAccounts(
+          schoolAccountsModal.school,
+          schoolAccountsModal.roleFilter,
+          schoolAccountsModal.search
+        );
+      }
+    } catch (err) {
+      onNotify('error', (err as Error).message);
+    } finally {
+      setTempPwBusy(false);
     }
   }
 
@@ -1241,6 +1467,41 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
         </button>
       </div>
 
+      {/* Quick Pitch Brochure & CSV Exports Bar */}
+      <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 text-xs">
+        <span className="font-semibold text-slate-600 dark:text-slate-300 mr-1">Sales &amp; Backups:</span>
+        <a
+          href={resolveApiUrl('/api/public/platform-guide.pdf?lang=en&download=1')}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold hover:opacity-95"
+        >
+          <Download className="w-3.5 h-3.5" />
+          Pitch Guide PDF (EN)
+        </a>
+        <a
+          href={resolveApiUrl('/api/public/platform-guide.pdf?lang=fr&download=1')}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+        >
+          <Download className="w-3.5 h-3.5" />
+          Guide PDF (FR)
+        </a>
+        <button
+          type="button"
+          onClick={() => handleExportCsv('/api/saas/export/schools.csv', 'krr-schools-export.csv')}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+        >
+          <FileText className="w-3.5 h-3.5" />
+          Export Schools CSV
+        </button>
+        <button
+          type="button"
+          onClick={() => handleExportCsv('/api/saas/export/applications.csv', 'krr-applications-export.csv')}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+        >
+          <FileText className="w-3.5 h-3.5" />
+          Export Applications CSV
+        </button>
+      </div>
+
       {overview && (
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
           <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
@@ -1416,6 +1677,19 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                             >
                               {app.status.replace(/_/g, ' ')}
                             </span>
+                            {app.admin_must_change_password ? (
+                              <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                                Temp PW Active
+                              </span>
+                            ) : app.admin_has_password ? (
+                              <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                Password Set
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300">
+                                Needs Password
+                              </span>
+                            )}
                           </div>
                           <h3 className="font-display text-lg font-bold mt-1">{app.school_name}</h3>
                           <p className="text-xs text-slate-500">
@@ -1516,6 +1790,30 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                         </p>
                       )}
 
+                      <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs text-slate-500">
+                          Need to let the owner/principal sign in right now? Issue a temporary password (forced change on login).
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCopiedTempPw(false);
+                            setTempPwModal({
+                              mode: 'application',
+                              title: `Issue Temporary Password — ${app.school_name}`,
+                              subtitle: `${app.admin_full_name} (${app.admin_email})`,
+                              appId: app.id,
+                              customPassword: '',
+                              issued: null,
+                            });
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-500 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30 whitespace-nowrap"
+                        >
+                          <KeyRound className="w-3.5 h-3.5" />
+                          Set Temp Password
+                        </button>
+                      </div>
+
                       {!isActivated && (
                         <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row gap-3">
                           <input
@@ -1524,6 +1822,14 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                             value={confirmedAmounts[app.id] ?? ''}
                             onChange={(e) => setConfirmedAmounts({ ...confirmedAmounts, [app.id]: e.target.value })}
                             className="lg:w-44 px-3 py-2 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                          />
+                          <input
+                            placeholder="Optional temp password (8+ chars, forced change)"
+                            value={activationTempPasswords[app.id] ?? ''}
+                            onChange={(e) =>
+                              setActivationTempPasswords({ ...activationTempPasswords, [app.id]: e.target.value })
+                            }
+                            className="lg:w-64 px-3 py-2 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
                           />
                           <input
                             placeholder="Review notes, info request instructions, or rejection reason"
@@ -1749,13 +2055,31 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                         <span className="font-mono">{sc.sub_ends_at ? sc.sub_ends_at.slice(0, 10) : 'Unlimited'}</span>
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => openHistory(sc)}
-                      className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-                    >
-                      View History
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void loadSchoolAccounts(sc, 'parent', '')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-amber-500 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                      >
+                        <KeyRound className="w-3.5 h-3.5" />
+                        Parents &amp; Temp PW
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void loadSchoolAccounts(sc, 'all', '')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      >
+                        <Users className="w-3.5 h-3.5" />
+                        All Accounts
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openHistory(sc)}
+                        className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      >
+                        View History
+                      </button>
+                    </div>
                   </div>
 
                   <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2 text-xs">
@@ -4483,6 +4807,25 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                     <button
                       type="button"
                       disabled={saving}
+                      onClick={() =>
+                        setReplyModal({
+                          inquiryId: inq.id,
+                          email: inq.email,
+                          fullName: inq.full_name,
+                          referenceCode: inq.reference_code,
+                          subject: `Re: ${inq.subject} [${inq.reference_code}]`,
+                          message: '',
+                          markResolved: true,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold"
+                    >
+                      <Mail className="w-3.5 h-3.5" />
+                      Reply via Email
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
                       onClick={() => updateInquiryStatus(inq.id, 'IN_PROGRESS')}
                       className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold"
                     >
@@ -4503,6 +4846,15 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
                       className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-500 font-semibold"
                     >
                       Archive
+                    </button>
+                    <button
+                      type="button"
+                      disabled={saving}
+                      onClick={() => handleDeleteInquiry(inq.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete
                     </button>
                   </div>
                 </div>
@@ -4591,6 +4943,292 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
       )}
       {subTab === 'whatsapp_ai' && <SuperAdminWhatsappPanel lang={lang} onNotify={onNotify} />}
       {subTab === 'virtual_classroom' && <VirtualClassroomAdminPanel scope="super_admin" language={lang} />}
+
+      {/* School Accounts & Parents Directory Modal */}
+      {schoolAccountsModal && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+          <div className="w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-xl">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div>
+                <h3 className="font-display text-lg font-bold">
+                  Accounts &amp; Temporary Passwords — {schoolAccountsModal.school.name}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Issue a temporary password for any parent, school owner, principal, or staff member. They will be forced to set a new password immediately on login.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSchoolAccountsModal(null)}
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {(['parent', 'admins', 'staff', 'all'] as const).map((rf) => (
+                <button
+                  key={rf}
+                  type="button"
+                  onClick={() => void loadSchoolAccounts(schoolAccountsModal.school, rf, schoolAccountsModal.search)}
+                  className={`px-3 py-1.5 rounded-lg font-semibold border ${
+                    schoolAccountsModal.roleFilter === rf
+                      ? 'bg-[#0F2942] text-white border-[#0F2942] dark:bg-amber-600 dark:border-amber-600'
+                      : 'border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {rf === 'parent' ? 'Parents' : rf === 'admins' ? 'Owners & Admins' : rf === 'staff' ? 'All Staff' : 'All Accounts'}
+                </button>
+              ))}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void loadSchoolAccounts(
+                    schoolAccountsModal.school,
+                    schoolAccountsModal.roleFilter,
+                    schoolAccountsModal.search
+                  );
+                }}
+                className="flex flex-1 min-w-[200px] gap-1.5"
+              >
+                <input
+                  value={schoolAccountsModal.search}
+                  onChange={(e) =>
+                    setSchoolAccountsModal((prev) => (prev ? { ...prev, search: e.target.value } : null))
+                  }
+                  placeholder="Search name, email, phone..."
+                  className="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+                <button
+                  type="submit"
+                  className="px-3 py-1.5 rounded-lg bg-slate-800 text-white dark:bg-slate-700 font-semibold"
+                >
+                  Search
+                </button>
+              </form>
+            </div>
+
+            {schoolAccountsModal.loading ? (
+              <p className="text-xs text-slate-500 py-6 text-center">Loading accounts...</p>
+            ) : schoolAccountsModal.accounts.length === 0 ? (
+              <p className="text-xs text-slate-500 py-6 text-center">
+                No matching accounts found for this filter.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl">
+                {schoolAccountsModal.accounts.map((acc) => (
+                  <div key={acc.id} className="p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold">{acc.full_name}</span>
+                        <span className="font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold">
+                          {acc.role}
+                        </span>
+                        {Number(acc.must_change_password) === 1 && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 text-[10px] font-semibold">
+                            Must Change PW
+                          </span>
+                        )}
+                      </div>
+                      <p className="font-mono text-slate-500">
+                        {acc.email}
+                        {acc.phone ? ` · ${acc.phone}` : ''}
+                        {acc.last_login_at ? ` · Last login: ${acc.last_login_at.slice(0, 16)}` : ' · Never signed in'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCopiedTempPw(false);
+                        setTempPwModal({
+                          mode: 'school_user',
+                          title: `Set Temporary Password — ${acc.full_name}`,
+                          subtitle: `${acc.email} (${acc.role})`,
+                          schoolId: schoolAccountsModal.school.id,
+                          userId: acc.id,
+                          customPassword: '',
+                          issued: null,
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500 text-amber-800 dark:text-amber-300 font-semibold hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      Set Temp PW
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* One-Time Temporary Password Modal */}
+      {tempPwModal && (
+        <div className="fixed inset-0 z-[60] bg-slate-950/70 flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xl">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="font-display text-base font-bold flex items-center gap-2">
+                  <KeyRound className="w-4 h-4 text-amber-600" />
+                  {tempPwModal.title}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">{tempPwModal.subtitle}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTempPwModal(null)}
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              >
+                Close
+              </button>
+            </div>
+
+            {!tempPwModal.issued ? (
+              <div className="space-y-3 text-xs">
+                <p className="text-slate-600 dark:text-slate-400">
+                  Assign a custom temporary password (min 8 characters) or generate a strong one automatically. Existing sessions are revoked and the user will be forced to replace it immediately after login.
+                </p>
+                <input
+                  type="text"
+                  placeholder="Optional custom temporary password (8+ chars)"
+                  value={tempPwModal.customPassword}
+                  onChange={(e) =>
+                    setTempPwModal((prev) => (prev ? { ...prev, customPassword: e.target.value } : null))
+                  }
+                  className="w-full px-3 py-2 font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+                <div className="flex flex-wrap gap-2 justify-end">
+                  <button
+                    type="button"
+                    disabled={tempPwBusy || tempPwModal.customPassword.trim().length < 8}
+                    onClick={() => void handleIssueTempPassword(false)}
+                    className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold disabled:opacity-50"
+                  >
+                    Use Custom Password
+                  </button>
+                  <button
+                    type="button"
+                    disabled={tempPwBusy}
+                    onClick={() => void handleIssueTempPassword(true)}
+                    className="px-3.5 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold disabled:opacity-50"
+                  >
+                    {tempPwBusy ? 'Issuing...' : 'Auto-Generate Temp PW'}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3 text-xs">
+                <div className="p-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 space-y-2">
+                  <p className="font-semibold text-amber-900 dark:text-amber-200">
+                    Copy this temporary password now — it is hashed on the server and will not be shown again.
+                  </p>
+                  <div className="flex items-center justify-between gap-2 bg-white dark:bg-slate-950 border border-amber-200 dark:border-amber-900 rounded-lg px-3 py-2">
+                    <code className="font-mono text-sm font-bold select-all break-all">
+                      {tempPwModal.issued.tempPassword}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(tempPwModal.issued!.tempPassword);
+                        setCopiedTempPw(true);
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-900 text-white dark:bg-amber-600 text-[11px] font-semibold shrink-0"
+                    >
+                      {copiedTempPw ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                      {copiedTempPw ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-amber-900/80 dark:text-amber-300">
+                    Account: <strong>{tempPwModal.issued.email}</strong> ({tempPwModal.issued.role}) · Mandatory password change on login: <strong>Enabled</strong>
+                    {tempPwModal.issued.pendingActivation
+                      ? ' · Applied once the school application is activated.'
+                      : ''}
+                  </p>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setTempPwModal(null)}
+                    className="px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {replyModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xl text-xs">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-display text-base font-bold">Reply to Inquiry</h3>
+                <p className="text-slate-500 mt-0.5">
+                  To: <strong>{replyModal.fullName}</strong> ({replyModal.email}) · Ref {replyModal.referenceCode}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReplyModal(null)}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="block font-semibold mb-1">Subject</label>
+                <input
+                  value={replyModal.subject}
+                  onChange={(e) => setReplyModal({ ...replyModal, subject: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Message</label>
+                <textarea
+                  rows={5}
+                  placeholder="Write your reply..."
+                  value={replyModal.message}
+                  onChange={(e) => setReplyModal({ ...replyModal, message: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={replyModal.markResolved}
+                  onChange={(e) => setReplyModal({ ...replyModal, markResolved: e.target.checked })}
+                />
+                <span>Mark inquiry as RESOLVED after sending</span>
+              </label>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setReplyModal(null)}
+                className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={saving || replyModal.message.trim().length < 3}
+                onClick={handleSendInquiryReply}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold disabled:opacity-50"
+              >
+                <Mail className="w-3.5 h-3.5" />
+                {saving ? 'Sending...' : 'Send Reply'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -43,6 +43,14 @@ import {
   syncModuleSettingsFromPlan,
 } from '../services/saasService.ts';
 import { readLegacyOrCloudBuffer, uploadCloudObject } from '../services/storageService.ts';
+import { generatePlatformGuidePdf } from '../services/platformGuidePdf.ts';
+
+function csvEscape(value: unknown): string {
+  let s = String(value ?? '').replace(/\r?\n/g, ' ');
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (/[",]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
 
 export const saasControlRouter = wrapRouterAsync(Router());
 
@@ -1515,7 +1523,25 @@ saasControlRouter.get('/saas/applications', authenticate, requireRoles('platform
     const documents = await db
       .prepare(`SELECT id, doc_type, original_filename, mime_type, size_bytes, created_at FROM saas_application_documents WHERE application_id = ?`)
       .all(a.id);
-    enriched.push({ ...a, admin_password_hash: undefined, paymentSubmissions: submissions, documents });
+    const ownerEmail = String(a.admin_email || '').trim().toLowerCase();
+    const ownerUser = ownerEmail
+      ? ((await db
+          .prepare(
+            `SELECT id, is_active, must_change_password, (CASE WHEN password_hash IS NOT NULL AND password_hash <> '' THEN 1 ELSE 0 END) AS has_pw
+             FROM users WHERE LOWER(email) = ? LIMIT 1`
+          )
+          .get(ownerEmail)) as { id: number; is_active: number; must_change_password: number; has_pw: number } | undefined)
+      : undefined;
+    enriched.push({
+      ...a,
+      admin_password_hash: undefined,
+      admin_user_id: ownerUser?.id ?? null,
+      admin_has_password: ownerUser ? Number(ownerUser.has_pw) === 1 : Boolean(a.admin_password_hash),
+      admin_must_change_password: ownerUser ? Number(ownerUser.must_change_password) === 1 : false,
+      admin_is_active: ownerUser ? Number(ownerUser.is_active) === 1 : false,
+      paymentSubmissions: submissions,
+      documents,
+    });
   }
 
   const renewalPayments = await db
@@ -1531,6 +1557,301 @@ saasControlRouter.get('/saas/applications', authenticate, requireRoles('platform
 
   res.json({ applications: enriched, renewalPayments });
 });
+
+function generateTemporaryPassword(length = 12): string {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnpqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '@#$!%*?';
+  const all = upper + lower + digits + symbols;
+  const pick = (pool: string) => pool[crypto.randomInt(0, pool.length)];
+  const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
+  while (chars.length < length) {
+    chars.push(pick(all));
+  }
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(0, i + 1);
+    const tmp = chars[i];
+    chars[i] = chars[j];
+    chars[j] = tmp;
+  }
+  return chars.join('');
+}
+
+saasControlRouter.post(
+  '/saas/applications/:id/set-temp-password',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (req, res) => {
+    const appId = Number(req.params.id);
+    const app = (await db
+      .prepare(`SELECT id, application_number, school_name, admin_full_name, admin_email, admin_phone, language, assigned_school_id, status FROM saas_school_applications WHERE id = ?`)
+      .get(appId)) as
+      | {
+          id: number;
+          application_number: string;
+          school_name: string;
+          admin_full_name: string;
+          admin_email: string;
+          admin_phone: string;
+          language: string;
+          assigned_school_id: number | null;
+          status: string;
+        }
+      | undefined;
+    if (!app) {
+      res.status(404).json({ error: 'School application not found.' });
+      return;
+    }
+
+    const policy = await getAuthPolicySettings();
+    const minLen = Math.max(8, Number(policy.auth_min_password_length || 8));
+    const provided = req.body?.tempPassword ? String(req.body.tempPassword).trim() : '';
+    if (provided && provided.length < minLen) {
+      res.status(400).json({ error: `Temporary password must be at least ${minLen} characters.` });
+      return;
+    }
+    const tempPassword = provided || generateTemporaryPassword(Math.max(12, minLen));
+    const cleanEmail = String(app.admin_email || '').trim().toLowerCase();
+    const hashed = hashPassword(tempPassword);
+
+    const existingUser = (await db
+      .prepare(`SELECT id, school_id, full_name, email, role FROM users WHERE LOWER(email) = ? LIMIT 1`)
+      .get(cleanEmail)) as
+      | { id: number; school_id: number | null; full_name: string; email: string; role: string }
+      | undefined;
+
+    if (existingUser?.role === 'platform_super_admin') {
+      res.status(403).json({ error: 'Cannot issue a temporary password for a Platform Super Admin here.' });
+      return;
+    }
+
+    let targetUserId: number | null = existingUser?.id ?? null;
+    let targetRole = existingUser?.role || 'school_owner';
+    let targetSchoolId: number | null = existingUser?.school_id ?? app.assigned_school_id ?? null;
+    let sessionsRevoked = 0;
+    let pendingActivation = false;
+
+    await db.transaction(async () => {
+      if (existingUser) {
+        await db
+          .prepare(
+            `UPDATE users
+             SET password_hash = ?,
+                 must_change_password = 1,
+                 email_verified = 1,
+                 is_active = 1,
+                 suspended_reason = '',
+                 last_password_changed_at = datetime('now')
+             WHERE id = ?`
+          )
+          .run(hashed, existingUser.id);
+        await db
+          .prepare(`UPDATE password_reset_tokens SET used_at = datetime('now') WHERE user_id = ? AND used_at IS NULL`)
+          .run(existingUser.id);
+        await db
+          .prepare(`UPDATE account_verification_tokens SET verified_at = datetime('now') WHERE user_id = ? AND verified_at IS NULL`)
+          .run(existingUser.id);
+        const del = await db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(existingUser.id);
+        sessionsRevoked = Number(del.changes || 0);
+      } else if (app.assigned_school_id) {
+        const ins = await db
+          .prepare(
+            `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language, is_active, email_verified, must_change_password, last_password_changed_at)
+             VALUES (?, ?, ?, ?, ?, 'school_owner', ?, 1, 1, 1, datetime('now'))`
+          )
+          .run(
+            app.assigned_school_id,
+            String(app.admin_full_name || app.school_name).trim(),
+            cleanEmail,
+            String(app.admin_phone || '').trim(),
+            hashed,
+            app.language === 'fr' ? 'fr' : 'en'
+          );
+        targetUserId = Number(ins.lastInsertRowid);
+        targetRole = 'school_owner';
+        targetSchoolId = app.assigned_school_id;
+      } else {
+        pendingActivation = true;
+      }
+
+      await db
+        .prepare(`UPDATE saas_school_applications SET admin_password_hash = ?, updated_at = datetime('now') WHERE id = ?`)
+        .run(hashed, appId);
+
+      await logAudit({
+        schoolId: targetSchoolId,
+        actorUserId: req.user!.id,
+        entityType: 'saas_application',
+        entityId: appId,
+        action: 'SAAS_TEMP_PASSWORD_ISSUED',
+        details: {
+          applicationNumber: app.application_number,
+          targetEmail: cleanEmail,
+          targetUserId,
+          targetRole,
+          mustChangePassword: true,
+          sessionsRevoked,
+          pendingActivation,
+        },
+        ipAddress: req.ip,
+      });
+    });
+
+    res.json({
+      ok: true,
+      email: cleanEmail,
+      fullName: existingUser?.full_name || app.admin_full_name,
+      role: targetRole,
+      userId: targetUserId,
+      tempPassword,
+      mustChangePassword: true,
+      sessionsRevoked,
+      pendingActivation,
+    });
+  }
+);
+
+saasControlRouter.get(
+  '/saas/schools/:schoolId/accounts',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (req, res) => {
+    const schoolId = Number(req.params.schoolId);
+    const school = (await db.prepare(`SELECT id, name, slug, email FROM schools WHERE id = ?`).get(schoolId)) as
+      | { id: number; name: string; slug: string; email: string }
+      | undefined;
+    if (!school) {
+      res.status(404).json({ error: 'School not found.' });
+      return;
+    }
+    const roleFilter = String(req.query.role || '').trim().toLowerCase();
+    const q = String(req.query.q || '').trim().toLowerCase();
+
+    const params: unknown[] = [schoolId];
+    const where: string[] = [`u.school_id = ?`, `u.role <> 'platform_super_admin'`];
+    if (roleFilter === 'parent') {
+      where.push(`u.role = 'parent'`);
+    } else if (roleFilter === 'admins') {
+      where.push(`u.role IN ('school_owner', 'principal', 'vice_principal', 'school_admin', 'admin', 'bursar')`);
+    } else if (roleFilter === 'staff') {
+      where.push(`u.role NOT IN ('parent', 'student')`);
+    } else if (roleFilter && roleFilter !== 'all') {
+      where.push(`u.role = ?`);
+      params.push(roleFilter);
+    }
+    if (q) {
+      where.push(`(LOWER(u.full_name) LIKE ? OR LOWER(u.email) LIKE ? OR LOWER(COALESCE(u.username, '')) LIKE ? OR LOWER(COALESCE(u.phone, '')) LIKE ?)`);
+      const like = `%${q}%`;
+      params.push(like, like, like, like);
+    }
+
+    const accounts = await db
+      .prepare(
+        `SELECT u.id, u.full_name, u.email, u.username, u.phone, u.role, u.portal_key,
+                u.is_active, u.email_verified, u.must_change_password, u.last_login_at, u.created_at
+         FROM users u
+         WHERE ${where.join(' AND ')}
+         ORDER BY
+           CASE u.role
+             WHEN 'school_owner' THEN 1
+             WHEN 'principal' THEN 2
+             WHEN 'school_admin' THEN 3
+             WHEN 'parent' THEN 4
+             ELSE 5
+           END,
+           u.full_name ASC
+         LIMIT 250`
+      )
+      .all(...params);
+
+    res.json({ school, accounts });
+  }
+);
+
+saasControlRouter.post(
+  '/saas/schools/:schoolId/users/:userId/set-temp-password',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (req, res) => {
+    const schoolId = Number(req.params.schoolId);
+    const userId = Number(req.params.userId);
+    const target = (await db
+      .prepare(`SELECT id, school_id, full_name, email, role FROM users WHERE id = ? AND school_id = ? LIMIT 1`)
+      .get(userId, schoolId)) as
+      | { id: number; school_id: number; full_name: string; email: string; role: string }
+      | undefined;
+
+    if (!target) {
+      res.status(404).json({ error: 'User account not found in this school.' });
+      return;
+    }
+    if (target.role === 'platform_super_admin') {
+      res.status(403).json({ error: 'Cannot issue a temporary password for a Platform Super Admin here.' });
+      return;
+    }
+
+    const policy = await getAuthPolicySettings();
+    const minLen = Math.max(8, Number(policy.auth_min_password_length || 8));
+    const provided = req.body?.tempPassword ? String(req.body.tempPassword).trim() : '';
+    if (provided && provided.length < minLen) {
+      res.status(400).json({ error: `Temporary password must be at least ${minLen} characters.` });
+      return;
+    }
+    const tempPassword = provided || generateTemporaryPassword(Math.max(12, minLen));
+    const hashed = hashPassword(tempPassword);
+    let sessionsRevoked = 0;
+
+    await db.transaction(async () => {
+      await db
+        .prepare(
+          `UPDATE users
+           SET password_hash = ?,
+               must_change_password = 1,
+               email_verified = 1,
+               is_active = 1,
+               suspended_reason = '',
+               last_password_changed_at = datetime('now')
+           WHERE id = ? AND school_id = ?`
+        )
+        .run(hashed, userId, schoolId);
+      await db
+        .prepare(`UPDATE password_reset_tokens SET used_at = datetime('now') WHERE user_id = ? AND used_at IS NULL`)
+        .run(userId);
+      await db
+        .prepare(`UPDATE account_verification_tokens SET verified_at = datetime('now') WHERE user_id = ? AND verified_at IS NULL`)
+        .run(userId);
+      const del = await db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(userId);
+      sessionsRevoked = Number(del.changes || 0);
+
+      await logAudit({
+        schoolId,
+        actorUserId: req.user!.id,
+        entityType: 'user',
+        entityId: userId,
+        action: 'SAAS_USER_TEMP_PASSWORD_ISSUED',
+        details: {
+          targetEmail: target.email,
+          targetRole: target.role,
+          mustChangePassword: true,
+          sessionsRevoked,
+        },
+        ipAddress: req.ip,
+      });
+    });
+
+    res.json({
+      ok: true,
+      userId: target.id,
+      email: target.email,
+      fullName: target.full_name,
+      role: target.role,
+      tempPassword,
+      mustChangePassword: true,
+      sessionsRevoked,
+    });
+  }
+);
 
 saasControlRouter.get(
   '/saas/payments/:submissionId/proof',
@@ -1601,7 +1922,7 @@ saasControlRouter.post(
   requireRoles('platform_super_admin'),
   async (req, res) => {
     const appId = Number(req.params.id);
-    const { action, paymentSubmissionId, confirmedAmount, reasonOrNote } = req.body ?? {};
+    const { action, paymentSubmissionId, confirmedAmount, reasonOrNote, tempPassword } = req.body ?? {};
     if (!['CONFIRM_ACTIVATE', 'REJECT', 'REQUEST_INFO'].includes(String(action))) {
       res.status(400).json({ error: 'Action must be CONFIRM_ACTIVATE, REJECT, or REQUEST_INFO.' });
       return;
@@ -1619,6 +1940,11 @@ saasControlRouter.post(
     const note = String(reasonOrNote || '').trim();
 
     if (action === 'CONFIRM_ACTIVATE') {
+      const cleanTempPassword = tempPassword ? String(tempPassword).trim() : '';
+      if (cleanTempPassword && cleanTempPassword.length < 8) {
+        res.status(400).json({ error: 'Temporary password must be at least 8 characters.' });
+        return;
+      }
       const sub = paymentSubmissionId
         ? ((await db
             .prepare(`SELECT * FROM saas_payment_submissions WHERE id = ? AND application_id = ?`)
@@ -1644,6 +1970,22 @@ saasControlRouter.post(
           ipAddress: req.ip || '',
         });
 
+        let issuedTempPassword: string | undefined;
+        if (cleanTempPassword) {
+          await db
+            .prepare(
+              `UPDATE users
+               SET password_hash = ?,
+                   must_change_password = 1,
+                   email_verified = 1,
+                   is_active = 1,
+                   last_password_changed_at = datetime('now')
+               WHERE id = ?`
+            )
+            .run(hashPassword(cleanTempPassword), result.ownerUserId);
+          issuedTempPassword = cleanTempPassword;
+        }
+
         const domainCfg = await getResolvedDomainConfig();
         const baseUrl = settings.canonical_base_url || domainCfg.primaryDomainUrl || process.env.APP_URL || '';
         const msgBody = renderTemplate(settings.email_activated_tpl, {
@@ -1659,7 +2001,12 @@ saasControlRouter.post(
           html: `<p>Dear ${escapeHtml(String(app.admin_full_name))},</p><p>${escapeHtml(msgBody)}</p>`,
         });
 
-        res.json({ ok: true, status: 'ACTIVE', ...result });
+        res.json({
+          ok: true,
+          status: 'ACTIVE',
+          ...result,
+          ...(issuedTempPassword ? { tempPassword: issuedTempPassword, mustChangePassword: true } : {}),
+        });
       } catch (err) {
         if (err instanceof SaasLimitError) {
           res.status(err.status).json({ error: err.message, code: err.code });
@@ -2707,3 +3054,269 @@ saasControlRouter.patch(
     res.json({ inquiry: updated });
   }
 );
+
+saasControlRouter.post(
+  '/saas/inquiries/:id/reply',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (req, res) => {
+    const id = Number(req.params.id);
+    const { message, subject, markResolved } = req.body ?? {};
+    const replyBody = String(message || '').trim();
+    if (!replyBody || replyBody.length < 3) {
+      res.status(400).json({ error: 'Reply message is required.' });
+      return;
+    }
+
+    const inquiry = (await db
+      .prepare(`SELECT * FROM contact_inquiries WHERE id = ?`)
+      .get(id)) as Record<string, unknown> | undefined;
+    if (!inquiry) {
+      res.status(404).json({ error: 'Inquiry not found.' });
+      return;
+    }
+
+    const recipient = String(inquiry.email || '').trim();
+    if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+      res.status(400).json({ error: 'Inquiry does not contain a valid recipient email address.' });
+      return;
+    }
+
+    const settings = await getPlatformSettings();
+    const safeName = escapeHtml(String(inquiry.full_name || 'Valued School'));
+    const safeRef = escapeHtml(String(inquiry.reference_code || `#${id}`));
+    const safeReplyHtml = escapeHtml(replyBody).replace(/\n/g, '<br/>');
+    const mailSubject =
+      String(subject || '').trim() ||
+      `Re: ${String(inquiry.subject || 'Your KRR GLOBAL Inquiry')} [${String(inquiry.reference_code || `#${id}`)}]`;
+
+    const mailRes = await sendEmailNotification({
+      schoolId: null,
+      to: recipient,
+      subject: mailSubject.slice(0, 180),
+      category: 'CONTACT_INQUIRY_REPLY',
+      replyTo: settings.support_email || undefined,
+      html: `<div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+        <div style="background:#0f172a;color:#fff;padding:18px 24px;">
+          <h2 style="margin:0;font-size:18px;">${escapeHtml(settings.platform_name || 'KRR GLOBAL')}</h2>
+          <p style="margin:4px 0 0;font-size:12px;color:#cbd5e1;">Support Reference: ${safeRef}</p>
+        </div>
+        <div style="padding:24px;color:#1e293b;font-size:14px;line-height:1.6;">
+          <p>Hello ${safeName},</p>
+          <p>${safeReplyHtml}</p>
+          <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0;" />
+          <p style="font-size:12px;color:#64748b;margin:0;">Best regards,<br/>${escapeHtml(settings.platform_name || 'KRR GLOBAL')} Support Team</p>
+        </div>
+      </div>`,
+    });
+
+    const prevNotes = String(inquiry.admin_notes || '').trim();
+    const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    const newNote = `${prevNotes ? `${prevNotes}\n\n` : ''}[Reply sent ${stamp} UTC · ${mailRes.status}]: ${replyBody}`;
+    const nextStatus = markResolved !== false ? 'RESOLVED' : 'IN_PROGRESS';
+
+    await db
+      .prepare(
+        `UPDATE contact_inquiries
+         SET status = ?, admin_notes = ?, handled_by = ?, handled_at = datetime('now'), updated_at = datetime('now')
+         WHERE id = ?`
+      )
+      .run(nextStatus, newNote, req.user!.id, id);
+
+    await logAudit({
+      schoolId: null,
+      actorUserId: req.user!.id,
+      entityType: 'contact_inquiry',
+      entityId: id,
+      action: 'CONTACT_INQUIRY_REPLIED',
+      details: { status: nextStatus, emailStatus: mailRes.status },
+      ipAddress: req.ip,
+    });
+
+    const updated = await db.prepare(`SELECT * FROM contact_inquiries WHERE id = ?`).get(id);
+    res.json({
+      ok: true,
+      emailSent: mailRes.sent,
+      smtpStatus: mailRes.status,
+      detail: mailRes.detail,
+      inquiry: updated,
+    });
+  }
+);
+
+saasControlRouter.delete(
+  '/saas/inquiries/:id',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (req, res) => {
+    const id = Number(req.params.id);
+    const existing = await db.prepare(`SELECT id FROM contact_inquiries WHERE id = ?`).get(id);
+    if (!existing) {
+      res.status(404).json({ error: 'Inquiry not found.' });
+      return;
+    }
+    await db.prepare(`DELETE FROM contact_inquiries WHERE id = ?`).run(id);
+    await logAudit({
+      schoolId: null,
+      actorUserId: req.user!.id,
+      entityType: 'contact_inquiry',
+      entityId: id,
+      action: 'CONTACT_INQUIRY_DELETED',
+      details: { id },
+      ipAddress: req.ip,
+    });
+    res.json({ ok: true });
+  }
+);
+
+// ===========================================================================
+// PUBLIC OFFICIAL PDF PLATFORM GUIDE & SALES BROCHURE (LIVE DB-BACKED)
+// ===========================================================================
+
+saasControlRouter.get('/public/platform-guide.pdf', rateLimit(30, 60_000), async (req, res) => {
+  const lang = String(req.query.lang || 'en').toLowerCase() === 'fr' ? 'fr' : 'en';
+  const asDownload = String(req.query.download || '1') !== '0';
+  const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+  const proto = forwardedProto === 'https' || forwardedProto === 'http' ? forwardedProto : req.protocol;
+  const baseUrl = process.env.APP_URL?.replace(/\/$/, '') || `${proto}://${req.get('host')}`;
+
+  const pdfBuffer = await generatePlatformGuidePdf({ lang, baseUrl });
+  const filename =
+    lang === 'fr'
+      ? 'KRR-GLOBAL-Guide-Officiel-Ecoles-FR.pdf'
+      : 'KRR-GLOBAL-Official-Platform-Guide-EN.pdf';
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `${asDownload ? 'attachment' : 'inline'}; filename="${filename}"`);
+  res.setHeader('Cache-Control', 'public, max-age=120');
+  res.setHeader('Content-Length', String(pdfBuffer.length));
+  res.send(pdfBuffer);
+});
+
+// ===========================================================================
+// FORMULA-SAFE CSV EXPORTS (SUPER ADMIN & TENANT BACKUPS)
+// ===========================================================================
+
+saasControlRouter.get(
+  '/saas/export/schools.csv',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (_req, res) => {
+    const rows = (await db
+      .prepare(
+        `SELECT s.id, s.slug, s.name, s.email, s.phone, s.country, s.currency,
+                s.subscription_plan, s.subscription_status,
+                (SELECT sub.ends_at FROM school_subscriptions sub WHERE sub.school_id = s.id ORDER BY sub.id DESC LIMIT 1) AS subscription_end_date,
+                s.is_active, s.created_at,
+                (SELECT COUNT(*) FROM students st WHERE st.school_id = s.id AND st.status = 'ACTIVE') AS active_students,
+                (SELECT COUNT(*) FROM users u WHERE u.school_id = s.id AND u.role NOT IN ('student', 'parent') AND u.is_active = 1) AS active_staff
+         FROM schools s
+         ORDER BY s.id DESC`
+      )
+      .all()) as Array<Record<string, unknown>>;
+
+    const headers = [
+      'ID', 'Slug', 'School Name', 'Email', 'Phone', 'Country', 'Currency',
+      'Plan', 'Status', 'Expires At', 'Active', 'Active Students', 'Active Staff', 'Created At',
+    ];
+    const lines = [headers.join(',')];
+    for (const r of rows) {
+      lines.push(
+        [
+          r.id, r.slug, r.name, r.email, r.phone, r.country, r.currency,
+          r.subscription_plan, r.subscription_status, r.subscription_end_date,
+          Number(r.is_active) === 1 ? 'YES' : 'NO', r.active_students, r.active_staff, r.created_at,
+        ]
+          .map(csvEscape)
+          .join(',')
+      );
+    }
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="krr-schools-export.csv"');
+    res.send(`\uFEFF${lines.join('\r\n')}`);
+  }
+);
+
+saasControlRouter.get(
+  '/saas/export/applications.csv',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (_req, res) => {
+    const rows = (await db
+      .prepare(
+        `SELECT a.id, a.application_number, a.school_name, a.admin_full_name, a.admin_email, a.admin_phone,
+                a.billing_period, a.country, a.currency, a.status, a.assigned_school_id, a.created_at,
+                p.name_en AS plan_name
+         FROM saas_school_applications a
+         LEFT JOIN saas_subscription_plans p ON p.id = a.plan_id
+         ORDER BY a.id DESC`
+      )
+      .all()) as Array<Record<string, unknown>>;
+
+    const headers = [
+      'ID', 'Application No', 'School Name', 'Owner Name', 'Owner Email', 'Owner Phone',
+      'Plan', 'Billing Period', 'Country', 'Currency', 'Status', 'Assigned School ID', 'Created At',
+    ];
+    const lines = [headers.join(',')];
+    for (const r of rows) {
+      lines.push(
+        [
+          r.id, r.application_number, r.school_name, r.admin_full_name, r.admin_email, r.admin_phone,
+          r.plan_name, r.billing_period, r.country, r.currency, r.status, r.assigned_school_id, r.created_at,
+        ]
+          .map(csvEscape)
+          .join(',')
+      );
+    }
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="krr-applications-export.csv"');
+    res.send(`\uFEFF${lines.join('\r\n')}`);
+  }
+);
+
+saasControlRouter.get(
+  '/school/export/students.csv',
+  authenticate,
+  requireSchoolContext,
+  requireRoles('platform_super_admin', 'school_owner', 'principal', 'vice_principal', 'bursar', 'admin'),
+  async (req, res) => {
+    const schoolId = req.effectiveSchoolId!;
+    const rows = (await db
+      .prepare(
+        `SELECT st.student_reg_no, st.full_name, st.gender, st.date_of_birth, st.status,
+                st.guardian_phone, c.name AS class_name, el.name_en AS level_name,
+                p.full_name AS parent_name, p.phone AS parent_phone, p.email AS parent_email,
+                st.created_at
+         FROM students st
+         LEFT JOIN classes c ON c.id = st.class_id
+         LEFT JOIN education_levels el ON el.id = st.education_level_id
+         LEFT JOIN parents p ON p.id = st.parent_id
+         WHERE st.school_id = ?
+         ORDER BY c.name ASC, st.full_name ASC`
+      )
+      .all(schoolId)) as Array<Record<string, unknown>>;
+
+    const headers = [
+      'Registration No', 'Full Name', 'Gender', 'Date of Birth', 'Status',
+      'Education Level', 'Class', 'Guardian Name', 'Guardian Phone', 'Guardian Email', 'Enrolled At',
+    ];
+    const lines = [headers.join(',')];
+    for (const r of rows) {
+      lines.push(
+        [
+          r.student_reg_no, r.full_name, r.gender, r.date_of_birth, r.status,
+          r.level_name, r.class_name, r.parent_name, r.parent_phone || r.guardian_phone, r.parent_email, r.created_at,
+        ]
+          .map(csvEscape)
+          .join(',')
+      );
+    }
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="school-${schoolId}-students.csv"`);
+    res.send(`\uFEFF${lines.join('\r\n')}`);
+  }
+);
+

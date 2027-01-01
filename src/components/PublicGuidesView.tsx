@@ -6,6 +6,7 @@ import {
   CheckSquare,
   Clock,
   FileCheck2,
+  FileDown,
   Scale,
   Search,
   ShieldCheck,
@@ -13,6 +14,7 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
+import { resolveApiUrl } from '../api';
 import type { Lang } from '../i18n';
 import type { EditorialGuideItem } from '../types';
 
@@ -600,6 +602,124 @@ export const PUBLIC_GUIDE_ARTICLES: GuideArticle[] = [
       },
     ],
   },
+  {
+    id: 'revise-with-past-exam-papers-effectively',
+    categoryKey: 'academics',
+    categoryEn: 'Exam Revision',
+    categoryFr: 'Révision & Examens',
+    titleEn: 'How to Revise Effectively with Past Exam Papers for GCE, BEPC, Probatoire & BAC',
+    titleFr: 'Réviser efficacement avec les anciennes épreuves (GCE, BEPC, Probatoire et BAC)',
+    summaryEn:
+      'A calm four-week routine showing students why reading marking schemes matters more than memorizing answers, and how to turn mock mistakes into real exam points.',
+    summaryFr:
+      'Une méthode simple sur quatre semaines pour transformer vos erreurs sur d’anciennes épreuves en points réels le jour de l’examen.',
+    readMinutes: 6,
+    updatedAt: '2026-12-27',
+    authorEn: 'KRR GLOBAL Learning Support Desk',
+    authorFr: 'Équipe Pédagogique KRR GLOBAL',
+    sections: [
+      {
+        headingEn: 'Reading a past paper is not the same as practising it',
+        headingFr: 'Lire un ancien sujet ne suffit pas : il faut s’entraîner en conditions réelles',
+        paragraphsEn: [
+          'Most examination students download a folder full of old GCE, BEPC, or Baccalauréat PDFs, skim through the questions with the answers open beside them, and nod along thinking they understand everything. Then the exam hall goes quiet, the clock starts ticking, and the exact same topic feels completely unfamiliar.',
+          'The fastest way to break that habit is to close your notebook, set a plain kitchen or phone timer, and write your full answer on paper — even if you get stuck halfway. Struggling with a question for ten minutes before checking the marking scheme teaches your memory far better than reading a neat solution passively.',
+        ],
+        paragraphsFr: [
+          'Beaucoup de candidats téléchargent des dizaines d’anciens sujets de GCE, BEPC ou Baccalauréat, les parcourent avec le corrigé ouvert à côté et ont l’impression de tout maîtriser. Puis le jour de l’examen, face à la feuille blanche et au chronomètre, le blocage arrive.',
+          'Pour éviter ce piège, fermez vos cahiers, lancez un simple minuteur et rédigez vos réponses comme en salle d’examen — même si vous hésitez. Chercher une question pendant dix minutes avant de consulter le barème ancre la méthode bien plus durablement qu’une lecture passive.',
+        ],
+      },
+      {
+        headingEn: 'A realistic four-week past-paper rhythm before mocks or finals',
+        headingFr: 'Un rythme réaliste sur quatre semaines avant les examens',
+        paragraphsEn: [
+          'You do not need to study six hours without standing up. Short, focused blocks spaced across the week beat exhausted midnight cramming every single time.',
+        ],
+        paragraphsFr: [
+          'Pas besoin de réviser six heures d’affilée sans pause. Des séances courtes, régulières et bien ciblées donnent de meilleurs résultats que des nuits blanches avant l’épreuve.',
+        ],
+        table: {
+          headersEn: ['Week', 'Goal', 'Practical Habit'],
+          headersFr: ['Semaine', 'Objectif', 'Habitude concrète'],
+          rowsEn: [
+            ['Week 1', 'Spot weak chapters', 'Do one untimed paper per major subject and list every question that felt shaky.'],
+            ['Week 2', 'Rebuild basics', 'Re-read class notes only for those shaky topics, then retry similar questions.'],
+            ['Week 3', 'Add the clock', 'Sit two papers under real time limits with phone away and calculator rules respected.'],
+            ['Week 4', 'Sharpen marks', 'Review marking schemes, check units/spelling, and redo only your past mistakes.'],
+          ],
+          rowsFr: [
+            ['Semaine 1', 'Repérer les lacunes', 'Traiter un sujet sans limite de temps par matière principale et noter les points flous.'],
+            ['Semaine 2', 'Consolider les bases', 'Relire uniquement les leçons liées à ces difficultés puis refaire des exercices proches.'],
+            ['Semaine 3', 'Respecter le temps', 'Composer deux sujets chronométrés sans téléphone et avec le matériel autorisé.'],
+            ['Semaine 4', 'Gagner les derniers points', 'Étudier les barèmes, vérifier les unités/la rédaction et corriger vos erreurs passées.'],
+          ],
+        },
+      },
+      {
+        headingEn: 'Keep a small "Mistake Notebook" next to your exam folder',
+        headingFr: 'Tenir un petit carnet d’erreurs à côté de vos épreuves',
+        paragraphsEn: [
+          'Every time you lose a mark on a practice paper, write one short line explaining why: forgot to convert centimetres to metres, misread "state two" as "state one", or skipped the conclusion paragraph. Reading those ten lines the morning before an exam saves more marks than rereading an entire textbook.',
+        ],
+        paragraphsFr: [
+          'À chaque point perdu, notez une phrase courte sur la cause : unité oubliée, consigne lue trop vite, conclusion absente. Relire ces quelques lignes la veille de l’épreuve évite souvent les fautes les plus coûteuses.',
+        ],
+      },
+    ],
+  },
+  {
+    id: 'running-focused-peer-study-groups-online',
+    categoryKey: 'families',
+    categoryEn: 'Study Habits & Online Learning',
+    categoryFr: 'Méthodes d’Étude en Ligne',
+    titleEn: 'Running Focused Peer Study Groups Online Without Distractions',
+    titleFr: 'Organiser un groupe d’étude en ligne efficace entre élèves',
+    summaryEn:
+      'Simple ground rules for students using shared online whiteboards to revise together, explain tricky exercises to each other, and finish on time.',
+    summaryFr:
+      'Quelques règles simples pour réviser à plusieurs sur un tableau blanc en ligne sans perdre de temps ni se disperser.',
+    readMinutes: 5,
+    updatedAt: '2026-12-27',
+    authorEn: 'KRR GLOBAL Learning Support Desk',
+    authorFr: 'Équipe Pédagogique KRR GLOBAL',
+    sections: [
+      {
+        headingEn: 'Keep the group small and pick one topic before opening the room',
+        headingFr: 'Limiter la taille du groupe et fixer un seul sujet avant de commencer',
+        paragraphsEn: [
+          'The best student study groups rarely have twenty people talking over one another. Three to five classmates who take turns writing on the shared whiteboard get far more done in 45 minutes than a noisy crowd stays on for two hours.',
+          'Before clicking Start, agree on one clear target in the session title — for example, "Form 5 Physics: Electricity Past Paper 2024" rather than "General Revision". That single line keeps everyone prepared with the right notebook and stops the first twenty minutes from drifting into small talk.',
+        ],
+        paragraphsFr: [
+          'Les meilleurs groupes d’étude réunissent rarement vingt personnes qui parlent en même temps. Trois à cinq camarades qui se relaient sur le tableau blanc avancent beaucoup plus vite en 45 minutes qu’une grande réunion brouillonne de deux heures.',
+          'Avant d’ouvrir la salle, choisissez un titre précis comme « Physique 3e : exercices électricité » plutôt que « Révisions ». Chacun arrive ainsi avec le bon cahier et les vingt premières minutes restent productives.',
+        ],
+      },
+      {
+        headingEn: 'A simple 45-minute format that actually works',
+        headingFr: 'Un format simple de 45 minutes qui fonctionne vraiment',
+        bulletsEn: [
+          'Minutes 0–5: Write the two or three questions nobody in the group feels sure about on page 1 of the whiteboard.',
+          'Minutes 5–25: Take turns solving one question aloud while another classmate checks steps and units.',
+          'Minutes 25–40: Work quietly on one fresh practice question by yourself, then compare answers together.',
+          'Minutes 40–45: Save a quick copy of the final board notes and pick who hosts the next session.',
+        ],
+        bulletsFr: [
+          'Minutes 0–5 : noter les deux ou trois questions difficiles sur la première page du tableau blanc.',
+          'Minutes 5–25 : chacun explique à tour de rôle une étape pendant que les autres vérifient le raisonnement.',
+          'Minutes 25–40 : travailler individuellement sur un exercice similaire puis comparer les résultats.',
+          'Minutes 40–45 : sauvegarder le tableau et décider du thème de la prochaine séance.',
+        ],
+        paragraphsEn: [
+          'If your whole group gets genuinely stuck on a question, resist guessing. Write the question down carefully and bring it to your subject teacher during the next lesson — that turns a study hurdle into a great classroom discussion.',
+        ],
+        paragraphsFr: [
+          'Si personne dans le groupe ne trouve la solution, évitez de deviner. Notez proprement la question pour la poser à votre enseignant au prochain cours.',
+        ],
+      },
+    ],
+  },
 ];
 
 const CATEGORIES: Array<{ key: 'all' | GuideArticle['categoryKey']; en: string; fr: string }> = [
@@ -780,6 +900,50 @@ export function PublicGuidesView({
             : `${allArticles.length} original operational guides written for principals, bursars, secretaries, teachers, and families across general, bilingual, and technical schools.`}
         </p>
       </header>
+
+      {/* Featured Official PDF Guide & School Presentation Brochure */}
+      <section className="rounded-2xl border border-indigo-200 dark:border-indigo-900/60 bg-gradient-to-r from-[#0F172A] via-[#1E293B] to-[#312E81] text-white p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5 shadow-md">
+        <div className="space-y-2 max-w-2xl">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+            {lang === 'fr' ? 'Brochure Officielle & Guide Pratique (PDF — 8 pages)' : 'Official Brochure & Platform Guide (8-Page PDF)'}
+          </p>
+          <h2 className="font-display text-xl sm:text-2xl font-bold text-white leading-snug">
+            {lang === 'fr'
+              ? 'Téléchargez le guide complet pour présenter la plateforme à votre école'
+              : 'Take Our Complete Guide Offline & Share With Your School Board'}
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+            {lang === 'fr'
+              ? 'Inclut la Maternelle, le Primaire, le Secondaire, la Classe Virtuelle, le Tableau Blanc géant, l’IA, les tarifs en direct, un QR code officiel et le plan de navigation de chaque portail.'
+              : 'Covers Nursery, Primary & Secondary parity, Live Virtual Classroom, Extra-Large Whiteboard, AI tools, live subscription plans, official QR codes, and a role-by-role navigation map.'}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <a
+            href={resolveApiUrl('/api/public/platform-guide.pdf?lang=en&download=1')}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap"
+          >
+            <FileDown className="w-4 h-4" />
+            <span>English PDF</span>
+          </a>
+          <a
+            href={resolveApiUrl('/api/public/platform-guide.pdf?lang=fr&download=1')}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 border border-white/25 text-white font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap"
+          >
+            <FileDown className="w-4 h-4" />
+            <span>Version Française (PDF)</span>
+          </a>
+          <a
+            href={resolveApiUrl(`/api/public/platform-guide.pdf?lang=${lang === 'fr' ? 'fr' : 'en'}&download=0`)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg text-xs font-semibold text-amber-200 hover:text-white hover:underline whitespace-nowrap"
+          >
+            <span>{lang === 'fr' ? 'Aperçu' : 'Preview'}</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </a>
+        </div>
+      </section>
 
       {/* Filter bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">

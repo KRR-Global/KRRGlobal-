@@ -741,6 +741,7 @@ export interface ClassroomRow {
   recording_active: number;
   min_attendance_minutes: number;
   language: string;
+  session_kind?: 'TEACHER_CLASS' | 'STUDENT_STUDY';
   settings_json: string;
   created_at: string;
   updated_at: string;

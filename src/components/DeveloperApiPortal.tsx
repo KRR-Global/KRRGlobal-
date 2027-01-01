@@ -182,6 +182,22 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
   const [codeLang, setCodeLang] = useState<CodeLang>('curl');
 
   const [catalogNotice, setCatalogNotice] = useState('');
+  const [usageLogs, setUsageLogs] = useState<Array<{
+    id: number;
+    endpoint: string;
+    method: string;
+    status_code: number;
+    latency_ms: number | null;
+    ip_address: string | null;
+    created_at: string;
+    key_prefix: string | null;
+    key_label: string | null;
+  }>>([]);
+  const [loadingUsageLogs, setLoadingUsageLogs] = useState(false);
+  const [showUsageLogs, setShowUsageLogs] = useState(false);
+  const [devPwForm, setDevPwForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
+  const [devPwBusy, setDevPwBusy] = useState(false);
+  const [devPwMsg, setDevPwMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   async function parseJsonSafe(res: Response): Promise<{ ok: boolean; status: number; data: Record<string, unknown>; isHtml: boolean }> {
     const text = await res.text();
@@ -537,6 +553,98 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
       await loadDashboard();
     } catch (err) {
       setWebhookMsg({ type: 'error', text: (err as Error).message });
+    }
+  }
+
+  async function handleDeleteApp(appId: number) {
+    if (!devToken) return;
+    try {
+      const res = await fetch(resolveApiUrl(`/api/developer/apps/${appId}`), {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${devToken}` },
+      });
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Failed to delete app'));
+      await loadDashboard();
+    } catch (err) {
+      setWebhookMsg({ type: 'error', text: (err as Error).message });
+    }
+  }
+
+  async function handleRotateWebhookSecret(webhookId: number) {
+    if (!devToken) return;
+    setWebhookMsg(null);
+    try {
+      const res = await fetch(resolveApiUrl(`/api/developer/webhooks/${webhookId}/rotate-secret`), {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${devToken}` },
+      });
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Failed to rotate secret'));
+      const newSec = String(parsed.data.signingSecret || '');
+      const whRow = dashboard?.webhooks?.find((item) => item.id === webhookId);
+      if (newSec) {
+        setRevealedWebhookSecret({
+          url: whRow?.url || `Webhook #${webhookId}`,
+          signingSecret: newSec,
+          notice: String(parsed.data.notice || 'Previous signing secret is now invalid. Save your new HMAC-SHA256 secret now.'),
+        });
+      }
+      setWebhookMsg({ type: 'success', text: 'Webhook signing secret rotated. Save your new secret shown above.' });
+      await loadDashboard();
+    } catch (err) {
+      setWebhookMsg({ type: 'error', text: (err as Error).message });
+    }
+  }
+
+  async function handleLoadUsageLogs() {
+    if (!devToken) return;
+    setShowUsageLogs(true);
+    setLoadingUsageLogs(true);
+    try {
+      const res = await fetch(resolveApiUrl('/api/developer/usage-logs?limit=100'), {
+        headers: { Authorization: `Bearer ${devToken}` },
+      });
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Failed to load usage logs'));
+      setUsageLogs(Array.isArray(parsed.data.logs) ? (parsed.data.logs as typeof usageLogs) : []);
+    } catch (err) {
+      setWebhookMsg({ type: 'error', text: (err as Error).message });
+    } finally {
+      setLoadingUsageLogs(false);
+    }
+  }
+
+  async function handleDeveloperChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    if (!devToken) return;
+    setDevPwMsg(null);
+    if (devPwForm.newPassword.length < 8) {
+      setDevPwMsg({ type: 'error', text: 'New password must be at least 8 characters.' });
+      return;
+    }
+    if (devPwForm.newPassword !== devPwForm.confirmPassword) {
+      setDevPwMsg({ type: 'error', text: 'New passwords do not match.' });
+      return;
+    }
+    setDevPwBusy(true);
+    try {
+      const res = await fetch(resolveApiUrl('/api/developer/change-password'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${devToken}` },
+        body: JSON.stringify({
+          currentPassword: devPwForm.currentPassword,
+          newPassword: devPwForm.newPassword,
+        }),
+      });
+      const parsed = await parseJsonSafe(res);
+      if (!parsed.ok) throw new Error(String(parsed.data.error || 'Failed to update password'));
+      setDevPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setDevPwMsg({ type: 'success', text: 'Password updated and other sessions revoked.' });
+    } catch (err) {
+      setDevPwMsg({ type: 'error', text: (err as Error).message });
+    } finally {
+      setDevPwBusy(false);
     }
   }
 
@@ -1918,13 +2026,21 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
                         </div>
                         <div className="font-mono text-[10px] text-slate-500">Slug: {app.slug} · Active Keys: {app.active_keys_count ?? 0}</div>
                         {app.callback_url && <div className="font-mono text-[10px] text-slate-500 truncate">{app.callback_url}</div>}
-                        <div className="pt-1 flex justify-end">
+                        <div className="pt-1 flex justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={() => handleToggleAppStatus(app)}
                             className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
                           >
                             {app.status === 'ACTIVE' ? 'Pause App' : 'Activate App'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteApp(app.id)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            Delete
                           </button>
                         </div>
                       </div>
@@ -2085,6 +2201,14 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
                             </button>
                             <button
                               type="button"
+                              onClick={() => handleRotateWebhookSecret(wh.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-amber-400/70 text-amber-800 dark:text-amber-300 font-semibold"
+                            >
+                              <RotateCw className="w-3 h-3" />
+                              Rotate Secret
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => handleToggleWebhook(wh)}
                               className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 font-semibold"
                             >
@@ -2141,6 +2265,106 @@ export function DeveloperApiPortal({ lang, platformName, onBackHome }: Developer
                     ))}
                   </div>
                 )}
+              </div>
+
+              {/* Developer Security & Recent Request Logs */}
+              <div className="grid lg:grid-cols-2 gap-6">
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-sm font-bold flex items-center gap-2">
+                      <Activity className="w-4 h-4 text-[#0F2942] dark:text-amber-400" />
+                      Recent API Request Logs
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={handleLoadUsageLogs}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${loadingUsageLogs ? 'animate-spin' : ''}`} />
+                      {showUsageLogs ? 'Refresh Logs' : 'Load Logs'}
+                    </button>
+                  </div>
+                  {!showUsageLogs ? (
+                    <p className="text-slate-500">Click Load Logs to inspect your last 100 authenticated API requests.</p>
+                  ) : loadingUsageLogs ? (
+                    <p className="text-slate-500">Loading usage logs...</p>
+                  ) : usageLogs.length === 0 ? (
+                    <p className="text-slate-500">No API requests recorded yet.</p>
+                  ) : (
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-64 overflow-y-auto font-mono text-[11px]">
+                      {usageLogs.map((lg) => (
+                        <div key={lg.id} className="py-1.5 flex flex-wrap items-center justify-between gap-2">
+                          <div className="min-w-0 truncate">
+                            <span className="font-bold">{lg.method}</span> {lg.endpoint}
+                            {lg.key_prefix && <span className="text-slate-400"> · {lg.key_prefix}</span>}
+                          </div>
+                          <div className="shrink-0 flex items-center gap-2">
+                            <span className={lg.status_code >= 400 ? 'text-rose-600 font-bold' : 'text-emerald-600 font-bold'}>
+                              {lg.status_code}
+                            </span>
+                            {lg.latency_ms !== null && <span className="text-slate-500">{lg.latency_ms}ms</span>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <form
+                  onSubmit={handleDeveloperChangePassword}
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 text-xs"
+                >
+                  <h3 className="font-display text-sm font-bold flex items-center gap-2">
+                    <Lock className="w-4 h-4 text-[#0F2942] dark:text-amber-400" />
+                    Change Developer Password
+                  </h3>
+                  {devPwMsg && (
+                    <div
+                      className={`p-2.5 rounded-lg border ${
+                        devPwMsg.type === 'success'
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/30 dark:border-emerald-900 dark:text-emerald-200'
+                          : 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/30 dark:border-rose-900 dark:text-rose-200'
+                      }`}
+                    >
+                      {devPwMsg.text}
+                    </div>
+                  )}
+                  <input
+                    required
+                    type="password"
+                    placeholder="Current Password"
+                    value={devPwForm.currentPassword}
+                    onChange={(e) => setDevPwForm({ ...devPwForm, currentPassword: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                  />
+                  <div className="grid sm:grid-cols-2 gap-2.5">
+                    <input
+                      required
+                      type="password"
+                      minLength={8}
+                      placeholder="New Password (8+ chars)"
+                      value={devPwForm.newPassword}
+                      onChange={(e) => setDevPwForm({ ...devPwForm, newPassword: e.target.value })}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                    />
+                    <input
+                      required
+                      type="password"
+                      minLength={8}
+                      placeholder="Confirm New Password"
+                      value={devPwForm.confirmPassword}
+                      onChange={(e) => setDevPwForm({ ...devPwForm, confirmPassword: e.target.value })}
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={devPwBusy}
+                    className="px-4 py-2 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold disabled:opacity-50"
+                  >
+                    {devPwBusy ? 'Updating...' : 'Update Password'}
+                  </button>
+                </form>
               </div>
 
               {/* Orders & Telemetry Grid */}

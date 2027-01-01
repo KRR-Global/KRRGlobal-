@@ -3,6 +3,7 @@ import {
   BookOpen,
   CalendarDays,
   Clock,
+  FileText,
   Globe,
   GraduationCap,
   LayoutDashboard,
@@ -11,6 +12,7 @@ import {
   MessageSquare,
   Moon,
   ShieldCheck,
+  Sparkles,
   Sun,
   Video,
   Wallet,
@@ -20,6 +22,8 @@ import { apiJson } from '../api';
 import { formatMoney, Lang, t } from '../i18n';
 import type { ReportCardResponse, School, StudentPortalData, User } from '../types';
 import { ChangePasswordCard } from './ChangePasswordCard';
+import { AiAssistantPanel } from './portals/AiAssistantPanel';
+import { StudentPastQuestionsPanel } from './portals/StudentPastQuestionsPanel';
 import { ReportCardDocument } from './report-card/ReportCardDocument';
 import { VirtualClassroomHub } from './virtual-classroom/VirtualClassroomHub';
 
@@ -33,7 +37,16 @@ interface StudentPortalProps {
   onLogout: () => void;
 }
 
-type StudentTab = 'overview' | 'academics' | 'online_classes' | 'schedule' | 'resources' | 'messages' | 'security';
+type StudentTab =
+  | 'overview'
+  | 'academics'
+  | 'past_questions'
+  | 'ai_tutor'
+  | 'online_classes'
+  | 'schedule'
+  | 'resources'
+  | 'messages'
+  | 'security';
 
 const DAY_NAMES_EN = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const DAY_NAMES_FR = ['', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
@@ -62,6 +75,7 @@ export function StudentPortal({
   const [selectedRcVersion, setSelectedRcVersion] = useState<number | null>(null);
   const [reportCardNotice, setReportCardNotice] = useState('');
   const [loadingRc, setLoadingRc] = useState(false);
+  const [aiPrefill, setAiPrefill] = useState<{ subjectName?: string; prompt: string } | null>(null);
   const [bannerError, setBannerError] = useState('');
   const [bannerSuccess, setBannerSuccess] = useState('');
 
@@ -142,13 +156,15 @@ export function StudentPortal({
   }
 
   const navItems: Array<{ id: StudentTab; label: string; icon: typeof LayoutDashboard }> = [
-    { id: 'overview', label: lang === 'fr' ? 'Vue générale' : 'Student Overview', icon: LayoutDashboard },
-    { id: 'academics', label: lang === 'fr' ? 'Notes & Relevé' : 'Grades & Transcript', icon: GraduationCap },
-    { id: 'online_classes', label: lang === 'fr' ? 'Classes en ligne' : 'Online Classes', icon: Video },
-    { id: 'schedule', label: lang === 'fr' ? 'Emploi du temps & Présences' : 'Timetable & Attendance', icon: CalendarDays },
-    { id: 'resources', label: lang === 'fr' ? 'Ressources de cours' : 'Learning Resources', icon: BookOpen },
-    { id: 'messages', label: lang === 'fr' ? 'Messagerie école' : 'Messages', icon: MessageSquare },
-    { id: 'security', label: lang === 'fr' ? 'Sécurité' : 'Account Security', icon: ShieldCheck },
+    { id: 'overview', label: lang === 'fr' ? 'Accueil' : 'Home', icon: LayoutDashboard },
+    { id: 'academics', label: lang === 'fr' ? 'Notes & Bulletins' : 'Grades & Reports', icon: GraduationCap },
+    { id: 'past_questions', label: lang === 'fr' ? 'Anciennes épreuves' : 'Past Questions', icon: FileText },
+    { id: 'ai_tutor', label: lang === 'fr' ? 'Tuteur IA' : 'AI Study Tutor', icon: Sparkles },
+    { id: 'online_classes', label: lang === 'fr' ? 'Salle d’étude' : 'Study Classroom', icon: Video },
+    { id: 'schedule', label: lang === 'fr' ? 'Horaires' : 'Timetable', icon: CalendarDays },
+    { id: 'resources', label: lang === 'fr' ? 'Ressources' : 'Resources', icon: BookOpen },
+    { id: 'messages', label: lang === 'fr' ? 'Messages' : 'Messages', icon: MessageSquare },
+    { id: 'security', label: lang === 'fr' ? 'Sécurité' : 'Security', icon: ShieldCheck },
   ];
 
   const dayNames = lang === 'fr' ? DAY_NAMES_FR : DAY_NAMES_EN;
@@ -547,6 +563,29 @@ export function StudentPortal({
                   </div>
                 )}
               </div>
+            )}
+
+            {tab === 'past_questions' && (
+              <StudentPastQuestionsPanel
+                lang={lang}
+                onStudyWithAi={(ctx) => {
+                  setAiPrefill(ctx);
+                  setTab('ai_tutor');
+                }}
+              />
+            )}
+
+            {tab === 'ai_tutor' && (
+              <AiAssistantPanel
+                portalScope="STUDENT"
+                lang={lang}
+                defaultClassName={data?.student?.class_name || ''}
+                subjectSuggestions={Array.from(
+                  new Set((data?.results || []).map((r) => String(r.subject_name || '')).filter(Boolean))
+                )}
+                prefill={aiPrefill}
+                onPrefillConsumed={() => setAiPrefill(null)}
+              />
             )}
 
             {tab === 'online_classes' && (

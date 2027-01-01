@@ -10,6 +10,7 @@ export interface VirtualClassroomItem {
   subject_id: number | null;
   education_level_code: EducationLevelCode;
   teacher_user_id: number;
+  session_kind?: 'TEACHER_CLASS' | 'STUDENT_STUDY';
   title: string;
   description: string;
   objectives: string;

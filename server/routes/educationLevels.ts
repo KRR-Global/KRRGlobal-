@@ -781,6 +781,29 @@ educationLevelsRouter.patch('/school/education/classes/:id', authenticate, requi
   res.json({ class: updated });
 });
 
+educationLevelsRouter.delete('/school/education/classes/:id', authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId!;
+  const classId = Number(req.params.id);
+  const existing = (await db.prepare(`SELECT * FROM classes WHERE id = ? AND school_id = ?`).get(classId, schoolId)) as Record<string, unknown> | undefined;
+  if (!existing) throw new HttpError(404, 'Class not found.');
+  if (existing.education_level_id) {
+    await assertUserLevelScope(schoolId, req.user!, Number(existing.education_level_id), true);
+  }
+  if (!isSchoolAdminOrExec(req.user!.role) && !userHasPerm(req, 'academics:manage') && !userHasPerm(req, 'nursery:manage') && !userHasPerm(req, 'primary:manage')) {
+    throw new HttpError(403, 'Insufficient permissions to delete class.');
+  }
+  const stuCount = Number(
+    ((await db.prepare(`SELECT COUNT(*) AS cnt FROM students WHERE school_id = ? AND class_id = ? AND status = 'ACTIVE'`).get(schoolId, classId)) as { cnt: number }).cnt
+  );
+  if (stuCount > 0) {
+    await db.prepare(`UPDATE classes SET is_active = 0 WHERE id = ? AND school_id = ?`).run(classId, schoolId);
+    res.json({ ok: true, archived: true, message: `Class has ${stuCount} enrolled learner(s) and was archived instead of deleted.` });
+    return;
+  }
+  await db.prepare(`DELETE FROM classes WHERE id = ? AND school_id = ?`).run(classId, schoolId);
+  res.json({ ok: true, deleted: true });
+});
+
 educationLevelsRouter.get('/school/education/students', authenticate, requireSchoolContext, async (req, res) => {
   const schoolId = req.effectiveSchoolId!;
   const levelCode = String(req.query.levelCode || '').trim().toUpperCase();
@@ -1305,6 +1328,42 @@ educationLevelsRouter.post('/school/education/nursery/learning-areas', authentic
   res.status(201).json({ learningArea: area });
 });
 
+educationLevelsRouter.patch('/school/education/nursery/learning-areas/:id', authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId!;
+  await assertSchoolHasEducationLevel(schoolId, 'NURSERY');
+  if (!canManageNurseryRole(req)) throw new HttpError(403, 'Insufficient permissions to edit Nursery learning areas.');
+  const id = Number(req.params.id);
+  const existing = (await db.prepare(`SELECT * FROM nursery_learning_areas WHERE id = ? AND school_id = ?`).get(id, schoolId)) as Record<string, unknown> | undefined;
+  if (!existing) throw new HttpError(404, 'Learning area not found.');
+  const nameEn = req.body?.name_en !== undefined ? String(req.body.name_en).trim() : String(existing.name_en);
+  const nameFr = req.body?.name_fr !== undefined ? String(req.body.name_fr).trim() : String(existing.name_fr);
+  const category = req.body?.category !== undefined ? String(req.body.category).trim() : String(existing.category);
+  const description = req.body?.description !== undefined ? String(req.body.description).trim() : String(existing.description || '');
+  if (!nameEn) throw new HttpError(400, 'Learning area name is required.');
+  await db
+    .prepare(`UPDATE nursery_learning_areas SET name_en = ?, name_fr = ?, category = ?, description = ? WHERE id = ? AND school_id = ?`)
+    .run(nameEn, nameFr, category, description, id, schoolId);
+  const updated = await db.prepare(`SELECT * FROM nursery_learning_areas WHERE id = ?`).get(id);
+  res.json({ learningArea: updated });
+});
+
+educationLevelsRouter.delete('/school/education/nursery/learning-areas/:id', authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId!;
+  await assertSchoolHasEducationLevel(schoolId, 'NURSERY');
+  if (!canManageNurseryRole(req)) throw new HttpError(403, 'Insufficient permissions to delete Nursery learning areas.');
+  const id = Number(req.params.id);
+  const existing = (await db.prepare(`SELECT id FROM nursery_learning_areas WHERE id = ? AND school_id = ?`).get(id, schoolId)) as { id: number } | undefined;
+  if (!existing) throw new HttpError(404, 'Learning area not found.');
+  const used = Number(((await db.prepare(`SELECT COUNT(*) AS cnt FROM nursery_assessments WHERE school_id = ? AND learning_area_id = ?`).get(schoolId, id)) as { cnt: number }).cnt);
+  if (used > 0) {
+    await db.prepare(`UPDATE nursery_learning_areas SET is_active = 0 WHERE id = ? AND school_id = ?`).run(id, schoolId);
+    res.json({ ok: true, archived: true });
+    return;
+  }
+  await db.prepare(`DELETE FROM nursery_learning_areas WHERE id = ? AND school_id = ?`).run(id, schoolId);
+  res.json({ ok: true, deleted: true });
+});
+
 educationLevelsRouter.get('/school/education/nursery/scales', authenticate, requireSchoolContext, async (req, res) => {
   const schoolId = req.effectiveSchoolId!;
   await assertSchoolHasEducationLevel(schoolId, 'NURSERY');
@@ -1361,13 +1420,14 @@ educationLevelsRouter.post('/school/education/nursery/attendance', authenticate,
   const classId = Number(req.body?.class_id);
   const date = String(req.body?.attendance_date || new Date().toISOString().slice(0, 10));
   const entries = Array.isArray(req.body?.entries) ? req.body.entries : [];
-  if (!classId || entries.length === 0) throw new HttpError(400, 'class_id and entries are required.');
+  if (!Number.isFinite(classId) || classId <= 0 || entries.length === 0) throw new HttpError(400, 'class_id and entries are required.');
   const academicYearId = await getCurrentAcademicYearId(schoolId);
+  let savedCount = 0;
 
   for (const e of entries) {
     const studentId = Number(e.student_id);
     const status = String(e.status || 'PRESENT').toUpperCase();
-    if (!['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'].includes(status)) continue;
+    if (!Number.isFinite(studentId) || studentId <= 0 || !['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'].includes(status)) continue;
     const note = String(e.note || '').trim();
     const existing = (await db
       .prepare(`SELECT id FROM attendance WHERE school_id = ? AND student_id = ? AND attendance_date = ? LIMIT 1`)
@@ -1384,8 +1444,9 @@ educationLevelsRouter.post('/school/education/nursery/attendance', authenticate,
         )
         .run(schoolId, studentId, classId, academicYearId, date, status, note, req.user!.id);
     }
+    savedCount++;
   }
-  res.json({ ok: true, count: entries.length });
+  res.json({ ok: true, count: savedCount });
 });
 
 educationLevelsRouter.get('/school/education/nursery/collection-logs', authenticate, requireSchoolContext, async (req, res) => {
@@ -1740,6 +1801,97 @@ educationLevelsRouter.post('/school/education/primary/subjects', authenticate, r
   res.status(201).json({ subject });
 });
 
+educationLevelsRouter.patch('/school/education/primary/subjects/:id', authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId!;
+  await assertSchoolHasEducationLevel(schoolId, 'PRIMARY');
+  if (!canManagePrimaryRole(req)) throw new HttpError(403, 'Insufficient permissions to edit Primary subjects.');
+  const id = Number(req.params.id);
+  const existing = (await db.prepare(`SELECT * FROM subjects WHERE id = ? AND school_id = ?`).get(id, schoolId)) as Record<string, unknown> | undefined;
+  if (!existing) throw new HttpError(404, 'Primary subject not found.');
+  const nameEn = req.body?.name_en !== undefined ? String(req.body.name_en).trim() : String(existing.name_en || existing.name);
+  const nameFr = req.body?.name_fr !== undefined ? String(req.body.name_fr).trim() : String(existing.name_fr || nameEn);
+  const code = req.body?.code !== undefined ? String(req.body.code).trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_') : String(existing.code || '');
+  const coeff = req.body?.coefficient !== undefined ? Number(req.body.coefficient) : Number(existing.coefficient ?? 1);
+  if (!nameEn) throw new HttpError(400, 'Subject name is required.');
+  await db
+    .prepare(`UPDATE subjects SET name = ?, name_en = ?, name_fr = ?, code = ?, coefficient = ? WHERE id = ? AND school_id = ?`)
+    .run(nameEn, nameEn, nameFr, code, coeff, id, schoolId);
+  const updated = await db.prepare(`SELECT * FROM subjects WHERE id = ?`).get(id);
+  res.json({ subject: updated });
+});
+
+educationLevelsRouter.delete('/school/education/primary/subjects/:id', authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId!;
+  await assertSchoolHasEducationLevel(schoolId, 'PRIMARY');
+  if (!canManagePrimaryRole(req)) throw new HttpError(403, 'Insufficient permissions to delete Primary subjects.');
+  const id = Number(req.params.id);
+  const existing = (await db.prepare(`SELECT id FROM subjects WHERE id = ? AND school_id = ?`).get(id, schoolId)) as { id: number } | undefined;
+  if (!existing) throw new HttpError(404, 'Primary subject not found.');
+  const used = Number(((await db.prepare(`SELECT COUNT(*) AS cnt FROM academic_results WHERE school_id = ? AND subject_id = ?`).get(schoolId, id)) as { cnt: number }).cnt);
+  if (used > 0) {
+    await db.prepare(`UPDATE subjects SET is_active = 0 WHERE id = ? AND school_id = ?`).run(id, schoolId);
+    res.json({ ok: true, archived: true });
+    return;
+  }
+  await db.prepare(`DELETE FROM subjects WHERE id = ? AND school_id = ?`).run(id, schoolId);
+  res.json({ ok: true, deleted: true });
+});
+
+educationLevelsRouter.get('/school/education/primary/attendance', authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId!;
+  const sel = await assertSchoolHasEducationLevel(schoolId, 'PRIMARY');
+  await assertUserLevelScope(schoolId, req.user!, sel.education_level_id, false);
+  const classId = Number(req.query.classId);
+  const date = String(req.query.date || new Date().toISOString().slice(0, 10));
+  if (!Number.isFinite(classId) || classId <= 0) throw new HttpError(400, 'classId is required.');
+  const records = await db
+    .prepare(
+      `SELECT a.*, s.full_name AS student_name, s.student_reg_no
+       FROM attendance a
+       JOIN students s ON s.id = a.student_id
+       WHERE a.school_id = ? AND a.class_id = ? AND a.attendance_date = ?
+       ORDER BY s.full_name ASC`
+    )
+    .all(schoolId, classId, date);
+  res.json({ date, classId, records });
+});
+
+educationLevelsRouter.post('/school/education/primary/attendance', authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId!;
+  const sel = await assertSchoolHasEducationLevel(schoolId, 'PRIMARY');
+  if (!canManagePrimaryRole(req)) throw new HttpError(403, 'Insufficient permissions to record Primary attendance.');
+  await assertUserLevelScope(schoolId, req.user!, sel.education_level_id, true);
+  const classId = Number(req.body?.class_id);
+  const date = String(req.body?.attendance_date || new Date().toISOString().slice(0, 10));
+  const entries = Array.isArray(req.body?.entries) ? req.body.entries : [];
+  if (!Number.isFinite(classId) || classId <= 0 || entries.length === 0) throw new HttpError(400, 'class_id and entries are required.');
+  const academicYearId = await getCurrentAcademicYearId(schoolId);
+  let savedCount = 0;
+  for (const e of entries) {
+    const studentId = Number(e.student_id);
+    const status = String(e.status || 'PRESENT').toUpperCase();
+    if (!Number.isFinite(studentId) || studentId <= 0 || !['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'].includes(status)) continue;
+    const note = String(e.note || '').trim();
+    const existing = (await db
+      .prepare(`SELECT id FROM attendance WHERE school_id = ? AND student_id = ? AND attendance_date = ? LIMIT 1`)
+      .get(schoolId, studentId, date)) as { id: number } | undefined;
+    if (existing) {
+      await db
+        .prepare(`UPDATE attendance SET status = ?, note = ?, recorded_by = ? WHERE id = ?`)
+        .run(status, note, req.user!.id, existing.id);
+    } else {
+      await db
+        .prepare(
+          `INSERT INTO attendance (school_id, student_id, class_id, academic_year_id, attendance_date, status, note, recorded_by)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(schoolId, studentId, classId, academicYearId, date, status, note, req.user!.id);
+    }
+    savedCount++;
+  }
+  res.json({ ok: true, count: savedCount });
+});
+
 educationLevelsRouter.get('/school/education/primary/weights', authenticate, requireSchoolContext, async (req, res) => {
   const schoolId = req.effectiveSchoolId!;
   const sel = await assertSchoolHasEducationLevel(schoolId, 'PRIMARY');
@@ -1907,24 +2059,54 @@ educationLevelsRouter.post('/school/education/primary/homework', authenticate, r
   res.status(201).json({ homework: hw });
 });
 
+educationLevelsRouter.delete('/school/education/primary/lesson-plans/:id', authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId!;
+  await assertSchoolHasEducationLevel(schoolId, 'PRIMARY');
+  if (!canManagePrimaryRole(req)) throw new HttpError(403, 'Insufficient permissions to delete Primary lesson plans.');
+  const id = Number(req.params.id);
+  await db.prepare(`DELETE FROM primary_lesson_plans WHERE id = ? AND school_id = ?`).run(id, schoolId);
+  res.json({ ok: true, deleted: true });
+});
+
+educationLevelsRouter.delete('/school/education/primary/homework/:id', authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId!;
+  await assertSchoolHasEducationLevel(schoolId, 'PRIMARY');
+  if (!canManagePrimaryRole(req)) throw new HttpError(403, 'Insufficient permissions to delete Primary homework.');
+  const id = Number(req.params.id);
+  await db.prepare(`DELETE FROM primary_homework WHERE id = ? AND school_id = ?`).run(id, schoolId);
+  res.json({ ok: true, deleted: true });
+});
+
 educationLevelsRouter.get('/school/education/primary/results', authenticate, requireSchoolContext, async (req, res) => {
   const schoolId = req.effectiveSchoolId!;
   const sel = await assertSchoolHasEducationLevel(schoolId, 'PRIMARY');
   await assertUserLevelScope(schoolId, req.user!, sel.education_level_id, false);
   const classId = Number(req.query.classId);
+  const subjectId = req.query.subjectId ? Number(req.query.subjectId) : null;
   const termLabel = String(req.query.termLabel || 'Term 1');
   if (!Number.isFinite(classId) || classId <= 0) throw new HttpError(400, 'classId is required.');
 
-  const results = await db
-    .prepare(
-      `SELECT ar.*, s.full_name AS student_name, s.student_reg_no, sub.name AS subject_name, sub.name_fr AS subject_name_fr, sub.code AS subject_code
-       FROM academic_results ar
-       JOIN students s ON s.id = ar.student_id
-       JOIN subjects sub ON sub.id = ar.subject_id
-       WHERE ar.school_id = ? AND ar.class_id = ? AND ar.term = ?
-       ORDER BY s.full_name ASC, sub.sort_order ASC`
-    )
-    .all(schoolId, classId, termLabel);
+  const results = subjectId && Number.isFinite(subjectId)
+    ? await db
+        .prepare(
+          `SELECT ar.*, s.full_name AS student_name, s.student_reg_no, sub.name AS subject_name, sub.name_fr AS subject_name_fr, sub.code AS subject_code
+           FROM academic_results ar
+           JOIN students s ON s.id = ar.student_id
+           JOIN subjects sub ON sub.id = ar.subject_id
+           WHERE ar.school_id = ? AND ar.class_id = ? AND ar.subject_id = ? AND ar.term = ?
+           ORDER BY s.full_name ASC, sub.sort_order ASC`
+        )
+        .all(schoolId, classId, subjectId, termLabel)
+    : await db
+        .prepare(
+          `SELECT ar.*, s.full_name AS student_name, s.student_reg_no, sub.name AS subject_name, sub.name_fr AS subject_name_fr, sub.code AS subject_code
+           FROM academic_results ar
+           JOIN students s ON s.id = ar.student_id
+           JOIN subjects sub ON sub.id = ar.subject_id
+           WHERE ar.school_id = ? AND ar.class_id = ? AND ar.term = ?
+           ORDER BY s.full_name ASC, sub.sort_order ASC`
+        )
+        .all(schoolId, classId, termLabel);
   res.json({ results, termLabel, classId });
 });
 

@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   FileCheck2,
+  FileDown,
   Globe,
   HelpCircle,
   Layers,
@@ -22,7 +23,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { apiJson, setAuthToken } from '../api';
+import { apiJson, resolveApiUrl, setAuthToken } from '../api';
 import { DEFAULT_SAAS_PLANS, DEFAULT_SAAS_SETTINGS } from '../defaults/publicCatalogDefaults';
 import { formatMoney, Lang, t } from '../i18n';
 import { buildPublicPath, parsePublicLocation, type PlatformPublicView } from '../routing';
@@ -1185,6 +1186,13 @@ export function PublicPortal({
                     >
                       {lang === 'fr' ? 'Consulter nos guides pratiques' : 'Browse Practical Guides'}
                     </button>
+                    <a
+                      href={resolveApiUrl(`/api/public/platform-guide.pdf?lang=${lang === 'fr' ? 'fr' : 'en'}&download=1`)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-amber-500/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-xs font-semibold hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
+                    >
+                      <FileDown className="w-3.5 h-3.5" />
+                      <span>{lang === 'fr' ? 'Télécharger le Guide PDF' : 'Download PDF Brochure'}</span>
+                    </a>
                     <button
                       type="button"
                       onClick={() => navigateSection('contact')}
@@ -1627,13 +1635,22 @@ export function PublicPortal({
               Every plan includes strict tenant isolation, role-based access, and verified Mobile Money fee workflows.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => openOnboarding(null, 'track')}
-            className="text-xs font-semibold px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap self-start"
-          >
-            Already Applied? Track Status
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start">
+            <a
+              href={resolveApiUrl(`/api/public/platform-guide.pdf?lang=${lang === 'fr' ? 'fr' : 'en'}&download=1`)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-4 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-400/70 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 whitespace-nowrap"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              <span>{lang === 'fr' ? 'Guide PDF' : 'Download PDF Guide'}</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => openOnboarding(null, 'track')}
+              className="text-xs font-semibold px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+            >
+              Already Applied? Track Status
+            </button>
+          </div>
         </div>
 
         <div className="grid md:grid-cols-3 gap-6">
@@ -2337,6 +2354,13 @@ export function PublicPortal({
                     <span>Register Your School</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
+                  <a
+                    href={resolveApiUrl(`/api/public/platform-guide.pdf?lang=${lang === 'fr' ? 'fr' : 'en'}&download=1`)}
+                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-lg border border-amber-500/70 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors whitespace-nowrap"
+                  >
+                    <FileDown className="w-4 h-4" />
+                    <span>{lang === 'fr' ? 'Guide PDF Gratuit' : 'Download PDF Guide'}</span>
+                  </a>
                   <button
                     type="button"
                     onClick={() => openOnboarding(null, 'track')}
@@ -2600,6 +2624,13 @@ export function PublicPortal({
               <button type="button" onClick={() => navigateSection('features')} className="hover:underline">Features</button>
               <button type="button" onClick={() => navigateSection('academics')} className="hover:underline">Academic Pathways</button>
               <button type="button" onClick={() => navigateSection('guides')} className="hover:underline">Guides &amp; Resources</button>
+              <a
+                href={resolveApiUrl(`/api/public/platform-guide.pdf?lang=${lang === 'fr' ? 'fr' : 'en'}&download=1`)}
+                className="inline-flex items-center gap-1 hover:underline font-semibold text-amber-700 dark:text-amber-400"
+              >
+                <FileDown className="w-3 h-3" />
+                <span>{lang === 'fr' ? 'Brochure PDF (FR)' : 'Platform Guide PDF'}</span>
+              </a>
               <button type="button" onClick={() => navigateSection('schools')} className="hover:underline">Partner Schools</button>
               <button type="button" onClick={() => navigateSection('pricing')} className="hover:underline">Pricing Plans</button>
               <button type="button" onClick={() => navigateSection('developers')} className="hover:underline font-semibold">Developer API</button>

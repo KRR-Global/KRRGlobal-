@@ -10,6 +10,7 @@ import {
   Clock,
   Download,
   FileSpreadsheet,
+  FileText,
   Globe,
   History,
   Layers,
@@ -21,6 +22,7 @@ import {
   Send,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Sun,
   Users,
   Video,
@@ -41,6 +43,8 @@ import type {
   User,
 } from '../types';
 import { ChangePasswordCard } from './ChangePasswordCard';
+import { PastQuestionsPanel } from './admin/PastQuestionsPanel';
+import { AiAssistantPanel } from './portals/AiAssistantPanel';
 import { ReportCardDocument } from './report-card/ReportCardDocument';
 import { VirtualClassroomHub } from './virtual-classroom/VirtualClassroomHub';
 
@@ -54,7 +58,16 @@ interface TeacherPortalProps {
   onLogout: () => void;
 }
 
-type TeacherTab = 'overview' | 'classes' | 'marks' | 'virtual_classroom' | 'history' | 'messages' | 'security';
+type TeacherTab =
+  | 'overview'
+  | 'classes'
+  | 'marks'
+  | 'ai_prep'
+  | 'past_questions'
+  | 'virtual_classroom'
+  | 'history'
+  | 'messages'
+  | 'security';
 
 const TERMS = ['Term 1', 'Term 2', 'Term 3'];
 const DAY_NAMES_EN = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -851,13 +864,15 @@ export function TeacherPortal({
   const dayNames = lang === 'fr' ? DAY_NAMES_FR : DAY_NAMES_EN;
 
   const navItems: Array<{ id: TeacherTab; label: string; icon: typeof LayoutDashboard }> = [
-    { id: 'overview', label: lang === 'fr' ? 'Vue Enseignant' : 'Teacher Overview', icon: LayoutDashboard },
-    { id: 'classes', label: lang === 'fr' ? 'Mes Classes & Élèves' : 'Classes & Report Cards', icon: Users },
-    { id: 'marks', label: lang === 'fr' ? 'Saisie des Notes' : 'Marks & Assessments', icon: FileSpreadsheet },
-    { id: 'virtual_classroom', label: lang === 'fr' ? 'Classe Virtuelle' : 'Virtual Classroom', icon: Video },
-    { id: 'history', label: lang === 'fr' ? 'Historique & Statuts' : 'Submission History', icon: History },
-    { id: 'messages', label: lang === 'fr' ? 'Emploi du temps & Messages' : 'Timetable & Messages', icon: MessageSquare },
-    { id: 'security', label: lang === 'fr' ? 'Sécurité du compte' : 'Account Security', icon: ShieldCheck },
+    { id: 'overview', label: lang === 'fr' ? 'Accueil' : 'Home', icon: LayoutDashboard },
+    { id: 'classes', label: lang === 'fr' ? 'Mes Classes' : 'My Classes', icon: Users },
+    { id: 'marks', label: lang === 'fr' ? 'Notes' : 'Enter Marks', icon: FileSpreadsheet },
+    { id: 'ai_prep', label: lang === 'fr' ? 'Atelier IA' : 'AI Lesson Prep', icon: Sparkles },
+    { id: 'past_questions', label: lang === 'fr' ? 'Anciennes épreuves' : 'Past Questions', icon: FileText },
+    { id: 'virtual_classroom', label: lang === 'fr' ? 'Classe en ligne' : 'Live Classroom', icon: Video },
+    { id: 'history', label: lang === 'fr' ? 'Envois' : 'Submissions', icon: History },
+    { id: 'messages', label: lang === 'fr' ? 'Messages' : 'Messages', icon: MessageSquare },
+    { id: 'security', label: lang === 'fr' ? 'Sécurité' : 'Security', icon: ShieldCheck },
   ];
 
   return (
@@ -2652,6 +2667,19 @@ export function TeacherPortal({
                 )}
               </section>
             )}
+
+            {tab === 'ai_prep' && (
+              <AiAssistantPanel
+                portalScope="TEACHER"
+                lang={lang}
+                defaultClassName={assignedClassOptions[0]?.name || ''}
+                subjectSuggestions={Array.from(
+                  new Set((data?.assignments || []).map((a) => a.subject_name).filter(Boolean))
+                )}
+              />
+            )}
+
+            {tab === 'past_questions' && <PastQuestionsPanel lang={lang} />}
 
             {tab === 'virtual_classroom' && (
               <VirtualClassroomHub

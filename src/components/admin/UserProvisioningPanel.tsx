@@ -206,16 +206,46 @@ export function UserProvisioningPanel({
     }
   }
 
+  const [resetTarget, setResetTarget] = useState<ProvisionedUserRecord | null>(null);
+  const [resetCustomPw, setResetCustomPw] = useState('');
+  const [resetIssuedPw, setResetIssuedPw] = useState('');
+  const [resetBusy, setResetBusy] = useState(false);
+
   async function handleForceResetPassword(u: ProvisionedUserRecord) {
+    setResetTarget(u);
+    setResetCustomPw('');
+    setResetIssuedPw('');
+  }
+
+  async function executeResetPassword(mode: 'email' | 'auto' | 'custom') {
+    if (!resetTarget) return;
+    if (mode === 'custom' && resetCustomPw.trim().length < 8) {
+      onError('Temporary password must be at least 8 characters.');
+      return;
+    }
+    setResetBusy(true);
     try {
-      await apiJson<{ ok: boolean; resetMethod?: string; emailSent?: boolean }>(`/api/users/${u.id}/reset-password`, {
-        method: 'POST',
-        body: JSON.stringify({}),
-      });
-      onSuccess(`Single-use password reset link dispatched to ${u.email}. Active sessions invalidated.`);
+      const payload =
+        mode === 'email' ? {} : mode === 'auto' ? { autoGenerate: true } : { newPassword: resetCustomPw.trim() };
+      const res = await apiJson<{ ok: boolean; resetMethod?: string; tempPassword?: string }>(
+        `/api/users/${resetTarget.id}/reset-password`,
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }
+      );
+      if (mode === 'email') {
+        onSuccess(`Single-use password reset link dispatched to ${resetTarget.email}. Active sessions invalidated.`);
+        setResetTarget(null);
+      } else {
+        setResetIssuedPw(res.tempPassword || '');
+        onSuccess(`Temporary password issued for ${resetTarget.email}. Mandatory change enforced on login.`);
+      }
       await loadAll();
     } catch (err) {
       onError((err as Error).message);
+    } finally {
+      setResetBusy(false);
     }
   }
 
@@ -816,6 +846,94 @@ export function UserProvisioningPanel({
               </table>
             </div>
           )}
+        </div>
+      )}
+      {resetTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Issue Temporary Password — {resetTarget.full_name}
+                </h3>
+                <p className="text-xs text-slate-500">{resetTarget.email} ({resetTarget.role})</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setResetTarget(null)}
+                className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              >
+                Close
+              </button>
+            </div>
+            {!resetIssuedPw ? (
+              <div className="space-y-3 text-xs">
+                <p className="text-slate-600 dark:text-slate-400">
+                  Issue a temporary password (forced change on login) or send a single-use reset email link.
+                </p>
+                <input
+                  type="text"
+                  placeholder="Optional custom temp password (8+ chars)"
+                  value={resetCustomPw}
+                  onChange={(e) => setResetCustomPw(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono dark:border-slate-700 dark:bg-slate-950"
+                />
+                <div className="flex flex-wrap justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={resetBusy}
+                    onClick={() => void executeResetPassword('email')}
+                    className="rounded-lg border border-slate-300 px-3 py-2 font-semibold dark:border-slate-700"
+                  >
+                    Email Link
+                  </button>
+                  <button
+                    type="button"
+                    disabled={resetBusy || resetCustomPw.trim().length < 8}
+                    onClick={() => void executeResetPassword('custom')}
+                    className="rounded-lg border border-amber-500 px-3 py-2 font-semibold text-amber-800 disabled:opacity-50 dark:text-amber-300"
+                  >
+                    Use Custom PW
+                  </button>
+                  <button
+                    type="button"
+                    disabled={resetBusy}
+                    onClick={() => void executeResetPassword('auto')}
+                    className="rounded-lg bg-[#0F2942] px-3 py-2 font-semibold text-white disabled:opacity-50 dark:bg-amber-600"
+                  >
+                    Auto-Generate Temp PW
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3 text-xs">
+                <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/40">
+                  <p className="font-semibold text-amber-900 dark:text-amber-200">
+                    Share this one-time temporary password securely. It is hashed on the server and will not be displayed again.
+                  </p>
+                  <div className="flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-white px-3 py-2 dark:border-amber-900 dark:bg-slate-950">
+                    <code className="select-all break-all font-mono text-sm font-bold">{resetIssuedPw}</code>
+                    <button
+                      type="button"
+                      onClick={() => void navigator.clipboard?.writeText(resetIssuedPw)}
+                      className="rounded bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white dark:bg-amber-600"
+                    >
+                      Copy
+                    </button>
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setResetTarget(null)}
+                    className="rounded-lg bg-[#0F2942] px-4 py-2 font-semibold text-white dark:bg-amber-600"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

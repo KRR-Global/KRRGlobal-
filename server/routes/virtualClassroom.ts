@@ -728,8 +728,9 @@ virtualClassroomRouter.post(
   async (req, res) => {
     const schoolId = req.effectiveSchoolId!;
     const user = req.user!;
-    if (!isTeacherOrCoordinatorRole(user)) {
-      res.status(403).json({ error: 'Only teachers and administrators can create virtual classrooms.' });
+    const isStudentCreator = hasUserRole(user, 'student') && !isTeacherOrCoordinatorRole(user);
+    if (!isTeacherOrCoordinatorRole(user) && !isStudentCreator) {
+      res.status(403).json({ error: 'Only teachers, administrators, and enrolled students can create classrooms.' });
       return;
     }
 
@@ -739,7 +740,7 @@ virtualClassroomRouter.post(
       res.status(403).json({ error: 'Virtual Classroom is currently disabled for this school.' });
       return;
     }
-    if (!isSchoolAdminRole(user) && !schoolCfg.teacher_can_create) {
+    if (!isStudentCreator && !isSchoolAdminRole(user) && !schoolCfg.teacher_can_create) {
       res.status(403).json({ error: 'Teachers do not currently have permission to create virtual classrooms.' });
       return;
     }
@@ -751,7 +752,11 @@ virtualClassroomRouter.post(
       return;
     }
 
-    const classId = body.class_id ? Number(body.class_id) : null;
+    let classId = body.class_id ? Number(body.class_id) : null;
+    if (isStudentCreator && !classId) {
+      const stuClassIds = await resolveStudentClassIdsForUser(schoolId, user.id);
+      if (stuClassIds.length > 0) classId = stuClassIds[0];
+    }
     if (classId) {
       const cls = await db.prepare(`SELECT id FROM classes WHERE id = ? AND school_id = ?`).get(classId, schoolId);
       if (!cls) {
@@ -817,6 +822,10 @@ virtualClassroomRouter.post(
       Math.max(2, Number(body.max_participants ?? schoolCfg.max_participants))
     );
 
+    const sessionKind: 'TEACHER_CLASS' | 'STUDENT_STUDY' =
+      isStudentCreator || String(body.session_kind || '').toUpperCase() === 'STUDENT_STUDY'
+        ? 'STUDENT_STUDY'
+        : 'TEACHER_CLASS';
     const roomUuid = generateRoomUuid();
     const status = startNow ? 'LIVE' : 'SCHEDULED';
     const created = (await db
@@ -828,8 +837,8 @@ virtualClassroomRouter.post(
            scheduled_start, scheduled_end, timezone, recurrence_rule,
            status, started_at, max_participants, waiting_room_enabled, room_locked,
            chat_enabled, student_mic_allowed, student_cam_allowed, student_screen_allowed,
-           recording_enabled, min_attendance_minutes, language
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
+           recording_enabled, min_attendance_minutes, language, session_kind
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)
          RETURNING *`
       )
       .get(
@@ -856,16 +865,21 @@ virtualClassroomRouter.post(
         status,
         startNow ? nowUtcSql() : null,
         maxParticipants,
-        body.waiting_room_enabled === undefined
-          ? schoolCfg.waiting_room_default
-          : body.waiting_room_enabled ? 1 : 0,
+        sessionKind === 'STUDENT_STUDY'
+          ? 0
+          : body.waiting_room_enabled === undefined
+            ? schoolCfg.waiting_room_default
+            : body.waiting_room_enabled ? 1 : 0,
         body.chat_enabled === undefined ? plat.allow_chat_default : body.chat_enabled ? 1 : 0,
         body.student_mic_allowed === undefined ? 1 : body.student_mic_allowed ? 1 : 0,
         body.student_cam_allowed === undefined ? 1 : body.student_cam_allowed ? 1 : 0,
-        body.student_screen_allowed ? 1 : 0,
-        plat.allow_recording_global && schoolCfg.allow_recording && body.recording_enabled !== false ? 1 : 0,
+        sessionKind === 'STUDENT_STUDY' || body.student_screen_allowed ? 1 : 0,
+        sessionKind === 'STUDENT_STUDY'
+          ? 0
+          : plat.allow_recording_global && schoolCfg.allow_recording && body.recording_enabled !== false ? 1 : 0,
         Math.max(1, Math.min(180, Number(body.min_attendance_minutes ?? schoolCfg.min_attendance_minutes))),
-        body.language === 'fr' ? 'fr' : 'en'
+        body.language === 'fr' ? 'fr' : 'en',
+        sessionKind
       )) as Record<string, unknown>;
 
     const classroomId = Number(created.id);
@@ -1171,29 +1185,31 @@ virtualClassroomRouter.post('/virtual-classrooms/:id/join-token', authenticate, 
         ? 'WAITING'
         : 'ADMITTED';
 
-  await db
-    .prepare(
-      `INSERT INTO virtual_classroom_participants (
-         classroom_id, school_id, user_id, role_in_room, admission_status,
-         can_draw_whiteboard, can_share_screen, joined_at, last_seen_at, attendance_status
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (classroom_id, user_id) DO UPDATE SET
-         last_seen_at = EXCLUDED.last_seen_at,
-         role_in_room = EXCLUDED.role_in_room,
-         can_draw_whiteboard = GREATEST(virtual_classroom_participants.can_draw_whiteboard, EXCLUDED.can_draw_whiteboard)`
-    )
-    .run(
-      room.id,
-      room.school_id,
-      user.id,
-      access.roleInRoom,
-      admissionStatus,
-      isMod ? 1 : 0,
-      isMod ? 1 : 0,
-      admissionStatus === 'ADMITTED' ? nowUtcSql() : null,
-      nowUtcSql(),
-      admissionStatus === 'ADMITTED' ? 'PARTIAL' : 'ABSENT'
-    );
+    const isPeerStudy = room.session_kind === 'STUDENT_STUDY';
+    await db
+      .prepare(
+        `INSERT INTO virtual_classroom_participants (
+           classroom_id, school_id, user_id, role_in_room, admission_status,
+           can_draw_whiteboard, can_share_screen, joined_at, last_seen_at, attendance_status
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (classroom_id, user_id) DO UPDATE SET
+           last_seen_at = EXCLUDED.last_seen_at,
+           role_in_room = EXCLUDED.role_in_room,
+           can_draw_whiteboard = GREATEST(virtual_classroom_participants.can_draw_whiteboard, EXCLUDED.can_draw_whiteboard),
+           can_share_screen = GREATEST(virtual_classroom_participants.can_share_screen, EXCLUDED.can_share_screen)`
+      )
+      .run(
+        room.id,
+        room.school_id,
+        user.id,
+        access.roleInRoom,
+        admissionStatus,
+        isMod || isPeerStudy ? 1 : 0,
+        isMod || (isPeerStudy && room.student_screen_allowed === 1) ? 1 : 0,
+        admissionStatus === 'ADMITTED' ? nowUtcSql() : null,
+        nowUtcSql(),
+        admissionStatus === 'ADMITTED' ? 'PARTIAL' : 'ABSENT'
+      );
 
   const canPublish =
     isMod || (admissionStatus === 'ADMITTED' && (room.student_mic_allowed === 1 || room.student_cam_allowed === 1));

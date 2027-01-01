@@ -16,7 +16,7 @@ var __export = (target, all) => {
 // server/db/schema.ts
 import { sql } from "drizzle-orm";
 import { doublePrecision, index, integer, pgTable, serial, text, uniqueIndex } from "drizzle-orm/pg-core";
-var schools, users, education_streams, technical_trades, education_pathways, academic_years, classes, curriculum_versions, parents, admissions, documents, students, academic_history, subjects, academic_results, school_branding_assets, administrator_signatures, announcements, attendance, boarding_allocations, subject_elective_groups, class_subject_assignments, contact_inquiries, departments, developer_accounts, developer_api_plans, developer_api_orders, developer_api_subscriptions, developer_applications, developer_api_keys, developer_api_products, developer_webhooks, developer_webhook_deliveries, developer_api_usage_logs, developer_sessions, disciplinary_records, education_systems, email_logs, fee_discounts, student_invoices, fee_adjustments, school_fee_schedules, fee_structures, installment_policies, installment_plans, installment_schedules, payment_submissions, payment_transactions, financial_ledger, leave_requests, library_books, library_loans, marks_submission_logs, notification_preferences, ocr_extractions, official_receipts, password_reset_tokens, payment_allocations, payment_audit_logs, payment_proofs, payment_verifications, portal_messages, practical_assessments, receipt_signature_records, receipt_verifications, refund_records, report_card_records, report_card_scanner_configs, report_card_scans, saas_subscription_plans, saas_school_applications, saas_application_documents, saas_payment_submissions, saas_platform_settings, saas_subscription_history, scheduled_reminders, schema_migrations, school_events, school_module_settings, school_payment_accounts, school_public_pages, school_resources, school_subscriptions, sessions, staff_attendance, staff_profiles, student_assessments, student_fee_snapshots, student_subject_enrolments, system_configurations, teacher_assignments, timetable_slots, transport_routes, transport_allocations, website_advertising_settings, whatsapp_logs, cloud_storage_objects, infrastructure_settings, infrastructure_audit_logs, system_error_logs, cloud_backup_records, user_login_history, account_verification_tokens, rbac_roles, rbac_permissions, rbac_role_permissions, duty_posts, user_role_assignments, portal_configurations, portal_config_alerts, approval_workflows, approval_requests, school_expenses, staff_payroll_records, inventory_suppliers, inventory_items, inventory_stock_movements, purchase_requests, security_visitors, security_incidents, security_patrols, student_pickups, official_correspondence, issued_certificates, executive_tasks, management_meetings, student_welfare_records, student_lifecycle_events, parent_meeting_requests, audit_logs, platform_currencies, exchange_rates, translation_overrides, grading_scales, grading_scale_bands, competency_remarks, performance_level_descriptions, teacher_comment_categories, teacher_comment_bank, report_card_templates, report_card_template_versions, report_card_grade_overrides, subscription_notifications, student_conduct_evaluations, report_card_versions, super_admin_allowlist, parent_student_link_requests, whatsapp_platform_configs, whatsapp_ai_configs, whatsapp_school_configs, whatsapp_templates, whatsapp_notification_rules, whatsapp_knowledge_base, whatsapp_recipient_groups, whatsapp_conversations, whatsapp_campaigns, whatsapp_messages, whatsapp_delivery_events, whatsapp_support_tickets, whatsapp_consents, education_levels, school_education_levels, education_level_terms, nursery_learning_areas, nursery_assessment_scales, nursery_assessments, nursery_report_cards, nursery_collection_logs, student_extended_profiles, primary_assessment_weights, primary_lesson_plans, primary_homework, student_promotions, role_education_level_scopes, virtual_classroom_platform_configs, virtual_classroom_school_configs, virtual_classrooms, virtual_classroom_participants, virtual_classroom_whiteboards, virtual_classroom_whiteboard_versions, virtual_classroom_whiteboard_assets, virtual_classroom_questions, virtual_classroom_messages, virtual_classroom_polls, virtual_classroom_poll_responses, virtual_classroom_materials, virtual_classroom_submissions, virtual_classroom_recordings, virtual_classroom_breakout_rooms, virtual_classroom_consents, virtual_classroom_events_log, ALL_TABLES_IN_FK_ORDER, TABLES_WITHOUT_ID, schema;
+var schools, users, education_streams, technical_trades, education_pathways, academic_years, classes, curriculum_versions, parents, admissions, documents, students, academic_history, subjects, academic_results, school_branding_assets, administrator_signatures, announcements, attendance, boarding_allocations, subject_elective_groups, class_subject_assignments, contact_inquiries, departments, developer_accounts, developer_api_plans, developer_api_orders, developer_api_subscriptions, developer_applications, developer_api_keys, developer_api_products, developer_webhooks, developer_webhook_deliveries, developer_api_usage_logs, developer_sessions, disciplinary_records, education_systems, email_logs, fee_discounts, student_invoices, fee_adjustments, school_fee_schedules, fee_structures, installment_policies, installment_plans, installment_schedules, payment_submissions, payment_transactions, financial_ledger, leave_requests, library_books, library_loans, marks_submission_logs, notification_preferences, ocr_extractions, official_receipts, password_reset_tokens, payment_allocations, payment_audit_logs, payment_proofs, payment_verifications, portal_messages, practical_assessments, receipt_signature_records, receipt_verifications, refund_records, report_card_records, report_card_scanner_configs, report_card_scans, saas_subscription_plans, saas_school_applications, saas_application_documents, saas_payment_submissions, saas_platform_settings, saas_subscription_history, scheduled_reminders, schema_migrations, school_events, school_module_settings, school_payment_accounts, school_public_pages, school_resources, school_subscriptions, sessions, staff_attendance, staff_profiles, student_assessments, student_fee_snapshots, student_subject_enrolments, system_configurations, teacher_assignments, timetable_slots, transport_routes, transport_allocations, website_advertising_settings, whatsapp_logs, cloud_storage_objects, infrastructure_settings, infrastructure_audit_logs, system_error_logs, cloud_backup_records, user_login_history, account_verification_tokens, rbac_roles, rbac_permissions, rbac_role_permissions, duty_posts, user_role_assignments, portal_configurations, portal_config_alerts, approval_workflows, approval_requests, school_expenses, staff_payroll_records, inventory_suppliers, inventory_items, inventory_stock_movements, purchase_requests, security_visitors, security_incidents, security_patrols, student_pickups, official_correspondence, issued_certificates, executive_tasks, management_meetings, student_welfare_records, student_lifecycle_events, parent_meeting_requests, audit_logs, platform_currencies, exchange_rates, translation_overrides, grading_scales, grading_scale_bands, competency_remarks, performance_level_descriptions, teacher_comment_categories, teacher_comment_bank, report_card_templates, report_card_template_versions, report_card_grade_overrides, subscription_notifications, student_conduct_evaluations, report_card_versions, super_admin_allowlist, parent_student_link_requests, whatsapp_platform_configs, whatsapp_ai_configs, whatsapp_school_configs, whatsapp_templates, whatsapp_notification_rules, whatsapp_knowledge_base, whatsapp_recipient_groups, whatsapp_conversations, whatsapp_campaigns, whatsapp_messages, whatsapp_delivery_events, whatsapp_support_tickets, whatsapp_consents, education_levels, school_education_levels, education_level_terms, nursery_learning_areas, nursery_assessment_scales, nursery_assessments, nursery_report_cards, nursery_collection_logs, student_extended_profiles, primary_assessment_weights, primary_lesson_plans, primary_homework, student_promotions, role_education_level_scopes, virtual_classroom_platform_configs, virtual_classroom_school_configs, virtual_classrooms, virtual_classroom_participants, virtual_classroom_whiteboards, virtual_classroom_whiteboard_versions, virtual_classroom_whiteboard_assets, virtual_classroom_questions, virtual_classroom_messages, virtual_classroom_polls, virtual_classroom_poll_responses, virtual_classroom_materials, virtual_classroom_submissions, virtual_classroom_recordings, virtual_classroom_breakout_rooms, virtual_classroom_consents, virtual_classroom_events_log, past_exam_questions, ai_assistant_conversations, ai_assistant_messages, ALL_TABLES_IN_FK_ORDER, TABLES_WITHOUT_ID, schema;
 var init_schema = __esm({
   "server/db/schema.ts"() {
     schools = pgTable("schools", {
@@ -3358,6 +3358,7 @@ var init_schema = __esm({
       recording_active: integer("recording_active").notNull().default(0),
       min_attendance_minutes: integer("min_attendance_minutes").notNull().default(15),
       language: text("language").notNull().default("en"),
+      session_kind: text("session_kind").notNull().default("TEACHER_CLASS"),
       settings_json: text("settings_json").notNull().default("{}"),
       created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
       updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
@@ -3568,7 +3569,52 @@ var init_schema = __esm({
       details_json: text("details_json").notNull().default("{}"),
       created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
     });
-    ALL_TABLES_IN_FK_ORDER = ["schools", "users", "super_admin_allowlist", "platform_currencies", "exchange_rates", "translation_overrides", "grading_scales", "grading_scale_bands", "competency_remarks", "performance_level_descriptions", "teacher_comment_categories", "teacher_comment_bank", "report_card_templates", "report_card_template_versions", "education_levels", "school_education_levels", "education_streams", "technical_trades", "education_pathways", "academic_years", "education_level_terms", "classes", "curriculum_versions", "parents", "admissions", "documents", "students", "student_extended_profiles", "parent_student_link_requests", "academic_history", "subjects", "academic_results", "school_branding_assets", "administrator_signatures", "announcements", "attendance", "nursery_learning_areas", "nursery_assessment_scales", "nursery_assessments", "nursery_report_cards", "nursery_collection_logs", "primary_assessment_weights", "primary_lesson_plans", "primary_homework", "student_promotions", "role_education_level_scopes", "boarding_allocations", "subject_elective_groups", "class_subject_assignments", "contact_inquiries", "departments", "developer_accounts", "developer_applications", "developer_api_plans", "developer_api_products", "developer_api_orders", "developer_api_subscriptions", "developer_api_keys", "developer_api_usage_logs", "developer_sessions", "developer_webhooks", "developer_webhook_deliveries", "disciplinary_records", "education_systems", "email_logs", "fee_discounts", "student_invoices", "fee_adjustments", "school_fee_schedules", "fee_structures", "installment_policies", "installment_plans", "installment_schedules", "payment_submissions", "payment_transactions", "financial_ledger", "leave_requests", "library_books", "library_loans", "marks_submission_logs", "notification_preferences", "ocr_extractions", "official_receipts", "password_reset_tokens", "payment_allocations", "payment_audit_logs", "payment_proofs", "payment_verifications", "portal_messages", "practical_assessments", "receipt_signature_records", "receipt_verifications", "refund_records", "report_card_records", "report_card_versions", "report_card_grade_overrides", "student_conduct_evaluations", "report_card_scanner_configs", "report_card_scans", "saas_subscription_plans", "saas_school_applications", "saas_application_documents", "saas_payment_submissions", "saas_platform_settings", "saas_subscription_history", "scheduled_reminders", "schema_migrations", "school_events", "school_module_settings", "school_payment_accounts", "school_public_pages", "school_resources", "school_subscriptions", "subscription_notifications", "sessions", "staff_attendance", "staff_profiles", "student_assessments", "student_fee_snapshots", "student_subject_enrolments", "system_configurations", "teacher_assignments", "timetable_slots", "transport_routes", "transport_allocations", "website_advertising_settings", "whatsapp_logs", "whatsapp_platform_configs", "whatsapp_ai_configs", "whatsapp_school_configs", "whatsapp_templates", "whatsapp_notification_rules", "whatsapp_knowledge_base", "whatsapp_recipient_groups", "whatsapp_conversations", "whatsapp_campaigns", "whatsapp_messages", "whatsapp_delivery_events", "whatsapp_support_tickets", "whatsapp_consents", "cloud_storage_objects", "infrastructure_settings", "infrastructure_audit_logs", "system_error_logs", "cloud_backup_records", "user_login_history", "account_verification_tokens", "rbac_roles", "rbac_permissions", "rbac_role_permissions", "duty_posts", "user_role_assignments", "portal_configurations", "portal_config_alerts", "approval_workflows", "approval_requests", "school_expenses", "staff_payroll_records", "inventory_suppliers", "inventory_items", "inventory_stock_movements", "purchase_requests", "security_visitors", "security_incidents", "security_patrols", "student_pickups", "official_correspondence", "issued_certificates", "executive_tasks", "management_meetings", "student_welfare_records", "student_lifecycle_events", "parent_meeting_requests", "audit_logs", "virtual_classroom_platform_configs", "virtual_classroom_school_configs", "virtual_classrooms", "virtual_classroom_participants", "virtual_classroom_whiteboards", "virtual_classroom_messages", "virtual_classroom_polls", "virtual_classroom_poll_responses", "virtual_classroom_materials", "virtual_classroom_submissions", "virtual_classroom_recordings", "virtual_classroom_breakout_rooms", "virtual_classroom_consents", "virtual_classroom_events_log", "virtual_classroom_whiteboard_versions", "virtual_classroom_whiteboard_assets", "virtual_classroom_questions"];
+    past_exam_questions = pgTable("past_exam_questions", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      class_id: integer("class_id").references(() => classes.id, { onDelete: "set null" }),
+      subject_id: integer("subject_id").references(() => subjects.id, { onDelete: "set null" }),
+      education_level_code: text("education_level_code").notNull().default("SECONDARY"),
+      exam_body: text("exam_body").notNull().default("SCHOOL_EXAM"),
+      exam_year: integer("exam_year").notNull().default(2026),
+      paper_type: text("paper_type").notNull().default("QUESTION_PAPER"),
+      title: text("title").notNull(),
+      description: text("description").notNull().default(""),
+      original_filename: text("original_filename").notNull(),
+      mime_type: text("mime_type").notNull().default("application/pdf"),
+      file_ext: text("file_ext").notNull().default("pdf"),
+      size_bytes: integer("size_bytes").notNull().default(0),
+      storage_file_uuid: text("storage_file_uuid").notNull(),
+      download_count: integer("download_count").notNull().default(0),
+      is_published: integer("is_published").notNull().default(1),
+      uploaded_by_user_id: integer("uploaded_by_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    ai_assistant_conversations = pgTable("ai_assistant_conversations", {
+      id: serial("id").primaryKey(),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      user_id: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+      portal_scope: text("portal_scope").notNull().default("STUDENT"),
+      title: text("title").notNull().default("New Conversation"),
+      subject_name: text("subject_name").notNull().default(""),
+      class_name: text("class_name").notNull().default(""),
+      mode_key: text("mode_key").notNull().default("general"),
+      language: text("language").notNull().default("en"),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    ai_assistant_messages = pgTable("ai_assistant_messages", {
+      id: serial("id").primaryKey(),
+      conversation_id: integer("conversation_id").notNull().references(() => ai_assistant_conversations.id, { onDelete: "cascade" }),
+      school_id: integer("school_id").notNull().references(() => schools.id, { onDelete: "cascade" }),
+      user_id: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+      role: text("role").notNull(),
+      content: text("content").notNull(),
+      model_name: text("model_name").notNull().default("gemini-helium"),
+      created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    });
+    ALL_TABLES_IN_FK_ORDER = ["schools", "users", "super_admin_allowlist", "platform_currencies", "exchange_rates", "translation_overrides", "grading_scales", "grading_scale_bands", "competency_remarks", "performance_level_descriptions", "teacher_comment_categories", "teacher_comment_bank", "report_card_templates", "report_card_template_versions", "education_levels", "school_education_levels", "education_streams", "technical_trades", "education_pathways", "academic_years", "education_level_terms", "classes", "curriculum_versions", "parents", "admissions", "documents", "students", "student_extended_profiles", "parent_student_link_requests", "academic_history", "subjects", "academic_results", "school_branding_assets", "administrator_signatures", "announcements", "attendance", "nursery_learning_areas", "nursery_assessment_scales", "nursery_assessments", "nursery_report_cards", "nursery_collection_logs", "primary_assessment_weights", "primary_lesson_plans", "primary_homework", "student_promotions", "role_education_level_scopes", "boarding_allocations", "subject_elective_groups", "class_subject_assignments", "contact_inquiries", "departments", "developer_accounts", "developer_applications", "developer_api_plans", "developer_api_products", "developer_api_orders", "developer_api_subscriptions", "developer_api_keys", "developer_api_usage_logs", "developer_sessions", "developer_webhooks", "developer_webhook_deliveries", "disciplinary_records", "education_systems", "email_logs", "fee_discounts", "student_invoices", "fee_adjustments", "school_fee_schedules", "fee_structures", "installment_policies", "installment_plans", "installment_schedules", "payment_submissions", "payment_transactions", "financial_ledger", "leave_requests", "library_books", "library_loans", "marks_submission_logs", "notification_preferences", "ocr_extractions", "official_receipts", "password_reset_tokens", "payment_allocations", "payment_audit_logs", "payment_proofs", "payment_verifications", "portal_messages", "practical_assessments", "receipt_signature_records", "receipt_verifications", "refund_records", "report_card_records", "report_card_versions", "report_card_grade_overrides", "student_conduct_evaluations", "report_card_scanner_configs", "report_card_scans", "saas_subscription_plans", "saas_school_applications", "saas_application_documents", "saas_payment_submissions", "saas_platform_settings", "saas_subscription_history", "scheduled_reminders", "schema_migrations", "school_events", "school_module_settings", "school_payment_accounts", "school_public_pages", "school_resources", "school_subscriptions", "subscription_notifications", "sessions", "staff_attendance", "staff_profiles", "student_assessments", "student_fee_snapshots", "student_subject_enrolments", "system_configurations", "teacher_assignments", "timetable_slots", "transport_routes", "transport_allocations", "website_advertising_settings", "whatsapp_logs", "whatsapp_platform_configs", "whatsapp_ai_configs", "whatsapp_school_configs", "whatsapp_templates", "whatsapp_notification_rules", "whatsapp_knowledge_base", "whatsapp_recipient_groups", "whatsapp_conversations", "whatsapp_campaigns", "whatsapp_messages", "whatsapp_delivery_events", "whatsapp_support_tickets", "whatsapp_consents", "cloud_storage_objects", "infrastructure_settings", "infrastructure_audit_logs", "system_error_logs", "cloud_backup_records", "user_login_history", "account_verification_tokens", "rbac_roles", "rbac_permissions", "rbac_role_permissions", "duty_posts", "user_role_assignments", "portal_configurations", "portal_config_alerts", "approval_workflows", "approval_requests", "school_expenses", "staff_payroll_records", "inventory_suppliers", "inventory_items", "inventory_stock_movements", "purchase_requests", "security_visitors", "security_incidents", "security_patrols", "student_pickups", "official_correspondence", "issued_certificates", "executive_tasks", "management_meetings", "student_welfare_records", "student_lifecycle_events", "parent_meeting_requests", "audit_logs", "virtual_classroom_platform_configs", "virtual_classroom_school_configs", "virtual_classrooms", "virtual_classroom_participants", "virtual_classroom_whiteboards", "virtual_classroom_messages", "virtual_classroom_polls", "virtual_classroom_poll_responses", "virtual_classroom_materials", "virtual_classroom_submissions", "virtual_classroom_recordings", "virtual_classroom_breakout_rooms", "virtual_classroom_consents", "virtual_classroom_events_log", "virtual_classroom_whiteboard_versions", "virtual_classroom_whiteboard_assets", "virtual_classroom_questions", "past_exam_questions", "ai_assistant_conversations", "ai_assistant_messages"];
     TABLES_WITHOUT_ID = /* @__PURE__ */ new Set([
       "developer_sessions",
       "report_card_scanner_configs",
@@ -3768,7 +3814,10 @@ var init_schema = __esm({
       virtual_classroom_events_log,
       virtual_classroom_whiteboard_versions,
       virtual_classroom_whiteboard_assets,
-      virtual_classroom_questions
+      virtual_classroom_questions,
+      past_exam_questions,
+      ai_assistant_conversations,
+      ai_assistant_messages
     };
   }
 });
@@ -8718,12 +8767,13 @@ async function initializeDatabase() {
                   (SELECT 1 FROM schema_migrations WHERE version = '017_education_levels_seed' LIMIT 1) AS has_017,
                   (SELECT 1 FROM schema_migrations WHERE version = '018_permanent_cloud_and_infra_configs' LIMIT 1) AS has_018,
                   (SELECT 1 FROM schema_migrations WHERE version = '019_virtual_classroom' LIMIT 1) AS has_019,
-                  (SELECT 1 FROM schema_migrations WHERE version = '020_virtual_classroom_whiteboard' LIMIT 1) AS has_020
+                  (SELECT 1 FROM schema_migrations WHERE version = '020_virtual_classroom_whiteboard' LIMIT 1) AS has_020,
+                  (SELECT 1 FROM schema_migrations WHERE version = '021_past_questions_ai_peer_study' LIMIT 1) AS has_021
            FROM system_configurations sc
            WHERE sc.key = 'schema_bootstrap_fingerprint'
            LIMIT 1`
       ).get();
-      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1 && Number(stamp.has_015) === 1 && Number(stamp.has_016) === 1 && Number(stamp.has_017) === 1 && Number(stamp.has_018) === 1 && Number(stamp.has_019) === 1 && Number(stamp.has_020) === 1) {
+      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1 && Number(stamp.has_015) === 1 && Number(stamp.has_016) === 1 && Number(stamp.has_017) === 1 && Number(stamp.has_018) === 1 && Number(stamp.has_019) === 1 && Number(stamp.has_020) === 1 && Number(stamp.has_021) === 1) {
         const { refreshCloudCredentialsCache: refreshCloudCredentialsCache3 } = await Promise.resolve().then(() => (init_storageService(), storageService_exports));
         await Promise.all([
           refreshSuperAdminAllowlistCache2(),
@@ -9470,6 +9520,13 @@ async function initializeDatabase() {
     await db.prepare(recMigSql).run(
       "020_virtual_classroom_whiteboard",
       "Upgrade virtual classroom whiteboards with library metadata, version history, cloud asset attachments, live Q&A panel, and configurable whiteboard tool settings"
+    );
+  }
+  const seeded021 = await db.prepare(`SELECT version FROM schema_migrations WHERE version = ?`).get("021_past_questions_ai_peer_study");
+  if (!seeded021) {
+    await db.prepare(recMigSql).run(
+      "021_past_questions_ai_peer_study",
+      "Add VP past exam questions repository, persistent Gemini AI study and lesson prep conversations, and student peer study classrooms"
     );
   }
   const { refreshCloudCredentialsCache: refreshCloudCredentialsCache2 } = await Promise.resolve().then(() => (init_storageService(), storageService_exports));
@@ -17775,7 +17832,7 @@ var init_virtualClassroomService = __esm({
 // server/app.ts
 init_db();
 import dotenv from "dotenv";
-import express2 from "express";
+import express3 from "express";
 import fs7 from "fs";
 
 // server/routes/academicAndConfig.ts
@@ -36585,10 +36642,29 @@ rbacAndProvisioningRouter.post(
       return;
     }
     const policy = await getAuthPolicySettings();
-    const provided = req.body?.newPassword ? String(req.body.newPassword) : "";
+    const minLen = Math.max(8, Number(policy.auth_min_password_length || 8));
+    const autoGenerate = Boolean(req.body?.autoGenerate);
+    let provided = req.body?.newPassword ? String(req.body.newPassword).trim() : "";
+    if (!provided && autoGenerate) {
+      const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+      const lower = "abcdefghijkmnpqrstuvwxyz";
+      const digits = "23456789";
+      const symbols = "@#$!%*?";
+      const all = upper + lower + digits + symbols;
+      const pick = (pool) => pool[crypto24.randomInt(0, pool.length)];
+      const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
+      while (chars.length < Math.max(12, minLen)) chars.push(pick(all));
+      for (let i = chars.length - 1; i > 0; i--) {
+        const j = crypto24.randomInt(0, i + 1);
+        const tmp = chars[i];
+        chars[i] = chars[j];
+        chars[j] = tmp;
+      }
+      provided = chars.join("");
+    }
     const useResetLink = !provided;
-    if (!useResetLink && provided.length < policy.auth_min_password_length) {
-      res.status(400).json({ error: `Password must be at least ${policy.auth_min_password_length} characters.` });
+    if (!useResetLink && provided.length < minLen) {
+      res.status(400).json({ error: `Password must be at least ${minLen} characters.` });
       return;
     }
     const rawResetToken = useResetLink ? crypto24.randomBytes(24).toString("hex") : "";
@@ -36608,9 +36684,12 @@ rbacAndProvisioningRouter.post(
           `UPDATE users SET
                password_hash = ?,
                must_change_password = 1,
+               email_verified = 1,
+               is_active = 1,
                last_password_changed_at = datetime('now')
              WHERE id = ? AND school_id = ?`
         ).run(hashPassword(provided), targetId, sid);
+        await db.prepare(`UPDATE password_reset_tokens SET used_at = datetime('now') WHERE user_id = ? AND used_at IS NULL`).run(targetId);
       }
       await db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(targetId);
     });
@@ -36641,16 +36720,17 @@ rbacAndProvisioningRouter.post(
         email: existing.email,
         mustChangePassword: true,
         sessionsRevoked: true,
-        resetMethod: useResetLink ? "RESET_LINK_EMAIL" : "EXPLICIT_PASSWORD"
+        resetMethod: useResetLink ? "RESET_LINK_EMAIL" : autoGenerate ? "TEMP_PASSWORD_GENERATED" : "EXPLICIT_PASSWORD"
       },
       ipAddress: req.ip
     });
     res.json({
       ok: true,
       mustChangePassword: true,
-      resetMethod: useResetLink ? "RESET_LINK_EMAIL" : "EXPLICIT_PASSWORD",
+      resetMethod: useResetLink ? "RESET_LINK_EMAIL" : "TEMP_PASSWORD",
       resetExpiresAt: resetExpiresAt ?? void 0,
-      sessionsRevoked: true
+      sessionsRevoked: true,
+      ...useResetLink ? {} : { tempPassword: provided }
     });
   }
 );
@@ -38482,7 +38562,21 @@ saasControlRouter.get("/saas/applications", authenticate, requireRoles("platform
   for (const a of apps) {
     const submissions = await db.prepare(`SELECT * FROM saas_payment_submissions WHERE application_id = ? ORDER BY created_at DESC`).all(a.id);
     const documents2 = await db.prepare(`SELECT id, doc_type, original_filename, mime_type, size_bytes, created_at FROM saas_application_documents WHERE application_id = ?`).all(a.id);
-    enriched.push({ ...a, admin_password_hash: void 0, paymentSubmissions: submissions, documents: documents2 });
+    const ownerEmail = String(a.admin_email || "").trim().toLowerCase();
+    const ownerUser = ownerEmail ? await db.prepare(
+      `SELECT id, is_active, must_change_password, (CASE WHEN password_hash IS NOT NULL AND password_hash <> '' THEN 1 ELSE 0 END) AS has_pw
+             FROM users WHERE LOWER(email) = ? LIMIT 1`
+    ).get(ownerEmail) : void 0;
+    enriched.push({
+      ...a,
+      admin_password_hash: void 0,
+      admin_user_id: ownerUser?.id ?? null,
+      admin_has_password: ownerUser ? Number(ownerUser.has_pw) === 1 : Boolean(a.admin_password_hash),
+      admin_must_change_password: ownerUser ? Number(ownerUser.must_change_password) === 1 : false,
+      admin_is_active: ownerUser ? Number(ownerUser.is_active) === 1 : false,
+      paymentSubmissions: submissions,
+      documents: documents2
+    });
   }
   const renewalPayments = await db.prepare(
     `SELECT sp.*, sc.name AS school_name, sc.slug AS school_slug, p.code AS plan_code, p.name_en AS plan_name_en, p.price AS plan_price
@@ -38494,6 +38588,239 @@ saasControlRouter.get("/saas/applications", authenticate, requireRoles("platform
   ).all();
   res.json({ applications: enriched, renewalPayments });
 });
+function generateTemporaryPassword(length = 12) {
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnpqrstuvwxyz";
+  const digits = "23456789";
+  const symbols = "@#$!%*?";
+  const all = upper + lower + digits + symbols;
+  const pick = (pool) => pool[crypto25.randomInt(0, pool.length)];
+  const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
+  while (chars.length < length) {
+    chars.push(pick(all));
+  }
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = crypto25.randomInt(0, i + 1);
+    const tmp = chars[i];
+    chars[i] = chars[j];
+    chars[j] = tmp;
+  }
+  return chars.join("");
+}
+saasControlRouter.post(
+  "/saas/applications/:id/set-temp-password",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const appId = Number(req.params.id);
+    const app2 = await db.prepare(`SELECT id, application_number, school_name, admin_full_name, admin_email, admin_phone, language, assigned_school_id, status FROM saas_school_applications WHERE id = ?`).get(appId);
+    if (!app2) {
+      res.status(404).json({ error: "School application not found." });
+      return;
+    }
+    const policy = await getAuthPolicySettings();
+    const minLen = Math.max(8, Number(policy.auth_min_password_length || 8));
+    const provided = req.body?.tempPassword ? String(req.body.tempPassword).trim() : "";
+    if (provided && provided.length < minLen) {
+      res.status(400).json({ error: `Temporary password must be at least ${minLen} characters.` });
+      return;
+    }
+    const tempPassword = provided || generateTemporaryPassword(Math.max(12, minLen));
+    const cleanEmail = String(app2.admin_email || "").trim().toLowerCase();
+    const hashed = hashPassword(tempPassword);
+    const existingUser = await db.prepare(`SELECT id, school_id, full_name, email, role FROM users WHERE LOWER(email) = ? LIMIT 1`).get(cleanEmail);
+    if (existingUser?.role === "platform_super_admin") {
+      res.status(403).json({ error: "Cannot issue a temporary password for a Platform Super Admin here." });
+      return;
+    }
+    let targetUserId = existingUser?.id ?? null;
+    let targetRole = existingUser?.role || "school_owner";
+    let targetSchoolId = existingUser?.school_id ?? app2.assigned_school_id ?? null;
+    let sessionsRevoked = 0;
+    let pendingActivation = false;
+    await db.transaction(async () => {
+      if (existingUser) {
+        await db.prepare(
+          `UPDATE users
+             SET password_hash = ?,
+                 must_change_password = 1,
+                 email_verified = 1,
+                 is_active = 1,
+                 suspended_reason = '',
+                 last_password_changed_at = datetime('now')
+             WHERE id = ?`
+        ).run(hashed, existingUser.id);
+        await db.prepare(`UPDATE password_reset_tokens SET used_at = datetime('now') WHERE user_id = ? AND used_at IS NULL`).run(existingUser.id);
+        await db.prepare(`UPDATE account_verification_tokens SET verified_at = datetime('now') WHERE user_id = ? AND verified_at IS NULL`).run(existingUser.id);
+        const del = await db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(existingUser.id);
+        sessionsRevoked = Number(del.changes || 0);
+      } else if (app2.assigned_school_id) {
+        const ins = await db.prepare(
+          `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language, is_active, email_verified, must_change_password, last_password_changed_at)
+             VALUES (?, ?, ?, ?, ?, 'school_owner', ?, 1, 1, 1, datetime('now'))`
+        ).run(
+          app2.assigned_school_id,
+          String(app2.admin_full_name || app2.school_name).trim(),
+          cleanEmail,
+          String(app2.admin_phone || "").trim(),
+          hashed,
+          app2.language === "fr" ? "fr" : "en"
+        );
+        targetUserId = Number(ins.lastInsertRowid);
+        targetRole = "school_owner";
+        targetSchoolId = app2.assigned_school_id;
+      } else {
+        pendingActivation = true;
+      }
+      await db.prepare(`UPDATE saas_school_applications SET admin_password_hash = ?, updated_at = datetime('now') WHERE id = ?`).run(hashed, appId);
+      await logAudit({
+        schoolId: targetSchoolId,
+        actorUserId: req.user.id,
+        entityType: "saas_application",
+        entityId: appId,
+        action: "SAAS_TEMP_PASSWORD_ISSUED",
+        details: {
+          applicationNumber: app2.application_number,
+          targetEmail: cleanEmail,
+          targetUserId,
+          targetRole,
+          mustChangePassword: true,
+          sessionsRevoked,
+          pendingActivation
+        },
+        ipAddress: req.ip
+      });
+    });
+    res.json({
+      ok: true,
+      email: cleanEmail,
+      fullName: existingUser?.full_name || app2.admin_full_name,
+      role: targetRole,
+      userId: targetUserId,
+      tempPassword,
+      mustChangePassword: true,
+      sessionsRevoked,
+      pendingActivation
+    });
+  }
+);
+saasControlRouter.get(
+  "/saas/schools/:schoolId/accounts",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const schoolId = Number(req.params.schoolId);
+    const school = await db.prepare(`SELECT id, name, slug, email FROM schools WHERE id = ?`).get(schoolId);
+    if (!school) {
+      res.status(404).json({ error: "School not found." });
+      return;
+    }
+    const roleFilter = String(req.query.role || "").trim().toLowerCase();
+    const q = String(req.query.q || "").trim().toLowerCase();
+    const params = [schoolId];
+    const where = [`u.school_id = ?`, `u.role <> 'platform_super_admin'`];
+    if (roleFilter === "parent") {
+      where.push(`u.role = 'parent'`);
+    } else if (roleFilter === "admins") {
+      where.push(`u.role IN ('school_owner', 'principal', 'vice_principal', 'school_admin', 'admin', 'bursar')`);
+    } else if (roleFilter === "staff") {
+      where.push(`u.role NOT IN ('parent', 'student')`);
+    } else if (roleFilter && roleFilter !== "all") {
+      where.push(`u.role = ?`);
+      params.push(roleFilter);
+    }
+    if (q) {
+      where.push(`(LOWER(u.full_name) LIKE ? OR LOWER(u.email) LIKE ? OR LOWER(COALESCE(u.username, '')) LIKE ? OR LOWER(COALESCE(u.phone, '')) LIKE ?)`);
+      const like = `%${q}%`;
+      params.push(like, like, like, like);
+    }
+    const accounts = await db.prepare(
+      `SELECT u.id, u.full_name, u.email, u.username, u.phone, u.role, u.portal_key,
+                u.is_active, u.email_verified, u.must_change_password, u.last_login_at, u.created_at
+         FROM users u
+         WHERE ${where.join(" AND ")}
+         ORDER BY
+           CASE u.role
+             WHEN 'school_owner' THEN 1
+             WHEN 'principal' THEN 2
+             WHEN 'school_admin' THEN 3
+             WHEN 'parent' THEN 4
+             ELSE 5
+           END,
+           u.full_name ASC
+         LIMIT 250`
+    ).all(...params);
+    res.json({ school, accounts });
+  }
+);
+saasControlRouter.post(
+  "/saas/schools/:schoolId/users/:userId/set-temp-password",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const schoolId = Number(req.params.schoolId);
+    const userId = Number(req.params.userId);
+    const target = await db.prepare(`SELECT id, school_id, full_name, email, role FROM users WHERE id = ? AND school_id = ? LIMIT 1`).get(userId, schoolId);
+    if (!target) {
+      res.status(404).json({ error: "User account not found in this school." });
+      return;
+    }
+    if (target.role === "platform_super_admin") {
+      res.status(403).json({ error: "Cannot issue a temporary password for a Platform Super Admin here." });
+      return;
+    }
+    const policy = await getAuthPolicySettings();
+    const minLen = Math.max(8, Number(policy.auth_min_password_length || 8));
+    const provided = req.body?.tempPassword ? String(req.body.tempPassword).trim() : "";
+    if (provided && provided.length < minLen) {
+      res.status(400).json({ error: `Temporary password must be at least ${minLen} characters.` });
+      return;
+    }
+    const tempPassword = provided || generateTemporaryPassword(Math.max(12, minLen));
+    const hashed = hashPassword(tempPassword);
+    let sessionsRevoked = 0;
+    await db.transaction(async () => {
+      await db.prepare(
+        `UPDATE users
+           SET password_hash = ?,
+               must_change_password = 1,
+               email_verified = 1,
+               is_active = 1,
+               suspended_reason = '',
+               last_password_changed_at = datetime('now')
+           WHERE id = ? AND school_id = ?`
+      ).run(hashed, userId, schoolId);
+      await db.prepare(`UPDATE password_reset_tokens SET used_at = datetime('now') WHERE user_id = ? AND used_at IS NULL`).run(userId);
+      await db.prepare(`UPDATE account_verification_tokens SET verified_at = datetime('now') WHERE user_id = ? AND verified_at IS NULL`).run(userId);
+      const del = await db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(userId);
+      sessionsRevoked = Number(del.changes || 0);
+      await logAudit({
+        schoolId,
+        actorUserId: req.user.id,
+        entityType: "user",
+        entityId: userId,
+        action: "SAAS_USER_TEMP_PASSWORD_ISSUED",
+        details: {
+          targetEmail: target.email,
+          targetRole: target.role,
+          mustChangePassword: true,
+          sessionsRevoked
+        },
+        ipAddress: req.ip
+      });
+    });
+    res.json({
+      ok: true,
+      userId: target.id,
+      email: target.email,
+      fullName: target.full_name,
+      role: target.role,
+      tempPassword,
+      mustChangePassword: true,
+      sessionsRevoked
+    });
+  }
+);
 saasControlRouter.get(
   "/saas/payments/:submissionId/proof",
   authenticate,
@@ -38548,7 +38875,7 @@ saasControlRouter.post(
   requireRoles("platform_super_admin"),
   async (req, res) => {
     const appId = Number(req.params.id);
-    const { action, paymentSubmissionId, confirmedAmount, reasonOrNote } = req.body ?? {};
+    const { action, paymentSubmissionId, confirmedAmount, reasonOrNote, tempPassword } = req.body ?? {};
     if (!["CONFIRM_ACTIVATE", "REJECT", "REQUEST_INFO"].includes(String(action))) {
       res.status(400).json({ error: "Action must be CONFIRM_ACTIVATE, REJECT, or REQUEST_INFO." });
       return;
@@ -38561,6 +38888,11 @@ saasControlRouter.post(
     const settings = await getPlatformSettings();
     const note = String(reasonOrNote || "").trim();
     if (action === "CONFIRM_ACTIVATE") {
+      const cleanTempPassword = tempPassword ? String(tempPassword).trim() : "";
+      if (cleanTempPassword && cleanTempPassword.length < 8) {
+        res.status(400).json({ error: "Temporary password must be at least 8 characters." });
+        return;
+      }
       const sub = paymentSubmissionId ? await db.prepare(`SELECT * FROM saas_payment_submissions WHERE id = ? AND application_id = ?`).get(Number(paymentSubmissionId), appId) : await db.prepare(
         `SELECT * FROM saas_payment_submissions WHERE application_id = ? ORDER BY created_at DESC LIMIT 1`
       ).get(appId);
@@ -38577,6 +38909,19 @@ saasControlRouter.post(
           adminNotes: note,
           ipAddress: req.ip || ""
         });
+        let issuedTempPassword;
+        if (cleanTempPassword) {
+          await db.prepare(
+            `UPDATE users
+               SET password_hash = ?,
+                   must_change_password = 1,
+                   email_verified = 1,
+                   is_active = 1,
+                   last_password_changed_at = datetime('now')
+               WHERE id = ?`
+          ).run(hashPassword(cleanTempPassword), result.ownerUserId);
+          issuedTempPassword = cleanTempPassword;
+        }
         const domainCfg = await getResolvedDomainConfig();
         const baseUrl = settings.canonical_base_url || domainCfg.primaryDomainUrl || process.env.APP_URL || "";
         const msgBody = renderTemplate(settings.email_activated_tpl, {
@@ -38591,7 +38936,12 @@ saasControlRouter.post(
           category: "SAAS_SCHOOL_ACTIVATED",
           html: `<p>Dear ${escapeHtml(String(app2.admin_full_name))},</p><p>${escapeHtml(msgBody)}</p>`
         });
-        res.json({ ok: true, status: "ACTIVE", ...result });
+        res.json({
+          ok: true,
+          status: "ACTIVE",
+          ...result,
+          ...issuedTempPassword ? { tempPassword: issuedTempPassword, mustChangePassword: true } : {}
+        });
       } catch (err) {
         if (err instanceof SaasLimitError) {
           res.status(err.status).json({ error: err.message, code: err.code });
@@ -44477,6 +44827,28 @@ educationLevelsRouter.patch("/school/education/classes/:id", authenticate, requi
   const updated = await db.prepare(`SELECT * FROM classes WHERE id = ?`).get(classId);
   res.json({ class: updated });
 });
+educationLevelsRouter.delete("/school/education/classes/:id", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const classId = Number(req.params.id);
+  const existing = await db.prepare(`SELECT * FROM classes WHERE id = ? AND school_id = ?`).get(classId, schoolId);
+  if (!existing) throw new HttpError(404, "Class not found.");
+  if (existing.education_level_id) {
+    await assertUserLevelScope(schoolId, req.user, Number(existing.education_level_id), true);
+  }
+  if (!isSchoolAdminOrExec(req.user.role) && !userHasPerm(req, "academics:manage") && !userHasPerm(req, "nursery:manage") && !userHasPerm(req, "primary:manage")) {
+    throw new HttpError(403, "Insufficient permissions to delete class.");
+  }
+  const stuCount = Number(
+    (await db.prepare(`SELECT COUNT(*) AS cnt FROM students WHERE school_id = ? AND class_id = ? AND status = 'ACTIVE'`).get(schoolId, classId)).cnt
+  );
+  if (stuCount > 0) {
+    await db.prepare(`UPDATE classes SET is_active = 0 WHERE id = ? AND school_id = ?`).run(classId, schoolId);
+    res.json({ ok: true, archived: true, message: `Class has ${stuCount} enrolled learner(s) and was archived instead of deleted.` });
+    return;
+  }
+  await db.prepare(`DELETE FROM classes WHERE id = ? AND school_id = ?`).run(classId, schoolId);
+  res.json({ ok: true, deleted: true });
+});
 educationLevelsRouter.get("/school/education/students", authenticate, requireSchoolContext, async (req, res) => {
   const schoolId = req.effectiveSchoolId;
   const levelCode = String(req.query.levelCode || "").trim().toUpperCase();
@@ -44896,6 +45268,38 @@ educationLevelsRouter.post("/school/education/nursery/learning-areas", authentic
   const area = await db.prepare(`SELECT * FROM nursery_learning_areas WHERE id = ?`).get(Number(ins.lastInsertRowid));
   res.status(201).json({ learningArea: area });
 });
+educationLevelsRouter.patch("/school/education/nursery/learning-areas/:id", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  await assertSchoolHasEducationLevel(schoolId, "NURSERY");
+  if (!canManageNurseryRole(req)) throw new HttpError(403, "Insufficient permissions to edit Nursery learning areas.");
+  const id = Number(req.params.id);
+  const existing = await db.prepare(`SELECT * FROM nursery_learning_areas WHERE id = ? AND school_id = ?`).get(id, schoolId);
+  if (!existing) throw new HttpError(404, "Learning area not found.");
+  const nameEn = req.body?.name_en !== void 0 ? String(req.body.name_en).trim() : String(existing.name_en);
+  const nameFr = req.body?.name_fr !== void 0 ? String(req.body.name_fr).trim() : String(existing.name_fr);
+  const category = req.body?.category !== void 0 ? String(req.body.category).trim() : String(existing.category);
+  const description = req.body?.description !== void 0 ? String(req.body.description).trim() : String(existing.description || "");
+  if (!nameEn) throw new HttpError(400, "Learning area name is required.");
+  await db.prepare(`UPDATE nursery_learning_areas SET name_en = ?, name_fr = ?, category = ?, description = ? WHERE id = ? AND school_id = ?`).run(nameEn, nameFr, category, description, id, schoolId);
+  const updated = await db.prepare(`SELECT * FROM nursery_learning_areas WHERE id = ?`).get(id);
+  res.json({ learningArea: updated });
+});
+educationLevelsRouter.delete("/school/education/nursery/learning-areas/:id", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  await assertSchoolHasEducationLevel(schoolId, "NURSERY");
+  if (!canManageNurseryRole(req)) throw new HttpError(403, "Insufficient permissions to delete Nursery learning areas.");
+  const id = Number(req.params.id);
+  const existing = await db.prepare(`SELECT id FROM nursery_learning_areas WHERE id = ? AND school_id = ?`).get(id, schoolId);
+  if (!existing) throw new HttpError(404, "Learning area not found.");
+  const used = Number((await db.prepare(`SELECT COUNT(*) AS cnt FROM nursery_assessments WHERE school_id = ? AND learning_area_id = ?`).get(schoolId, id)).cnt);
+  if (used > 0) {
+    await db.prepare(`UPDATE nursery_learning_areas SET is_active = 0 WHERE id = ? AND school_id = ?`).run(id, schoolId);
+    res.json({ ok: true, archived: true });
+    return;
+  }
+  await db.prepare(`DELETE FROM nursery_learning_areas WHERE id = ? AND school_id = ?`).run(id, schoolId);
+  res.json({ ok: true, deleted: true });
+});
 educationLevelsRouter.get("/school/education/nursery/scales", authenticate, requireSchoolContext, async (req, res) => {
   const schoolId = req.effectiveSchoolId;
   await assertSchoolHasEducationLevel(schoolId, "NURSERY");
@@ -44943,12 +45347,13 @@ educationLevelsRouter.post("/school/education/nursery/attendance", authenticate,
   const classId = Number(req.body?.class_id);
   const date = String(req.body?.attendance_date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
   const entries = Array.isArray(req.body?.entries) ? req.body.entries : [];
-  if (!classId || entries.length === 0) throw new HttpError(400, "class_id and entries are required.");
+  if (!Number.isFinite(classId) || classId <= 0 || entries.length === 0) throw new HttpError(400, "class_id and entries are required.");
   const academicYearId = await getCurrentAcademicYearId(schoolId);
+  let savedCount = 0;
   for (const e of entries) {
     const studentId = Number(e.student_id);
     const status = String(e.status || "PRESENT").toUpperCase();
-    if (!["PRESENT", "ABSENT", "LATE", "EXCUSED"].includes(status)) continue;
+    if (!Number.isFinite(studentId) || studentId <= 0 || !["PRESENT", "ABSENT", "LATE", "EXCUSED"].includes(status)) continue;
     const note = String(e.note || "").trim();
     const existing = await db.prepare(`SELECT id FROM attendance WHERE school_id = ? AND student_id = ? AND attendance_date = ? LIMIT 1`).get(schoolId, studentId, date);
     if (existing) {
@@ -44959,8 +45364,9 @@ educationLevelsRouter.post("/school/education/nursery/attendance", authenticate,
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(schoolId, studentId, classId, academicYearId, date, status, note, req.user.id);
     }
+    savedCount++;
   }
-  res.json({ ok: true, count: entries.length });
+  res.json({ ok: true, count: savedCount });
 });
 educationLevelsRouter.get("/school/education/nursery/collection-logs", authenticate, requireSchoolContext, async (req, res) => {
   const schoolId = req.effectiveSchoolId;
@@ -45253,6 +45659,83 @@ educationLevelsRouter.post("/school/education/primary/subjects", authenticate, r
   const subject = await db.prepare(`SELECT * FROM subjects WHERE id = ?`).get(Number(ins.lastInsertRowid));
   res.status(201).json({ subject });
 });
+educationLevelsRouter.patch("/school/education/primary/subjects/:id", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  if (!canManagePrimaryRole(req)) throw new HttpError(403, "Insufficient permissions to edit Primary subjects.");
+  const id = Number(req.params.id);
+  const existing = await db.prepare(`SELECT * FROM subjects WHERE id = ? AND school_id = ?`).get(id, schoolId);
+  if (!existing) throw new HttpError(404, "Primary subject not found.");
+  const nameEn = req.body?.name_en !== void 0 ? String(req.body.name_en).trim() : String(existing.name_en || existing.name);
+  const nameFr = req.body?.name_fr !== void 0 ? String(req.body.name_fr).trim() : String(existing.name_fr || nameEn);
+  const code = req.body?.code !== void 0 ? String(req.body.code).trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_") : String(existing.code || "");
+  const coeff = req.body?.coefficient !== void 0 ? Number(req.body.coefficient) : Number(existing.coefficient ?? 1);
+  if (!nameEn) throw new HttpError(400, "Subject name is required.");
+  await db.prepare(`UPDATE subjects SET name = ?, name_en = ?, name_fr = ?, code = ?, coefficient = ? WHERE id = ? AND school_id = ?`).run(nameEn, nameEn, nameFr, code, coeff, id, schoolId);
+  const updated = await db.prepare(`SELECT * FROM subjects WHERE id = ?`).get(id);
+  res.json({ subject: updated });
+});
+educationLevelsRouter.delete("/school/education/primary/subjects/:id", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  if (!canManagePrimaryRole(req)) throw new HttpError(403, "Insufficient permissions to delete Primary subjects.");
+  const id = Number(req.params.id);
+  const existing = await db.prepare(`SELECT id FROM subjects WHERE id = ? AND school_id = ?`).get(id, schoolId);
+  if (!existing) throw new HttpError(404, "Primary subject not found.");
+  const used = Number((await db.prepare(`SELECT COUNT(*) AS cnt FROM academic_results WHERE school_id = ? AND subject_id = ?`).get(schoolId, id)).cnt);
+  if (used > 0) {
+    await db.prepare(`UPDATE subjects SET is_active = 0 WHERE id = ? AND school_id = ?`).run(id, schoolId);
+    res.json({ ok: true, archived: true });
+    return;
+  }
+  await db.prepare(`DELETE FROM subjects WHERE id = ? AND school_id = ?`).run(id, schoolId);
+  res.json({ ok: true, deleted: true });
+});
+educationLevelsRouter.get("/school/education/primary/attendance", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  await assertUserLevelScope(schoolId, req.user, sel.education_level_id, false);
+  const classId = Number(req.query.classId);
+  const date = String(req.query.date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+  if (!Number.isFinite(classId) || classId <= 0) throw new HttpError(400, "classId is required.");
+  const records = await db.prepare(
+    `SELECT a.*, s.full_name AS student_name, s.student_reg_no
+       FROM attendance a
+       JOIN students s ON s.id = a.student_id
+       WHERE a.school_id = ? AND a.class_id = ? AND a.attendance_date = ?
+       ORDER BY s.full_name ASC`
+  ).all(schoolId, classId, date);
+  res.json({ date, classId, records });
+});
+educationLevelsRouter.post("/school/education/primary/attendance", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  const sel = await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  if (!canManagePrimaryRole(req)) throw new HttpError(403, "Insufficient permissions to record Primary attendance.");
+  await assertUserLevelScope(schoolId, req.user, sel.education_level_id, true);
+  const classId = Number(req.body?.class_id);
+  const date = String(req.body?.attendance_date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+  const entries = Array.isArray(req.body?.entries) ? req.body.entries : [];
+  if (!Number.isFinite(classId) || classId <= 0 || entries.length === 0) throw new HttpError(400, "class_id and entries are required.");
+  const academicYearId = await getCurrentAcademicYearId(schoolId);
+  let savedCount = 0;
+  for (const e of entries) {
+    const studentId = Number(e.student_id);
+    const status = String(e.status || "PRESENT").toUpperCase();
+    if (!Number.isFinite(studentId) || studentId <= 0 || !["PRESENT", "ABSENT", "LATE", "EXCUSED"].includes(status)) continue;
+    const note = String(e.note || "").trim();
+    const existing = await db.prepare(`SELECT id FROM attendance WHERE school_id = ? AND student_id = ? AND attendance_date = ? LIMIT 1`).get(schoolId, studentId, date);
+    if (existing) {
+      await db.prepare(`UPDATE attendance SET status = ?, note = ?, recorded_by = ? WHERE id = ?`).run(status, note, req.user.id, existing.id);
+    } else {
+      await db.prepare(
+        `INSERT INTO attendance (school_id, student_id, class_id, academic_year_id, attendance_date, status, note, recorded_by)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(schoolId, studentId, classId, academicYearId, date, status, note, req.user.id);
+    }
+    savedCount++;
+  }
+  res.json({ ok: true, count: savedCount });
+});
 educationLevelsRouter.get("/school/education/primary/weights", authenticate, requireSchoolContext, async (req, res) => {
   const schoolId = req.effectiveSchoolId;
   const sel = await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
@@ -45397,20 +45880,44 @@ educationLevelsRouter.post("/school/education/primary/homework", authenticate, r
   const hw = await db.prepare(`SELECT * FROM primary_homework WHERE id = ?`).get(Number(ins.lastInsertRowid));
   res.status(201).json({ homework: hw });
 });
+educationLevelsRouter.delete("/school/education/primary/lesson-plans/:id", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  if (!canManagePrimaryRole(req)) throw new HttpError(403, "Insufficient permissions to delete Primary lesson plans.");
+  const id = Number(req.params.id);
+  await db.prepare(`DELETE FROM primary_lesson_plans WHERE id = ? AND school_id = ?`).run(id, schoolId);
+  res.json({ ok: true, deleted: true });
+});
+educationLevelsRouter.delete("/school/education/primary/homework/:id", authenticate, requireSchoolContext, async (req, res) => {
+  const schoolId = req.effectiveSchoolId;
+  await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
+  if (!canManagePrimaryRole(req)) throw new HttpError(403, "Insufficient permissions to delete Primary homework.");
+  const id = Number(req.params.id);
+  await db.prepare(`DELETE FROM primary_homework WHERE id = ? AND school_id = ?`).run(id, schoolId);
+  res.json({ ok: true, deleted: true });
+});
 educationLevelsRouter.get("/school/education/primary/results", authenticate, requireSchoolContext, async (req, res) => {
   const schoolId = req.effectiveSchoolId;
   const sel = await assertSchoolHasEducationLevel(schoolId, "PRIMARY");
   await assertUserLevelScope(schoolId, req.user, sel.education_level_id, false);
   const classId = Number(req.query.classId);
+  const subjectId = req.query.subjectId ? Number(req.query.subjectId) : null;
   const termLabel = String(req.query.termLabel || "Term 1");
   if (!Number.isFinite(classId) || classId <= 0) throw new HttpError(400, "classId is required.");
-  const results = await db.prepare(
+  const results = subjectId && Number.isFinite(subjectId) ? await db.prepare(
     `SELECT ar.*, s.full_name AS student_name, s.student_reg_no, sub.name AS subject_name, sub.name_fr AS subject_name_fr, sub.code AS subject_code
-       FROM academic_results ar
-       JOIN students s ON s.id = ar.student_id
-       JOIN subjects sub ON sub.id = ar.subject_id
-       WHERE ar.school_id = ? AND ar.class_id = ? AND ar.term = ?
-       ORDER BY s.full_name ASC, sub.sort_order ASC`
+           FROM academic_results ar
+           JOIN students s ON s.id = ar.student_id
+           JOIN subjects sub ON sub.id = ar.subject_id
+           WHERE ar.school_id = ? AND ar.class_id = ? AND ar.subject_id = ? AND ar.term = ?
+           ORDER BY s.full_name ASC, sub.sort_order ASC`
+  ).all(schoolId, classId, subjectId, termLabel) : await db.prepare(
+    `SELECT ar.*, s.full_name AS student_name, s.student_reg_no, sub.name AS subject_name, sub.name_fr AS subject_name_fr, sub.code AS subject_code
+           FROM academic_results ar
+           JOIN students s ON s.id = ar.student_id
+           JOIN subjects sub ON sub.id = ar.subject_id
+           WHERE ar.school_id = ? AND ar.class_id = ? AND ar.term = ?
+           ORDER BY s.full_name ASC, sub.sort_order ASC`
   ).all(schoolId, classId, termLabel);
   res.json({ results, termLabel, classId });
 });
@@ -46598,8 +47105,9 @@ virtualClassroomRouter.post(
   async (req, res) => {
     const schoolId = req.effectiveSchoolId;
     const user = req.user;
-    if (!isTeacherOrCoordinatorRole(user)) {
-      res.status(403).json({ error: "Only teachers and administrators can create virtual classrooms." });
+    const isStudentCreator = hasUserRole(user, "student") && !isTeacherOrCoordinatorRole(user);
+    if (!isTeacherOrCoordinatorRole(user) && !isStudentCreator) {
+      res.status(403).json({ error: "Only teachers, administrators, and enrolled students can create classrooms." });
       return;
     }
     const plat = await getVirtualClassroomPlatformConfig();
@@ -46608,7 +47116,7 @@ virtualClassroomRouter.post(
       res.status(403).json({ error: "Virtual Classroom is currently disabled for this school." });
       return;
     }
-    if (!isSchoolAdminRole(user) && !schoolCfg.teacher_can_create) {
+    if (!isStudentCreator && !isSchoolAdminRole(user) && !schoolCfg.teacher_can_create) {
       res.status(403).json({ error: "Teachers do not currently have permission to create virtual classrooms." });
       return;
     }
@@ -46618,7 +47126,11 @@ virtualClassroomRouter.post(
       res.status(400).json({ error: "Class title is required." });
       return;
     }
-    const classId = body.class_id ? Number(body.class_id) : null;
+    let classId = body.class_id ? Number(body.class_id) : null;
+    if (isStudentCreator && !classId) {
+      const stuClassIds = await resolveStudentClassIdsForUser(schoolId, user.id);
+      if (stuClassIds.length > 0) classId = stuClassIds[0];
+    }
     if (classId) {
       const cls = await db.prepare(`SELECT id FROM classes WHERE id = ? AND school_id = ?`).get(classId, schoolId);
       if (!cls) {
@@ -46664,6 +47176,7 @@ virtualClassroomRouter.post(
       schoolCfg.max_participants,
       Math.max(2, Number(body.max_participants ?? schoolCfg.max_participants))
     );
+    const sessionKind = isStudentCreator || String(body.session_kind || "").toUpperCase() === "STUDENT_STUDY" ? "STUDENT_STUDY" : "TEACHER_CLASS";
     const roomUuid = generateRoomUuid();
     const status = startNow ? "LIVE" : "SCHEDULED";
     const created = await db.prepare(
@@ -46674,8 +47187,8 @@ virtualClassroomRouter.post(
            scheduled_start, scheduled_end, timezone, recurrence_rule,
            status, started_at, max_participants, waiting_room_enabled, room_locked,
            chat_enabled, student_mic_allowed, student_cam_allowed, student_screen_allowed,
-           recording_enabled, min_attendance_minutes, language
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
+           recording_enabled, min_attendance_minutes, language, session_kind
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)
          RETURNING *`
     ).get(
       roomUuid,
@@ -46699,14 +47212,15 @@ virtualClassroomRouter.post(
       status,
       startNow ? nowUtcSql() : null,
       maxParticipants,
-      body.waiting_room_enabled === void 0 ? schoolCfg.waiting_room_default : body.waiting_room_enabled ? 1 : 0,
+      sessionKind === "STUDENT_STUDY" ? 0 : body.waiting_room_enabled === void 0 ? schoolCfg.waiting_room_default : body.waiting_room_enabled ? 1 : 0,
       body.chat_enabled === void 0 ? plat.allow_chat_default : body.chat_enabled ? 1 : 0,
       body.student_mic_allowed === void 0 ? 1 : body.student_mic_allowed ? 1 : 0,
       body.student_cam_allowed === void 0 ? 1 : body.student_cam_allowed ? 1 : 0,
-      body.student_screen_allowed ? 1 : 0,
-      plat.allow_recording_global && schoolCfg.allow_recording && body.recording_enabled !== false ? 1 : 0,
+      sessionKind === "STUDENT_STUDY" || body.student_screen_allowed ? 1 : 0,
+      sessionKind === "STUDENT_STUDY" ? 0 : plat.allow_recording_global && schoolCfg.allow_recording && body.recording_enabled !== false ? 1 : 0,
       Math.max(1, Math.min(180, Number(body.min_attendance_minutes ?? schoolCfg.min_attendance_minutes))),
-      body.language === "fr" ? "fr" : "en"
+      body.language === "fr" ? "fr" : "en",
+      sessionKind
     );
     const classroomId = Number(created.id);
     await db.prepare(
@@ -46958,23 +47472,25 @@ virtualClassroomRouter.post("/virtual-classrooms/:id/join-token", authenticate, 
     return;
   }
   const admissionStatus = isMod ? "ADMITTED" : existingPart?.admission_status === "ADMITTED" ? "ADMITTED" : room.waiting_room_enabled === 1 ? "WAITING" : "ADMITTED";
+  const isPeerStudy = room.session_kind === "STUDENT_STUDY";
   await db.prepare(
     `INSERT INTO virtual_classroom_participants (
-         classroom_id, school_id, user_id, role_in_room, admission_status,
-         can_draw_whiteboard, can_share_screen, joined_at, last_seen_at, attendance_status
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT (classroom_id, user_id) DO UPDATE SET
-         last_seen_at = EXCLUDED.last_seen_at,
-         role_in_room = EXCLUDED.role_in_room,
-         can_draw_whiteboard = GREATEST(virtual_classroom_participants.can_draw_whiteboard, EXCLUDED.can_draw_whiteboard)`
+           classroom_id, school_id, user_id, role_in_room, admission_status,
+           can_draw_whiteboard, can_share_screen, joined_at, last_seen_at, attendance_status
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (classroom_id, user_id) DO UPDATE SET
+           last_seen_at = EXCLUDED.last_seen_at,
+           role_in_room = EXCLUDED.role_in_room,
+           can_draw_whiteboard = GREATEST(virtual_classroom_participants.can_draw_whiteboard, EXCLUDED.can_draw_whiteboard),
+           can_share_screen = GREATEST(virtual_classroom_participants.can_share_screen, EXCLUDED.can_share_screen)`
   ).run(
     room.id,
     room.school_id,
     user.id,
     access.roleInRoom,
     admissionStatus,
-    isMod ? 1 : 0,
-    isMod ? 1 : 0,
+    isMod || isPeerStudy ? 1 : 0,
+    isMod || isPeerStudy && room.student_screen_allowed === 1 ? 1 : 0,
     admissionStatus === "ADMITTED" ? nowUtcSql() : null,
     nowUtcSql(),
     admissionStatus === "ADMITTED" ? "PARTIAL" : "ABSENT"
@@ -49203,6 +49719,728 @@ virtualClassroomRouter.put(
   }
 );
 
+// server/routes/aiAndPastQuestions.ts
+init_db();
+init_security();
+import express2 from "express";
+import multer11 from "multer";
+import path14 from "path";
+
+// server/services/aiAssistantService.ts
+init_db();
+init_storageService();
+import { GoogleGenAI as GoogleGenAI4 } from "@google/genai";
+var DEFAULT_GEMINI_MODEL = "gemini-helium";
+function createGeminiClient() {
+  const cfg = getResolvedGeminiConfig();
+  if (!cfg.configured || !cfg.apiKey) {
+    const err = new Error(
+      "The AI assistant is not connected yet because the Gemini API key is not configured on the server."
+    );
+    err.status = 503;
+    err.code = "AI_NOT_CONFIGURED";
+    throw err;
+  }
+  return new GoogleGenAI4({
+    apiKey: cfg.apiKey,
+    httpOptions: { headers: { "User-Agent": "aistudio-build" } }
+  });
+}
+function buildStudentSystemInstruction(params) {
+  const langLine = params.language === "fr" ? "Always respond primarily in clear, encouraging French (using English terms where helpful for bilingual Cameroon GCE/BEPC/BAC exams)." : "Always respond primarily in clear, encouraging English (using French terms where helpful for bilingual Cameroon GCE/BEPC/BAC exams).";
+  const modeGuides = {
+    explain: "Explain the concept simply with everyday examples, short paragraphs, and a quick recap check at the end.",
+    quiz: "Generate a realistic practice quiz (5 questions with marks indicated) and provide a clearly separated Answer Key & Marking Guide at the bottom.",
+    solve: "Walk through the problem step by step so the student learns the method, not just the final answer. State formulas clearly and check units.",
+    revision_plan: "Build a realistic, balanced study and revision timetable covering key exam topics, short breaks, and past-paper practice.",
+    summarize: "Turn the topic or pasted notes into concise revision bullet points, key definitions, and 3-5 flashcards for quick memory review.",
+    past_paper: "Act as a supportive exam coach for GCE O-Level, GCE A-Level, BEPC, Probatoire, Baccalaur\xE9at, or CAP papers. Show how examiners award marks and common mistakes to avoid.",
+    general: "Help the student understand their coursework honestly, clearly, and step by step. Encourage real learning instead of merely handing over homework answers."
+  };
+  const subjectContext = params.subjectsList.length > 0 ? `Enrolled school subjects: ${params.subjectsList.join(", ")}.` : "";
+  return [
+    `You are a patient, knowledgeable school study tutor helping ${params.studentName || "a student"}.`,
+    params.className ? `Class: ${params.className} (${params.levelCode || "SECONDARY"}).` : "",
+    params.subjectName ? `Current focus subject: ${params.subjectName}.` : "",
+    subjectContext,
+    langLine,
+    modeGuides[params.modeKey] || modeGuides.general,
+    "Use clean Markdown headings, bullet lists, and numbered steps. Keep tone warm, respectful, and age-appropriate. Never invent fake official exam dates or school grades."
+  ].filter(Boolean).join("\n");
+}
+function buildTeacherSystemInstruction(params) {
+  const langLine = params.language === "fr" ? "Respond in crisp, practical French ready for classroom delivery (bilingual English/French terms where appropriate)." : "Respond in crisp, practical English ready for classroom delivery (bilingual English/French terms where appropriate).";
+  const modeGuides = {
+    lesson_plan: "Produce a ready-to-teach lesson plan with: Topic & Duration, Learning Objectives (Competency-Based / APC), Prerequisite Knowledge, Teacher & Learner Activities timed step by step, Board Summary, Assessment Check, and Homework.",
+    exam_questions: "Create exam-ready assessment questions with clear mark allocations, section instructions, and a complete Marking Scheme / Correction Grid at the end.",
+    worksheet: "Prepare a clean student worksheet with warm-up recall questions, core practice exercises, one applied problem, and an answer key for the teacher.",
+    scheme_of_work: "Draft a practical week-by-week term Scheme of Work showing Week, Topic/Module, Key Competencies, Teaching Resources, and Assessment Method.",
+    bilingual_notes: "Write concise, clear student lesson notes side by side in English and French suitable for printing or putting on the classroom whiteboard.",
+    differentiate: "Suggest practical ways to teach the same topic to mixed-ability learners: a scaffolded support track for struggling students, standard practice, and an extension challenge.",
+    general: "Assist the teacher with lesson planning, pedagogy, marking schemes, classroom activities, and clear explanations aligned with Cameroon/West African Nursery, Primary, Secondary, and Technical curricula."
+  };
+  return [
+    `You are an experienced educational coach and lesson-prep assistant helping teacher ${params.teacherName || ""}.`,
+    params.className ? `Target class: ${params.className}.` : "",
+    params.subjectName ? `Target subject: ${params.subjectName}.` : "",
+    params.assignmentsSummary.length > 0 ? `Teacher assignments: ${params.assignmentsSummary.slice(0, 12).join("; ")}.` : "",
+    langLine,
+    modeGuides[params.modeKey] || modeGuides.general,
+    "Use clean Markdown structure ready to copy, print, or share directly with students. Focus on practical classroom usefulness."
+  ].filter(Boolean).join("\n");
+}
+async function generateAiAssistantReply(params) {
+  const ai = createGeminiClient();
+  let systemInstruction = "";
+  if (params.portalScope === "STUDENT") {
+    const stuRow = await db.prepare(
+      `SELECT s.id, s.full_name, c.name AS class_name, COALESCE(el.code, 'SECONDARY') AS level_code
+         FROM students s
+         LEFT JOIN classes c ON c.id = s.class_id
+         LEFT JOIN education_levels el ON el.id = COALESCE(s.education_level_id, c.education_level_id)
+         WHERE s.school_id = ? AND s.user_id = ?
+         LIMIT 1`
+    ).get(params.schoolId, params.userId);
+    let subjectsList = [];
+    if (stuRow?.id) {
+      const subRows = await db.prepare(
+        `SELECT DISTINCT sub.name
+           FROM subjects sub
+           LEFT JOIN student_subject_enrolments sse ON sse.subject_id = sub.id AND sse.student_id = ?
+           LEFT JOIN academic_results ar ON ar.subject_id = sub.id AND ar.student_id = ?
+           WHERE sub.school_id = ? AND (sse.id IS NOT NULL OR ar.id IS NOT NULL)
+           LIMIT 20`
+      ).all(stuRow.id, stuRow.id, params.schoolId);
+      subjectsList = subRows.map((r) => r.name).filter(Boolean);
+    }
+    systemInstruction = buildStudentSystemInstruction({
+      studentName: stuRow?.full_name || params.userName,
+      className: params.className || stuRow?.class_name || "",
+      levelCode: stuRow?.level_code || "SECONDARY",
+      subjectName: params.subjectName,
+      modeKey: params.modeKey,
+      language: params.language,
+      subjectsList
+    });
+  } else {
+    const assignRows = await db.prepare(
+      `SELECT DISTINCT c.name AS class_name, sub.name AS subject_name
+         FROM teacher_assignments ta
+         JOIN classes c ON c.id = ta.class_id
+         JOIN subjects sub ON sub.id = ta.subject_id
+         WHERE ta.school_id = ? AND ta.teacher_user_id = ?
+         LIMIT 15`
+    ).all(params.schoolId, params.userId);
+    systemInstruction = buildTeacherSystemInstruction({
+      teacherName: params.userName,
+      className: params.className,
+      subjectName: params.subjectName,
+      modeKey: params.modeKey,
+      language: params.language,
+      assignmentsSummary: assignRows.map((r) => `${r.subject_name} (${r.class_name})`)
+    });
+  }
+  const historyRows = await db.prepare(
+    `SELECT role, content
+       FROM ai_assistant_messages
+       WHERE conversation_id = ? AND school_id = ? AND user_id = ?
+       ORDER BY id ASC
+       LIMIT 24`
+  ).all(params.conversationId, params.schoolId, params.userId);
+  const inputSteps = historyRows.map((m) => ({
+    type: m.role === "assistant" ? "model_output" : "user_input",
+    content: [{ type: "text", text: m.content }]
+  }));
+  let lastError = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const interaction = await ai.interactions.create({
+        model: DEFAULT_GEMINI_MODEL,
+        system_instruction: systemInstruction,
+        input: inputSteps.length === 1 ? historyRows[0].content : inputSteps,
+        store: false
+      });
+      const text2 = (interaction.output_text ?? "").trim();
+      if (!text2) {
+        throw new Error("The AI service returned an empty response. Please try phrasing your question differently.");
+      }
+      return { text: text2, model: DEFAULT_GEMINI_MODEL };
+    } catch (err) {
+      lastError = err;
+      const msg = String(err?.message || "");
+      if (attempt === 0 && /503|overloaded|temporarily|ECONNRESET|fetch failed/i.test(msg)) {
+        await new Promise((r) => setTimeout(r, 400));
+        continue;
+      }
+      break;
+    }
+  }
+  const rawMsg = String(lastError?.message || "AI request failed.");
+  const status = lastError?.status;
+  const wrapped = new Error(
+    /API_KEY_INVALID|PERMISSION_DENIED/i.test(rawMsg) ? "Gemini API credentials need attention. Please check the API key in Settings > Secrets." : /RESOURCE_EXHAUSTED|429/i.test(rawMsg) ? "The AI tutor is currently busy (rate limit reached). Please wait a moment and try again." : rawMsg
+  );
+  wrapped.status = status && status >= 400 && status < 600 ? status : 502;
+  throw wrapped;
+}
+
+// server/routes/aiAndPastQuestions.ts
+init_storageService();
+var aiAndPastQuestionsRouter = wrapRouterAsync(express2.Router());
+var uploadPaper = multer11({
+  storage: multer11.memoryStorage(),
+  limits: { fileSize: 25 * 1024 * 1024 }
+});
+var ALLOWED_PAPER_EXTS = /* @__PURE__ */ new Set([
+  "pdf",
+  "doc",
+  "docx",
+  "ppt",
+  "pptx",
+  "xls",
+  "xlsx",
+  "png",
+  "jpg",
+  "jpeg",
+  "webp",
+  "txt"
+]);
+var EXAM_BODIES = /* @__PURE__ */ new Set([
+  "GCE_OL",
+  "GCE_AL",
+  "BEPC",
+  "PROBATOIRE",
+  "BACCALAUREAT",
+  "CAP",
+  "FSLC",
+  "CEP",
+  "MOCK",
+  "SCHOOL_EXAM",
+  "OTHER"
+]);
+var PAPER_TYPES = /* @__PURE__ */ new Set([
+  "QUESTION_PAPER",
+  "MARKING_SCHEME",
+  "REVISION_NOTES",
+  "MODEL_ANSWER"
+]);
+function canManagePastQuestions(user) {
+  if (!user) return false;
+  if (hasUserRole(
+    user,
+    "platform_super_admin",
+    "school_owner",
+    "school_administrator",
+    "principal",
+    "vice_principal",
+    "head_teacher",
+    "exam_officer",
+    "hod",
+    "academic_coordinator",
+    "primary_coordinator",
+    "teacher",
+    "primary_teacher"
+  )) {
+    return true;
+  }
+  const perms = user.permissions || [];
+  return perms.includes("*") || perms.includes("academics:manage") || perms.includes("exams:manage") || perms.includes("report_cards:approve");
+}
+function isStudentOnly(user) {
+  if (!user) return false;
+  return hasUserRole(user, "student") && !canManagePastQuestions(user);
+}
+function isTeacherOrStaffForAi(user) {
+  if (!user) return false;
+  return hasUserRole(
+    user,
+    "platform_super_admin",
+    "school_owner",
+    "school_administrator",
+    "principal",
+    "vice_principal",
+    "head_teacher",
+    "exam_officer",
+    "hod",
+    "academic_coordinator",
+    "nursery_coordinator",
+    "primary_coordinator",
+    "teacher",
+    "nursery_teacher",
+    "primary_teacher"
+  );
+}
+function getSafeExt2(name) {
+  const ext = path14.extname(name || "").replace(/^\./, "").toLowerCase();
+  return /^[a-z0-9]{1,8}$/.test(ext) ? ext : "";
+}
+function isLikelyExamClass(name) {
+  return /\b(form\s*5|lower\s*sixth|upper\s*sixth|class\s*6|cm2|3[eè]me|premi[eè]re|terminale|year\s*4|year\s*5|year\s*7|cap|bep|bac|exam|grade\s*6|grade\s*12)\b/i.test(
+    name || ""
+  );
+}
+async function getStudentClassIds(schoolId, userId) {
+  const rows = await db.prepare(`SELECT DISTINCT class_id FROM students WHERE school_id = ? AND user_id = ? AND class_id IS NOT NULL`).all(schoolId, userId);
+  return rows.map((r) => Number(r.class_id)).filter((n) => Number.isFinite(n));
+}
+aiAndPastQuestionsRouter.get(
+  "/past-questions/meta",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    const schoolId = req.effectiveSchoolId;
+    const [classesRaw, subjects2] = await Promise.all([
+      db.prepare(
+        `SELECT c.id, c.name, c.section, c.pathway_type,
+                  COALESCE(el.code, 'SECONDARY') AS education_level_code
+           FROM classes c
+           LEFT JOIN education_levels el ON el.id = c.education_level_id
+           WHERE c.school_id = ? AND c.is_active = 1
+           ORDER BY c.level_order ASC, c.name ASC`
+      ).all(schoolId),
+      db.prepare(`SELECT id, name, code FROM subjects WHERE school_id = ? ORDER BY name ASC`).all(schoolId)
+    ]);
+    const classes2 = classesRaw.map((c) => ({
+      ...c,
+      is_exam_class: isLikelyExamClass(String(c.name || ""))
+    }));
+    const yearRows = await db.prepare(`SELECT DISTINCT exam_year FROM past_exam_questions WHERE school_id = ? ORDER BY exam_year DESC`).all(schoolId);
+    res.json({
+      classes: classes2,
+      subjects: subjects2,
+      years: yearRows.map((y) => Number(y.exam_year)),
+      canManage: canManagePastQuestions(req.user)
+    });
+  }
+);
+aiAndPastQuestionsRouter.get(
+  "/past-questions",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    const schoolId = req.effectiveSchoolId;
+    const studentOnly = isStudentOnly(req.user);
+    const conditions = ["pq.school_id = ?"];
+    const params = [schoolId];
+    if (studentOnly) {
+      conditions.push("pq.is_published = 1");
+      const stuClassIds = await getStudentClassIds(schoolId, req.user.id);
+      if (stuClassIds.length > 0) {
+        conditions.push(
+          `(pq.class_id IS NULL OR pq.class_id IN (${stuClassIds.map(() => "?").join(",")}))`
+        );
+        params.push(...stuClassIds);
+      } else {
+        conditions.push("pq.class_id IS NULL");
+      }
+    }
+    if (req.query.classId && Number(req.query.classId) > 0) {
+      conditions.push("pq.class_id = ?");
+      params.push(Number(req.query.classId));
+    }
+    if (req.query.subjectId && Number(req.query.subjectId) > 0) {
+      conditions.push("pq.subject_id = ?");
+      params.push(Number(req.query.subjectId));
+    }
+    if (req.query.examBody && String(req.query.examBody).trim() !== "" && String(req.query.examBody).toUpperCase() !== "ALL") {
+      conditions.push("UPPER(pq.exam_body) = ?");
+      params.push(String(req.query.examBody).trim().toUpperCase());
+    }
+    if (req.query.paperType && String(req.query.paperType).trim() !== "" && String(req.query.paperType).toUpperCase() !== "ALL") {
+      conditions.push("UPPER(pq.paper_type) = ?");
+      params.push(String(req.query.paperType).trim().toUpperCase());
+    }
+    if (req.query.examYear && Number(req.query.examYear) > 1990) {
+      conditions.push("pq.exam_year = ?");
+      params.push(Number(req.query.examYear));
+    }
+    if (req.query.search && String(req.query.search).trim()) {
+      const q = `%${String(req.query.search).trim()}%`;
+      conditions.push("(LOWER(pq.title) LIKE LOWER(?) OR LOWER(pq.description) LIKE LOWER(?) OR LOWER(pq.original_filename) LIKE LOWER(?))");
+      params.push(q, q, q);
+    }
+    const rows = await db.prepare(
+      `SELECT pq.*,
+                c.name AS class_name,
+                sub.name AS subject_name,
+                sub.code AS subject_code,
+                u.full_name AS uploaded_by_name
+         FROM past_exam_questions pq
+         LEFT JOIN classes c ON c.id = pq.class_id
+         LEFT JOIN subjects sub ON sub.id = pq.subject_id
+         LEFT JOIN users u ON u.id = pq.uploaded_by_user_id
+         WHERE ${conditions.join(" AND ")}
+         ORDER BY pq.exam_year DESC, pq.created_at DESC
+         LIMIT 250`
+    ).all(...params);
+    res.json({ pastQuestions: rows, canManage: canManagePastQuestions(req.user) });
+  }
+);
+aiAndPastQuestionsRouter.post(
+  "/past-questions",
+  authenticate,
+  requireSchoolContext,
+  uploadPaper.single("file"),
+  async (req, res) => {
+    if (!canManagePastQuestions(req.user)) {
+      res.status(403).json({ error: "Only the Vice Principal, Principal, Exam Officer, or authorized teachers can upload past questions." });
+      return;
+    }
+    const schoolId = req.effectiveSchoolId;
+    const file = req.file;
+    if (!file || !file.buffer || file.buffer.length === 0) {
+      res.status(400).json({ error: "Please choose a real exam paper file to upload (PDF, Word, image, or text)." });
+      return;
+    }
+    const ext = getSafeExt2(file.originalname);
+    if (!ext || !ALLOWED_PAPER_EXTS.has(ext)) {
+      res.status(400).json({ error: "Unsupported file format. Please upload PDF, DOC, DOCX, PPT, PPTX, PNG, JPG, WEBP, or TXT." });
+      return;
+    }
+    const title = String(req.body?.title || path14.basename(file.originalname, path14.extname(file.originalname))).trim().slice(0, 200);
+    if (!title) {
+      res.status(400).json({ error: "Paper title is required." });
+      return;
+    }
+    const classId = req.body?.classId && Number(req.body.classId) > 0 ? Number(req.body.classId) : null;
+    if (classId) {
+      const cls = await db.prepare(`SELECT id FROM classes WHERE id = ? AND school_id = ?`).get(classId, schoolId);
+      if (!cls) {
+        res.status(400).json({ error: "Selected class does not belong to this school." });
+        return;
+      }
+    }
+    const subjectId = req.body?.subjectId && Number(req.body.subjectId) > 0 ? Number(req.body.subjectId) : null;
+    if (subjectId) {
+      const sub = await db.prepare(`SELECT id FROM subjects WHERE id = ? AND school_id = ?`).get(subjectId, schoolId);
+      if (!sub) {
+        res.status(400).json({ error: "Selected subject does not belong to this school." });
+        return;
+      }
+    }
+    const examBodyRaw = String(req.body?.examBody || "SCHOOL_EXAM").toUpperCase();
+    const examBody = EXAM_BODIES.has(examBodyRaw) ? examBodyRaw : "OTHER";
+    const paperTypeRaw = String(req.body?.paperType || "QUESTION_PAPER").toUpperCase();
+    const paperType = PAPER_TYPES.has(paperTypeRaw) ? paperTypeRaw : "QUESTION_PAPER";
+    const levelRaw = String(req.body?.educationLevelCode || "SECONDARY").toUpperCase();
+    const levelCode = ["NURSERY", "PRIMARY", "SECONDARY"].includes(levelRaw) ? levelRaw : "SECONDARY";
+    const examYear = Math.min(2035, Math.max(1990, Number(req.body?.examYear) || (/* @__PURE__ */ new Date()).getFullYear()));
+    const isPublished = req.body?.isPublished === "0" || req.body?.isPublished === false || req.body?.isPublished === "false" ? 0 : 1;
+    const stored = await uploadCloudObject({
+      buffer: file.buffer,
+      originalFilename: file.originalname,
+      mimeType: file.mimetype || "application/pdf",
+      ext,
+      bucket: "examination-documents",
+      schoolId,
+      ownerUserId: req.user.id,
+      entityType: "PAST_EXAM_QUESTION",
+      entityId: `${examBody}-${examYear}`,
+      accessLevel: "PRIVATE"
+    });
+    const created = await db.prepare(
+      `INSERT INTO past_exam_questions (
+           school_id, class_id, subject_id, education_level_code, exam_body, exam_year,
+           paper_type, title, description, original_filename, mime_type, file_ext,
+           size_bytes, storage_file_uuid, is_published, uploaded_by_user_id
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         RETURNING *`
+    ).get(
+      schoolId,
+      classId,
+      subjectId,
+      levelCode,
+      examBody,
+      examYear,
+      paperType,
+      title,
+      String(req.body?.description || "").trim().slice(0, 1500),
+      file.originalname,
+      file.mimetype || "application/pdf",
+      ext,
+      file.buffer.length,
+      stored.file_uuid,
+      isPublished,
+      req.user.id
+    );
+    await logAudit({
+      schoolId,
+      actorUserId: req.user.id,
+      entityType: "past_exam_questions",
+      entityId: String(created.id),
+      action: "UPLOAD",
+      details: { title, examBody, examYear, paperType, classId, subjectId, filename: file.originalname }
+    });
+    res.status(201).json({ pastQuestion: created });
+  }
+);
+aiAndPastQuestionsRouter.patch(
+  "/past-questions/:id",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    if (!canManagePastQuestions(req.user)) {
+      res.status(403).json({ error: "Only authorized academic staff can update past questions." });
+      return;
+    }
+    const id = Number(req.params.id);
+    const schoolId = req.effectiveSchoolId;
+    const existing = await db.prepare(`SELECT * FROM past_exam_questions WHERE id = ? AND school_id = ?`).get(id, schoolId);
+    if (!existing) {
+      res.status(404).json({ error: "Past question paper not found." });
+      return;
+    }
+    const isPublished = req.body?.isPublished === void 0 ? Number(existing.is_published) : req.body.isPublished === true || req.body.isPublished === 1 || req.body.isPublished === "1" ? 1 : 0;
+    const title = req.body?.title ? String(req.body.title).trim().slice(0, 200) : String(existing.title);
+    const description = req.body?.description === void 0 ? String(existing.description || "") : String(req.body.description).trim().slice(0, 1500);
+    const updated = await db.prepare(
+      `UPDATE past_exam_questions
+         SET title = ?, description = ?, is_published = ?, updated_at = datetime('now')
+         WHERE id = ? AND school_id = ?
+         RETURNING *`
+    ).get(title, description, isPublished, id, schoolId);
+    res.json({ pastQuestion: updated });
+  }
+);
+aiAndPastQuestionsRouter.delete(
+  "/past-questions/:id",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    if (!canManagePastQuestions(req.user)) {
+      res.status(403).json({ error: "Only authorized academic staff can delete past questions." });
+      return;
+    }
+    const id = Number(req.params.id);
+    const schoolId = req.effectiveSchoolId;
+    const existing = await db.prepare(`SELECT * FROM past_exam_questions WHERE id = ? AND school_id = ?`).get(id, schoolId);
+    if (!existing) {
+      res.status(404).json({ error: "Past question paper not found." });
+      return;
+    }
+    if (existing.storage_file_uuid) {
+      const obj = await getCloudObjectByUuid(existing.storage_file_uuid);
+      if (obj) {
+        try {
+          await deleteCloudObject(obj);
+        } catch {
+        }
+      }
+    }
+    await db.prepare(`DELETE FROM past_exam_questions WHERE id = ? AND school_id = ?`).run(id, schoolId);
+    await logAudit({
+      schoolId,
+      actorUserId: req.user.id,
+      entityType: "past_exam_questions",
+      entityId: String(id),
+      action: "DELETE",
+      details: { title: existing.title }
+    });
+    res.json({ ok: true });
+  }
+);
+aiAndPastQuestionsRouter.get(
+  "/past-questions/:id/download",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    const id = Number(req.params.id);
+    const schoolId = req.effectiveSchoolId;
+    const row = await db.prepare(`SELECT * FROM past_exam_questions WHERE id = ? AND school_id = ?`).get(id, schoolId);
+    if (!row) {
+      res.status(404).json({ error: "Past question paper not found." });
+      return;
+    }
+    if (isStudentOnly(req.user)) {
+      if (Number(row.is_published) !== 1) {
+        res.status(403).json({ error: "This paper is not published yet." });
+        return;
+      }
+      if (row.class_id) {
+        const classIds = await getStudentClassIds(schoolId, req.user.id);
+        if (!classIds.includes(Number(row.class_id))) {
+          res.status(403).json({ error: "This past paper belongs to another class." });
+          return;
+        }
+      }
+    }
+    const obj = await getCloudObjectByUuid(row.storage_file_uuid);
+    if (!obj) {
+      res.status(404).json({ error: "Stored file could not be located." });
+      return;
+    }
+    const buf = await readCloudObjectBuffer(obj);
+    await db.prepare(`UPDATE past_exam_questions SET download_count = download_count + 1 WHERE id = ?`).run(row.id);
+    const safeName = String(row.original_filename || `past-paper-${row.id}.pdf`).replace(/[^a-zA-Z0-9._ -]/g, "_");
+    res.setHeader("Content-Type", row.mime_type || "application/octet-stream");
+    res.setHeader("Content-Disposition", `attachment; filename="${safeName}"`);
+    res.setHeader("Content-Length", String(buf.length));
+    res.send(buf);
+  }
+);
+function resolveAuthorizedScope(req) {
+  const requested = String(req.body?.portalScope || req.query?.portalScope || "").toUpperCase();
+  if (requested === "TEACHER") {
+    return isTeacherOrStaffForAi(req.user) ? "TEACHER" : null;
+  }
+  if (requested === "STUDENT") {
+    return hasUserRole(req.user, "student", "platform_super_admin") || isTeacherOrStaffForAi(req.user) ? "STUDENT" : null;
+  }
+  return isTeacherOrStaffForAi(req.user) ? "TEACHER" : "STUDENT";
+}
+aiAndPastQuestionsRouter.get(
+  "/ai-assistant/status",
+  authenticate,
+  requireSchoolContext,
+  async (_req, res) => {
+    const cfg = getResolvedGeminiConfig();
+    res.json({
+      configured: cfg.configured,
+      model: DEFAULT_GEMINI_MODEL
+    });
+  }
+);
+aiAndPastQuestionsRouter.get(
+  "/ai-assistant/conversations",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    const scope = resolveAuthorizedScope(req);
+    if (!scope) {
+      res.status(403).json({ error: "Not authorized for this AI assistant workspace." });
+      return;
+    }
+    const rows = await db.prepare(
+      `SELECT id, title, subject_name, class_name, mode_key, language, portal_scope, created_at, updated_at
+         FROM ai_assistant_conversations
+         WHERE school_id = ? AND user_id = ? AND portal_scope = ?
+         ORDER BY updated_at DESC, id DESC
+         LIMIT 50`
+    ).all(req.effectiveSchoolId, req.user.id, scope);
+    res.json({ conversations: rows });
+  }
+);
+aiAndPastQuestionsRouter.get(
+  "/ai-assistant/conversations/:id/messages",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    const convId = Number(req.params.id);
+    const conv = await db.prepare(`SELECT * FROM ai_assistant_conversations WHERE id = ? AND school_id = ? AND user_id = ?`).get(convId, req.effectiveSchoolId, req.user.id);
+    if (!conv) {
+      res.status(404).json({ error: "Conversation not found." });
+      return;
+    }
+    const messages = await db.prepare(
+      `SELECT id, role, content, model_name, created_at
+         FROM ai_assistant_messages
+         WHERE conversation_id = ? AND school_id = ? AND user_id = ?
+         ORDER BY id ASC`
+    ).all(convId, req.effectiveSchoolId, req.user.id);
+    res.json({ conversation: conv, messages });
+  }
+);
+aiAndPastQuestionsRouter.delete(
+  "/ai-assistant/conversations/:id",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    const convId = Number(req.params.id);
+    const del = await db.prepare(`DELETE FROM ai_assistant_conversations WHERE id = ? AND school_id = ? AND user_id = ?`).run(convId, req.effectiveSchoolId, req.user.id);
+    if (!del.changes) {
+      res.status(404).json({ error: "Conversation not found." });
+      return;
+    }
+    res.json({ ok: true });
+  }
+);
+aiAndPastQuestionsRouter.post(
+  "/ai-assistant/chat",
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    const scope = resolveAuthorizedScope(req);
+    if (!scope) {
+      res.status(403).json({ error: "You are not authorized to use this AI workspace." });
+      return;
+    }
+    const schoolId = req.effectiveSchoolId;
+    const userId = req.user.id;
+    const prompt = String(req.body?.message || "").trim();
+    if (!prompt) {
+      res.status(400).json({ error: "Please type a question or prompt first." });
+      return;
+    }
+    if (prompt.length > 6e3) {
+      res.status(400).json({ error: "Please keep your prompt under 6,000 characters." });
+      return;
+    }
+    const subjectName = String(req.body?.subjectName || "").trim().slice(0, 120);
+    const className = String(req.body?.className || "").trim().slice(0, 120);
+    const modeKey = String(req.body?.modeKey || "general").trim().slice(0, 40);
+    const language = req.body?.language === "fr" ? "fr" : "en";
+    let conversationId = req.body?.conversationId ? Number(req.body.conversationId) : 0;
+    if (conversationId > 0) {
+      const owned = await db.prepare(`SELECT id FROM ai_assistant_conversations WHERE id = ? AND school_id = ? AND user_id = ? AND portal_scope = ?`).get(conversationId, schoolId, userId, scope);
+      if (!owned) {
+        res.status(404).json({ error: "Conversation not found." });
+        return;
+      }
+      await db.prepare(
+        `UPDATE ai_assistant_conversations
+           SET subject_name = ?, class_name = ?, mode_key = ?, language = ?, updated_at = datetime('now')
+           WHERE id = ?`
+      ).run(subjectName, className, modeKey, language, conversationId);
+    } else {
+      const title = prompt.replace(/\s+/g, " ").slice(0, 72) || "Study Session";
+      const created = await db.prepare(
+        `INSERT INTO ai_assistant_conversations (
+             school_id, user_id, portal_scope, title, subject_name, class_name, mode_key, language
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+           RETURNING id`
+      ).get(schoolId, userId, scope, title, subjectName, className, modeKey, language);
+      conversationId = Number(created.id);
+    }
+    const userMsg = await db.prepare(
+      `INSERT INTO ai_assistant_messages (conversation_id, school_id, user_id, role, content, model_name)
+         VALUES (?, ?, ?, 'user', ?, '')
+         RETURNING id, role, content, model_name, created_at`
+    ).get(conversationId, schoolId, userId, prompt);
+    try {
+      const reply = await generateAiAssistantReply({
+        schoolId,
+        userId,
+        userName: req.user.full_name,
+        portalScope: scope,
+        conversationId,
+        subjectName,
+        className,
+        modeKey,
+        language
+      });
+      const assistantMsg = await db.prepare(
+        `INSERT INTO ai_assistant_messages (conversation_id, school_id, user_id, role, content, model_name)
+           VALUES (?, ?, ?, 'assistant', ?, ?)
+           RETURNING id, role, content, model_name, created_at`
+      ).get(conversationId, schoolId, userId, reply.text, reply.model);
+      await db.prepare(`UPDATE ai_assistant_conversations SET updated_at = datetime('now') WHERE id = ?`).run(conversationId);
+      res.json({
+        conversationId,
+        userMessage: userMsg,
+        assistantMessage: assistantMsg,
+        model: reply.model
+      });
+    } catch (err) {
+      const status = err?.status || 502;
+      res.status(status).json({
+        conversationId,
+        userMessage: userMsg,
+        error: err.message || "Could not reach the AI service right now."
+      });
+    }
+  }
+);
+
 // server/routes/wordpressBridge.ts
 init_db();
 init_security();
@@ -49371,10 +50609,10 @@ async function isActiveSuperAdminBearer(req) {
   }
 }
 function createExpressApp(options) {
-  const app2 = express2();
+  const app2 = express3();
   app2.set("trust proxy", 1);
   app2.use(
-    express2.json({
+    express3.json({
       limit: "5mb",
       verify: (req, _res, buf) => {
         if (req.originalUrl?.startsWith("/api/webhooks/whatsapp")) {
@@ -49513,7 +50751,13 @@ ${urls.join("\n")}
       res.send(
         noindex ? `User-agent: *
 Disallow: /
-` : `User-agent: *
+` : `User-agent: Mediapartners-Google
+Allow: /
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /private_storage/
@@ -49625,8 +50869,8 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
         latencyMs: conn.latencyMs,
         appliedMigrations: Number(migRow?.cnt ?? 0),
         privateStorage: storageWritable ? "OPERATIONAL" : "NOT_WRITABLE",
-        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20261231090854-local",
-        builtAt: "2026-12-31T09:08:54.195Z",
+        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20270101085653-local",
+        builtAt: "2027-01-01T08:56:53.354Z",
         cloudStorage: {
           strictCloudEnforced: isStrictCloudStorageRequired(),
           supabaseConfigured: isSupabaseConfigured(),
@@ -49837,6 +51081,7 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
   app2.use("/api", whatsappRouter);
   app2.use("/api", educationLevelsRouter);
   app2.use("/api", virtualClassroomRouter);
+  app2.use("/api", aiAndPastQuestionsRouter);
   app2.get("/api/deployment/deliverables", (_req, res) => {
     const targets = [
       {

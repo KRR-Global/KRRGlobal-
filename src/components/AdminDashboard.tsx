@@ -17,6 +17,7 @@ import {
   DollarSign,
   Download,
   FileCheck2,
+  FileText,
   Globe,
   GraduationCap,
   HeartHandshake,
@@ -93,6 +94,7 @@ import {
 import { FeeManagementPanel } from './admin/FeeManagementPanel';
 import { InfrastructureControlPanel } from './admin/InfrastructureControlPanel';
 import { NurseryManagementPanel } from './admin/NurseryManagementPanel';
+import { PastQuestionsPanel } from './admin/PastQuestionsPanel';
 import { PrimaryManagementPanel } from './admin/PrimaryManagementPanel';
 import { PromotionAndProgressionPanel } from './admin/PromotionAndProgressionPanel';
 import { RbacAndOrgPanel } from './admin/RbacAndOrgPanel';
@@ -136,6 +138,7 @@ type AdminTab =
   | 'promotions_center'
   | 'welfare_lifecycle'
   | 'teachers_marks'
+  | 'past_questions'
   | 'virtual_classroom'
   | 'operations'
   | 'hr_staff'
@@ -237,6 +240,7 @@ export function AdminDashboard({
     'promotions_center',
     'welfare_lifecycle',
     'teachers_marks',
+    'past_questions',
     'virtual_classroom',
     'operations',
     'hr_staff',
@@ -1475,7 +1479,8 @@ export function AdminDashboard({
       title: 'Teachers & Reports',
       items: [
         { id: 'teachers_marks', label: 'Teachers & Marks', icon: FileCheck2, show: canSettings },
-        { id: 'virtual_classroom', label: lang === 'fr' ? 'Classe Virtuelle' : 'Virtual Classroom', icon: Video, show: Boolean(school) && (canSettings || canAcademics) },
+        { id: 'past_questions', label: lang === 'fr' ? 'Anciennes épreuves' : 'Past Questions', icon: FileText, show: Boolean(school) && (canSettings || canAcademics || hasPerm('exams:manage')) },
+        { id: 'virtual_classroom', label: lang === 'fr' ? 'Classe en ligne' : 'Live Classroom', icon: Video, show: Boolean(school) && (canSettings || canAcademics) },
         { id: 'report_cards_config', label: 'Report Card Design', icon: BookOpen, show: (canSettings || canAcademics) && Boolean(school) },
         { id: 'report_scanner', label: 'Scan Report Cards', icon: ScanSearch, show: canAdmissions || canAcademics || canSettings },
         { id: 'operations', label: 'Attendance & Schedule', icon: CalendarDays, show: canAcademics || canSettings },
@@ -2747,7 +2752,31 @@ export function AdminDashboard({
 
                 {/* Enrolled Students */}
                 <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
-                  <h2 className="font-display text-base font-bold mb-3">Enrolled Students ({students.length})</h2>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h2 className="font-display text-base font-bold">Enrolled Students ({students.length})</h2>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const { blobUrl } = await fetchAuthenticatedBlob('/api/school/export/students.csv');
+                          const a = document.createElement('a');
+                          a.href = blobUrl;
+                          a.download = 'school-students-export.csv';
+                          document.body.appendChild(a);
+                          a.click();
+                          a.remove();
+                          setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+                          setBannerSuccess('Exported school students CSV.');
+                        } catch (err) {
+                          setBannerError((err as Error).message);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Export Students CSV
+                    </button>
+                  </div>
                   {students.length === 0 ? (
                     <p className="text-sm text-slate-500">No students enrolled yet.</p>
                   ) : (
@@ -3420,6 +3449,8 @@ export function AdminDashboard({
                 )}
               </div>
             )}
+
+            {tab === 'past_questions' && school && <PastQuestionsPanel lang={lang} />}
 
             {tab === 'virtual_classroom' && school && (
               <div className="space-y-8">

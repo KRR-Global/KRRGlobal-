@@ -124,14 +124,12 @@ export const VirtualClassroomHub: React.FC<VirtualClassroomHubProps> = ({
       setProvider(res.config?.effective_provider || 'WEBRTC_DIRECT');
       setTeacherCanCreate(res.config?.teacher_can_create ?? true);
 
-      if (mode !== 'student') {
-        const meta = await apiJson<{
-          classes: MetaClassItem[];
-          subjects: Array<{ id: number; name: string; code?: string }>;
-        }>('/api/school/virtual-classroom/meta');
-        setMetaClasses(meta.classes || []);
-        setMetaSubjects(meta.subjects || []);
-      }
+      const meta = await apiJson<{
+        classes: MetaClassItem[];
+        subjects: Array<{ id: number; name: string; code?: string }>;
+      }>('/api/school/virtual-classroom/meta');
+      setMetaClasses(meta.classes || []);
+      setMetaSubjects(meta.subjects || []);
     } catch (err) {
       if (!silent) setError((err as Error).message);
     } finally {
@@ -199,17 +197,20 @@ export const VirtualClassroomHub: React.FC<VirtualClassroomHubProps> = ({
       const title =
         formTitle.trim() ||
         (selectedClassObj
-          ? `${selectedClassObj.name} — ${isFr ? 'Cours en direct' : 'Live Lesson'}`
-          : isFr ? 'Cours en direct' : 'Live Online Lesson');
+          ? `${selectedClassObj.name} — ${mode === 'student' ? (isFr ? 'Groupe d’étude' : 'Peer Study Session') : (isFr ? 'Cours en direct' : 'Live Lesson')}`
+          : mode === 'student'
+            ? (isFr ? 'Session d’étude entre élèves' : 'Peer Study Session')
+            : (isFr ? 'Cours en direct' : 'Live Online Lesson'));
       const res = await apiJson<{ classroom: VirtualClassroomItem }>('/api/virtual-classrooms', {
         method: 'POST',
         body: JSON.stringify({
           title,
+          session_kind: mode === 'student' ? 'STUDENT_STUDY' : 'TEACHER_CLASS',
           class_id: formClassId ? Number(formClassId) : undefined,
           subject_id: formSubjectId ? Number(formSubjectId) : undefined,
           education_level_code: effectiveLevel,
           description: formDesc,
-          waiting_room_enabled: formWaitingRoom,
+          waiting_room_enabled: mode === 'student' ? false : formWaitingRoom,
           start_now: true,
         }),
       });
@@ -235,20 +236,25 @@ export const VirtualClassroomHub: React.FC<VirtualClassroomHubProps> = ({
         method: 'POST',
         body: JSON.stringify({
           title: formTitle.trim(),
+          session_kind: mode === 'student' ? 'STUDENT_STUDY' : 'TEACHER_CLASS',
           class_id: formClassId ? Number(formClassId) : undefined,
           subject_id: formSubjectId ? Number(formSubjectId) : undefined,
           education_level_code: effectiveLevel,
           description: formDesc,
           scheduled_start: formStart || new Date().toISOString(),
           scheduled_end: formEnd || new Date(Date.now() + 60 * 60_000).toISOString(),
-          waiting_room_enabled: formWaitingRoom,
+          waiting_room_enabled: mode === 'student' ? false : formWaitingRoom,
           start_now: false,
         }),
       });
       setShowCreate(false);
       setFormTitle('');
       setFormDesc('');
-      flashNotice(isFr ? 'Cours programmé avec succès.' : 'Online class scheduled successfully.');
+      flashNotice(
+        mode === 'student'
+          ? (isFr ? 'Session d’étude programmée.' : 'Study session scheduled.')
+          : (isFr ? 'Cours programmé avec succès.' : 'Online class scheduled successfully.')
+      );
       await loadList();
     } catch (err) {
       setError((err as Error).message);
@@ -350,12 +356,18 @@ export const VirtualClassroomHub: React.FC<VirtualClassroomHubProps> = ({
         <div>
           <h2 className="text-xl font-bold flex items-center gap-2">
             <Video className="w-6 h-6 text-emerald-300" />
-            {isFr ? 'Classe Virtuelle & Cours en Direct' : 'Virtual Classroom & Live Teaching'}
+            {mode === 'student'
+              ? (isFr ? 'Salle d’Étude & Classes en Ligne' : 'Study Classroom & Live Lessons')
+              : (isFr ? 'Classe Virtuelle & Cours en Direct' : 'Virtual Classroom & Live Teaching')}
           </h2>
           <p className="text-xs text-emerald-100 mt-1">
-            {provider === 'LIVEKIT'
-              ? (isFr ? 'Propulsé par LiveKit SFU haute capacité' : 'Powered by LiveKit SFU media routing')
-              : (isFr ? 'Mode WebRTC Direct + Tableau blanc temps réel intégré' : 'Integrated Direct WebRTC + real-time whiteboard mode')}
+            {mode === 'student'
+              ? (isFr
+                  ? 'Rejoignez vos enseignants ou ouvrez un groupe d’étude avec tableau blanc collaboratif.'
+                  : 'Join teacher lessons or start a peer study room with the shared extra-large whiteboard.')
+              : provider === 'LIVEKIT'
+                ? (isFr ? 'Propulsé par LiveKit SFU haute capacité' : 'Powered by LiveKit SFU media routing')
+                : (isFr ? 'Mode WebRTC Direct + Tableau blanc temps réel intégré' : 'Integrated Direct WebRTC + real-time whiteboard mode')}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -374,21 +386,27 @@ export const VirtualClassroomHub: React.FC<VirtualClassroomHubProps> = ({
           >
             <RefreshCw className="w-4 h-4" /> {isFr ? 'Actualiser' : 'Refresh'}
           </button>
-          {mode !== 'student' && vcEnabled && teacherCanCreate && (
+          {vcEnabled && (mode === 'student' || teacherCanCreate) && (
             <>
               <button
                 type="button"
                 onClick={() => setShowCreate(true)}
                 className="flex items-center gap-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 px-4 py-2 text-xs font-bold shadow"
               >
-                <Play className="w-4 h-4" /> {isFr ? 'Démarrer un cours' : 'Start Class'}
+                <Play className="w-4 h-4" />
+                {mode === 'student'
+                  ? (isFr ? 'Démarrer une étude' : 'Start Study Session')
+                  : (isFr ? 'Démarrer un cours' : 'Start Class')}
               </button>
               <button
                 type="button"
                 onClick={() => setShowCreate(true)}
                 className="flex items-center gap-1.5 rounded-xl bg-white text-emerald-900 hover:bg-emerald-50 px-4 py-2 text-xs font-bold shadow"
               >
-                <Plus className="w-4 h-4" /> {isFr ? 'Programmer' : 'Schedule Class'}
+                <Plus className="w-4 h-4" />
+                {mode === 'student'
+                  ? (isFr ? 'Planifier un groupe' : 'Schedule Study Group')
+                  : (isFr ? 'Programmer' : 'Schedule Class')}
               </button>
             </>
           )}
@@ -463,28 +481,44 @@ export const VirtualClassroomHub: React.FC<VirtualClassroomHubProps> = ({
           </p>
           <p className="text-xs text-slate-500 mt-1">
             {mode === 'student'
-              ? (isFr ? 'Les cours programmés par vos enseignants apparaîtront ici.' : 'Online classes scheduled by your teachers will appear here.')
+              ? (isFr
+                  ? 'Cliquez sur « Démarrer une étude » pour réviser avec vos camarades, ou attendez les cours de vos enseignants.'
+                  : 'Click "Start Study Session" to revise together with classmates on the shared whiteboard, or wait for teacher classes.')
               : (isFr ? 'Cliquez sur « Démarrer un cours » ou « Programmer » pour choisir une classe.' : 'Click "Start Class" or "Schedule Class" to choose a Nursery, Primary, or Secondary class.')}
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {classrooms.map((room) => (
+          {classrooms.map((room) => {
+            const isPeerStudy = room.session_kind === 'STUDENT_STUDY';
+            const isRoomHost = mode !== 'student' || Number(room.teacher_user_id) === Number(currentUserId);
+            return (
             <div key={room.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm flex flex-col justify-between gap-4">
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${
-                    room.status === 'LIVE'
-                      ? 'bg-red-100 text-red-700'
-                      : room.status === 'PAUSED'
-                        ? 'bg-amber-100 text-amber-800'
-                        : room.status === 'SCHEDULED'
-                          ? 'bg-blue-100 text-blue-700'
-                          : 'bg-slate-100 text-slate-600'
-                  }`}>
-                    {room.status === 'LIVE' && <Radio className="w-3 h-3 animate-pulse" />}
-                    {room.status}
-                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                      room.status === 'LIVE'
+                        ? 'bg-red-100 text-red-700'
+                        : room.status === 'PAUSED'
+                          ? 'bg-amber-100 text-amber-800'
+                          : room.status === 'SCHEDULED'
+                            ? 'bg-blue-100 text-blue-700'
+                            : 'bg-slate-100 text-slate-600'
+                    }`}>
+                      {room.status === 'LIVE' && <Radio className="w-3 h-3 animate-pulse" />}
+                      {room.status}
+                    </span>
+                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${
+                      isPeerStudy
+                        ? 'bg-sky-50 text-sky-800 border-sky-200'
+                        : 'bg-slate-50 text-slate-700 border-slate-200'
+                    }`}>
+                      {isPeerStudy
+                        ? (isFr ? 'Étude élèves' : 'Peer Study')
+                        : (isFr ? 'Cours' : 'Teacher Class')}
+                    </span>
+                  </div>
                   <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
                     {room.education_level_code}
                   </span>
@@ -495,7 +529,9 @@ export const VirtualClassroomHub: React.FC<VirtualClassroomHubProps> = ({
                   {room.subject_name ? ` · ${room.subject_name}` : ''}
                 </p>
                 {room.teacher_name && (
-                  <p className="text-xs text-slate-500">{isFr ? 'Enseignant' : 'Teacher'}: {room.teacher_name}</p>
+                  <p className="text-xs text-slate-500">
+                    {isPeerStudy ? (isFr ? 'Organisé par' : 'Host') : (isFr ? 'Enseignant' : 'Teacher')}: {room.teacher_name}
+                  </p>
                 )}
                 <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 pt-1">
                   <span className="flex items-center gap-1">
@@ -509,7 +545,7 @@ export const VirtualClassroomHub: React.FC<VirtualClassroomHubProps> = ({
 
               <div className="space-y-2 pt-2 border-t border-slate-100">
                 <div className="flex flex-wrap items-center gap-2">
-                  {mode !== 'student' && (room.status === 'SCHEDULED' || room.status === 'PAUSED') ? (
+                  {isRoomHost && (room.status === 'SCHEDULED' || room.status === 'PAUSED') ? (
                     <button
                       type="button"
                       disabled={busyRoomId === room.id}
@@ -517,18 +553,23 @@ export const VirtualClassroomHub: React.FC<VirtualClassroomHubProps> = ({
                       className="flex-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white py-2 px-3 text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-60"
                     >
                       <Play className="w-3.5 h-3.5" />
-                      {room.status === 'PAUSED' ? (isFr ? 'Reprendre' : 'Resume Class') : (isFr ? 'Démarrer' : 'Start Class')}
+                      {room.status === 'PAUSED'
+                        ? (isFr ? 'Reprendre' : 'Resume')
+                        : isPeerStudy
+                          ? (isFr ? 'Ouvrir' : 'Start Session')
+                          : (isFr ? 'Démarrer' : 'Start Class')}
                     </button>
-                  ) : room.status === 'LIVE' || (mode === 'student' && room.status === 'PAUSED') ? (
+                  ) : room.status === 'LIVE' || (!isRoomHost && room.status === 'PAUSED') ? (
                     <button
                       type="button"
                       disabled={busyRoomId === room.id}
                       onClick={() => void openPreJoin(room.id)}
                       className="flex-1 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white py-2 px-3 text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-60"
                     >
-                      <Video className="w-3.5 h-3.5" /> {isFr ? 'Rejoindre' : 'Join Class'}
+                      <Video className="w-3.5 h-3.5" />
+                      {isPeerStudy ? (isFr ? 'Rejoindre' : 'Join Study') : (isFr ? 'Rejoindre' : 'Join Class')}
                     </button>
-                  ) : room.status === 'SCHEDULED' && mode === 'student' ? (
+                  ) : room.status === 'SCHEDULED' && !isRoomHost ? (
                     <span className="text-xs text-blue-700 font-semibold flex items-center gap-1 flex-1">
                       <Clock className="w-3.5 h-3.5" /> {isFr ? 'Pas encore démarré' : 'Not started yet'}
                     </span>
@@ -538,31 +579,35 @@ export const VirtualClassroomHub: React.FC<VirtualClassroomHubProps> = ({
                     </span>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() => setRecordingsTarget(room)}
-                    className="rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 py-2 px-3 text-xs font-semibold flex items-center gap-1"
-                    title={isFr ? 'Voir les enregistrements' : 'View class recordings'}
-                  >
-                    <Video className="w-3.5 h-3.5 text-emerald-700" />
-                    {isFr ? 'Vidéos' : 'Recordings'}
-                    {Number(room.recording_count || 0) > 0 && (
-                      <span className="ml-0.5 rounded bg-emerald-100 px-1.5 text-[10px] font-bold text-emerald-800">
-                        {room.recording_count}
-                      </span>
-                    )}
-                  </button>
-                </div>
-
-                {mode !== 'student' && (
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  {!isPeerStudy && (
                     <button
                       type="button"
-                      onClick={() => setRecorderTarget({ room })}
-                      className="rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 py-1.5 px-2.5 text-[11px] font-semibold flex items-center gap-1"
+                      onClick={() => setRecordingsTarget(room)}
+                      className="rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 py-2 px-3 text-xs font-semibold flex items-center gap-1"
+                      title={isFr ? 'Voir les enregistrements' : 'View class recordings'}
                     >
-                      <HardDrive className="w-3 h-3" /> {isFr ? 'Enregistrer' : 'Record'}
+                      <Video className="w-3.5 h-3.5 text-emerald-700" />
+                      {isFr ? 'Vidéos' : 'Recordings'}
+                      {Number(room.recording_count || 0) > 0 && (
+                        <span className="ml-0.5 rounded bg-emerald-100 px-1.5 text-[10px] font-bold text-emerald-800">
+                          {room.recording_count}
+                        </span>
+                      )}
                     </button>
+                  )}
+                </div>
+
+                {isRoomHost && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {mode !== 'student' && (
+                      <button
+                        type="button"
+                        onClick={() => setRecorderTarget({ room })}
+                        className="rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 py-1.5 px-2.5 text-[11px] font-semibold flex items-center gap-1"
+                      >
+                        <HardDrive className="w-3 h-3" /> {isFr ? 'Enregistrer' : 'Record'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => void handleOpenSavedBoard(room.id)}
@@ -615,7 +660,8 @@ export const VirtualClassroomHub: React.FC<VirtualClassroomHubProps> = ({
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -625,7 +671,9 @@ export const VirtualClassroomHub: React.FC<VirtualClassroomHubProps> = ({
           <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-white border border-slate-200 shadow-2xl">
             <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-50">
               <h3 className="text-base font-bold text-slate-900">
-                {isFr ? 'Démarrer ou programmer une classe virtuelle' : 'Start or Schedule a Virtual Classroom'}
+                {mode === 'student'
+                  ? (isFr ? 'Créer une salle d’étude entre élèves' : 'Start or Schedule a Peer Study Session')
+                  : (isFr ? 'Démarrer ou programmer une classe virtuelle' : 'Start or Schedule a Virtual Classroom')}
               </h3>
               <button type="button" onClick={() => setShowCreate(false)} className="p-1 text-slate-500 hover:text-slate-800">
                 <X className="w-5 h-5" />
@@ -774,10 +822,12 @@ export const VirtualClassroomHub: React.FC<VirtualClassroomHubProps> = ({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">{isFr ? 'Objectifs / Description' : 'Objectives / Description'}</label>
                 <textarea rows={2} value={formDesc} onChange={(e) => setFormDesc(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs" />
               </div>
-              <label className="flex items-center gap-2 text-xs text-slate-700">
-                <input type="checkbox" checked={formWaitingRoom} onChange={(e) => setFormWaitingRoom(e.target.checked)} className="accent-emerald-700" />
-                {isFr ? 'Activer la salle d’attente' : 'Enable waiting room (host admits students)'}
-              </label>
+              {mode !== 'student' && (
+                <label className="flex items-center gap-2 text-xs text-slate-700">
+                  <input type="checkbox" checked={formWaitingRoom} onChange={(e) => setFormWaitingRoom(e.target.checked)} className="accent-emerald-700" />
+                  {isFr ? 'Activer la salle d’attente' : 'Enable waiting room (host admits students)'}
+                </label>
+              )}
               <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
                 <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold">
                   {isFr ? 'Annuler' : 'Cancel'}

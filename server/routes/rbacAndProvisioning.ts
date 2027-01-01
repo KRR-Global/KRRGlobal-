@@ -1247,10 +1247,29 @@ rbacAndProvisioningRouter.post(
     }
 
     const policy = await getAuthPolicySettings();
-    const provided = req.body?.newPassword ? String(req.body.newPassword) : '';
+    const minLen = Math.max(8, Number(policy.auth_min_password_length || 8));
+    const autoGenerate = Boolean(req.body?.autoGenerate);
+    let provided = req.body?.newPassword ? String(req.body.newPassword).trim() : '';
+    if (!provided && autoGenerate) {
+      const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+      const lower = 'abcdefghijkmnpqrstuvwxyz';
+      const digits = '23456789';
+      const symbols = '@#$!%*?';
+      const all = upper + lower + digits + symbols;
+      const pick = (pool: string) => pool[crypto.randomInt(0, pool.length)];
+      const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
+      while (chars.length < Math.max(12, minLen)) chars.push(pick(all));
+      for (let i = chars.length - 1; i > 0; i--) {
+        const j = crypto.randomInt(0, i + 1);
+        const tmp = chars[i];
+        chars[i] = chars[j];
+        chars[j] = tmp;
+      }
+      provided = chars.join('');
+    }
     const useResetLink = !provided;
-    if (!useResetLink && provided.length < policy.auth_min_password_length) {
-      res.status(400).json({ error: `Password must be at least ${policy.auth_min_password_length} characters.` });
+    if (!useResetLink && provided.length < minLen) {
+      res.status(400).json({ error: `Password must be at least ${minLen} characters.` });
       return;
     }
 
@@ -1281,10 +1300,15 @@ rbacAndProvisioningRouter.post(
             `UPDATE users SET
                password_hash = ?,
                must_change_password = 1,
+               email_verified = 1,
+               is_active = 1,
                last_password_changed_at = datetime('now')
              WHERE id = ? AND school_id = ?`
           )
           .run(hashPassword(provided), targetId, sid);
+        await db
+          .prepare(`UPDATE password_reset_tokens SET used_at = datetime('now') WHERE user_id = ? AND used_at IS NULL`)
+          .run(targetId);
       }
       await db.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(targetId);
     });
@@ -1317,7 +1341,7 @@ rbacAndProvisioningRouter.post(
         email: existing.email,
         mustChangePassword: true,
         sessionsRevoked: true,
-        resetMethod: useResetLink ? 'RESET_LINK_EMAIL' : 'EXPLICIT_PASSWORD',
+        resetMethod: useResetLink ? 'RESET_LINK_EMAIL' : autoGenerate ? 'TEMP_PASSWORD_GENERATED' : 'EXPLICIT_PASSWORD',
       },
       ipAddress: req.ip,
     });
@@ -1325,9 +1349,10 @@ rbacAndProvisioningRouter.post(
     res.json({
       ok: true,
       mustChangePassword: true,
-      resetMethod: useResetLink ? 'RESET_LINK_EMAIL' : 'EXPLICIT_PASSWORD',
+      resetMethod: useResetLink ? 'RESET_LINK_EMAIL' : 'TEMP_PASSWORD',
       resetExpiresAt: resetExpiresAt ?? undefined,
       sessionsRevoked: true,
+      ...(useResetLink ? {} : { tempPassword: provided }),
     });
   }
 );
