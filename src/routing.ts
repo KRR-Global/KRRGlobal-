@@ -65,6 +65,8 @@ export const PORTAL_KEY_TO_ROUTE: Record<string, string> = {
   boarding_portal: '/boarding',
   ict_portal: '/ict',
   teacher_portal: '/teacher',
+  nursery_portal: '/nursery',
+  primary_portal: '/primary',
   parent_portal: '/parent',
   student_portal: '/student',
   staff_workspace: '/staff',
@@ -277,4 +279,12 @@ export function buildPublicPath(opts: {
     return opts.hash ? `/#${encodeURIComponent(opts.hash)}` : '/';
   }
   return `/${view}`;
+}
+
+export function navigateAppPath(path: string): void {
+  const next = path.startsWith('/') ? path : `/${path}`;
+  if (window.location.pathname !== next) {
+    window.history.pushState({}, '', next);
+  }
+  window.dispatchEvent(new PopStateEvent('popstate'));
 }

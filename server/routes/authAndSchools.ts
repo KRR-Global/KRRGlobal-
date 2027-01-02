@@ -1240,6 +1240,40 @@ authAndSchoolsRouter.get('/auth/me', authenticate, async (req, res) => {
   res.json({ user: req.user, school, preferences: prefs, modules });
 });
 
+authAndSchoolsRouter.post('/auth/request-duty-post-assignment', authenticate, rateLimit(5, 60_000), async (req, res) => {
+  const user = req.user!;
+  const schoolId = req.effectiveSchoolId || user.school_id || null;
+  await logAudit({
+    schoolId: schoolId || 0,
+    actorUserId: user.id,
+    entityType: 'user_duty_post_request',
+    entityId: user.id,
+    action: 'DUTY_POST_ASSIGNMENT_REQUESTED',
+    details: { email: user.email, fullName: user.full_name, role: user.role },
+    ipAddress: req.ip,
+  });
+  if (schoolId) {
+    const admins = (await db
+      .prepare(
+        `SELECT email, full_name FROM users
+         WHERE school_id = ? AND is_active = 1 AND role IN ('school_owner', 'principal', 'school_administrator')
+         LIMIT 5`
+      )
+      .all(schoolId)) as Array<{ email: string; full_name: string }>;
+    for (const admin of admins) {
+      if (!admin.email) continue;
+      await sendEmailNotification({
+        schoolId,
+        to: admin.email,
+        subject: `Duty Post Assignment Request — ${user.full_name}`,
+        category: 'DUTY_POST_REQUEST',
+        html: `<p>Hello ${escapeHtml(admin.full_name)},</p><p>Staff member <strong>${escapeHtml(user.full_name)}</strong> (${escapeHtml(user.email)}) signed in without an active duty-post assignment and requested access review.</p>`,
+      }).catch(() => {});
+    }
+  }
+  res.json({ ok: true, message: 'Your school administrator has been notified.' });
+});
+
 authAndSchoolsRouter.get('/auth/sessions', authenticate, async (req, res) => {
   const currentHash = hashToken(extractSessionToken(req) || '');
   const sessions = (await db

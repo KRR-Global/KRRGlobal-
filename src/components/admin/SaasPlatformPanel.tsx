@@ -1467,30 +1467,80 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
         </button>
       </div>
 
-      {/* Quick Pitch Brochure & CSV Exports Bar */}
+      {/* Official Documentation, Confidential Presentation Guide & CSV Exports Bar */}
       <div className="flex flex-wrap items-center gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 text-xs">
-        <span className="font-semibold text-slate-600 dark:text-slate-300 mr-1">Sales &amp; Backups:</span>
+        <span className="font-semibold text-slate-600 dark:text-slate-300 mr-1">Official Guides &amp; Backups:</span>
         <a
           href={resolveApiUrl('/api/public/platform-guide.pdf?lang=en&download=1')}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 font-semibold hover:opacity-95"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F2942] text-white font-semibold hover:opacity-95"
         >
           <Download className="w-3.5 h-3.5" />
-          Pitch Guide PDF (EN)
+          Public Guide (8p EN)
         </a>
         <a
           href={resolveApiUrl('/api/public/platform-guide.pdf?lang=fr&download=1')}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
         >
           <Download className="w-3.5 h-3.5" />
-          Guide PDF (FR)
+          Guide Public (8p FR)
         </a>
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              const token = localStorage.getItem('krr_token') || '';
+              const resp = await fetch(resolveApiUrl('/api/saas/presentation-guide.pdf?lang=en&download=1'), {
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+              });
+              if (!resp.ok) throw new Error('Unable to download confidential presentation guide.');
+              const blob = await resp.blob();
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'KRR-GLOBAL-Confidential-Super-Admin-Presentation-10-Pages-EN.pdf';
+              a.click();
+              window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+            } catch (err) {
+              onNotify('error', (err as Error).message);
+            }
+          }}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700"
+        >
+          <Download className="w-3.5 h-3.5" />
+          Confidential Admin Deck (10p EN)
+        </button>
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              const token = localStorage.getItem('krr_token') || '';
+              const resp = await fetch(resolveApiUrl('/api/saas/presentation-guide.pdf?lang=fr&download=1'), {
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+              });
+              if (!resp.ok) throw new Error('Impossible de télécharger le guide confidentiel.');
+              const blob = await resp.blob();
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = 'KRR-GLOBAL-Guide-Confidentiel-Super-Admin-10-Pages-FR.pdf';
+              a.click();
+              window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+            } catch (err) {
+              onNotify('error', (err as Error).message);
+            }
+          }}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500 text-amber-800 dark:text-amber-300 bg-white dark:bg-slate-950 font-semibold hover:bg-amber-50 dark:hover:bg-amber-950/30"
+        >
+          <Download className="w-3.5 h-3.5" />
+          Guide Admin (10p FR)
+        </button>
         <button
           type="button"
           onClick={() => handleExportCsv('/api/saas/export/schools.csv', 'krr-schools-export.csv')}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
         >
           <FileText className="w-3.5 h-3.5" />
-          Export Schools CSV
+          Schools CSV
         </button>
         <button
           type="button"
@@ -1498,7 +1548,7 @@ export function SaasPlatformPanel({ lang, onNotify, onRefreshSchools }: SaasPlat
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
         >
           <FileText className="w-3.5 h-3.5" />
-          Export Applications CSV
+          Applications CSV
         </button>
       </div>
 

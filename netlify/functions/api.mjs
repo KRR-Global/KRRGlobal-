@@ -16,7 +16,7 @@ var __export = (target, all) => {
 // server/db/schema.ts
 import { sql } from "drizzle-orm";
 import { doublePrecision, index, integer, pgTable, serial, text, uniqueIndex } from "drizzle-orm/pg-core";
-var schools, users, education_streams, technical_trades, education_pathways, academic_years, classes, curriculum_versions, parents, admissions, documents, students, academic_history, subjects, academic_results, school_branding_assets, administrator_signatures, announcements, attendance, boarding_allocations, subject_elective_groups, class_subject_assignments, contact_inquiries, departments, developer_accounts, developer_api_plans, developer_api_orders, developer_api_subscriptions, developer_applications, developer_api_keys, developer_api_products, developer_webhooks, developer_webhook_deliveries, developer_api_usage_logs, developer_sessions, disciplinary_records, education_systems, email_logs, fee_discounts, student_invoices, fee_adjustments, school_fee_schedules, fee_structures, installment_policies, installment_plans, installment_schedules, payment_submissions, payment_transactions, financial_ledger, leave_requests, library_books, library_loans, marks_submission_logs, notification_preferences, ocr_extractions, official_receipts, password_reset_tokens, payment_allocations, payment_audit_logs, payment_proofs, payment_verifications, portal_messages, practical_assessments, receipt_signature_records, receipt_verifications, refund_records, report_card_records, report_card_scanner_configs, report_card_scans, saas_subscription_plans, saas_school_applications, saas_application_documents, saas_payment_submissions, saas_platform_settings, saas_subscription_history, scheduled_reminders, schema_migrations, school_events, school_module_settings, school_payment_accounts, school_public_pages, school_resources, school_subscriptions, sessions, staff_attendance, staff_profiles, student_assessments, student_fee_snapshots, student_subject_enrolments, system_configurations, teacher_assignments, timetable_slots, transport_routes, transport_allocations, website_advertising_settings, whatsapp_logs, cloud_storage_objects, infrastructure_settings, infrastructure_audit_logs, system_error_logs, cloud_backup_records, user_login_history, account_verification_tokens, rbac_roles, rbac_permissions, rbac_role_permissions, duty_posts, user_role_assignments, portal_configurations, portal_config_alerts, approval_workflows, approval_requests, school_expenses, staff_payroll_records, inventory_suppliers, inventory_items, inventory_stock_movements, purchase_requests, security_visitors, security_incidents, security_patrols, student_pickups, official_correspondence, issued_certificates, executive_tasks, management_meetings, student_welfare_records, student_lifecycle_events, parent_meeting_requests, audit_logs, platform_currencies, exchange_rates, translation_overrides, grading_scales, grading_scale_bands, competency_remarks, performance_level_descriptions, teacher_comment_categories, teacher_comment_bank, report_card_templates, report_card_template_versions, report_card_grade_overrides, subscription_notifications, student_conduct_evaluations, report_card_versions, super_admin_allowlist, parent_student_link_requests, whatsapp_platform_configs, whatsapp_ai_configs, whatsapp_school_configs, whatsapp_templates, whatsapp_notification_rules, whatsapp_knowledge_base, whatsapp_recipient_groups, whatsapp_conversations, whatsapp_campaigns, whatsapp_messages, whatsapp_delivery_events, whatsapp_support_tickets, whatsapp_consents, education_levels, school_education_levels, education_level_terms, nursery_learning_areas, nursery_assessment_scales, nursery_assessments, nursery_report_cards, nursery_collection_logs, student_extended_profiles, primary_assessment_weights, primary_lesson_plans, primary_homework, student_promotions, role_education_level_scopes, virtual_classroom_platform_configs, virtual_classroom_school_configs, virtual_classrooms, virtual_classroom_participants, virtual_classroom_whiteboards, virtual_classroom_whiteboard_versions, virtual_classroom_whiteboard_assets, virtual_classroom_questions, virtual_classroom_messages, virtual_classroom_polls, virtual_classroom_poll_responses, virtual_classroom_materials, virtual_classroom_submissions, virtual_classroom_recordings, virtual_classroom_breakout_rooms, virtual_classroom_consents, virtual_classroom_events_log, past_exam_questions, ai_assistant_conversations, ai_assistant_messages, ALL_TABLES_IN_FK_ORDER, TABLES_WITHOUT_ID, schema;
+var schools, users, education_streams, technical_trades, education_pathways, academic_years, classes, curriculum_versions, parents, admissions, documents, students, academic_history, subjects, academic_results, school_branding_assets, administrator_signatures, announcements, attendance, boarding_allocations, subject_elective_groups, class_subject_assignments, contact_inquiries, departments, developer_accounts, developer_api_plans, developer_api_orders, developer_api_subscriptions, developer_applications, developer_api_keys, developer_api_products, developer_webhooks, developer_webhook_deliveries, developer_api_usage_logs, developer_sessions, disciplinary_records, education_systems, email_logs, fee_discounts, student_invoices, fee_adjustments, school_fee_schedules, fee_structures, installment_policies, installment_plans, installment_schedules, payment_submissions, payment_transactions, financial_ledger, leave_requests, library_books, library_loans, marks_submission_logs, notification_preferences, ocr_extractions, official_receipts, password_reset_tokens, payment_allocations, payment_audit_logs, payment_proofs, payment_verifications, portal_messages, practical_assessments, receipt_signature_records, receipt_verifications, refund_records, report_card_records, report_card_scanner_configs, report_card_scans, saas_subscription_plans, saas_school_applications, saas_application_documents, saas_payment_submissions, saas_platform_settings, saas_subscription_history, scheduled_reminders, schema_migrations, school_events, school_module_settings, school_payment_accounts, school_public_pages, school_resources, school_subscriptions, sessions, staff_attendance, staff_profiles, student_assessments, student_fee_snapshots, student_subject_enrolments, system_configurations, teacher_assignments, timetable_slots, transport_routes, transport_allocations, website_advertising_settings, whatsapp_logs, cloud_storage_objects, infrastructure_settings, infrastructure_audit_logs, system_error_logs, cloud_backup_records, user_login_history, account_verification_tokens, rbac_roles, rbac_permissions, rbac_role_permissions, duty_posts, user_role_assignments, portal_configurations, portal_config_alerts, approval_workflows, approval_requests, school_expenses, staff_payroll_records, inventory_suppliers, inventory_items, inventory_stock_movements, purchase_requests, security_visitors, security_incidents, security_patrols, student_pickups, official_correspondence, issued_certificates, executive_tasks, management_meetings, student_welfare_records, student_lifecycle_events, parent_meeting_requests, audit_logs, platform_currencies, exchange_rates, translation_overrides, grading_scales, grading_scale_bands, competency_remarks, performance_level_descriptions, teacher_comment_categories, teacher_comment_bank, report_card_templates, report_card_template_versions, report_card_grade_overrides, subscription_notifications, student_conduct_evaluations, report_card_versions, super_admin_allowlist, parent_student_link_requests, whatsapp_platform_configs, whatsapp_ai_configs, whatsapp_school_configs, whatsapp_templates, whatsapp_notification_rules, whatsapp_knowledge_base, whatsapp_recipient_groups, whatsapp_conversations, whatsapp_campaigns, whatsapp_messages, whatsapp_delivery_events, whatsapp_support_tickets, whatsapp_consents, education_levels, school_education_levels, education_level_terms, nursery_learning_areas, nursery_assessment_scales, nursery_assessments, nursery_report_cards, nursery_collection_logs, student_extended_profiles, primary_assessment_weights, primary_lesson_plans, primary_homework, student_promotions, role_education_level_scopes, virtual_classroom_platform_configs, virtual_classroom_school_configs, virtual_classrooms, virtual_classroom_participants, virtual_classroom_whiteboards, virtual_classroom_whiteboard_versions, virtual_classroom_whiteboard_assets, virtual_classroom_questions, virtual_classroom_messages, virtual_classroom_polls, virtual_classroom_poll_responses, virtual_classroom_materials, virtual_classroom_submissions, virtual_classroom_recordings, virtual_classroom_breakout_rooms, virtual_classroom_consents, virtual_classroom_events_log, past_exam_questions, ai_assistant_conversations, ai_assistant_messages, generated_platform_guides, ALL_TABLES_IN_FK_ORDER, TABLES_WITHOUT_ID, schema;
 var init_schema = __esm({
   "server/db/schema.ts"() {
     schools = pgTable("schools", {
@@ -1127,7 +1127,12 @@ var init_schema = __esm({
       exchange_rate_applied: doublePrecision("exchange_rate_applied"),
       converted_amount: doublePrecision("converted_amount"),
       target_currency: text("target_currency").notNull().default(""),
-      conversion_source: text("conversion_source").notNull().default("")
+      conversion_source: text("conversion_source").notNull().default(""),
+      reissue_count: integer("reissue_count").notNull().default(0),
+      last_reissued_at: text("last_reissued_at").default(""),
+      last_reissued_by: integer("last_reissued_by").references(() => users.id, { onDelete: "set null" }),
+      term_label: text("term_label").notNull().default(""),
+      is_copy: integer("is_copy").notNull().default(0)
     });
     password_reset_tokens = pgTable("password_reset_tokens", {
       id: serial("id").primaryKey(),
@@ -1832,9 +1837,18 @@ var init_schema = __esm({
       start_time: text("start_time").notNull(),
       end_time: text("end_time").notNull(),
       room_label: text("room_label").default(""),
+      term: text("term").notNull().default("Term 1"),
+      slot_type: text("slot_type").notNull().default("LESSON"),
+      is_published: integer("is_published").notNull().default(0),
+      published_at: text("published_at").default(""),
+      published_by: integer("published_by").references(() => users.id, { onDelete: "set null" }),
+      notes: text("notes").default(""),
+      updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
       created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
     }, (table) => [
-      index("idx_timetable_class").on(table.school_id, table.class_id, table.day_of_week)
+      index("idx_timetable_class").on(table.school_id, table.class_id, table.day_of_week),
+      index("idx_timetable_teacher").on(table.school_id, table.teacher_user_id, table.day_of_week),
+      index("idx_timetable_published").on(table.school_id, table.is_published, table.term)
     ]);
     transport_routes = pgTable("transport_routes", {
       id: serial("id").primaryKey(),
@@ -3587,6 +3601,7 @@ var init_schema = __esm({
       storage_file_uuid: text("storage_file_uuid").notNull(),
       download_count: integer("download_count").notNull().default(0),
       is_published: integer("is_published").notNull().default(1),
+      language: text("language").notNull().default("en"),
       uploaded_by_user_id: integer("uploaded_by_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
       created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`),
       updated_at: text("updated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
@@ -3614,7 +3629,22 @@ var init_schema = __esm({
       model_name: text("model_name").notNull().default("gemini-helium"),
       created_at: text("created_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
     });
-    ALL_TABLES_IN_FK_ORDER = ["schools", "users", "super_admin_allowlist", "platform_currencies", "exchange_rates", "translation_overrides", "grading_scales", "grading_scale_bands", "competency_remarks", "performance_level_descriptions", "teacher_comment_categories", "teacher_comment_bank", "report_card_templates", "report_card_template_versions", "education_levels", "school_education_levels", "education_streams", "technical_trades", "education_pathways", "academic_years", "education_level_terms", "classes", "curriculum_versions", "parents", "admissions", "documents", "students", "student_extended_profiles", "parent_student_link_requests", "academic_history", "subjects", "academic_results", "school_branding_assets", "administrator_signatures", "announcements", "attendance", "nursery_learning_areas", "nursery_assessment_scales", "nursery_assessments", "nursery_report_cards", "nursery_collection_logs", "primary_assessment_weights", "primary_lesson_plans", "primary_homework", "student_promotions", "role_education_level_scopes", "boarding_allocations", "subject_elective_groups", "class_subject_assignments", "contact_inquiries", "departments", "developer_accounts", "developer_applications", "developer_api_plans", "developer_api_products", "developer_api_orders", "developer_api_subscriptions", "developer_api_keys", "developer_api_usage_logs", "developer_sessions", "developer_webhooks", "developer_webhook_deliveries", "disciplinary_records", "education_systems", "email_logs", "fee_discounts", "student_invoices", "fee_adjustments", "school_fee_schedules", "fee_structures", "installment_policies", "installment_plans", "installment_schedules", "payment_submissions", "payment_transactions", "financial_ledger", "leave_requests", "library_books", "library_loans", "marks_submission_logs", "notification_preferences", "ocr_extractions", "official_receipts", "password_reset_tokens", "payment_allocations", "payment_audit_logs", "payment_proofs", "payment_verifications", "portal_messages", "practical_assessments", "receipt_signature_records", "receipt_verifications", "refund_records", "report_card_records", "report_card_versions", "report_card_grade_overrides", "student_conduct_evaluations", "report_card_scanner_configs", "report_card_scans", "saas_subscription_plans", "saas_school_applications", "saas_application_documents", "saas_payment_submissions", "saas_platform_settings", "saas_subscription_history", "scheduled_reminders", "schema_migrations", "school_events", "school_module_settings", "school_payment_accounts", "school_public_pages", "school_resources", "school_subscriptions", "subscription_notifications", "sessions", "staff_attendance", "staff_profiles", "student_assessments", "student_fee_snapshots", "student_subject_enrolments", "system_configurations", "teacher_assignments", "timetable_slots", "transport_routes", "transport_allocations", "website_advertising_settings", "whatsapp_logs", "whatsapp_platform_configs", "whatsapp_ai_configs", "whatsapp_school_configs", "whatsapp_templates", "whatsapp_notification_rules", "whatsapp_knowledge_base", "whatsapp_recipient_groups", "whatsapp_conversations", "whatsapp_campaigns", "whatsapp_messages", "whatsapp_delivery_events", "whatsapp_support_tickets", "whatsapp_consents", "cloud_storage_objects", "infrastructure_settings", "infrastructure_audit_logs", "system_error_logs", "cloud_backup_records", "user_login_history", "account_verification_tokens", "rbac_roles", "rbac_permissions", "rbac_role_permissions", "duty_posts", "user_role_assignments", "portal_configurations", "portal_config_alerts", "approval_workflows", "approval_requests", "school_expenses", "staff_payroll_records", "inventory_suppliers", "inventory_items", "inventory_stock_movements", "purchase_requests", "security_visitors", "security_incidents", "security_patrols", "student_pickups", "official_correspondence", "issued_certificates", "executive_tasks", "management_meetings", "student_welfare_records", "student_lifecycle_events", "parent_meeting_requests", "audit_logs", "virtual_classroom_platform_configs", "virtual_classroom_school_configs", "virtual_classrooms", "virtual_classroom_participants", "virtual_classroom_whiteboards", "virtual_classroom_messages", "virtual_classroom_polls", "virtual_classroom_poll_responses", "virtual_classroom_materials", "virtual_classroom_submissions", "virtual_classroom_recordings", "virtual_classroom_breakout_rooms", "virtual_classroom_consents", "virtual_classroom_events_log", "virtual_classroom_whiteboard_versions", "virtual_classroom_whiteboard_assets", "virtual_classroom_questions", "past_exam_questions", "ai_assistant_conversations", "ai_assistant_messages"];
+    generated_platform_guides = pgTable("generated_platform_guides", {
+      id: serial("id").primaryKey(),
+      guide_key: text("guide_key").notNull(),
+      lang: text("lang").notNull().default("en"),
+      version: integer("version").notNull().default(1),
+      source_revision: text("source_revision").notNull(),
+      page_count: integer("page_count").notNull(),
+      storage_file_uuid: text("storage_file_uuid").notNull(),
+      file_sha256: text("file_sha256").notNull(),
+      size_bytes: integer("size_bytes").notNull().default(0),
+      generated_by: integer("generated_by").references(() => users.id, { onDelete: "set null" }),
+      generated_at: text("generated_at").notNull().default(sql`to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')`)
+    }, (table) => [
+      uniqueIndex("uq_generated_platform_guides_key_lang").on(table.guide_key, table.lang)
+    ]);
+    ALL_TABLES_IN_FK_ORDER = ["schools", "users", "super_admin_allowlist", "platform_currencies", "exchange_rates", "translation_overrides", "grading_scales", "grading_scale_bands", "competency_remarks", "performance_level_descriptions", "teacher_comment_categories", "teacher_comment_bank", "report_card_templates", "report_card_template_versions", "education_levels", "school_education_levels", "education_streams", "technical_trades", "education_pathways", "academic_years", "education_level_terms", "classes", "curriculum_versions", "parents", "admissions", "documents", "students", "student_extended_profiles", "parent_student_link_requests", "academic_history", "subjects", "academic_results", "school_branding_assets", "administrator_signatures", "announcements", "attendance", "nursery_learning_areas", "nursery_assessment_scales", "nursery_assessments", "nursery_report_cards", "nursery_collection_logs", "primary_assessment_weights", "primary_lesson_plans", "primary_homework", "student_promotions", "role_education_level_scopes", "boarding_allocations", "subject_elective_groups", "class_subject_assignments", "contact_inquiries", "departments", "developer_accounts", "developer_applications", "developer_api_plans", "developer_api_products", "developer_api_orders", "developer_api_subscriptions", "developer_api_keys", "developer_api_usage_logs", "developer_sessions", "developer_webhooks", "developer_webhook_deliveries", "disciplinary_records", "education_systems", "email_logs", "fee_discounts", "student_invoices", "fee_adjustments", "school_fee_schedules", "fee_structures", "installment_policies", "installment_plans", "installment_schedules", "payment_submissions", "payment_transactions", "financial_ledger", "leave_requests", "library_books", "library_loans", "marks_submission_logs", "notification_preferences", "ocr_extractions", "official_receipts", "password_reset_tokens", "payment_allocations", "payment_audit_logs", "payment_proofs", "payment_verifications", "portal_messages", "practical_assessments", "receipt_signature_records", "receipt_verifications", "refund_records", "report_card_records", "report_card_versions", "report_card_grade_overrides", "student_conduct_evaluations", "report_card_scanner_configs", "report_card_scans", "saas_subscription_plans", "saas_school_applications", "saas_application_documents", "saas_payment_submissions", "saas_platform_settings", "saas_subscription_history", "scheduled_reminders", "schema_migrations", "school_events", "school_module_settings", "school_payment_accounts", "school_public_pages", "school_resources", "school_subscriptions", "subscription_notifications", "sessions", "staff_attendance", "staff_profiles", "student_assessments", "student_fee_snapshots", "student_subject_enrolments", "system_configurations", "teacher_assignments", "timetable_slots", "transport_routes", "transport_allocations", "website_advertising_settings", "whatsapp_logs", "whatsapp_platform_configs", "whatsapp_ai_configs", "whatsapp_school_configs", "whatsapp_templates", "whatsapp_notification_rules", "whatsapp_knowledge_base", "whatsapp_recipient_groups", "whatsapp_conversations", "whatsapp_campaigns", "whatsapp_messages", "whatsapp_delivery_events", "whatsapp_support_tickets", "whatsapp_consents", "cloud_storage_objects", "infrastructure_settings", "infrastructure_audit_logs", "system_error_logs", "cloud_backup_records", "user_login_history", "account_verification_tokens", "rbac_roles", "rbac_permissions", "rbac_role_permissions", "duty_posts", "user_role_assignments", "portal_configurations", "portal_config_alerts", "approval_workflows", "approval_requests", "school_expenses", "staff_payroll_records", "inventory_suppliers", "inventory_items", "inventory_stock_movements", "purchase_requests", "security_visitors", "security_incidents", "security_patrols", "student_pickups", "official_correspondence", "issued_certificates", "executive_tasks", "management_meetings", "student_welfare_records", "student_lifecycle_events", "parent_meeting_requests", "audit_logs", "virtual_classroom_platform_configs", "virtual_classroom_school_configs", "virtual_classrooms", "virtual_classroom_participants", "virtual_classroom_whiteboards", "virtual_classroom_messages", "virtual_classroom_polls", "virtual_classroom_poll_responses", "virtual_classroom_materials", "virtual_classroom_submissions", "virtual_classroom_recordings", "virtual_classroom_breakout_rooms", "virtual_classroom_consents", "virtual_classroom_events_log", "virtual_classroom_whiteboard_versions", "virtual_classroom_whiteboard_assets", "virtual_classroom_questions", "past_exam_questions", "ai_assistant_conversations", "ai_assistant_messages", "generated_platform_guides"];
     TABLES_WITHOUT_ID = /* @__PURE__ */ new Set([
       "developer_sessions",
       "report_card_scanner_configs",
@@ -3817,7 +3847,8 @@ var init_schema = __esm({
       virtual_classroom_questions,
       past_exam_questions,
       ai_assistant_conversations,
-      ai_assistant_messages
+      ai_assistant_messages,
+      generated_platform_guides
     };
   }
 });
@@ -8768,12 +8799,13 @@ async function initializeDatabase() {
                   (SELECT 1 FROM schema_migrations WHERE version = '018_permanent_cloud_and_infra_configs' LIMIT 1) AS has_018,
                   (SELECT 1 FROM schema_migrations WHERE version = '019_virtual_classroom' LIMIT 1) AS has_019,
                   (SELECT 1 FROM schema_migrations WHERE version = '020_virtual_classroom_whiteboard' LIMIT 1) AS has_020,
-                  (SELECT 1 FROM schema_migrations WHERE version = '021_past_questions_ai_peer_study' LIMIT 1) AS has_021
+                  (SELECT 1 FROM schema_migrations WHERE version = '021_past_questions_ai_peer_study' LIMIT 1) AS has_021,
+                  (SELECT 1 FROM schema_migrations WHERE version = '022_timetable_guides_receipts_upgrade' LIMIT 1) AS has_022
            FROM system_configurations sc
            WHERE sc.key = 'schema_bootstrap_fingerprint'
            LIMIT 1`
       ).get();
-      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1 && Number(stamp.has_015) === 1 && Number(stamp.has_016) === 1 && Number(stamp.has_017) === 1 && Number(stamp.has_018) === 1 && Number(stamp.has_019) === 1 && Number(stamp.has_020) === 1 && Number(stamp.has_021) === 1) {
+      if (stamp?.fingerprint === targetFingerprint && Number(stamp.has_014) === 1 && Number(stamp.has_013) === 1 && Number(stamp.has_015) === 1 && Number(stamp.has_016) === 1 && Number(stamp.has_017) === 1 && Number(stamp.has_018) === 1 && Number(stamp.has_019) === 1 && Number(stamp.has_020) === 1 && Number(stamp.has_021) === 1 && Number(stamp.has_022) === 1) {
         const { refreshCloudCredentialsCache: refreshCloudCredentialsCache3 } = await Promise.resolve().then(() => (init_storageService(), storageService_exports));
         await Promise.all([
           refreshSuperAdminAllowlistCache2(),
@@ -9527,6 +9559,13 @@ async function initializeDatabase() {
     await db.prepare(recMigSql).run(
       "021_past_questions_ai_peer_study",
       "Add VP past exam questions repository, persistent Gemini AI study and lesson prep conversations, and student peer study classrooms"
+    );
+  }
+  const seeded022 = await db.prepare(`SELECT version FROM schema_migrations WHERE version = ?`).get("022_timetable_guides_receipts_upgrade");
+  if (!seeded022) {
+    await db.prepare(recMigSql).run(
+      "022_timetable_guides_receipts_upgrade",
+      "Add timetable term/slot_type/publish columns, past question language column, receipt reissue metadata, and generated_platform_guides freshness registry table"
     );
   }
   const { refreshCloudCredentialsCache: refreshCloudCredentialsCache2 } = await Promise.resolve().then(() => (init_storageService(), storageService_exports));
@@ -23551,6 +23590,38 @@ authAndSchoolsRouter.get("/auth/me", authenticate, async (req, res) => {
   const modules = req.effectiveSchoolId ? await db.prepare(`SELECT * FROM school_module_settings WHERE school_id = ?`).get(req.effectiveSchoolId) : null;
   res.json({ user: req.user, school, preferences: prefs, modules });
 });
+authAndSchoolsRouter.post("/auth/request-duty-post-assignment", authenticate, rateLimit(5, 6e4), async (req, res) => {
+  const user = req.user;
+  const schoolId = req.effectiveSchoolId || user.school_id || null;
+  await logAudit({
+    schoolId: schoolId || 0,
+    actorUserId: user.id,
+    entityType: "user_duty_post_request",
+    entityId: user.id,
+    action: "DUTY_POST_ASSIGNMENT_REQUESTED",
+    details: { email: user.email, fullName: user.full_name, role: user.role },
+    ipAddress: req.ip
+  });
+  if (schoolId) {
+    const admins = await db.prepare(
+      `SELECT email, full_name FROM users
+         WHERE school_id = ? AND is_active = 1 AND role IN ('school_owner', 'principal', 'school_administrator')
+         LIMIT 5`
+    ).all(schoolId);
+    for (const admin of admins) {
+      if (!admin.email) continue;
+      await sendEmailNotification({
+        schoolId,
+        to: admin.email,
+        subject: `Duty Post Assignment Request \u2014 ${user.full_name}`,
+        category: "DUTY_POST_REQUEST",
+        html: `<p>Hello ${escapeHtml(admin.full_name)},</p><p>Staff member <strong>${escapeHtml(user.full_name)}</strong> (${escapeHtml(user.email)}) signed in without an active duty-post assignment and requested access review.</p>`
+      }).catch(() => {
+      });
+    }
+  }
+  res.json({ ok: true, message: "Your school administrator has been notified." });
+});
 authAndSchoolsRouter.get("/auth/sessions", authenticate, async (req, res) => {
   const currentHash = hashToken(extractSessionToken(req) || "");
   const sessions2 = await db.prepare(
@@ -29478,6 +29549,20 @@ developerApiRouter.get("/v1/openapi.json", async (req, res) => {
           responses: { "200": { description: "Published fee schedule snapshot" } }
         }
       },
+      "/api/v1/schools/{slug}/announcements": {
+        get: {
+          summary: "Get active public school announcements",
+          parameters: [{ name: "slug", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Array of published public announcements" } }
+        }
+      },
+      "/api/v1/schools/{slug}/past-questions": {
+        get: {
+          summary: "List published past exam question metadata for a school",
+          parameters: [{ name: "slug", in: "path", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "Array of past exam paper metadata records" } }
+        }
+      },
       "/api/v1/verify/receipt/{code}": {
         get: {
           summary: "Verify official tuition receipt",
@@ -29604,6 +29689,44 @@ developerApiRouter.post("/developer/logout", authenticateDeveloper, async (req, 
     await db.prepare(`DELETE FROM developer_sessions WHERE token_hash = ?`).run(hashToken(token));
   }
   res.json({ ok: true });
+});
+developerApiRouter.post("/developer/change-password", authenticateDeveloper, async (req, res) => {
+  const { currentPassword, newPassword } = req.body ?? {};
+  const nextPass = String(newPassword || "");
+  if (!currentPassword || nextPass.length < 8) {
+    res.status(400).json({ error: "Current password and a new password of at least 8 characters are required." });
+    return;
+  }
+  if (nextPass === String(currentPassword)) {
+    res.status(400).json({ error: "New password must be different from your current password." });
+    return;
+  }
+  const row = await db.prepare(`SELECT id, password_hash FROM developer_accounts WHERE id = ?`).get(req.developer.id);
+  if (!row || !verifyPassword(String(currentPassword), row.password_hash)) {
+    res.status(401).json({ error: "Current password is incorrect." });
+    return;
+  }
+  await db.prepare(`UPDATE developer_accounts SET password_hash = ?, updated_at = datetime('now') WHERE id = ?`).run(hashPassword(nextPass), req.developer.id);
+  const activeToken = req.headers.authorization?.slice(7).trim();
+  if (activeToken) {
+    await db.prepare(`DELETE FROM developer_sessions WHERE developer_id = ? AND token_hash != ?`).run(req.developer.id, hashToken(activeToken));
+  } else {
+    await db.prepare(`DELETE FROM developer_sessions WHERE developer_id = ?`).run(req.developer.id);
+  }
+  res.json({ ok: true, message: "Password updated successfully." });
+});
+developerApiRouter.get("/developer/usage-logs", authenticateDeveloper, async (req, res) => {
+  const limit = Math.min(200, Math.max(10, Number(req.query.limit || 100)));
+  const logs = await db.prepare(
+    `SELECT l.id, l.endpoint, l.method, l.status_code, l.latency_ms, l.ip_address, l.created_at,
+              k.key_prefix, k.key_name AS key_label
+       FROM developer_api_usage_logs l
+       LEFT JOIN developer_api_keys k ON k.id = l.api_key_id
+       WHERE l.developer_id = ?
+       ORDER BY l.id DESC
+       LIMIT ?`
+  ).all(req.developer.id, limit);
+  res.json({ logs });
 });
 developerApiRouter.get("/developer/dashboard", authenticateDeveloper, async (req, res) => {
   const devId = req.developer.id;
@@ -29755,6 +29878,17 @@ developerApiRouter.patch("/developer/apps/:id", authenticateDeveloper, async (re
   );
   res.json({ application: await db.prepare(`SELECT * FROM developer_applications WHERE id = ?`).get(appId) });
 });
+developerApiRouter.delete("/developer/apps/:id", authenticateDeveloper, async (req, res) => {
+  const appId = Number(req.params.id);
+  const existing = await db.prepare(`SELECT id FROM developer_applications WHERE id = ? AND developer_id = ?`).get(appId, req.developer.id);
+  if (!existing) {
+    res.status(404).json({ error: "Developer application not found." });
+    return;
+  }
+  await db.prepare(`UPDATE developer_webhooks SET application_id = NULL WHERE application_id = ? AND developer_id = ?`).run(appId, req.developer.id);
+  await db.prepare(`DELETE FROM developer_applications WHERE id = ? AND developer_id = ?`).run(appId, req.developer.id);
+  res.json({ ok: true });
+});
 developerApiRouter.post("/developer/webhooks", authenticateDeveloper, async (req, res) => {
   const { url, events, description, applicationId, apiKeyId } = req.body ?? {};
   let validUrl;
@@ -29834,6 +29968,28 @@ developerApiRouter.delete("/developer/webhooks/:id", authenticateDeveloper, asyn
   }
   await db.prepare(`DELETE FROM developer_webhooks WHERE id = ? AND developer_id = ?`).run(webhookId, req.developer.id);
   res.json({ ok: true });
+});
+developerApiRouter.post("/developer/webhooks/:id/rotate-secret", authenticateDeveloper, async (req, res) => {
+  const webhookId = Number(req.params.id);
+  const existing = await db.prepare(`SELECT id FROM developer_webhooks WHERE id = ? AND developer_id = ?`).get(webhookId, req.developer.id);
+  if (!existing) {
+    res.status(404).json({ error: "Webhook endpoint not found." });
+    return;
+  }
+  const rawSecret = `whsec_${crypto18.randomBytes(24).toString("hex")}`;
+  const secretPrefix = rawSecret.slice(0, 12);
+  const encrypted = encryptWebhookSecret(rawSecret);
+  await db.prepare(
+    `UPDATE developer_webhooks
+       SET signing_secret_encrypted = ?, secret_prefix = ?, updated_at = datetime('now')
+       WHERE id = ? AND developer_id = ?`
+  ).run(encrypted, secretPrefix, webhookId, req.developer.id);
+  res.json({
+    ok: true,
+    secretPrefix,
+    signingSecret: rawSecret,
+    notice: "Previous signing secret is now invalid. Save your new HMAC-SHA256 secret now."
+  });
 });
 developerApiRouter.post("/developer/webhooks/:id/test", authenticateDeveloper, async (req, res) => {
   const webhookId = Number(req.params.id);
@@ -30717,6 +30873,52 @@ developerApiRouter.get("/v1/schools/:slug/fee-schedule", authenticateDeveloperAp
     } : null,
     activeMobileMoneyAccounts: paymentAccounts
   });
+});
+developerApiRouter.get("/v1/schools/:slug/announcements", authenticateDeveloperApiKey("schools:read"), async (req, res) => {
+  const ctx = req.apiKeyCtx;
+  const slug = String(req.params.slug || "").trim();
+  const school = await db.prepare(`SELECT id, slug, name FROM schools WHERE slug = ? AND is_active = 1`).get(slug);
+  if (!school) {
+    res.status(404).json({ error: "School not found." });
+    return;
+  }
+  if (ctx.schoolId && ctx.schoolId !== school.id) {
+    res.status(403).json({ error: "API key is restricted to a different school tenant." });
+    return;
+  }
+  const announcements2 = await db.prepare(
+    `SELECT id, title, body, created_at
+       FROM announcements
+       WHERE school_id = ? AND is_public = 1
+       ORDER BY created_at DESC
+       LIMIT 25`
+  ).all(school.id);
+  res.json({ school, announcements: announcements2 });
+});
+developerApiRouter.get("/v1/schools/:slug/past-questions", authenticateDeveloperApiKey("academics:read"), async (req, res) => {
+  const ctx = req.apiKeyCtx;
+  const slug = String(req.params.slug || "").trim();
+  const school = await db.prepare(`SELECT id, slug, name FROM schools WHERE slug = ? AND is_active = 1`).get(slug);
+  if (!school) {
+    res.status(404).json({ error: "School not found." });
+    return;
+  }
+  if (ctx.schoolId && ctx.schoolId !== school.id) {
+    res.status(403).json({ error: "API key is restricted to a different school tenant." });
+    return;
+  }
+  const papers = await db.prepare(
+    `SELECT pq.id, pq.title, pq.description, pq.exam_year, pq.exam_body, pq.paper_type,
+              pq.education_level_code, pq.original_filename, pq.mime_type, pq.created_at,
+              c.name AS class_name, sub.name AS subject_name, sub.code AS subject_code
+       FROM past_exam_questions pq
+       LEFT JOIN classes c ON c.id = pq.class_id
+       LEFT JOIN subjects sub ON sub.id = pq.subject_id
+       WHERE pq.school_id = ? AND pq.is_published = 1
+       ORDER BY pq.exam_year DESC, pq.created_at DESC
+       LIMIT 100`
+  ).all(school.id);
+  res.json({ school, pastQuestions: papers });
 });
 developerApiRouter.get("/v1/verify/receipt/:code", authenticateDeveloperApiKey("verify:read"), async (req, res) => {
   const ctx = req.apiKeyCtx;
@@ -32397,6 +32599,203 @@ init_security();
 import crypto21 from "crypto";
 import { Router as Router9 } from "express";
 init_rbacService();
+
+// server/services/timetablePdfService.ts
+import PDFDocument4 from "pdfkit";
+var DAY_LABELS_EN = ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+var DAY_LABELS_FR = ["", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+async function generateTimetablePdf(params) {
+  const isFr = params.lang === "fr";
+  const dayNames = isFr ? DAY_LABELS_FR : DAY_LABELS_EN;
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument4({ size: "A4", layout: "landscape", margin: 32 });
+    const chunks = [];
+    doc.on("data", (c) => chunks.push(c));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+    const pageW = doc.page.width - 64;
+    const navy = "#0F2942";
+    const gold = "#D97706";
+    const border = "#CBD5E1";
+    const light = "#F8FAFC";
+    doc.rect(32, 32, pageW, 64).fill(navy);
+    doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(15).text(params.schoolName, 46, 44, {
+      width: pageW - 220
+    });
+    const metaLine = [params.schoolAddress, params.schoolContact].filter(Boolean).join("  \u2022  ");
+    if (metaLine) {
+      doc.font("Helvetica").fontSize(8).fillColor("#CBD5E1").text(metaLine, 46, 66, { width: pageW - 220 });
+    }
+    doc.font("Helvetica-Bold").fontSize(12).fillColor("#FBBF24").text(params.title, pageW - 190, 44, {
+      width: 205,
+      align: "right"
+    });
+    doc.font("Helvetica").fontSize(8.5).fillColor("#E2E8F0").text(
+      `${params.subtitle}  \u2022  ${params.term}`,
+      pageW - 190,
+      64,
+      { width: 205, align: "right" }
+    );
+    const startY = 112;
+    const filtered = params.viewMode === "daily" && params.dayFilter ? params.slots.filter((s) => Number(s.day_of_week) === Number(params.dayFilter)) : params.slots;
+    if (params.viewMode === "daily") {
+      const headers = isFr ? ["Horaire", "Type", "Classe", "Mati\xE8re", "Enseignant", "Salle"] : ["Time", "Type", "Class", "Subject", "Teacher", "Room / Lab"];
+      const colWidths = [95, 78, 120, 175, 165, pageW - 633];
+      let y = startY;
+      doc.rect(32, y, pageW, 24).fill("#E2E8F0");
+      let cx = 32;
+      headers.forEach((h, idx) => {
+        doc.fillColor(navy).font("Helvetica-Bold").fontSize(8.5).text(h, cx + 6, y + 7, { width: colWidths[idx] - 10 });
+        cx += colWidths[idx];
+      });
+      y += 24;
+      if (filtered.length === 0) {
+        doc.fillColor("#64748B").font("Helvetica").fontSize(10).text(
+          isFr ? "Aucun cr\xE9neau publi\xE9 pour cette journ\xE9e." : "No scheduled slots found for this day.",
+          32,
+          y + 18,
+          { width: pageW, align: "center" }
+        );
+      } else {
+        for (let i = 0; i < filtered.length; i += 1) {
+          const sl = filtered[i];
+          if (y > doc.page.height - 56) {
+            doc.addPage({ size: "A4", layout: "landscape", margin: 32 });
+            y = 40;
+          }
+          const rowH = 26;
+          doc.rect(32, y, pageW, rowH).fillAndStroke(i % 2 === 0 ? "#FFFFFF" : light, border);
+          const vals = [
+            `${sl.start_time} - ${sl.end_time}`,
+            String(sl.slot_type || "LESSON").replace(/_/g, " "),
+            sl.class_name,
+            sl.subject_name,
+            sl.teacher_name || "\u2014",
+            sl.room_label || "\u2014"
+          ];
+          cx = 32;
+          vals.forEach((v, idx) => {
+            doc.fillColor("#0F172A").font(idx === 0 || idx === 3 ? "Helvetica-Bold" : "Helvetica").fontSize(8).text(v, cx + 6, y + 8, { width: colWidths[idx] - 10, ellipsis: true });
+            cx += colWidths[idx];
+          });
+          y += rowH;
+        }
+      }
+    } else {
+      const hasSat = filtered.some((s) => Number(s.day_of_week) === 6);
+      const hasSun = filtered.some((s) => Number(s.day_of_week) === 7);
+      const activeDays = [1, 2, 3, 4, 5];
+      if (hasSat) activeDays.push(6);
+      if (hasSun) activeDays.push(7);
+      const timeKeys = Array.from(
+        new Set(filtered.map((s) => `${s.start_time}-${s.end_time}`))
+      ).sort();
+      if (timeKeys.length === 0) {
+        doc.fillColor("#64748B").font("Helvetica").fontSize(10).text(
+          isFr ? "Aucun cr\xE9neau publi\xE9 dans cet emploi du temps." : "No scheduled slots found in this timetable.",
+          32,
+          startY + 24,
+          { width: pageW, align: "center" }
+        );
+      } else {
+        const timeColW = 86;
+        const dayColW = (pageW - timeColW) / activeDays.length;
+        let y = startY;
+        doc.rect(32, y, pageW, 24).fill(navy);
+        doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(8.5).text(
+          isFr ? "Horaire" : "Time",
+          38,
+          y + 7,
+          { width: timeColW - 10 }
+        );
+        activeDays.forEach((d, idx) => {
+          doc.fillColor("#FBBF24").font("Helvetica-Bold").fontSize(8.5).text(
+            dayNames[d],
+            32 + timeColW + idx * dayColW + 6,
+            y + 7,
+            { width: dayColW - 12, align: "center" }
+          );
+        });
+        y += 24;
+        for (let ti = 0; ti < timeKeys.length; ti += 1) {
+          const tk = timeKeys[ti];
+          const [st, en] = tk.split("-");
+          let maxCount = 1;
+          for (const d of activeDays) {
+            const count = filtered.filter((s) => Number(s.day_of_week) === d && `${s.start_time}-${s.end_time}` === tk).length;
+            if (count > maxCount) maxCount = count;
+          }
+          const rowH = Math.max(42, maxCount * 36 + 8);
+          if (y + rowH > doc.page.height - 42) {
+            doc.addPage({ size: "A4", layout: "landscape", margin: 32 });
+            y = 36;
+          }
+          doc.rect(32, y, timeColW, rowH).fillAndStroke("#F1F5F9", border);
+          doc.fillColor(navy).font("Helvetica-Bold").fontSize(8).text(`${st}
+${en}`, 36, y + rowH / 2 - 10, {
+            width: timeColW - 8,
+            align: "center"
+          });
+          activeDays.forEach((d, idx) => {
+            const cellX = 32 + timeColW + idx * dayColW;
+            const cellSlots = filtered.filter(
+              (s) => Number(s.day_of_week) === d && `${s.start_time}-${s.end_time}` === tk
+            );
+            doc.rect(cellX, y, dayColW, rowH).fillAndStroke(cellSlots.length ? "#FFFFFF" : light, border);
+            let innerY = y + 4;
+            for (const sl of cellSlots) {
+              const isBreak = String(sl.slot_type || "").toUpperCase() === "BREAK";
+              const isPractical = String(sl.slot_type || "").toUpperCase() === "PRACTICAL";
+              if (isBreak) {
+                doc.rect(cellX + 3, innerY, dayColW - 6, 30).fill("#FEF3C7");
+                doc.fillColor("#92400E").font("Helvetica-Bold").fontSize(7.5).text(
+                  sl.subject_name || "BREAK",
+                  cellX + 6,
+                  innerY + 10,
+                  { width: dayColW - 12, align: "center" }
+                );
+              } else {
+                doc.rect(cellX + 3, innerY, dayColW - 6, 32).fill(isPractical ? "#ECFDF5" : "#EFF6FF");
+                doc.fillColor(navy).font("Helvetica-Bold").fontSize(7.2).text(
+                  sl.subject_name,
+                  cellX + 6,
+                  innerY + 3,
+                  { width: dayColW - 12, ellipsis: true }
+                );
+                const subLine = [sl.class_name, sl.room_label].filter(Boolean).join(" \xB7 ");
+                doc.fillColor("#334155").font("Helvetica").fontSize(6.5).text(
+                  subLine,
+                  cellX + 6,
+                  innerY + 13,
+                  { width: dayColW - 12, ellipsis: true }
+                );
+                if (sl.teacher_name) {
+                  doc.fillColor(gold).font("Helvetica").fontSize(6.2).text(
+                    sl.teacher_name,
+                    cellX + 6,
+                    innerY + 22,
+                    { width: dayColW - 12, ellipsis: true }
+                  );
+                }
+              }
+              innerY += 35;
+            }
+          });
+          y += rowH;
+        }
+      }
+    }
+    doc.font("Helvetica").fontSize(7.5).fillColor("#64748B").text(
+      `KRR GLOBAL  \u2022  ${(/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace("T", " ")} UTC`,
+      32,
+      doc.page.height - 26,
+      { width: pageW, align: "right" }
+    );
+    doc.end();
+  });
+}
+
+// server/routes/operationsAndPortal.ts
 var operationsAndPortalRouter = wrapRouterAsync(Router9());
 async function getOrInitModuleSettings(schoolId) {
   await db.prepare(`INSERT OR IGNORE INTO school_module_settings (school_id) VALUES (?)`).run(schoolId);
@@ -32740,7 +33139,7 @@ operationsAndPortalRouter.get(
              JOIN classes c ON c.id = ts.class_id
              JOIN subjects s ON s.id = ts.subject_id
              LEFT JOIN users u ON u.id = ts.teacher_user_id
-             WHERE ts.school_id = ? AND ts.class_id = ?
+             WHERE ts.school_id = ? AND ts.class_id = ? AND ts.is_published = 1
              ORDER BY ts.day_of_week ASC, ts.start_time ASC`
     ).all(sid, student.class_id) : [];
     const results = await db.prepare(
@@ -33163,12 +33562,65 @@ operationsAndPortalRouter.post(
     res.status(201).json({ ok: true });
   }
 );
+var ALLOWED_SLOT_TYPES = /* @__PURE__ */ new Set(["LESSON", "PRACTICAL", "DOUBLE_PERIOD", "BREAK", "EXAM"]);
+function isValidTimeHHMM(val) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(val);
+}
+async function detectTimetableConflicts(params) {
+  const conflicts = [];
+  const baseParams = [params.schoolId, params.dayOfWeek, params.term, params.endTime, params.startTime];
+  let whereExtra = "";
+  if (params.excludeId && params.excludeId > 0) {
+    whereExtra += " AND ts.id != ?";
+    baseParams.push(params.excludeId);
+  }
+  if (params.academicYearId) {
+    whereExtra += " AND (ts.academic_year_id IS NULL OR ts.academic_year_id = ?)";
+    baseParams.push(params.academicYearId);
+  }
+  const overlapping = await db.prepare(
+    `SELECT ts.id, ts.class_id, ts.teacher_user_id, ts.room_label, ts.start_time, ts.end_time,
+              c.name AS class_name, s.name AS subject_name, u.full_name AS teacher_name
+       FROM timetable_slots ts
+       JOIN classes c ON c.id = ts.class_id
+       JOIN subjects s ON s.id = ts.subject_id
+       LEFT JOIN users u ON u.id = ts.teacher_user_id
+       WHERE ts.school_id = ? AND ts.day_of_week = ? AND ts.term = ?
+         AND ts.start_time < ? AND ts.end_time > ?${whereExtra}`
+  ).all(...baseParams);
+  const cleanRoom = params.roomLabel.trim().toLowerCase();
+  for (const row of overlapping) {
+    if (Number(row.class_id) === Number(params.classId)) {
+      conflicts.push({
+        type: "CLASS",
+        conflictingSlotId: row.id,
+        message: `Class conflict: ${row.class_name} already has ${row.subject_name} (${row.start_time}\u2013${row.end_time}).`
+      });
+    }
+    if (params.slotType !== "BREAK" && params.teacherUserId && row.teacher_user_id && Number(row.teacher_user_id) === Number(params.teacherUserId)) {
+      conflicts.push({
+        type: "TEACHER",
+        conflictingSlotId: row.id,
+        message: `Teacher conflict: ${row.teacher_name || "Teacher"} is already teaching ${row.class_name} (${row.subject_name}, ${row.start_time}\u2013${row.end_time}).`
+      });
+    }
+    if (params.slotType !== "BREAK" && cleanRoom && String(row.room_label || "").trim().toLowerCase() === cleanRoom) {
+      conflicts.push({
+        type: "ROOM",
+        conflictingSlotId: row.id,
+        message: `Room conflict: "${row.room_label}" is already booked for ${row.class_name} (${row.start_time}\u2013${row.end_time}).`
+      });
+    }
+  }
+  return conflicts;
+}
 operationsAndPortalRouter.get("/school/timetable", authenticate, requireSchoolContext, async (req, res) => {
   const sid = req.effectiveSchoolId;
   if (!await assertModuleEnabled(sid, "timetable_enabled")) {
     res.json({ slots: [] });
     return;
   }
+  const canManage = hasPermission(req.user, "academics:manage");
   let where = `ts.school_id = ?`;
   const params = [sid];
   if (req.user.role === "parent") {
@@ -33177,15 +33629,33 @@ operationsAndPortalRouter.get("/school/timetable", authenticate, requireSchoolCo
       res.json({ slots: [] });
       return;
     }
-    where += ` AND ts.class_id IN (SELECT class_id FROM students WHERE school_id = ? AND parent_id = ? AND class_id IS NOT NULL)`;
+    where += ` AND ts.is_published = 1 AND ts.class_id IN (SELECT class_id FROM students WHERE school_id = ? AND parent_id = ? AND class_id IS NOT NULL)`;
     params.push(sid, p.id);
   } else if (req.user.role === "student") {
-    where += ` AND ts.class_id IN (SELECT class_id FROM students WHERE school_id = ? AND user_id = ? AND class_id IS NOT NULL)`;
+    where += ` AND ts.is_published = 1 AND ts.class_id IN (SELECT class_id FROM students WHERE school_id = ? AND user_id = ? AND class_id IS NOT NULL)`;
     params.push(sid, req.user.id);
+  } else if (!canManage) {
+    where += ` AND ts.is_published = 1`;
+    if (req.user.role === "teacher" && req.query.scope !== "school") {
+      where += ` AND ts.teacher_user_id = ?`;
+      params.push(req.user.id);
+    }
   }
-  if (req.query.classId) {
+  if (req.query.classId && Number(req.query.classId) > 0) {
     where += ` AND ts.class_id = ?`;
     params.push(Number(req.query.classId));
+  }
+  if (req.query.teacherId && Number(req.query.teacherId) > 0) {
+    where += ` AND ts.teacher_user_id = ?`;
+    params.push(Number(req.query.teacherId));
+  }
+  if (req.query.term && String(req.query.term).trim() && String(req.query.term).toUpperCase() !== "ALL") {
+    where += ` AND ts.term = ?`;
+    params.push(String(req.query.term).trim());
+  }
+  if (req.query.academicYearId && Number(req.query.academicYearId) > 0) {
+    where += ` AND ts.academic_year_id = ?`;
+    params.push(Number(req.query.academicYearId));
   }
   const slots = await db.prepare(
     `SELECT ts.*, c.name AS class_name, s.name AS subject_name, u.full_name AS teacher_name
@@ -33209,30 +33679,346 @@ operationsAndPortalRouter.post(
       res.status(403).json({ error: "Timetable module is disabled for this school." });
       return;
     }
-    const { academicYearId, classId, subjectId, teacherUserId, dayOfWeek, startTime, endTime, roomLabel } = req.body ?? {};
+    const {
+      academicYearId,
+      classId,
+      subjectId,
+      teacherUserId,
+      dayOfWeek,
+      startTime,
+      endTime,
+      roomLabel,
+      term,
+      slotType,
+      notes,
+      isPublished
+    } = req.body ?? {};
     const dow = Number(dayOfWeek);
-    if (!classId || !subjectId || dow < 1 || dow > 7 || !startTime || !endTime) {
+    const cleanStart = String(startTime || "").trim();
+    const cleanEnd = String(endTime || "").trim();
+    const cleanTerm = String(term || "Term 1").trim() || "Term 1";
+    const cleanTypeRaw = String(slotType || "LESSON").trim().toUpperCase();
+    const cleanType = ALLOWED_SLOT_TYPES.has(cleanTypeRaw) ? cleanTypeRaw : "LESSON";
+    const cleanRoom = String(roomLabel || "").trim();
+    const cleanNotes = String(notes || "").trim().slice(0, 400);
+    const acadYrId = academicYearId ? Number(academicYearId) : null;
+    const tUserId = teacherUserId ? Number(teacherUserId) : null;
+    if (!classId || !subjectId || !Number.isInteger(dow) || dow < 1 || dow > 7 || !cleanStart || !cleanEnd) {
       res.status(400).json({ error: "classId, subjectId, dayOfWeek (1-7), startTime, and endTime are required." });
       return;
     }
+    if (!isValidTimeHHMM(cleanStart) || !isValidTimeHHMM(cleanEnd) || cleanStart >= cleanEnd) {
+      res.status(400).json({ error: "Start time and end time must use HH:MM format with start time before end time." });
+      return;
+    }
+    const cls = await db.prepare(`SELECT id FROM classes WHERE id = ? AND school_id = ?`).get(Number(classId), sid);
+    const sub = await db.prepare(`SELECT id FROM subjects WHERE id = ? AND school_id = ?`).get(Number(subjectId), sid);
+    if (!cls || !sub) {
+      res.status(400).json({ error: "Selected class or subject does not belong to this school." });
+      return;
+    }
+    if (tUserId) {
+      const tUser = await db.prepare(`SELECT id FROM users WHERE id = ? AND school_id = ?`).get(tUserId, sid);
+      if (!tUser) {
+        res.status(400).json({ error: "Selected teacher does not belong to this school." });
+        return;
+      }
+    }
+    const conflicts = await detectTimetableConflicts({
+      schoolId: sid,
+      academicYearId: acadYrId,
+      term: cleanTerm,
+      dayOfWeek: dow,
+      startTime: cleanStart,
+      endTime: cleanEnd,
+      classId: Number(classId),
+      teacherUserId: tUserId,
+      roomLabel: cleanRoom,
+      slotType: cleanType
+    });
+    if (conflicts.length > 0) {
+      res.status(409).json({
+        error: conflicts[0].message,
+        conflicts
+      });
+      return;
+    }
+    const pub = isPublished ? 1 : 0;
     const r = await db.prepare(
       `INSERT INTO timetable_slots (
-          school_id, academic_year_id, class_id, subject_id, teacher_user_id, day_of_week, start_time, end_time, room_label
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          school_id, academic_year_id, class_id, subject_id, teacher_user_id,
+          day_of_week, start_time, end_time, room_label, term, slot_type, notes,
+          is_published, published_at, published_by, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
     ).run(
       sid,
-      academicYearId ? Number(academicYearId) : null,
+      acadYrId,
       Number(classId),
       Number(subjectId),
-      teacherUserId ? Number(teacherUserId) : null,
+      tUserId,
       dow,
-      String(startTime).trim(),
-      String(endTime).trim(),
-      String(roomLabel || "").trim()
+      cleanStart,
+      cleanEnd,
+      cleanRoom,
+      cleanTerm,
+      cleanType,
+      cleanNotes,
+      pub,
+      pub ? (/* @__PURE__ */ new Date()).toISOString() : "",
+      pub ? req.user.id : null
     );
-    res.status(201).json({ id: Number(r.lastInsertRowid) });
+    const id = Number(r.lastInsertRowid);
+    await logAudit({
+      schoolId: sid,
+      actorUserId: req.user.id,
+      entityType: "timetable_slot",
+      entityId: id,
+      action: "TIMETABLE_SLOT_CREATED",
+      details: { classId, subjectId, teacherUserId: tUserId, dayOfWeek: dow, startTime: cleanStart, endTime: cleanEnd, term: cleanTerm, slotType: cleanType },
+      ipAddress: req.ip
+    });
+    res.status(201).json({ id });
   }
 );
+operationsAndPortalRouter.put(
+  "/school/timetable/:id",
+  authenticate,
+  requireSchoolContext,
+  requirePermission("academics:manage"),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId;
+    const slotId = Number(req.params.id);
+    const existing = await db.prepare(`SELECT * FROM timetable_slots WHERE id = ? AND school_id = ?`).get(slotId, sid);
+    if (!existing) {
+      res.status(404).json({ error: "Timetable slot not found." });
+      return;
+    }
+    const body = req.body ?? {};
+    const classId = body.classId !== void 0 ? Number(body.classId) : Number(existing.class_id);
+    const subjectId = body.subjectId !== void 0 ? Number(body.subjectId) : Number(existing.subject_id);
+    const teacherUserId = body.teacherUserId !== void 0 ? body.teacherUserId ? Number(body.teacherUserId) : null : existing.teacher_user_id ? Number(existing.teacher_user_id) : null;
+    const academicYearId = body.academicYearId !== void 0 ? body.academicYearId ? Number(body.academicYearId) : null : existing.academic_year_id ? Number(existing.academic_year_id) : null;
+    const dow = body.dayOfWeek !== void 0 ? Number(body.dayOfWeek) : Number(existing.day_of_week);
+    const cleanStart = body.startTime !== void 0 ? String(body.startTime).trim() : String(existing.start_time);
+    const cleanEnd = body.endTime !== void 0 ? String(body.endTime).trim() : String(existing.end_time);
+    const cleanRoom = body.roomLabel !== void 0 ? String(body.roomLabel).trim() : String(existing.room_label || "");
+    const cleanTerm = body.term !== void 0 ? String(body.term).trim() || "Term 1" : String(existing.term || "Term 1");
+    const cleanTypeRaw = body.slotType !== void 0 ? String(body.slotType).trim().toUpperCase() : String(existing.slot_type || "LESSON");
+    const cleanType = ALLOWED_SLOT_TYPES.has(cleanTypeRaw) ? cleanTypeRaw : "LESSON";
+    const cleanNotes = body.notes !== void 0 ? String(body.notes).trim().slice(0, 400) : String(existing.notes || "");
+    if (!Number.isInteger(dow) || dow < 1 || dow > 7 || !isValidTimeHHMM(cleanStart) || !isValidTimeHHMM(cleanEnd) || cleanStart >= cleanEnd) {
+      res.status(400).json({ error: "Invalid day of week or time range (use HH:MM with start < end)." });
+      return;
+    }
+    const conflicts = await detectTimetableConflicts({
+      schoolId: sid,
+      excludeId: slotId,
+      academicYearId,
+      term: cleanTerm,
+      dayOfWeek: dow,
+      startTime: cleanStart,
+      endTime: cleanEnd,
+      classId,
+      teacherUserId,
+      roomLabel: cleanRoom,
+      slotType: cleanType
+    });
+    if (conflicts.length > 0) {
+      res.status(409).json({
+        error: conflicts[0].message,
+        conflicts
+      });
+      return;
+    }
+    await db.prepare(
+      `UPDATE timetable_slots
+         SET academic_year_id = ?, class_id = ?, subject_id = ?, teacher_user_id = ?,
+             day_of_week = ?, start_time = ?, end_time = ?, room_label = ?, term = ?,
+             slot_type = ?, notes = ?, updated_at = datetime('now')
+         WHERE id = ? AND school_id = ?`
+    ).run(
+      academicYearId,
+      classId,
+      subjectId,
+      teacherUserId,
+      dow,
+      cleanStart,
+      cleanEnd,
+      cleanRoom,
+      cleanTerm,
+      cleanType,
+      cleanNotes,
+      slotId,
+      sid
+    );
+    await logAudit({
+      schoolId: sid,
+      actorUserId: req.user.id,
+      entityType: "timetable_slot",
+      entityId: slotId,
+      action: "TIMETABLE_SLOT_UPDATED",
+      details: { classId, subjectId, teacherUserId, dayOfWeek: dow, startTime: cleanStart, endTime: cleanEnd, term: cleanTerm },
+      ipAddress: req.ip
+    });
+    res.json({ ok: true, id: slotId });
+  }
+);
+operationsAndPortalRouter.post(
+  "/school/timetable/publish",
+  authenticate,
+  requireSchoolContext,
+  requirePermission("academics:manage"),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId;
+    const { term, classId, notifyTeachers } = req.body ?? {};
+    const params = [(/* @__PURE__ */ new Date()).toISOString(), req.user.id, sid];
+    let where = `school_id = ?`;
+    if (term && String(term).trim() && String(term).toUpperCase() !== "ALL") {
+      where += ` AND term = ?`;
+      params.push(String(term).trim());
+    }
+    if (classId && Number(classId) > 0) {
+      where += ` AND class_id = ?`;
+      params.push(Number(classId));
+    }
+    const result = await db.prepare(
+      `UPDATE timetable_slots
+         SET is_published = 1, published_at = ?, published_by = ?, updated_at = datetime('now')
+         WHERE ${where}`
+    ).run(...params);
+    const publishedCount = Number(result.changes || 0);
+    if (publishedCount > 0) {
+      const labelTerm = term && String(term).toUpperCase() !== "ALL" ? String(term).trim() : "All Terms";
+      await db.prepare(
+        `INSERT INTO announcements (school_id, title, body, is_public, created_by)
+           VALUES (?, ?, ?, 0, ?)`
+      ).run(
+        sid,
+        `Timetable Published (${labelTerm})`,
+        `The updated teaching timetable (${publishedCount} scheduled period${publishedCount === 1 ? "" : "s"}) has been published and is now visible across Teacher, Student, and Parent portals.`,
+        req.user.id
+      );
+      if (notifyTeachers) {
+        const teachers = await db.prepare(
+          `SELECT DISTINCT u.email, u.full_name
+             FROM timetable_slots ts
+             JOIN users u ON u.id = ts.teacher_user_id
+             WHERE ts.school_id = ? AND ts.is_published = 1 AND u.email != ''`
+        ).all(sid);
+        for (const t of teachers.slice(0, 60)) {
+          await sendEmailNotification({
+            schoolId: sid,
+            to: t.email,
+            subject: `Teaching Timetable Published \u2014 ${labelTerm}`,
+            category: "TIMETABLE_PUBLISHED",
+            html: `<p>Dear ${escapeHtml(t.full_name)},</p><p>The school timetable for <strong>${escapeHtml(labelTerm)}</strong> has been published. Please sign in to your Teacher Portal to view your latest periods and room assignments.</p>`
+          }).catch(() => {
+          });
+        }
+      }
+      await logAudit({
+        schoolId: sid,
+        actorUserId: req.user.id,
+        entityType: "timetable",
+        entityId: sid,
+        action: "TIMETABLE_PUBLISHED",
+        details: { term: labelTerm, classId: classId || null, publishedCount },
+        ipAddress: req.ip
+      });
+    }
+    res.json({ ok: true, publishedCount });
+  }
+);
+operationsAndPortalRouter.post(
+  "/school/timetable/unpublish",
+  authenticate,
+  requireSchoolContext,
+  requirePermission("academics:manage"),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId;
+    const { term, classId } = req.body ?? {};
+    const params = [sid];
+    let where = `school_id = ?`;
+    if (term && String(term).trim() && String(term).toUpperCase() !== "ALL") {
+      where += ` AND term = ?`;
+      params.push(String(term).trim());
+    }
+    if (classId && Number(classId) > 0) {
+      where += ` AND class_id = ?`;
+      params.push(Number(classId));
+    }
+    const result = await db.prepare(`UPDATE timetable_slots SET is_published = 0, updated_at = datetime('now') WHERE ${where}`).run(...params);
+    res.json({ ok: true, unpublishedCount: Number(result.changes || 0) });
+  }
+);
+operationsAndPortalRouter.get("/school/timetable/pdf", authenticate, requireSchoolContext, async (req, res) => {
+  const sid = req.effectiveSchoolId;
+  const canManage = hasPermission(req.user, "academics:manage");
+  const viewMode = String(req.query.view || "weekly") === "daily" ? "daily" : "weekly";
+  const dayFilter = req.query.day ? Number(req.query.day) : void 0;
+  const term = req.query.term && String(req.query.term).trim() ? String(req.query.term).trim() : "Term 1";
+  const lang = req.query.lang === "fr" || req.user.language === "fr" ? "fr" : "en";
+  const school = await db.prepare(`SELECT name, address, city, phone, email FROM schools WHERE id = ?`).get(sid);
+  let where = `ts.school_id = ?`;
+  const params = [sid];
+  if (term.toUpperCase() !== "ALL") {
+    where += ` AND ts.term = ?`;
+    params.push(term);
+  }
+  if (!canManage) {
+    where += ` AND ts.is_published = 1`;
+  }
+  if (req.user.role === "student") {
+    where += ` AND ts.class_id IN (SELECT class_id FROM students WHERE school_id = ? AND user_id = ? AND class_id IS NOT NULL)`;
+    params.push(sid, req.user.id);
+  } else if (req.user.role === "parent") {
+    const p = await getParentForUser2(sid, req.user.id);
+    if (!p) {
+      res.status(403).json({ error: "No student link found." });
+      return;
+    }
+    where += ` AND ts.class_id IN (SELECT class_id FROM students WHERE school_id = ? AND parent_id = ? AND class_id IS NOT NULL)`;
+    params.push(sid, p.id);
+  } else if (req.user.role === "teacher" && !canManage) {
+    where += ` AND ts.teacher_user_id = ?`;
+    params.push(req.user.id);
+  }
+  if (req.query.classId && Number(req.query.classId) > 0) {
+    where += ` AND ts.class_id = ?`;
+    params.push(Number(req.query.classId));
+  }
+  if (req.query.teacherId && Number(req.query.teacherId) > 0 && canManage) {
+    where += ` AND ts.teacher_user_id = ?`;
+    params.push(Number(req.query.teacherId));
+  }
+  const slots = await db.prepare(
+    `SELECT ts.id, ts.day_of_week, ts.start_time, ts.end_time, ts.room_label, ts.term, ts.slot_type, ts.is_published,
+              c.name AS class_name, s.name AS subject_name, u.full_name AS teacher_name
+       FROM timetable_slots ts
+       JOIN classes c ON c.id = ts.class_id
+       JOIN subjects s ON s.id = ts.subject_id
+       LEFT JOIN users u ON u.id = ts.teacher_user_id
+       WHERE ${where}
+       ORDER BY ts.day_of_week ASC, ts.start_time ASC`
+  ).all(...params);
+  const pdfBuffer = await generateTimetablePdf({
+    schoolName: school?.name || "KRR GLOBAL School",
+    schoolAddress: [school?.address, school?.city].filter(Boolean).join(", "),
+    schoolContact: [school?.phone, school?.email].filter(Boolean).join(" | "),
+    title: lang === "fr" ? "EMPLOI DU TEMPS OFFICIEL" : "OFFICIAL TIMETABLE",
+    subtitle: viewMode === "daily" ? lang === "fr" ? "Vue journali\xE8re" : "Daily View" : lang === "fr" ? "Vue hebdomadaire" : "Weekly View",
+    term,
+    viewMode,
+    dayFilter,
+    lang,
+    slots
+  });
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Content-Disposition", `attachment; filename="timetable_${term.replace(/[^a-zA-Z0-9_-]/g, "_")}_${viewMode}.pdf"`);
+  res.setHeader("Content-Length", String(pdfBuffer.length));
+  res.send(pdfBuffer);
+});
 operationsAndPortalRouter.delete(
   "/school/timetable/:id",
   authenticate,
@@ -33975,7 +34761,7 @@ init_db();
 init_storageService();
 import crypto22 from "crypto";
 import fs5 from "fs";
-import PDFDocument4 from "pdfkit";
+import PDFDocument5 from "pdfkit";
 import QRCode4 from "qrcode";
 function amountToWords(amount, currency, lang) {
   const whole = Math.floor(amount);
@@ -34064,6 +34850,15 @@ function amountToWords(amount, currency, lang) {
   const formatted = words.charAt(0).toUpperCase() + words.slice(1);
   return `${formatted} ${currency}`;
 }
+function formatPaymentMethodLabel(method, lang = "en") {
+  const m = String(method || "").toUpperCase();
+  if (m === "MTN_MOMO") return "MTN Mobile Money";
+  if (m === "ORANGE_MONEY") return "Orange Money";
+  if (m === "BANK_TRANSFER") return lang === "fr" ? "Virement bancaire" : "Bank Transfer";
+  if (m === "MANUAL_CASH") return lang === "fr" ? "Esp\xE8ces / Guichet" : "Manual / Cash";
+  if (m === "CARD") return lang === "fr" ? "Carte bancaire" : "Card";
+  return lang === "fr" ? "Autre mode autoris\xE9" : "Other Authorized Method";
+}
 function resolveEmbeddableImageBuffer(buf, filePath) {
   let target = buf ?? null;
   if (!target && filePath && fs5.existsSync(filePath)) {
@@ -34112,11 +34907,13 @@ async function generateOfficialPdfReceipt(input) {
     scanQr: isFr ? "Scannez pour v\xE9rifier l\u2019authenticit\xE9" : "Scan QR to verify authenticity",
     authorizedBy: isFr ? "Confirm\xE9 par l\u2019administration" : "Verified & Confirmed By",
     signature: isFr ? "Signature autoris\xE9e & Cachet" : "Authorized Signature & Stamp",
+    term: isFr ? "Trimestre / P\xE9riode" : "Term / Period",
     regLabel: isFr ? "N\xB0 Autorisation" : "Reg. No.",
-    taxLabel: isFr ? "N\xB0 Contribuable" : "Tax ID"
+    taxLabel: isFr ? "N\xB0 Contribuable" : "Tax ID",
+    copyBanner: isFr ? `COPIE OFFICIELLE / R\xC9\xC9DITION N\xB0${input.reissueCount || 1}` : `OFFICIAL COPY / REISSUE #${input.reissueCount || 1}`
   };
   const pdfBuffer = await new Promise((resolve, reject) => {
-    const doc = new PDFDocument4({ size: "A4", margin: 44 });
+    const doc = new PDFDocument5({ size: "A4", margin: 44 });
     const chunks = [];
     doc.on("data", (c) => chunks.push(c));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
@@ -34165,6 +34962,26 @@ async function generateOfficialPdfReceipt(input) {
       align: "right"
     });
     let y = 144;
+    if (input.isCopy) {
+      doc.save();
+      doc.rotate(-28, { origin: [doc.page.width / 2, doc.page.height / 2] });
+      doc.font("Helvetica-Bold").fontSize(42).fillColor("#DC2626").fillOpacity(0.08).text(
+        labels.copyBanner,
+        40,
+        doc.page.height / 2 - 20,
+        { width: doc.page.width - 80, align: "center" }
+      );
+      doc.restore();
+      doc.fillOpacity(1);
+      doc.rect(44, y, pageWidth, 22).fillAndStroke("#FEF2F2", "#FCA5A5");
+      doc.font("Helvetica-Bold").fontSize(9).fillColor("#B91C1C").text(
+        `${labels.copyBanner} \u2014 ${isFr ? "Document authentique r\xE9\xE9mis \xE0 partir du grand livre v\xE9rifi\xE9" : "Authentic copy reissued from verified payment ledger"}`,
+        52,
+        y + 6.5,
+        { width: pageWidth - 16, align: "center" }
+      );
+      y += 28;
+    }
     const legalMeta = [];
     if (input.school.registration_number) {
       legalMeta.push(`${labels.regLabel}: ${input.school.registration_number}`);
@@ -34206,12 +35023,13 @@ async function generateOfficialPdfReceipt(input) {
     y += 98;
     doc.font("Helvetica-Bold").fontSize(9.5).fillColor(navy).text(labels.paymentSummary, 44, y);
     y += 14;
-    const methodLabel = input.payment.paymentMethod === "MTN_MOMO" ? "MTN Mobile Money" : "Orange Money";
+    const methodLabel = formatPaymentMethodLabel(input.payment.paymentMethod, input.language);
     const formatMoney = (val) => `${val.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${input.payment.currency}`;
     const rows = [
       [labels.method, methodLabel],
       [labels.category, input.payment.feeCategory],
       [labels.installment, input.payment.installmentLabel],
+      ...input.payment.termLabel ? [[labels.term, input.payment.termLabel]] : [],
       [labels.payDate, input.payment.paymentDate],
       [labels.prevBal, formatMoney(input.payment.previousBalance)],
       [labels.paidAmt, formatMoney(input.payment.amount), true],
@@ -34255,7 +35073,25 @@ async function generateOfficialPdfReceipt(input) {
     }
     if (stampImg) {
       try {
-        doc.image(stampImg, 210, y + 66, { fit: [54, 48] });
+        doc.image(stampImg, 198, y + 66, { fit: [52, 46] });
+      } catch {
+      }
+    }
+    const principalSigImg = resolveEmbeddableImageBuffer(
+      input.principalSignature?.imageBuffer,
+      input.principalSignature?.imagePath
+    );
+    if (principalSigImg) {
+      try {
+        doc.image(principalSigImg, 260, y + 68, { fit: [95, 36] });
+        if (input.principalSignature?.signerName) {
+          doc.font("Helvetica").fontSize(6.5).fillColor(slate).text(
+            `${input.principalSignature.signerName}${input.principalSignature.signerDesignation ? ` (${input.principalSignature.signerDesignation})` : ""}`,
+            255,
+            y + 104,
+            { width: 112 }
+          );
+        }
       } catch {
       }
     }
@@ -34263,7 +35099,7 @@ async function generateOfficialPdfReceipt(input) {
     const sigTitle = input.signature?.signerDesignation || input.school.authorized_signatory_title || "Authorized School Signatory";
     const verSuffix = input.signature?.configVersion ? ` \xB7 Sig v${input.signature.configVersion}` : "";
     doc.font("Helvetica").fontSize(7.5).fillColor(slate).text(`${sigLabel} \u2014 ${sigTitle}${verSuffix}`, 56, y + 111, {
-      width: pageWidth - 160
+      width: principalSigImg ? 195 : pageWidth - 160
     });
     doc.rect(44 + pageWidth - 125, y, 125, sigBoxH).stroke(border);
     doc.image(qrBuffer, 44 + pageWidth - 108, y + 12, { width: 90, height: 90 });
@@ -34742,14 +35578,19 @@ paymentsAndReceiptsRouter.post(
       transactionTime,
       notes
     } = req.body ?? {};
-    if (!["MTN_MOMO", "ORANGE_MONEY"].includes(paymentMethod)) {
-      res.status(400).json({ error: "Payment method must be MTN_MOMO or ORANGE_MONEY." });
+    const ALLOWED_METHODS = ["MTN_MOMO", "ORANGE_MONEY", "BANK_TRANSFER", "MANUAL_CASH", "CARD", "OTHER"];
+    if (!ALLOWED_METHODS.includes(String(paymentMethod || "").toUpperCase())) {
+      res.status(400).json({
+        error: "Payment method must be MTN_MOMO, ORANGE_MONEY, BANK_TRANSFER, MANUAL_CASH, CARD, or OTHER."
+      });
       return;
     }
+    const normalizedMethod = String(paymentMethod).toUpperCase();
+    const isMobileMoney = normalizedMethod === "MTN_MOMO" || normalizedMethod === "ORANGE_MONEY";
     const amt = Number(amountSubmitted);
     if (!studentId || !invoiceId || !senderNumber || !transactionRef || !transactionDate || !(amt > 0)) {
       res.status(400).json({
-        error: "Student, invoice, amount (> 0), sender Mobile Money number, transaction ID, and date are required."
+        error: "Student, invoice, amount (> 0), sender/payer contact or reference, transaction ID, and date are required."
       });
       return;
     }
@@ -34762,11 +35603,12 @@ paymentsAndReceiptsRouter.post(
       res.status(400).json({ error: check.error });
       return;
     }
-    const account = await db.prepare(`SELECT * FROM school_payment_accounts WHERE school_id = ? AND method = ? AND is_active = 1`).get(req.effectiveSchoolId, paymentMethod);
-    if (!account) {
+    const account = await db.prepare(`SELECT * FROM school_payment_accounts WHERE school_id = ? AND method = ? AND is_active = 1`).get(req.effectiveSchoolId, normalizedMethod);
+    if (isMobileMoney && !account) {
       res.status(400).json({ error: "Selected Mobile Money account is not currently active for this school." });
       return;
     }
+    const receivingAccountNumber = account?.phone_number || `${normalizedMethod}_DESK`;
     const student = await db.prepare(`SELECT * FROM students WHERE id = ? AND school_id = ?`).get(Number(studentId), req.effectiveSchoolId);
     const invoice = await db.prepare(`SELECT * FROM student_invoices WHERE id = ? AND student_id = ? AND school_id = ?`).get(Number(invoiceId), Number(studentId), req.effectiveSchoolId);
     if (!student || !invoice) {
@@ -34781,7 +35623,7 @@ paymentsAndReceiptsRouter.post(
       }
     }
     const cleanTxRef = String(transactionRef).trim();
-    const dupConfirmed = await db.prepare(`SELECT id FROM payment_transactions WHERE school_id = ? AND payment_method = ? AND transaction_ref = ?`).get(req.effectiveSchoolId, paymentMethod, cleanTxRef);
+    const dupConfirmed = await db.prepare(`SELECT id FROM payment_transactions WHERE school_id = ? AND payment_method = ? AND transaction_ref = ?`).get(req.effectiveSchoolId, normalizedMethod, cleanTxRef);
     if (dupConfirmed) {
       res.status(409).json({
         error: "This Mobile Money transaction reference has already been confirmed in our ledger."
@@ -34837,10 +35679,10 @@ paymentsAndReceiptsRouter.post(
         installmentScheduleId ? Number(installmentScheduleId) : null,
         student.parent_id,
         submissionRef,
-        paymentMethod,
+        normalizedMethod,
         amt,
         String(senderNumber).trim(),
-        account.phone_number,
+        receivingAccountNumber,
         cleanTxRef,
         String(transactionDate).trim(),
         String(transactionTime || "").trim(),
@@ -34881,9 +35723,40 @@ paymentsAndReceiptsRouter.post(
       subject: `[${school.name}] Payment Proof Received (Pending Verification) \u2013 ${submissionRef}`,
       category: "PAYMENT_PENDING_VERIFICATION",
       html: `<p>Dear ${escapeHtml(parent.full_name)},</p>
-             <p>We have received your payment evidence (<strong>${escapeHtml(submissionRef)}</strong>) for <strong>${escapeHtml(student.full_name)}</strong> (${escapeHtml(amt.toLocaleString())} ${escapeHtml(school.currency)} via ${paymentMethod === "MTN_MOMO" ? "MTN Mobile Money" : "Orange Money"}).</p>
+             <p>We have received your payment evidence (<strong>${escapeHtml(submissionRef)}</strong>) for <strong>${escapeHtml(student.full_name)}</strong> (${escapeHtml(amt.toLocaleString())} ${escapeHtml(school.currency)} via ${escapeHtml(formatPaymentMethodLabel(normalizedMethod, "en"))}).</p>
              <p><strong>Important Notice:</strong> Your submission is currently <strong>PENDING ADMINISTRATOR VERIFICATION</strong>. Your outstanding balance has not yet changed and no paid receipt has been issued. Once our bursar verifies receipt of funds, your official PDF receipt will become available immediately.</p>`
     });
+    const financeStaff = await db.prepare(
+      `SELECT DISTINCT u.email, u.full_name
+         FROM users u
+         LEFT JOIN user_role_assignments ura ON ura.user_id = u.id AND ura.school_id = ?
+         LEFT JOIN rbac_roles cr ON cr.id = ura.role_id
+         WHERE u.school_id = ? AND u.is_active = 1 AND u.email IS NOT NULL AND u.email != ''
+           AND (
+             u.role IN ('bursar', 'accountant', 'school_owner', 'principal')
+             OR cr.code IN ('bursar', 'accountant', 'school_owner', 'principal')
+           )
+         LIMIT 6`
+    ).all(req.effectiveSchoolId, req.effectiveSchoolId);
+    for (const staff of financeStaff) {
+      await sendEmailNotification({
+        schoolId: req.effectiveSchoolId,
+        to: staff.email,
+        subject: `[${school.name}] New Payment Proof Awaiting Verification \u2013 ${submissionRef}`,
+        category: "BURSAR_NEW_PAYMENT_SUBMISSION",
+        html: `<p>Hello ${escapeHtml(staff.full_name)},</p>
+               <p>A new fee payment proof has been submitted for <strong>${escapeHtml(student.full_name)}</strong> and requires verification.</p>
+               <ul>
+                 <li><strong>Submission Ref:</strong> ${escapeHtml(submissionRef)}</li>
+                 <li><strong>Method:</strong> ${escapeHtml(formatPaymentMethodLabel(normalizedMethod, "en"))}</li>
+                 <li><strong>Transaction Ref:</strong> ${escapeHtml(cleanTxRef)}</li>
+                 <li><strong>Amount Claimed:</strong> ${escapeHtml(amt.toLocaleString())} ${escapeHtml(school.currency)}</li>
+                 <li><strong>Submitted By:</strong> ${escapeHtml(parent.full_name)}</li>
+               </ul>
+               <p>Please log into your Bursar / Finance dashboard to verify this evidence against actual school funds received.</p>`
+      }).catch(() => {
+      });
+    }
     res.status(201).json({
       id: submissionId,
       submissionRef,
@@ -35118,7 +35991,7 @@ paymentsAndReceiptsRouter.post(
           prevBalance,
           newBalance,
           sub.transaction_ref,
-          `${sub.payment_method === "MTN_MOMO" ? "MTN Mobile Money" : "Orange Money"} confirmed payment (${sub.invoice_title})`,
+          `${formatPaymentMethodLabel(String(sub.payment_method), "en")} confirmed payment (${sub.invoice_title})`,
           req.user.id
         );
         const recRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM official_receipts WHERE school_id = ?`).get(req.effectiveSchoolId);
@@ -35193,7 +36066,7 @@ paymentsAndReceiptsRouter.post(
       },
       payment: {
         transactionRef: String(sub.transaction_ref),
-        paymentMethod: sub.payment_method,
+        paymentMethod: String(sub.payment_method),
         amount: amtConfirmed,
         currency: school.currency,
         amountInWords: amtWords,
@@ -35201,6 +36074,7 @@ paymentsAndReceiptsRouter.post(
         confirmationDate: confirmIso,
         feeCategory: String(sub.invoice_category),
         installmentLabel,
+        termLabel: String(req.body?.termLabel || "").trim() || void 0,
         previousBalance: prevBalance,
         remainingBalance: newBalance,
         confirmedByName: req.user.full_name,
@@ -35230,8 +36104,8 @@ paymentsAndReceiptsRouter.post(
             school_id, transaction_id, student_id, receipt_number, verification_code, qr_payload,
             amount, currency, currency_label_snapshot, amount_in_words, previous_balance, remaining_balance, language, status,
             pdf_stored_filename, issued_by, approving_admin_id, approving_admin_name, approving_admin_designation,
-            document_sha256, signature_config_version
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ISSUED', ?, ?, ?, ?, ?, ?, ?)`
+            document_sha256, signature_config_version, term_label
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ISSUED', ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         req.effectiveSchoolId,
         txId,
@@ -35252,7 +36126,8 @@ paymentsAndReceiptsRouter.post(
         req.user.full_name,
         approverDesignation,
         documentSha256,
-        activeSignature?.version ?? 1
+        activeSignature?.version ?? 1,
+        String(req.body?.termLabel || "").trim()
       );
       const rid = Number(recInsert.lastInsertRowid);
       const sigRecInsert = await db.prepare(
@@ -35302,7 +36177,7 @@ paymentsAndReceiptsRouter.post(
              <p>Your school fee payment for <strong>${escapeHtml(sub.student_name)}</strong> has been verified and <strong>CONFIRMED</strong>.</p>
              <ul>
                <li><strong>Amount Confirmed:</strong> ${escapeHtml(amtConfirmed.toLocaleString())} ${escapeHtml(school.currency)}</li>
-               <li><strong>Payment Method:</strong> ${sub.payment_method === "MTN_MOMO" ? "MTN Mobile Money" : "Orange Money"}</li>
+               <li><strong>Payment Method:</strong> ${escapeHtml(formatPaymentMethodLabel(String(sub.payment_method), "en"))}</li>
                <li><strong>Receipt Number:</strong> ${escapeHtml(receiptNumber)}</li>
                <li><strong>Remaining Balance:</strong> ${escapeHtml(newBalance.toLocaleString())} ${escapeHtml(school.currency)}</li>
              </ul>
@@ -35413,6 +36288,18 @@ paymentsAndReceiptsRouter.get("/receipts", authenticate, requireSchoolContext, a
     res.json({ receipts });
     return;
   }
+  if (user.role === "student") {
+    const receipts = await db.prepare(
+      `SELECT r.*, st.full_name AS student_name, st.student_reg_no, pt.payment_method, pt.transaction_ref, pt.confirmed_at
+         FROM official_receipts r
+         JOIN students st ON st.id = r.student_id
+         JOIN payment_transactions pt ON pt.id = r.transaction_id
+         WHERE r.school_id = ? AND st.user_id = ?
+         ORDER BY r.issued_at DESC`
+    ).all(req.effectiveSchoolId, user.id);
+    res.json({ receipts });
+    return;
+  }
   if (["platform_super_admin", "school_owner", "principal", "bursar", "accountant"].includes(user.role)) {
     const receipts = await db.prepare(
       `SELECT r.*, st.full_name AS student_name, st.student_reg_no, pt.payment_method, pt.transaction_ref, pt.confirmed_at
@@ -35429,10 +36316,10 @@ paymentsAndReceiptsRouter.get("/receipts", authenticate, requireSchoolContext, a
 });
 paymentsAndReceiptsRouter.get("/receipts/:id/pdf", authenticate, requireSchoolContext, async (req, res) => {
   const receipt = await db.prepare(
-    `SELECT r.*, p.user_id AS parent_user_id
+    `SELECT r.*, p.user_id AS parent_user_id, st.user_id AS student_user_id
        FROM official_receipts r
        JOIN students st ON st.id = r.student_id
-       JOIN parents p ON p.id = st.parent_id
+       LEFT JOIN parents p ON p.id = st.parent_id
        WHERE r.id = ? AND r.school_id = ?`
   ).get(Number(req.params.id), req.effectiveSchoolId);
   if (!receipt) {
@@ -35440,7 +36327,9 @@ paymentsAndReceiptsRouter.get("/receipts/:id/pdf", authenticate, requireSchoolCo
     return;
   }
   const isFinance = ["platform_super_admin", "school_owner", "principal", "bursar", "accountant"].includes(req.user.role);
-  if (!isFinance && receipt.parent_user_id !== req.user.id) {
+  const isOwnerParent = receipt.parent_user_id !== null && receipt.parent_user_id === req.user.id;
+  const isOwnerStudent = receipt.student_user_id !== null && receipt.student_user_id === req.user.id;
+  if (!isFinance && !isOwnerParent && !isOwnerStudent) {
     res.status(403).json({ error: "Access denied to this official receipt." });
     return;
   }
@@ -35452,6 +36341,7 @@ paymentsAndReceiptsRouter.get("/receipts/:id/pdf", authenticate, requireSchoolCo
     });
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `inline; filename="${receipt.receipt_number}.pdf"`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
     res.send(buffer);
   } catch (err) {
     const msg = err.message || "";
@@ -35462,6 +36352,124 @@ paymentsAndReceiptsRouter.get("/receipts/:id/pdf", authenticate, requireSchoolCo
     res.status(404).json({ error: "PDF file missing on server storage." });
   }
 });
+paymentsAndReceiptsRouter.post(
+  "/receipts/:id/reissue",
+  authenticate,
+  requireSchoolContext,
+  requirePermission("finance:verify"),
+  async (req, res) => {
+    const receiptId = Number(req.params.id);
+    const existing = await db.prepare(
+      `SELECT r.*, pt.payment_method, pt.transaction_ref, pt.confirmed_at, pt.submission_id,
+                st.full_name AS student_name, st.student_reg_no,
+                c.name AS class_name, c.section AS class_section,
+                ay.name AS academic_year_name,
+                p.full_name AS parent_name, p.phone AS parent_phone, p.email AS parent_email,
+                ps.transaction_date, inv.category AS invoice_category
+         FROM official_receipts r
+         JOIN payment_transactions pt ON pt.id = r.transaction_id
+         JOIN students st ON st.id = r.student_id
+         LEFT JOIN classes c ON c.id = st.class_id
+         LEFT JOIN academic_years ay ON ay.id = st.academic_year_id
+         LEFT JOIN parents p ON p.id = st.parent_id
+         LEFT JOIN payment_submissions ps ON ps.id = pt.submission_id
+         LEFT JOIN student_invoices inv ON inv.id = ps.invoice_id
+         WHERE r.id = ? AND r.school_id = ?`
+    ).get(receiptId, req.effectiveSchoolId);
+    if (!existing) {
+      res.status(404).json({ error: "Official receipt not found." });
+      return;
+    }
+    const school = await db.prepare(`SELECT * FROM schools WHERE id = ?`).get(req.effectiveSchoolId);
+    const nextReissueCount = Number(existing.reissue_count || 0) + 1;
+    const lang = String(existing.language || "en") === "fr" ? "fr" : "en";
+    const activeSignature = await db.prepare(`SELECT * FROM administrator_signatures WHERE school_id = ? AND is_active = 1 ORDER BY version DESC LIMIT 1`).get(req.effectiveSchoolId);
+    const mainLogoAsset = await db.prepare(`SELECT stored_filename FROM school_branding_assets WHERE school_id = ? AND asset_type = 'MAIN_LOGO' AND is_active = 1 ORDER BY id DESC LIMIT 1`).get(req.effectiveSchoolId);
+    const stampAsset = activeSignature?.stamp_asset_id ? await db.prepare(`SELECT stored_filename FROM school_branding_assets WHERE id = ? AND school_id = ?`).get(activeSignature.stamp_asset_id, req.effectiveSchoolId) : await db.prepare(`SELECT stored_filename FROM school_branding_assets WHERE school_id = ? AND asset_type = 'STAMP' AND is_active = 1 ORDER BY id DESC LIMIT 1`).get(req.effectiveSchoolId);
+    const loadOpt = async (filename, dir) => {
+      if (!filename) return null;
+      try {
+        const resBuf = await readLegacyOrCloudBuffer({ storedFilename: filename, schoolId: req.effectiveSchoolId, legacyDir: dir });
+        return resBuf.buffer;
+      } catch {
+        return null;
+      }
+    };
+    const [logoBuffer, stampBuffer, sigImageBuffer] = await Promise.all([
+      loadOpt(mainLogoAsset?.stored_filename, BRANDING_DIR),
+      loadOpt(stampAsset?.stored_filename, BRANDING_DIR),
+      loadOpt(activeSignature?.stored_filename, SIGNATURES_DIR)
+    ]);
+    const pdfFilename = await generateOfficialPdfReceipt({
+      schoolId: req.effectiveSchoolId,
+      actorUserId: req.user.id,
+      receiptNumber: String(existing.receipt_number),
+      verificationCode: String(existing.verification_code),
+      verificationUrl: String(existing.qr_payload),
+      language: lang,
+      isCopy: true,
+      reissueCount: nextReissueCount,
+      school,
+      student: {
+        full_name: String(existing.student_name),
+        student_reg_no: String(existing.student_reg_no),
+        class_name: String(existing.class_name || "Assigned Class"),
+        section: String(existing.class_section || "General"),
+        academic_year: String(existing.academic_year_name || "Current Year")
+      },
+      parent: {
+        full_name: String(existing.parent_name || "Guardian"),
+        phone: String(existing.parent_phone || ""),
+        email: String(existing.parent_email || "")
+      },
+      payment: {
+        transactionRef: String(existing.transaction_ref),
+        paymentMethod: String(existing.payment_method),
+        amount: Number(existing.amount),
+        currency: String(existing.currency || school.currency),
+        amountInWords: String(existing.amount_in_words),
+        paymentDate: String(existing.transaction_date || String(existing.confirmed_at || "").slice(0, 10)),
+        confirmationDate: String(existing.confirmed_at || "").slice(0, 16).replace("T", " "),
+        feeCategory: String(existing.invoice_category || "School Fees"),
+        installmentLabel: "Verified Ledger Payment",
+        termLabel: String(existing.term_label || "").trim() || void 0,
+        previousBalance: Number(existing.previous_balance || 0),
+        remainingBalance: Number(existing.remaining_balance || 0),
+        confirmedByName: String(existing.approving_admin_name || req.user.full_name),
+        confirmedByDesignation: String(existing.approving_admin_designation || "Authorized Signatory")
+      },
+      branding: { logoBuffer, stampBuffer },
+      signature: {
+        imageBuffer: sigImageBuffer,
+        signerName: activeSignature?.admin_full_name || String(existing.approving_admin_name || ""),
+        signerDesignation: activeSignature?.official_designation || String(existing.approving_admin_designation || ""),
+        configVersion: Number(existing.signature_config_version || 1)
+      }
+    });
+    const nowIso = (/* @__PURE__ */ new Date()).toISOString().slice(0, 19).replace("T", " ");
+    await db.prepare(
+      `UPDATE official_receipts
+         SET pdf_stored_filename = ?, reissue_count = ?, last_reissued_at = ?, last_reissued_by = ?, is_copy = 1
+         WHERE id = ? AND school_id = ?`
+    ).run(pdfFilename, nextReissueCount, nowIso, req.user.id, receiptId, req.effectiveSchoolId);
+    await logAudit({
+      schoolId: req.effectiveSchoolId,
+      actorUserId: req.user.id,
+      entityType: "official_receipt",
+      entityId: receiptId,
+      action: "RECEIPT_COPY_REISSUED",
+      details: { receiptNumber: existing.receipt_number, reissueCount: nextReissueCount, reason: String(req.body?.reason || "").trim() },
+      ipAddress: req.ip
+    });
+    res.json({
+      ok: true,
+      receiptId,
+      receiptNumber: existing.receipt_number,
+      reissueCount: nextReissueCount,
+      lastReissuedAt: nowIso
+    });
+  }
+);
 paymentsAndReceiptsRouter.get("/public/verify-receipt/:code", async (req, res) => {
   const code = String(req.params.code || "").trim().toUpperCase();
   const receipt = await db.prepare(
@@ -37332,11 +38340,1374 @@ reportCardScannerRouter.get("/public/verify-report-card/:code", async (req, res)
 init_db();
 init_security();
 init_domainConfigService();
-import crypto25 from "crypto";
+import crypto26 from "crypto";
 import { Router as Router13 } from "express";
 import multer8 from "multer";
 import path11 from "path";
 init_storageService();
+
+// server/services/guideRegistryService.ts
+init_db();
+import crypto25 from "crypto";
+
+// server/services/platformGuidePdf.ts
+init_db();
+import PDFDocument6 from "pdfkit";
+import QRCode5 from "qrcode";
+var PALETTE = {
+  navy: "#0F172A",
+  indigo: "#1E293B",
+  brand: "#3730A3",
+  brandLight: "#EEF2FF",
+  accent: "#D97706",
+  accentLight: "#FEF3C7",
+  teal: "#0F766E",
+  tealLight: "#CCFBF1",
+  sky: "#0369A1",
+  skyLight: "#E0F2FE",
+  emerald: "#047857",
+  emeraldLight: "#D1FAE5",
+  slate: "#475569",
+  muted: "#64748B",
+  border: "#CBD5E1",
+  bgSoft: "#F8FAFC",
+  white: "#FFFFFF",
+  rose: "#BE123C"
+};
+function fmtMoney(amount, currency) {
+  const n = Number(amount || 0);
+  if (!Number.isFinite(n) || n <= 0) return "Custom";
+  try {
+    return `${currency || "XAF"} ${Math.round(n).toLocaleString("en-US")}`;
+  } catch {
+    return `${currency || "XAF"} ${Math.round(n)}`;
+  }
+}
+function cleanText(val, fallback = "") {
+  const s = String(val ?? fallback).replace(/[\u0000-\u001F\u007F]/g, " ").trim();
+  return s || fallback;
+}
+async function generateQrPng(url) {
+  try {
+    return await QRCode5.toBuffer(url, {
+      type: "png",
+      width: 240,
+      margin: 1,
+      color: { dark: "#0F172A", light: "#FFFFFF" }
+    });
+  } catch {
+    return null;
+  }
+}
+function drawRoundedRect(doc, x, y, w, h, r, fill, stroke, lineWidth = 0.75) {
+  doc.save();
+  doc.roundedRect(x, y, w, h, r);
+  if (fill && stroke) {
+    doc.fillColor(fill).strokeColor(stroke).lineWidth(lineWidth).fillAndStroke();
+  } else if (fill) {
+    doc.fillColor(fill).fill();
+  } else if (stroke) {
+    doc.strokeColor(stroke).lineWidth(lineWidth).stroke();
+  }
+  doc.restore();
+}
+function drawHeaderAndFooter(doc, pageNum, totalPages, platformName, supportEmail, isFr) {
+  const W = doc.page.width;
+  const H = doc.page.height;
+  doc.save();
+  doc.rect(0, 0, W, 6).fill(PALETTE.brand);
+  doc.rect(W - 140, 0, 140, 6).fill(PALETTE.accent);
+  doc.font("Helvetica-Bold").fontSize(8).fillColor(PALETTE.brand).text(platformName.toUpperCase(), 42, 18, { continued: true }).font("Helvetica").fillColor(PALETTE.muted).text(isFr ? "  |  Guide Officiel & Pr\xE9sentation des \xC9coles" : "  |  Official Platform Guide & School Brochure");
+  doc.moveTo(42, 31).lineTo(W - 42, 31).strokeColor(PALETTE.border).lineWidth(0.5).stroke();
+  doc.moveTo(42, H - 36).lineTo(W - 42, H - 36).strokeColor(PALETTE.border).lineWidth(0.5).stroke();
+  doc.font("Helvetica").fontSize(7.5).fillColor(PALETTE.muted).text(
+    isFr ? `${platformName} \u2014 Plateforme \xC9ducative Multi-\xC9tablissements  \u2022  ${supportEmail}` : `${platformName} \u2014 Multi-Tenant Education Operating System  \u2022  ${supportEmail}`,
+    42,
+    H - 27,
+    { width: W - 160 }
+  );
+  doc.font("Helvetica-Bold").fontSize(8).fillColor(PALETTE.navy).text(isFr ? `Page ${pageNum} / ${totalPages}` : `Page ${pageNum} of ${totalPages}`, W - 120, H - 27, {
+    width: 78,
+    align: "right"
+  });
+  doc.restore();
+}
+function sectionBanner(doc, kicker, title, subtitle, accentColor = PALETTE.brand) {
+  doc.font("Helvetica-Bold").fontSize(9).fillColor(accentColor).text(kicker.toUpperCase(), 42, 46);
+  doc.font("Helvetica-Bold").fontSize(22).fillColor(PALETTE.navy).text(title, 42, 60, { width: 511 });
+  const afterTitle = doc.y + 4;
+  doc.font("Helvetica").fontSize(10).fillColor(PALETTE.slate).text(subtitle, 42, afterTitle, { width: 511, lineGap: 2 });
+  const lineY = doc.y + 10;
+  doc.save();
+  doc.rect(42, lineY, 54, 3).fill(accentColor);
+  doc.rect(100, lineY + 1, 453, 1).fill(PALETTE.border);
+  doc.restore();
+  return lineY + 16;
+}
+async function generatePlatformGuidePdf(options) {
+  const isFr = options.lang === "fr";
+  const settings = await getPlatformSettings();
+  const platformName = cleanText(settings.platform_name, "KRR GLOBAL");
+  const supportEmail = cleanText(settings.support_email, "support@krrglobal.com");
+  const rawPhone = cleanText(settings.support_phone, "");
+  const showPhone = rawPhone && !rawPhone.includes("000000") && !rawPhone.includes("600 000") && !rawPhone.includes("6XX");
+  const cleanBaseUrl = cleanText(settings.canonical_base_url || options.baseUrl, "https://krrglobal.com").replace(/\/$/, "");
+  const year = (/* @__PURE__ */ new Date()).getFullYear();
+  const plans = await db.prepare(
+    `SELECT id, name_en, name_fr, currency, billing_period, price, max_students, max_staff, features_json
+       FROM saas_subscription_plans
+       WHERE is_active = 1
+       ORDER BY sort_order ASC, id ASC`
+  ).all();
+  const qrSubscribe = await generateQrPng(`${cleanBaseUrl}/?view=pricing`);
+  const qrVerify = await generateQrPng(`${cleanBaseUrl}/?view=verify`);
+  const totalPages = 8;
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument6({
+      size: "A4",
+      margins: { top: 0, bottom: 0, left: 0, right: 0 },
+      bufferPages: true,
+      info: {
+        Title: isFr ? `${platformName} \u2014 Guide Officiel & Pr\xE9sentation des \xC9coles` : `${platformName} \u2014 Official Platform Guide & School Brochure`,
+        Author: platformName,
+        Subject: isFr ? "Syst\xE8me complet de gestion scolaire : Maternelle, Primaire, Secondaire, Classe Virtuelle, IA & API" : "Complete School Management Platform: Nursery, Primary, Secondary, Live Virtual Classroom, AI & Developer API",
+        Creator: `${platformName} Document Engine`
+      }
+    });
+    const chunks = [];
+    doc.on("data", (chunk) => chunks.push(chunk));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+    const W = doc.page.width;
+    const H = doc.page.height;
+    doc.rect(0, 0, W, H).fill(PALETTE.navy);
+    doc.save();
+    doc.circle(W - 40, 120, 180).fill("#1E1B4B");
+    doc.circle(80, H - 100, 160).fill("#172554");
+    doc.rect(0, 0, 12, H).fill(PALETTE.accent);
+    doc.restore();
+    drawRoundedRect(doc, 48, 58, 250, 26, 13, "#1E293B", PALETTE.accent, 1);
+    doc.font("Helvetica-Bold").fontSize(8.5).fillColor("#FDE68A").text(
+      isFr ? `\xC9DITION ${year}  \u2022  PR\xCAT POUR VOTRE \xC9COLE` : `${year} EDITION  \u2022  BUILT FOR MODERN SCHOOLS`,
+      62,
+      66
+    );
+    doc.font("Helvetica-Bold").fontSize(38).fillColor(PALETTE.white).text(platformName.toUpperCase(), 48, 122, { width: 490 });
+    doc.font("Helvetica-Bold").fontSize(26).fillColor("#FDE68A").text(
+      isFr ? "Un Seul Syst\xE8me.\nChaque Classe. Chaque Portail.\nZ\xE9ro Tracas." : "One Smart Platform.\nEvery Class. Every Portal.\nZero Chaos.",
+      48,
+      180,
+      { width: 490, lineGap: 5 }
+    );
+    doc.font("Helvetica").fontSize(12).fillColor("#CBD5E1").text(
+      isFr ? "G\xE9rez la Maternelle, le Primaire et le Secondaire (G\xE9n\xE9ral & Technique), enseignez en direct dans votre propre classe virtuelle avec tableau blanc g\xE9ant, g\xE9n\xE9rez des bulletins s\xE9curis\xE9s par QR code, et offrez un assistant IA d\xE9di\xE9 aux \xE9l\xE8ves et aux enseignants." : "Run Nursery, Primary, and Secondary (General & Technical) schools effortlessly. Teach live in your built-in Virtual Classroom with an extra-large whiteboard, print anti-forgery QR report cards, and empower teachers and students with real AI tools.",
+      48,
+      298,
+      { width: 485, lineGap: 4 }
+    );
+    const coverBadges = [
+      { label: isFr ? "MATERNELLE" : "NURSERY", sub: isFr ? "Design Botanique" : "Botanical Teal", bg: "#0F766E" },
+      { label: isFr ? "PRIMAIRE" : "PRIMARY", sub: isFr ? "Bilingue Complet" : "Royal Sky Edition", bg: "#0369A1" },
+      { label: isFr ? "TECHNIQUE" : "TECHNICAL", sub: isFr ? "\xC9dition Dor\xE9e" : "Golden Edition", bg: "#B45309" },
+      { label: isFr ? "G\xC9N\xC9RAL" : "GENERAL", sub: isFr ? "GCE / BEPC / BAC" : "Midnight Navy", bg: "#3730A3" }
+    ];
+    let bx = 48;
+    const by = 415;
+    for (const b of coverBadges) {
+      drawRoundedRect(doc, bx, by, 118, 52, 8, b.bg);
+      doc.font("Helvetica-Bold").fontSize(9.5).fillColor(PALETTE.white).text(b.label, bx + 10, by + 13, { width: 98 });
+      doc.font("Helvetica").fontSize(7.5).fillColor("#E2E8F0").text(b.sub, bx + 10, by + 30, { width: 98 });
+      bx += 126;
+    }
+    drawRoundedRect(doc, 48, 496, 496, 120, 12, "#1E293B", "#334155", 1);
+    const highlights = isFr ? [
+      ["Classe Virtuelle Int\xE9gr\xE9e", "LiveKit + WebRTC, enregistrement vid\xE9o/audio & tableau blanc g\xE9ant"],
+      ["IA \xC9ducative R\xE9elle", "Pr\xE9paration de cours pour enseignants & r\xE9vision guid\xE9e pour \xE9l\xE8ves"],
+      ["Paiements & Re\xE7us QR", "Suivi des frais, re\xE7us officiels v\xE9rifiables & abonnements MoMo / OM"],
+      ["Pr\xEAt pour Multi-\xC9coles", "Isolation stricte par \xE9cole, API d\xE9veloppeur & mots de passe temporaires"]
+    ] : [
+      ["Built-in Live Classroom", "LiveKit + WebRTC, local video/audio recording & extra-large whiteboard"],
+      ["Real Education AI", "Lesson prep studio for teachers & step-by-step study coach for students"],
+      ["Fees & QR Verification", "Real tuition tracking, anti-forgery receipts & MoMo / OM subscriptions"],
+      ["True Multi-Tenant SaaS", "Strict school isolation, Developer REST API & temp-password onboarding"]
+    ];
+    let hy = 514;
+    for (let i = 0; i < highlights.length; i++) {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const hx = 68 + col * 240;
+      const ry = hy + row * 48;
+      doc.circle(hx + 4, ry + 5, 4).fill(PALETTE.accent);
+      doc.font("Helvetica-Bold").fontSize(9.5).fillColor(PALETTE.white).text(highlights[i][0], hx + 16, ry, { width: 205 });
+      doc.font("Helvetica").fontSize(8).fillColor("#94A3B8").text(highlights[i][1], hx + 16, ry + 14, { width: 205 });
+    }
+    drawRoundedRect(doc, 48, 650, 496, 130, 12, PALETTE.white);
+    if (qrSubscribe) {
+      doc.image(qrSubscribe, 66, 664, { width: 100, height: 100 });
+    }
+    doc.font("Helvetica-Bold").fontSize(13).fillColor(PALETTE.navy).text(
+      isFr ? "Pr\xEAt \xE0 moderniser votre \xE9tablissement ?" : "Ready to transform your school?",
+      186,
+      668,
+      { width: 340 }
+    );
+    doc.font("Helvetica").fontSize(9.5).fillColor(PALETTE.slate).text(
+      isFr ? "Scannez ce QR code ou visitez notre portail officiel pour comparer les formules, d\xE9marrer votre inscription et activer votre espace scolaire." : "Scan this QR code or visit our official website to explore live subscription plans, submit your school application, and launch your private school portal.",
+      186,
+      690,
+      { width: 336, lineGap: 2 }
+    );
+    doc.font("Helvetica-Bold").fontSize(9.5).fillColor(PALETTE.brand).text(cleanBaseUrl, 186, 734, { width: 336 });
+    doc.font("Helvetica").fontSize(8.5).fillColor(PALETTE.muted).text(`${supportEmail}${showPhone ? `  \u2022  ${rawPhone}` : ""}`, 186, 750, { width: 336 });
+    doc.addPage();
+    let y = sectionBanner(
+      doc,
+      isFr ? "01  \u2022  Pourquoi Choisir Notre Plateforme" : "01  \u2022  Why Schools Switch",
+      isFr ? "Remplacez 6 outils dispers\xE9s par une seule plateforme" : "Replace 6 Scattered Tools With One Calm Workspace",
+      isFr ? "Con\xE7u pour les fondateurs, proviseurs, directeurs, censeurs, \xE9conomes, enseignants, \xE9l\xE8ves et parents \u2014 sans bricolage technique." : "Designed for school proprietors, principals, vice principals, bursars, teachers, students, and parents \u2014 with zero technical headaches.",
+      PALETTE.brand
+    );
+    const compRows = isFr ? [
+      ["Ancienne m\xE9thode manuelle", "Avec " + platformName],
+      ["Notes dispers\xE9es dans des fichiers Excel & carnets papier", "Saisie centralis\xE9e brouillon -> soumission -> validation & bulletins instantan\xE9s"],
+      ["Cours en ligne bricol\xE9s via liens Zoom / WhatsApp perdus", "Classe virtuelle native en 1 clic, tableau blanc g\xE9ant & enregistrement local"],
+      ["Bulletins et re\xE7us faciles \xE0 falsifier ou \xE0 photocopier", "Codes QR uniques v\xE9rifiables en ligne sur le registre officiel"],
+      ["Parents dans le flou sur les absences, devoirs et frais", "Portail parent d\xE9di\xE9 : pr\xE9sences, r\xE9sultats publi\xE9s, re\xE7us & devoirs"],
+      ["Maternelle et Primaire n\xE9glig\xE9s par les logiciels secondaires", "Parit\xE9 compl\xE8te Maternelle, Primaire & Secondaire avec designs d\xE9di\xE9s"],
+      ["Aucune aide rapide pour pr\xE9parer les cours ou r\xE9viser", "Assistants IA int\xE9gr\xE9s + banque d\u2019anciens sujets t\xE9l\xE9chargeables"]
+    ] : [
+      ["The Old Fragmented Way", "With " + platformName],
+      ["Marks scattered across Excel sheets and paper ledgers", "Centralized draft \u2192 submit \u2192 approve grading with instant report cards"],
+      ["Online classes duct-taped with lost Zoom / WhatsApp links", "Built-in 1-click live classroom, extra-large whiteboard & local recording"],
+      ["Paper report cards and receipts easy to alter or forge", "Unique QR codes verifiable online against the school\u2019s official ledger"],
+      ["Parents left guessing about absences, homework, and fees", "Dedicated Parent Portal with attendance, published results & receipts"],
+      ["Nursery & Primary treated as an afterthought", "Full Nursery, Primary & Secondary parity with custom report card designs"],
+      ["No built-in study help or exam prep archive", "Integrated AI Lesson Prep & Study Coach + VP Past Questions Repository"]
+    ];
+    drawRoundedRect(doc, 42, y, 250, 26, 6, "#FEE2E2");
+    drawRoundedRect(doc, 300, y, 253, 26, 6, PALETTE.emeraldLight);
+    doc.font("Helvetica-Bold").fontSize(9.5).fillColor(PALETTE.rose).text(compRows[0][0], 54, y + 8, { width: 230 });
+    doc.font("Helvetica-Bold").fontSize(9.5).fillColor(PALETTE.emerald).text(compRows[0][1], 312, y + 8, { width: 230 });
+    y += 32;
+    for (let i = 1; i < compRows.length; i++) {
+      const rowH = 38;
+      drawRoundedRect(doc, 42, y, 250, rowH, 5, PALETTE.bgSoft, "#E2E8F0", 0.6);
+      drawRoundedRect(doc, 300, y, 253, rowH, 5, "#F0FDF4", "#BBF7D0", 0.6);
+      doc.font("Helvetica").fontSize(8.5).fillColor(PALETTE.slate).text(`\u2715  ${compRows[i][0]}`, 52, y + 9, { width: 230, lineGap: 2 });
+      doc.font("Helvetica-Bold").fontSize(8.5).fillColor(PALETTE.navy).text(`\u2713  ${compRows[i][1]}`, 310, y + 9, { width: 232, lineGap: 2 });
+      y += rowH + 6;
+    }
+    y += 14;
+    doc.font("Helvetica-Bold").fontSize(13).fillColor(PALETTE.navy).text(isFr ? "6 Piliers Fondamentaux de Confiance" : "6 Core Pillars Schools Rely On", 42, y);
+    y += 22;
+    const pillars = isFr ? [
+      ["Z\xE9ro Donn\xE9e Fictive", "Chaque \xE9cole d\xE9marre propre apr\xE8s activation. Vos \xE9l\xE8ves, classes, mati\xE8res et frais sont 100 % r\xE9els.", PALETTE.teal, PALETTE.tealLight],
+      ["Bilingue EN / FR Natif", "Interface, bulletins, mati\xE8res, et portails con\xE7us pour les syst\xE8mes anglophones, francophones et bilingues.", PALETTE.sky, PALETTE.skyLight],
+      ["Isolation Multi-\xC9coles", "Les donn\xE9es de votre \xE9cole restent strictement priv\xE9es et s\xE9par\xE9es des autres \xE9tablissements abonn\xE9s.", PALETTE.brand, PALETTE.brandLight],
+      ["Mobile, Tablette & PWA", "Fonctionne directement dans le navigateur et s\u2019installe sur t\xE9l\xE9phone ou ordinateur comme une application.", PALETTE.accent, PALETTE.accentLight],
+      ["Acc\xE8s Rapide & S\xE9curis\xE9", "Mots de passe temporaires cr\xE9\xE9s par l\u2019admin avec changement obligatoire d\xE8s la premi\xE8re connexion.", PALETTE.emerald, PALETTE.emeraldLight],
+      ["API & Webhooks Pr\xEAts", "Connectez votre site WordPress, portail mobile ou ERP via notre API REST document\xE9e OpenAPI 3.1.", PALETTE.indigo, "#E2E8F0"]
+    ] : [
+      ["Zero Fake Data", "Every school starts clean on activation. Your learners, classes, subjects, and fees live in real PostgreSQL.", PALETTE.teal, PALETTE.tealLight],
+      ["True EN / FR Bilingual", "Built natively for Anglophone, Francophone, and bilingual education systems across every portal.", PALETTE.sky, PALETTE.skyLight],
+      ["Strict Tenant Isolation", "Your school\u2019s student, staff, and financial records remain completely isolated from every other tenant.", PALETTE.brand, PALETTE.brandLight],
+      ["Mobile, Tablet & PWA", "Runs directly in any modern browser and installs smoothly onto phones, tablets, and desktops.", PALETTE.accent, PALETTE.accentLight],
+      ["Temp-Password Onboarding", "Admins can issue one-time temporary passwords for owners or parents \u2014 mandatory change on first login.", PALETTE.emerald, PALETTE.emeraldLight],
+      ["OpenAPI Developer Ready", "Connect WordPress sites, mobile apps, or ERPs using scoped API keys and HMAC-SHA256 webhooks.", PALETTE.indigo, "#E2E8F0"]
+    ];
+    for (let i = 0; i < pillars.length; i++) {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const px = 42 + col * 262;
+      const py = y + row * 82;
+      drawRoundedRect(doc, px, py, 249, 72, 8, pillars[i][3], PALETTE.border, 0.5);
+      doc.rect(px, py, 5, 72).fill(pillars[i][2]);
+      doc.font("Helvetica-Bold").fontSize(10.5).fillColor(pillars[i][2]).text(pillars[i][0], px + 15, py + 12, { width: 222 });
+      doc.font("Helvetica").fontSize(8.5).fillColor(PALETTE.navy).text(pillars[i][1], px + 15, py + 29, { width: 222, lineGap: 2 });
+    }
+    drawHeaderAndFooter(doc, 2, totalPages, platformName, supportEmail, isFr);
+    doc.addPage();
+    y = sectionBanner(
+      doc,
+      isFr ? "02  \u2022  Maternelle \u2022 Primaire \u2022 Secondaire" : "02  \u2022  Nursery \u2022 Primary \u2022 Secondary",
+      isFr ? "Chaque cycle scolaire avec son propre design de bulletin" : "Every Education Level \u2014 Distinct Official Report Cards",
+      isFr ? "Une parit\xE9 fonctionnelle totale du jardin d\u2019enfants jusqu\u2019\xE0 la Terminale / Upper Sixth, avec des bulletins multi-pages professionnels et reconnaissables." : "Full database-backed operational parity from Nursery to Upper Sixth \u2014 complete with bespoke multi-page report card packets for each section.",
+      PALETTE.teal
+    );
+    const levels = [
+      {
+        title: isFr ? "Maternelle (Nursery)" : "Nursery & Early Years",
+        badge: isFr ? "\xC9dition Botanique Sarcelle & Miel" : "Botanical Teal & Honey Edition",
+        color: PALETTE.teal,
+        bg: PALETTE.tealLight,
+        items: isFr ? [
+          "Cr\xE9ation, modification & archivage des classes et domaines d\u2019\xE9veil",
+          "Inscription individuelle ou import CSV en masse des tout-petits",
+          "Pr\xE9sence quotidienne r\xE9elle auto-charg\xE9e & registre de remise aux parents",
+          "\xC9valuations qualitatives (brouillon -> soumis -> valid\xE9 par la direction)",
+          "Workflow complet de promotion & bulletins multi-pages Botanique"
+        ] : [
+          "Create, edit & archive classes and developmental learning areas",
+          "Single enrollment or bulk CSV import for young learners",
+          "Auto-loaded daily attendance & authorized pickup collection logs",
+          "Qualitative milestone grading (Draft \u2192 Submitted \u2192 Head Teacher Approved)",
+          "Full promotions workflow & Botanical Teal multi-page report cards"
+        ]
+      },
+      {
+        title: isFr ? "Primaire (Primary)" : "Primary Education",
+        badge: isFr ? "\xC9dition Bleu Royal & Terracotta" : "Royal Sky & Terracotta Edition",
+        color: PALETTE.sky,
+        bg: PALETTE.skyLight,
+        items: isFr ? [
+          "CRUD complet des classes/niveaux et mati\xE8res bilingues (EN/FR)",
+          "Pr\xE9sence quotidienne r\xE9elle, fiches de le\xE7ons et devoirs (ajout/suppression)",
+          "Pond\xE9ration personnalis\xE9e des notes (%) & sauvegarde brouillon/soumission/validation",
+          "Filtres de recherche \xE9l\xE8ve, import CSV en masse & gestion des promotions",
+          "Bulletins officiels bilingues multi-pages Bleu Royal & Terracotta avec QR code"
+        ] : [
+          "Full class/stream and bilingual subject CRUD (EN/FR names & coefficients)",
+          "Real daily attendance, lesson plans, and homework (create & delete)",
+          "Custom assessment weights (%) with Draft \u2192 Submit \u2192 Approve & Publish",
+          "Pupil search, bulk CSV import, and Head Teacher promotions approval",
+          "Official Royal Sky & Terracotta multi-page report cards with QR codes"
+        ]
+      },
+      {
+        title: isFr ? "Secondaire Technique" : "Secondary Technical Section",
+        badge: isFr ? "\xC9dition Dor\xE9e Prestige" : "Golden Prestige Edition",
+        color: "#B45309",
+        bg: PALETTE.accentLight,
+        items: isFr ? [
+          "Fili\xE8res, sp\xE9cialit\xE9s, ateliers pratiques & mati\xE8res professionnelles/th\xE9oriques",
+          "Double \xE9valuation th\xE9orie + pratique avec coefficients personnalis\xE9s",
+          "Gestion des classes d\u2019examen, moyennes pond\xE9r\xE9es & rangs automatiques",
+          "Cahier de textes, banque d\u2019anciens sujets & assistant IA pour travaux dirig\xE9s",
+          "Bulletins officiels \xC9dition Dor\xE9e avec sceau, signatures & QR anti-fraude"
+        ] : [
+          "Trades, specialties, workshop practicals, and technical subject catalogues",
+          "Dual theory + practical grading with configurable subject coefficients",
+          "Exam classes, automated weighted averages, ranks, and remarks",
+          "Schemes of work, past exam papers repository & AI lesson prep assistant",
+          "Prestige Golden Edition report cards with school seal, signatures & QR"
+        ]
+      },
+      {
+        title: isFr ? "Secondaire G\xE9n\xE9ral" : "Secondary General Section",
+        badge: isFr ? "\xC9dition Bleu Nuit & Ardoise" : "Midnight Navy & Forest Slate Edition",
+        color: PALETTE.brand,
+        bg: PALETTE.brandLight,
+        items: isFr ? [
+          "Sections Anglophone (Form 1\u2013Upper Sixth) & Francophone (6e\u2013Terminale)",
+          "Validation hi\xE9rarchique des notes par les enseignants et la direction",
+          "Suivi disciplinaire, pr\xE9sences, conseils de classe & promotions annuelles",
+          "Scanner optique / v\xE9rification instantan\xE9e de bulletins d\xE9j\xE0 \xE9mis",
+          "Bulletins officiels Bleu Nuit & Ardoise avec couverture, r\xE9sultats & QR code"
+        ] : [
+          "Anglophone (Form 1\u2013Upper Sixth) & Francophone (6e\u2013Terminale) pathways",
+          "Teacher submission + Vice Principal / Principal approval & publishing lock",
+          "Attendance tracking, discipline records, and annual promotion rules",
+          "Integrated report card QR scanner & official public verification ledger",
+          "Midnight Navy & Forest Slate multi-page report cards with back cover"
+        ]
+      }
+    ];
+    for (const lv of levels) {
+      const boxH = 148;
+      drawRoundedRect(doc, 42, y, 511, boxH, 10, PALETTE.white, PALETTE.border, 0.8);
+      doc.rect(42, y, 8, boxH).fill(lv.color);
+      drawRoundedRect(doc, 62, y + 12, 235, 22, 11, lv.bg);
+      doc.font("Helvetica-Bold").fontSize(8).fillColor(lv.color).text(lv.badge.toUpperCase(), 72, y + 19, { width: 215 });
+      doc.font("Helvetica-Bold").fontSize(14).fillColor(PALETTE.navy).text(lv.title, 310, y + 14, { width: 230, align: "right" });
+      let iy = y + 46;
+      for (const item of lv.items) {
+        doc.circle(68, iy + 4.5, 2.5).fill(lv.color);
+        doc.font("Helvetica").fontSize(9).fillColor(PALETTE.slate).text(item, 78, iy, { width: 455 });
+        iy += 19;
+      }
+      y += boxH + 14;
+    }
+    drawHeaderAndFooter(doc, 3, totalPages, platformName, supportEmail, isFr);
+    doc.addPage();
+    y = sectionBanner(
+      doc,
+      isFr ? "03  \u2022  Apprentissage Num\xE9rique & IA" : "03  \u2022  Live Teaching & Smart Learning",
+      isFr ? "Classe Virtuelle Int\xE9gr\xE9e, Tableau Blanc G\xE9ant & IA" : "Built-In Virtual Classroom, Giant Whiteboard & Real AI",
+      isFr ? "Enseignez directement depuis votre navigateur avec un clic sur \xAB D\xE9marrer le cours \xBB \u2014 aucun logiciel externe obligatoire." : "Teachers launch live lessons with a single Start Class button and students join with Join Class \u2014 directly inside your own school platform.",
+      PALETTE.sky
+    );
+    drawRoundedRect(doc, 42, y, 511, 152, 10, PALETTE.navy);
+    doc.font("Helvetica-Bold").fontSize(9).fillColor("#FDE68A").text(isFr ? "CLASSE VIRTUELLE EN DIRECT (LIVEKIT + WEBRTC)" : "LIVE VIRTUAL CLASSROOM (LIVEKIT + WEBRTC FALLBACK)", 60, y + 16);
+    doc.font("Helvetica-Bold").fontSize(16).fillColor(PALETTE.white).text(isFr ? "Une vraie salle de classe \u2014 sans quitter votre portail" : "A Real Classroom Experience \u2014 Without Leaving Your Portal", 60, y + 34, { width: 470 });
+    const vcBullets = isFr ? [
+      "Enregistrement vid\xE9o & audio local direct sur l\u2019appareil de l\u2019enseignant pour les absents",
+      "Pr\xE9sences automatiques en direct, statut r\xE9el \xAB En direct \xBB / \xAB Termin\xE9 \xBB sans simulation",
+      "Partage d\u2019\xE9cran, chat mod\xE9r\xE9, main lev\xE9e, sondages & ressources partag\xE9es avant/apr\xE8s le cours",
+      "Salles d\u2019\xE9tude collaboratives entre \xE9l\xE8ves copi\xE9es sur la vraie classe virtuelle"
+    ] : [
+      "Local video & audio lesson recording saved directly to the teacher\u2019s device for absent learners",
+      "True live/ended room status backed by the database with live attendance tracking",
+      "Screen sharing, moderated chat, raised hands, polls & before/during/after lesson materials",
+      "Student-to-student Peer Study Rooms powered by the exact same classroom workspace"
+    ];
+    let vcy = y + 66;
+    for (const b of vcBullets) {
+      doc.circle(65, vcy + 4.5, 2.8).fill(PALETTE.accent);
+      doc.font("Helvetica").fontSize(9).fillColor("#E2E8F0").text(b, 76, vcy, { width: 458 });
+      vcy += 19;
+    }
+    y += 170;
+    drawRoundedRect(doc, 42, y, 248, 220, 10, PALETTE.bgSoft, PALETTE.border, 0.7);
+    doc.rect(42, y, 248, 6).fill(PALETTE.teal);
+    doc.font("Helvetica-Bold").fontSize(12.5).fillColor(PALETTE.navy).text(isFr ? "Tableau Blanc G\xE9ant" : "Extra-Large Whiteboard", 56, y + 20, { width: 220 });
+    const wbItems = isFr ? [
+      "Mode plein \xE9cran immersif & panneaux repliables",
+      "Surface quasi infinie avec panoramique fluide",
+      "Zoom avant/arri\xE8re, ajuster \xE0 l\u2019\xE9cran & r\xE9initialiser",
+      "Support souris, tactile, stylet & sensibilit\xE9 pression",
+      "Multi-pages ind\xE9pendantes : ajouter, dupliquer, renommer, r\xE9ordonner & supprimer",
+      "Dessins techniques, math\xE9matiques, sch\xE9mas & exercices clairs"
+    ] : [
+      "True full-screen mode & collapsible side panels",
+      "Expansive canvas with smooth pan & scroll navigation",
+      "Zoom in/out, fit-to-screen, fit-to-content & reset",
+      "Mouse, touch, stylus & pressure-sensitive pen support",
+      "Multiple independent pages: add, duplicate, rename, reorder & delete",
+      "Ideal for math proofs, technical drawings & diagrams"
+    ];
+    let wby = y + 48;
+    for (const w of wbItems) {
+      doc.font("Helvetica").fontSize(8.5).fillColor(PALETTE.slate).text(`\u2022  ${w}`, 56, wby, { width: 220, lineGap: 1.5 });
+      wby += 26;
+    }
+    drawRoundedRect(doc, 305, y, 248, 220, 10, PALETTE.bgSoft, PALETTE.border, 0.7);
+    doc.rect(305, y, 248, 6).fill(PALETTE.accent);
+    doc.font("Helvetica-Bold").fontSize(12.5).fillColor(PALETTE.navy).text(isFr ? "Anciens Sujets d\u2019Examen" : "Past Questions Repository", 319, y + 20, { width: 220 });
+    const pqItems = isFr ? [
+      "T\xE9l\xE9vers\xE9s par le Censeur / VP pour les classes d\u2019examen",
+      "Organisation par mati\xE8re, classe, session & ann\xE9e",
+      "T\xE9l\xE9chargement r\xE9el et s\xE9curis\xE9 depuis le portail \xE9l\xE8ve",
+      "Acc\xE8s limit\xE9 aux \xE9l\xE8ves autoris\xE9s de l\u2019\xE9tablissement",
+      "Pr\xE9paration efficace au GCE O/L, A/L, BEPC, Probatoire, BAC & FSLC",
+      "Disponible \xE9galement en m\xE9tadonn\xE9es via API d\xE9veloppeur"
+    ] : [
+      "Uploaded by the Vice Principal for exam-class learners",
+      "Organized by subject, class, exam board & year",
+      "Real authenticated downloads directly in Student Portal",
+      "Strictly scoped to enrolled students of your school",
+      "Supports GCE O/L, A/L, BEPC, Probatoire, BAC & FSLC",
+      "Metadata accessible to partner sites via Developer API"
+    ];
+    let pqy = y + 48;
+    for (const p of pqItems) {
+      doc.font("Helvetica").fontSize(8.5).fillColor(PALETTE.slate).text(`\u2022  ${p}`, 319, pqy, { width: 220, lineGap: 1.5 });
+      pqy += 26;
+    }
+    y += 238;
+    drawRoundedRect(doc, 42, y, 248, 175, 10, PALETTE.brandLight, PALETTE.brand, 0.8);
+    doc.font("Helvetica-Bold").fontSize(10).fillColor(PALETTE.brand).text(isFr ? "ASSISTANT IA ENSEIGNANTS" : "TEACHER AI PREP STUDIO", 56, y + 16, { width: 220 });
+    doc.font("Helvetica-Bold").fontSize(13).fillColor(PALETTE.navy).text(isFr ? "Pr\xE9parez vos cours 3\xD7 plus vite" : "Cut Weekly Prep Time Dramatically", 56, y + 34, { width: 220 });
+    doc.font("Helvetica").fontSize(8.8).fillColor(PALETTE.slate).text(
+      isFr ? "\u2022 Fiches de cours APC & plans d\xE9taill\xE9s\n\u2022 Sujets d\u2019\xE9valuation + bar\xE8mes de correction\n\u2022 Fiches d\u2019exercices gradu\xE9s par niveau\n\u2022 Progressions trimestrielles & annuelles\n\u2022 Conversations sauvegard\xE9es par enseignant" : "\u2022 Structured lesson plans (EN & FR)\n\u2022 Tests & quizzes with marking schemes\n\u2022 Graded worksheets for every ability level\n\u2022 10-week term schemes of work\n\u2022 Private saved conversation history",
+      56,
+      y + 72,
+      { width: 220, lineGap: 4 }
+    );
+    drawRoundedRect(doc, 305, y, 248, 175, 10, PALETTE.emeraldLight, PALETTE.emerald, 0.8);
+    doc.font("Helvetica-Bold").fontSize(10).fillColor(PALETTE.emerald).text(isFr ? "ASSISTANT IA \xC9L\xC8VES" : "STUDENT AI STUDY COACH", 319, y + 16, { width: 220 });
+    doc.font("Helvetica-Bold").fontSize(13).fillColor(PALETTE.navy).text(isFr ? "R\xE9visez \xE0 votre rythme, 24h/24" : "Understand Every Topic, Step by Step", 319, y + 34, { width: 220 });
+    doc.font("Helvetica").fontSize(8.8).fillColor(PALETTE.slate).text(
+      isFr ? "\u2022 Explications simples avec exemples concrets\n\u2022 R\xE9solution guid\xE9e \xE9tape par \xE9tape\n\u2022 Questions d\u2019entra\xEEnement type examen\n\u2022 R\xE9sum\xE9s clairs \xE0 partir de vos notes\n\u2022 Planning de r\xE9vision personnalis\xE9" : "\u2022 Plain-language topic explanations\n\u2022 Step-by-step math & science walkthroughs\n\u2022 Practice exam questions & feedback\n\u2022 Turn class notes into quick revision points\n\u2022 Personalized multi-week revision plans",
+      319,
+      y + 72,
+      { width: 220, lineGap: 4 }
+    );
+    drawHeaderAndFooter(doc, 4, totalPages, platformName, supportEmail, isFr);
+    doc.addPage();
+    y = sectionBanner(
+      doc,
+      isFr ? "04  \u2022  Guide de Navigation" : "04  \u2022  Navigation Roadmap",
+      isFr ? "Comment utiliser chaque portail en toute simplicit\xE9" : "How Every Role Navigates the Platform",
+      isFr ? "Une vue claire pour aider votre \xE9quipe, vos enseignants, vos \xE9l\xE8ves et vos parents \xE0 \xEAtre op\xE9rationnels d\xE8s le premier jour." : "Give this page to your staff, students, and parents \u2014 everyone lands directly inside the workspace designed for their exact role.",
+      PALETTE.accent
+    );
+    const portals = isFr ? [
+      ["Fondateur / Proviseur", "Propri\xE9taire d\u2019\xE9cole", "Configure l\u2019identit\xE9 (logo, signatures), active Maternelle/Primaire/Secondaire, g\xE8re les utilisateurs & mots de passe temporaires, valide les promotions, suit les frais et exporte les \xE9l\xE8ves en CSV.", PALETTE.brand],
+      ["Censeur / VP Acad\xE9mique", "Direction p\xE9dagogique", "Supervise les mati\xE8res, classes, emplois du temps, approuve les notes soumises, publie les bulletins officiels avec QR code et t\xE9l\xE9verse les anciens sujets d\u2019examen.", PALETTE.sky],
+      ["\xC9conome / Bursar", "Finances & Scolarit\xE9", "Cr\xE9e les grilles tarifaires, enregistre les paiements, g\xE9n\xE8re les re\xE7us officiels v\xE9rifiables par QR, suit les impay\xE9s et g\xE8re la tr\xE9sorerie de l\u2019\xE9tablissement.", PALETTE.emerald],
+      ["Enseignant", "Portail P\xE9dagogique", "Ouvre sa classe virtuelle en 1 clic, utilise le tableau blanc g\xE9ant, enregistre ses cours, fait l\u2019appel, saisit les notes (brouillon/soumission), partage les devoirs et utilise l\u2019IA de pr\xE9paration.", PALETTE.teal],
+      ["\xC9l\xE8ve", "Portail \xC9l\xE8ve", "Rejoint les cours en direct, participe aux salles d\u2019\xE9tude entre pairs, t\xE9l\xE9charge les anciens sujets, consulte ses notes publi\xE9es et r\xE9vise avec son coach IA.", "#B45309"],
+      ["Parent / Tuteur", "Portail Parent", "Se connecte (changement obligatoire si mot de passe temporaire), suit les pr\xE9sences, devoirs, bulletins officiels publi\xE9s et re\xE7us de paiement de chaque enfant.", PALETTE.rose],
+      ["Super Admin Plateforme", "Contr\xF4le SaaS Global", "V\xE9rifie les paiements MoMo / OM, active les \xE9coles, suspend/prolonge les licences, g\xE9n\xE8re des mots de passe temporaires pour propri\xE9taires et parents, exporte les rapports CSV et t\xE9l\xE9charge ce guide PDF.", PALETTE.navy],
+      ["D\xE9veloppeur / Partenaire", "Portail API Commercial", "Cr\xE9e des applications, ach\xE8te/g\xE8re des cl\xE9s API scop\xE9es, fait tourner les secrets HMAC-SHA256 des webhooks, consulte les journaux d\u2019appels en temps r\xE9el et int\xE8gre OpenAPI 3.1.", PALETTE.indigo]
+    ] : [
+      ["School Owner / Principal", "Executive Workspace", "Sets school logo & signatures, activates Nursery/Primary/Secondary levels, provisions staff & temp passwords, approves promotions, monitors fees, and exports student CSV backups.", PALETTE.brand],
+      ["Vice Principal / Academic", "Academic Oversight", "Configures classes, streams, subjects, and grading scales; approves submitted marks; publishes QR report cards; uploads exam-class Past Questions.", PALETTE.sky],
+      ["Bursar / Accounts", "Fees & Receipts", "Publishes fee structures, records tuition payments, issues tamper-proof QR receipts, tracks balances, and manages payment methods cleanly.", PALETTE.emerald],
+      ["Teacher", "Teaching Portal", "Launches live classes in 1 click, teaches on the extra-large whiteboard, records lessons locally, takes attendance, saves/submits marks, posts homework & uses AI prep.", PALETTE.teal],
+      ["Student", "Learning Portal", "Joins live lessons with one button, collaborates in Peer Study Rooms, downloads Past Questions, checks published grades, and studies with the AI Study Coach.", "#B45309"],
+      ["Parent / Guardian", "Family Portal", "Logs in (changes temp password on first login), tracks each child\u2019s real-time attendance, homework, official report cards, and verified payment receipts.", PALETTE.rose],
+      ["Platform Super Admin", "Global SaaS Control", "Verifies MoMo/OM subscriptions, activates schools, issues temporary passwords for owners or parents, replies to inquiries via SMTP, exports CSVs & shares this PDF guide.", PALETTE.navy],
+      ["Developer / Partner", "Commercial API Portal", "Manages apps, scoped API keys, secret rotation, HMAC-SHA256 webhook endpoints, live request usage logs, and OpenAPI 3.1 specs for WordPress/mobile/ERP integrations.", PALETTE.indigo]
+    ];
+    for (let i = 0; i < portals.length; i++) {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const px = 42 + col * 262;
+      const py = y + row * 124;
+      drawRoundedRect(doc, px, py, 249, 112, 8, PALETTE.white, PALETTE.border, 0.7);
+      drawRoundedRect(doc, px, py, 249, 28, 8, portals[i][3]);
+      doc.rect(px, py + 20, 249, 8).fill(portals[i][3]);
+      doc.font("Helvetica-Bold").fontSize(10).fillColor(PALETTE.white).text(portals[i][0], px + 12, py + 9, { width: 225 });
+      doc.font("Helvetica-Bold").fontSize(7.5).fillColor(portals[i][3]).text(portals[i][1].toUpperCase(), px + 12, py + 36, { width: 225 });
+      doc.font("Helvetica").fontSize(8.5).fillColor(PALETTE.slate).text(portals[i][2], px + 12, py + 50, { width: 225, lineGap: 2 });
+    }
+    const tipY = y + 4 * 124 + 8;
+    drawRoundedRect(doc, 42, tipY, 511, 64, 8, PALETTE.accentLight, PALETTE.accent, 0.8);
+    doc.font("Helvetica-Bold").fontSize(9.5).fillColor("#92400E").text(isFr ? "ASTUCE DE D\xC9MARRAGE RAPIDE POUR LES PARENTS & PROPRI\xC9TAIRES" : "FAST LOGIN TIP FOR NEW OWNERS & PARENTS", 58, tipY + 12);
+    doc.font("Helvetica").fontSize(8.7).fillColor(PALETTE.navy).text(
+      isFr ? "Si un propri\xE9taire d\u2019\xE9cole ou un parent n\u2019a pas re\xE7u son email d\u2019activation, le Super Admin ou l\u2019admin de l\u2019\xE9cole peut g\xE9n\xE9rer un mot de passe temporaire s\xE9curis\xE9 en 1 clic. \xC0 la premi\xE8re connexion, un \xE9cran obligatoire lui demande de choisir son propre mot de passe permanent." : "If a school owner or parent has not received their activation email, the Super Admin or school admin can generate a secure one-time temporary password in a single click. On first login, a mandatory screen prompts them to choose their own permanent password.",
+      58,
+      tipY + 27,
+      { width: 478, lineGap: 2 }
+    );
+    drawHeaderAndFooter(doc, 5, totalPages, platformName, supportEmail, isFr);
+    doc.addPage();
+    y = sectionBanner(
+      doc,
+      isFr ? "05  \u2022  S\xE9curit\xE9 & Fiabilit\xE9" : "05  \u2022  Security & Anti-Forgery Trust",
+      isFr ? "Con\xE7u pour prot\xE9ger vos donn\xE9es et votre r\xE9putation" : "Built to Protect Your School\u2019s Data & Reputation",
+      isFr ? "Une architecture r\xE9elle sur PostgreSQL avec tra\xE7abilit\xE9 compl\xE8te, contr\xF4le d\u2019acc\xE8s granulaire et v\xE9rification publique par QR code." : "Production-grade PostgreSQL architecture with full audit trails, strict access controls, and instant public QR verification.",
+      PALETTE.emerald
+    );
+    const secCards = isFr ? [
+      ["Mots de Passe Hach\xE9s (scrypt)", "Aucun mot de passe n\u2019est stock\xE9 en clair. Chaque mot de passe temporaire r\xE9voque imm\xE9diatement les anciennes sessions actives."],
+      ["Contr\xF4le d\u2019Acc\xE8s par R\xF4le (RBAC)", "Chaque membre du personnel ne voit que les menus et actions autoris\xE9s par son poste \u2014 enseignant, \xE9conome, censeur ou directeur."],
+      ["Isolation Stricte Multi-\xC9coles", "Toutes les requ\xEAtes API filtrent par identifiant d\u2019\xE9cole (school_id). Aucune \xE9cole ne peut voir ou modifier les donn\xE9es d\u2019une autre."],
+      ["Exports CSV S\xE9curis\xE9s", "Les exports \xE9l\xE8ves, \xE9coles et candidatures sont prot\xE9g\xE9s contre l\u2019injection de formules tableur (RFC-4180)."],
+      ["Journaux d\u2019Audit Complets", "Connexions, modifications de notes, validations MoMo/OM, r\xE9initialisations de mot de passe et mises \xE0 jour sont horodat\xE9s."],
+      ["Aucune Publicit\xE9 dans les Portails", "Les espaces priv\xE9s des \xE9l\xE8ves, parents, enseignants et administrations restent 100 % calmes et sans publicit\xE9."]
+    ] : [
+      ["Salted scrypt Password Hashing", "Passwords are never stored or returned in plain text. Issuing a temporary password immediately revokes old active sessions."],
+      ["Granular Role-Based Access (RBAC)", "Staff members only see the portals, classes, and actions granted to their exact role \u2014 teacher, bursar, VP, or principal."],
+      ["Strict Multi-Tenant Isolation", "Every tenant query is strictly scoped by school_id on the server. No school can ever read or modify another school\u2019s records."],
+      ["Formula-Safe CSV Backups", "Student, school, and application CSV exports are escaped against spreadsheet formula injection so teams can open them safely."],
+      ["Immutable Audit Trails", "Logins, mark approvals, MoMo/OM verifications, temp-password resets, and settings changes are logged with actor and timestamp."],
+      ["Ad-Free Private School Portals", "Teacher, student, parent, and admin portals stay completely focused, professional, and free from distracting advertisements."]
+    ];
+    for (let i = 0; i < secCards.length; i++) {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const sx2 = 42 + col * 262;
+      const sy = y + row * 94;
+      drawRoundedRect(doc, sx2, sy, 249, 82, 8, PALETTE.bgSoft, PALETTE.border, 0.7);
+      doc.circle(sx2 + 20, sy + 22, 8).fill(PALETTE.emerald);
+      doc.font("Helvetica-Bold").fontSize(9).fillColor(PALETTE.white).text("\u2713", sx2 + 16.5, sy + 18);
+      doc.font("Helvetica-Bold").fontSize(10).fillColor(PALETTE.navy).text(secCards[i][0], sx2 + 35, sy + 16, { width: 202 });
+      doc.font("Helvetica").fontSize(8.4).fillColor(PALETTE.slate).text(secCards[i][1], sx2 + 15, sy + 39, { width: 220, lineGap: 2 });
+    }
+    y += 3 * 94 + 22;
+    drawRoundedRect(doc, 42, y, 511, 200, 12, PALETTE.navy);
+    doc.rect(42, y, 10, 200).fill(PALETTE.accent);
+    if (qrVerify) {
+      drawRoundedRect(doc, 72, y + 36, 124, 124, 10, PALETTE.white);
+      doc.image(qrVerify, 80, y + 44, { width: 108, height: 108 });
+      doc.font("Helvetica-Bold").fontSize(7.5).fillColor("#FDE68A").text(isFr ? "SCANNER POUR V\xC9RIFIER" : "SCAN TO VERIFY", 72, y + 168, { width: 124, align: "center" });
+    }
+    doc.font("Helvetica-Bold").fontSize(9).fillColor("#FDE68A").text(isFr ? "V\xC9RIFICATION OFFICIELLE ANTI-FRAUDE" : "OFFICIAL ANTI-FORGERY VERIFICATION", 220, y + 34);
+    doc.font("Helvetica-Bold").fontSize(17).fillColor(PALETTE.white).text(
+      isFr ? "Bulletins & Re\xE7us impossibles \xE0 falsifier" : "Every Report Card & Receipt Can Be Verified in Seconds",
+      220,
+      52 + y,
+      { width: 310 }
+    );
+    doc.font("Helvetica").fontSize(9.2).fillColor("#CBD5E1").text(
+      isFr ? "Chaque bulletin publi\xE9 et chaque re\xE7u de scolarit\xE9 re\xE7oit un code unique et une empreinte cryptographique stock\xE9s dans le registre officiel.\n\nLes parents, universit\xE9s, employeurs et auditeurs peuvent scanner le QR code depuis n\u2019importe quel t\xE9l\xE9phone pour confirmer instantan\xE9ment l\u2019authenticit\xE9, la moyenne, la date d\u2019\xE9mission et le statut (VALIDE ou R\xC9VOQU\xC9)." : "Every published report card and tuition receipt receives a unique verification code and cryptographic hash stored in the official ledger.\n\nParents, universities, employers, and auditors simply scan the QR code from any phone to confirm authenticity, grade average, issuing school, date, and live status (VALID or REVOKED).",
+      220,
+      y + 100,
+      { width: 310, lineGap: 2.5 }
+    );
+    drawHeaderAndFooter(doc, 6, totalPages, platformName, supportEmail, isFr);
+    doc.addPage();
+    y = sectionBanner(
+      doc,
+      isFr ? "06  \u2022  API D\xE9veloppeur & Int\xE9grations" : "06  \u2022  Developer API & Integrations",
+      isFr ? "Connectez votre site web, WordPress ou application mobile" : "Connect Websites, WordPress, Mobile Apps & ERPs",
+      isFr ? "Une vraie API REST commerciale s\xE9curis\xE9e par cl\xE9s API scop\xE9es, webhooks sign\xE9s HMAC-SHA256 et sp\xE9cification OpenAPI 3.1 en direct." : "A production REST API with scoped API keys, HMAC-SHA256 signed webhooks, live usage logs, and OpenAPI 3.1 documentation.",
+      PALETTE.indigo
+    );
+    const endpoints = [
+      ["GET", "/api/v1/schools", "schools:read", isFr ? "Liste des \xE9coles actives" : "List active partner schools"],
+      ["GET", "/api/v1/schools/{slug}/structure", "academics:read", isFr ? "Classes, fili\xE8res & mati\xE8res" : "Classes, trades, streams & subjects"],
+      ["GET", "/api/v1/schools/{slug}/grading-scales", "academics:read", isFr ? "Bar\xE8mes & seuils de notation" : "Bilingual grading scales & bands"],
+      ["GET", "/api/v1/schools/{slug}/fee-schedule", "fees:read", isFr ? "Grilles tarifaires & comptes MoMo" : "Published fees & MoMo accounts"],
+      ["GET", "/api/v1/schools/{slug}/announcements", "schools:read", isFr ? "Annonces publiques de l\u2019\xE9cole" : "Active public school notices"],
+      ["GET", "/api/v1/schools/{slug}/past-questions", "academics:read", isFr ? "Catalogue d\u2019anciens sujets" : "Past exam papers metadata"],
+      ["GET", "/api/v1/verify/receipt/{code}", "verify:read", isFr ? "V\xE9rification re\xE7u officiel" : "Verify tuition payment receipt"],
+      ["GET", "/api/v1/verify/report-card/{code}", "verify:read", isFr ? "V\xE9rification bulletin officiel" : "Verify official report card QR"],
+      ["POST", "/api/v1/admissions", "admissions:write", isFr ? "D\xE9p\xF4t de candidature \xE9l\xE8ve" : "Submit student admission online"],
+      ["GET", "/api/v1/account/usage", "usage:read", isFr ? "Quota & statut abonnement API" : "Quota & subscription metadata"]
+    ];
+    drawRoundedRect(doc, 42, y, 511, 24, 5, PALETTE.navy);
+    doc.font("Helvetica-Bold").fontSize(8).fillColor(PALETTE.white);
+    doc.text(isFr ? "M\xC9THODE" : "METHOD", 52, y + 8, { width: 48 });
+    doc.text("ENDPOINT", 105, y + 8, { width: 205 });
+    doc.text("SCOPE", 312, y + 8, { width: 92 });
+    doc.text(isFr ? "UTILIT\xC9" : "PURPOSE", 406, y + 8, { width: 140 });
+    y += 26;
+    for (let i = 0; i < endpoints.length; i++) {
+      const ep = endpoints[i];
+      const bg = i % 2 === 0 ? PALETTE.white : PALETTE.bgSoft;
+      drawRoundedRect(doc, 42, y, 511, 27, 2, bg, "#E2E8F0", 0.4);
+      const methodColor = ep[0] === "POST" ? PALETTE.accent : PALETTE.emerald;
+      doc.font("Helvetica-Bold").fontSize(7.5).fillColor(methodColor).text(ep[0], 52, y + 9, { width: 48 });
+      doc.font("Courier-Bold").fontSize(7.5).fillColor(PALETTE.navy).text(ep[1], 105, y + 9, { width: 205 });
+      doc.font("Courier").fontSize(7.2).fillColor(PALETTE.brand).text(ep[2], 312, y + 9, { width: 92 });
+      doc.font("Helvetica").fontSize(7.8).fillColor(PALETTE.slate).text(ep[3], 406, y + 9, { width: 140 });
+      y += 27;
+    }
+    y += 18;
+    const devFeatures = [
+      {
+        title: isFr ? "Gestion Compl\xE8te des Cl\xE9s & Webhooks" : "Full Key & Webhook Lifecycle",
+        desc: isFr ? "Cr\xE9ez, supprimez et mettez en pause vos applications. G\xE9n\xE9rez, renouvelez ou r\xE9voquez vos cl\xE9s API (live & test). Faites tourner vos secrets de signature HMAC-SHA256 et consultez les journaux d\u2019appels HTTP en temps r\xE9el." : "Create, pause, and delete apps. Issue, rotate, or revoke live & test API keys. Rotate HMAC-SHA256 webhook signing secrets anytime, send signed test payloads, and inspect real per-request usage logs.",
+        color: PALETTE.brand,
+        bg: PALETTE.brandLight
+      },
+      {
+        title: isFr ? "D\xE9ploiement Multi-H\xE9bergeurs Pr\xEAt" : "Deploy Anywhere You Prefer",
+        desc: isFr ? "Packages de production pr\xEAts pour Vercel, Netlify, serveur Node.js d\xE9di\xE9 et pont WordPress officiel (th\xE8me & extension installables en ZIP) avec PostgreSQL (Neon / Cloud)." : "Ready-to-deploy production bundles built for Vercel, Netlify, dedicated Node.js servers, and our installable WordPress Theme & Plugin ZIP bridge \u2014 backed by PostgreSQL (Neon or self-hosted).",
+        color: PALETTE.teal,
+        bg: PALETTE.tealLight
+      },
+      {
+        title: isFr ? "Sp\xE9cification OpenAPI 3.1 en Direct" : "Live OpenAPI 3.1 Specification",
+        desc: `${cleanBaseUrl}/api/v1/openapi.json  \u2014  ` + (isFr ? "Importez directement le sch\xE9ma JSON dans Postman, Insomnia ou votre g\xE9n\xE9rateur SDK pour d\xE9marrer en quelques minutes." : "Import the live JSON schema straight into Postman, Insomnia, or your SDK generator to integrate in minutes."),
+        color: PALETTE.accent,
+        bg: PALETTE.accentLight
+      }
+    ];
+    for (const df of devFeatures) {
+      drawRoundedRect(doc, 42, y, 511, 78, 8, df.bg, PALETTE.border, 0.6);
+      doc.rect(42, y, 6, 78).fill(df.color);
+      doc.font("Helvetica-Bold").fontSize(11).fillColor(df.color).text(df.title, 60, y + 13, { width: 474 });
+      doc.font("Helvetica").fontSize(8.8).fillColor(PALETTE.navy).text(df.desc, 60, y + 32, { width: 474, lineGap: 2.5 });
+      y += 90;
+    }
+    drawHeaderAndFooter(doc, 7, totalPages, platformName, supportEmail, isFr);
+    doc.addPage();
+    y = sectionBanner(
+      doc,
+      isFr ? "07  \u2022  Tarifs & Inscription" : "07  \u2022  Plans & Getting Started",
+      isFr ? "Formules en Direct & Mise en Route en 4 \xC9tapes" : "Live Subscription Plans & 4-Step School Launch",
+      isFr ? "Tarifs transparents directement extraits de notre base officielle. Aucun frais cach\xE9, activation rapide apr\xE8s v\xE9rification MoMo / Orange Money." : "Transparent pricing pulled directly from our live database. Fast onboarding with Mobile Money / Orange Money verification.",
+      PALETTE.accent
+    );
+    if (plans.length > 0) {
+      const displayPlans = plans.slice(0, 4);
+      const colW = displayPlans.length === 1 ? 511 : displayPlans.length === 2 ? 248 : 162;
+      const gap = displayPlans.length <= 2 ? 15 : 12;
+      let px = 42;
+      const cardH = 195;
+      for (let i = 0; i < displayPlans.length; i++) {
+        const p = displayPlans[i];
+        const isPop = i === 1 || displayPlans.length === 1;
+        drawRoundedRect(
+          doc,
+          px,
+          y,
+          colW,
+          cardH,
+          9,
+          isPop ? PALETTE.navy : PALETTE.white,
+          isPop ? PALETTE.accent : PALETTE.border,
+          isPop ? 1.5 : 0.7
+        );
+        doc.font("Helvetica-Bold").fontSize(10.5).fillColor(isPop ? "#FDE68A" : PALETTE.brand).text(cleanText(isFr ? p.name_fr || p.name_en : p.name_en), px + 12, y + 14, { width: colW - 24 });
+        doc.font("Helvetica-Bold").fontSize(15).fillColor(isPop ? PALETTE.white : PALETTE.navy).text(fmtMoney(p.price, p.currency), px + 12, y + 40, { width: colW - 24 });
+        doc.font("Helvetica").fontSize(7.5).fillColor(isPop ? "#CBD5E1" : PALETTE.muted).text(cleanText(p.billing_period, "ANNUAL").toLowerCase(), px + 12, y + 60, { width: colW - 24 });
+        doc.font("Helvetica").fontSize(7.5).fillColor(isPop ? "#E2E8F0" : PALETTE.slate).text(
+          `${isFr ? "Facturation" : "Billing"}: ${cleanText(p.billing_period, "ANNUAL")}
+${isFr ? "\xC9l\xE8ves max" : "Max learners"}: ${Number(p.max_students) > 0 ? p.max_students : isFr ? "Illimit\xE9" : "Unlimited"}
+${isFr ? "Personnel max" : "Max staff"}: ${Number(p.max_staff) > 0 ? p.max_staff : isFr ? "Illimit\xE9" : "Unlimited"}`,
+          px + 12,
+          y + 78,
+          { width: colW - 24, lineGap: 2.5 }
+        );
+        const feats = parseJsonSafe(p.features_json, []).slice(0, 3);
+        let fy = y + 126;
+        for (const ft of feats) {
+          doc.font("Helvetica").fontSize(7.2).fillColor(isPop ? "#F1F5F9" : PALETTE.slate).text(`\u2713 ${cleanText(ft).slice(0, 48)}`, px + 12, fy, { width: colW - 24 });
+          fy += 18;
+        }
+        px += colW + gap;
+      }
+      y += cardH + 22;
+    } else {
+      drawRoundedRect(doc, 42, y, 511, 76, 8, PALETTE.bgSoft, PALETTE.border, 0.7);
+      doc.font("Helvetica-Bold").fontSize(11).fillColor(PALETTE.navy).text(isFr ? "Consultez les formules en direct en ligne" : "View Live Plans Online", 58, y + 18);
+      doc.font("Helvetica").fontSize(9).fillColor(PALETTE.slate).text(`${cleanBaseUrl}/?view=pricing  \u2022  ${supportEmail}`, 58, y + 40);
+      y += 96;
+    }
+    doc.font("Helvetica-Bold").fontSize(13.5).fillColor(PALETTE.navy).text(isFr ? "Lancez votre \xE9cole en 4 \xE9tapes simples" : "Launch Your School in 4 Simple Steps", 42, y);
+    y += 24;
+    const steps = isFr ? [
+      ["1", "Choisissez votre formule", "S\xE9lectionnez le plan adapt\xE9 \xE0 la taille de votre \xE9cole et remplissez le formulaire en ligne."],
+      ["2", "Payez par MoMo / OM", "R\xE9glez votre abonnement et d\xE9posez la r\xE9f\xE9rence de transaction pour v\xE9rification rapide."],
+      ["3", "Activez votre acc\xE8s", "Recevez votre re\xE7u officiel KRR et connectez-vous (ou utilisez un mot de passe temporaire \xE9mis par le Super Admin)."],
+      ["4", "Configurez & Enseignez", "Activez Maternelle/Primaire/Secondaire, importez vos \xE9l\xE8ves en CSV et d\xE9marrez vos cours en direct !"]
+    ] : [
+      ["1", "Pick Your Plan", "Choose the subscription tier matching your school size and complete the quick online application."],
+      ["2", "Pay via MoMo / OM", "Send payment using MTN MoMo or Orange Money and submit your transaction reference for fast verification."],
+      ["3", "Activate & Sign In", "Receive your official KRR receipt and activate your owner account (or sign in with a temp password issued by Super Admin)."],
+      ["4", "Launch & Teach Live", "Enable Nursery, Primary & Secondary, import learners via CSV, and launch your first live class!"]
+    ];
+    let sx = 42;
+    for (const st of steps) {
+      drawRoundedRect(doc, sx, y, 121, 134, 8, PALETTE.bgSoft, PALETTE.border, 0.7);
+      doc.circle(sx + 60, y + 26, 15).fill(PALETTE.brand);
+      doc.font("Helvetica-Bold").fontSize(12).fillColor(PALETTE.white).text(st[0], sx + 45, y + 20, { width: 30, align: "center" });
+      doc.font("Helvetica-Bold").fontSize(9.5).fillColor(PALETTE.navy).text(st[1], sx + 10, y + 50, { width: 101, align: "center" });
+      doc.font("Helvetica").fontSize(7.8).fillColor(PALETTE.slate).text(st[2], sx + 10, y + 76, { width: 101, align: "center", lineGap: 2 });
+      sx += 130;
+    }
+    y += 160;
+    drawRoundedRect(doc, 42, y, 511, 162, 12, PALETTE.navy);
+    doc.rect(42, y, 511, 6).fill(PALETTE.accent);
+    if (qrSubscribe) {
+      drawRoundedRect(doc, 64, y + 26, 110, 110, 8, PALETTE.white);
+      doc.image(qrSubscribe, 71, y + 33, { width: 96, height: 96 });
+    }
+    doc.font("Helvetica-Bold").fontSize(18).fillColor("#FDE68A").text(isFr ? "Passez au num\xE9rique d\xE8s aujourd\u2019hui" : "Bring Your School Online Today", 194, y + 28, { width: 335 });
+    doc.font("Helvetica").fontSize(10).fillColor("#E2E8F0").text(
+      isFr ? "Rejoignez une plateforme honn\xEAte, compl\xE8te et con\xE7ue pour grandir avec vos \xE9l\xE8ves, vos enseignants et vos familles." : "Switch to a modern, transparent, all-in-one platform built to grow calmly alongside your learners, teachers, and families.",
+      194,
+      y + 58,
+      { width: 335, lineGap: 2.5 }
+    );
+    doc.font("Helvetica-Bold").fontSize(10).fillColor(PALETTE.white).text(`${isFr ? "Site officiel" : "Official Portal"}:  ${cleanBaseUrl}`, 194, y + 102, { width: 335 });
+    doc.font("Helvetica-Bold").fontSize(9.5).fillColor("#CBD5E1").text(`${isFr ? "Email support" : "Support Email"}:  ${supportEmail}`, 194, y + 120, { width: 335 });
+    if (showPhone) {
+      doc.font("Helvetica").fontSize(9.5).fillColor("#CBD5E1").text(`${isFr ? "T\xE9l\xE9phone" : "Phone / WhatsApp"}:  ${rawPhone}`, 194, y + 137, { width: 335 });
+    }
+    drawHeaderAndFooter(doc, 8, totalPages, platformName, supportEmail, isFr);
+    doc.end();
+  });
+}
+
+// server/services/superAdminGuidePdf.ts
+init_db();
+init_rbacService();
+init_storageService();
+import PDFDocument7 from "pdfkit";
+import QRCode6 from "qrcode";
+function sanitizePhone(raw) {
+  const s = String(raw || "").trim();
+  if (!s || /0000|xxxx|123456/i.test(s)) return "";
+  return s;
+}
+async function generateSuperAdminPresentationPdf(params) {
+  const isFr = params.lang === "fr";
+  const [
+    settings,
+    plans,
+    schoolCountRow,
+    userCountRow,
+    studentCountRow,
+    receiptCountRow,
+    auditCountRow,
+    migCountRow,
+    devAppCountRow
+  ] = await Promise.all([
+    db.prepare(`SELECT * FROM saas_platform_settings LIMIT 1`).get().catch(() => null),
+    db.prepare(`SELECT name_en, name_fr, currency, billing_period, price, max_students, max_staff, is_active FROM saas_subscription_plans ORDER BY price ASC`).all().catch(() => []),
+    db.prepare(`SELECT COUNT(*) AS cnt FROM schools`).get().catch(() => ({ cnt: 0 })),
+    db.prepare(`SELECT COUNT(*) AS cnt FROM users`).get().catch(() => ({ cnt: 0 })),
+    db.prepare(`SELECT COUNT(*) AS cnt FROM students`).get().catch(() => ({ cnt: 0 })),
+    db.prepare(`SELECT COUNT(*) AS cnt FROM official_receipts`).get().catch(() => ({ cnt: 0 })),
+    db.prepare(`SELECT COUNT(*) AS cnt FROM audit_logs`).get().catch(() => ({ cnt: 0 })),
+    db.prepare(`SELECT COUNT(*) AS cnt FROM schema_migrations`).get().catch(() => ({ cnt: 0 })),
+    db.prepare(`SELECT COUNT(*) AS cnt FROM developer_applications`).get().catch(() => ({ cnt: 0 }))
+  ]);
+  const geminiCfg = getResolvedGeminiConfig();
+  const supportEmail = String(settings?.support_email || "").trim();
+  const supportPhone = sanitizePhone(String(settings?.support_phone || ""));
+  const cleanBase = params.baseUrl.replace(/\/$/, "");
+  const adminUrl = `${cleanBase}/super-admin`;
+  const qrAdmin = await QRCode6.toBuffer(adminUrl, { width: 110, margin: 1, color: { dark: "#0F2942", light: "#FFFFFF" } });
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument7({ size: "A4", margin: 0, bufferPages: true });
+    const chunks = [];
+    doc.on("data", (c) => chunks.push(c));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+    const W = doc.page.width;
+    const H = doc.page.height;
+    const CW = W - 88;
+    const NAVY = "#0F2942";
+    const DARK = "#0B1D2E";
+    const GOLD = "#D97706";
+    const SLATE = "#475569";
+    const BORDER = "#CBD5E1";
+    const LIGHT = "#F8FAFC";
+    const drawHeader = (pageNum, kicker, title) => {
+      doc.rect(0, 0, W, 62).fill(NAVY);
+      doc.rect(0, 62, W, 3).fill(GOLD);
+      doc.fillColor("#FBBF24").font("Helvetica-Bold").fontSize(7.5).text(
+        `CONFIDENTIAL \u2014 SUPER ADMIN ONLY   \u2022   ${kicker.toUpperCase()}`,
+        44,
+        16,
+        { width: CW - 80 }
+      );
+      doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(15).text(title, 44, 30, { width: CW - 60 });
+      doc.fillColor("#CBD5E1").font("Helvetica-Bold").fontSize(10).text(`${pageNum} / 10`, W - 104, 32, {
+        width: 60,
+        align: "right"
+      });
+    };
+    const drawFooter = (pageNum) => {
+      doc.moveTo(44, H - 38).lineTo(W - 44, H - 38).strokeColor(BORDER).lineWidth(0.6).stroke();
+      doc.fillColor("#64748B").font("Helvetica").fontSize(7.5).text(
+        isFr ? "KRR GLOBAL \u2014 Guide Confidentiel Super Administrateur  \u2022  Ne pas diffuser publiquement" : "KRR GLOBAL \u2014 Confidential Super Admin Presentation Guide  \u2022  Restricted Internal Document",
+        44,
+        H - 30,
+        { width: CW - 80 }
+      );
+      doc.fillColor(NAVY).font("Helvetica-Bold").fontSize(7.5).text(`Page ${pageNum} of 10`, W - 124, H - 30, {
+        width: 80,
+        align: "right"
+      });
+    };
+    const drawCard = (x, y, w, h, title, bullets, accent = NAVY) => {
+      doc.roundedRect(x, y, w, h, 6).fillAndStroke(LIGHT, BORDER);
+      doc.rect(x, y, 4, h).fill(accent);
+      doc.fillColor(NAVY).font("Helvetica-Bold").fontSize(9.5).text(title, x + 12, y + 10, { width: w - 20 });
+      let cy = y + 26;
+      for (const b of bullets) {
+        doc.fillColor("#334155").font("Helvetica").fontSize(8.2).text(`\u2022  ${b}`, x + 12, cy, { width: w - 22, lineGap: 1.5 });
+        cy = doc.y + 4;
+      }
+    };
+    doc.rect(0, 0, W, H).fill(DARK);
+    doc.rect(0, 0, 12, H).fill(GOLD);
+    doc.roundedRect(44, 52, 220, 26, 4).fill("#7C2D12");
+    doc.fillColor("#FEF3C7").font("Helvetica-Bold").fontSize(8.5).text(
+      isFr ? "CONFIDENTIEL \u2022 ACC\xC8S SUPER ADMIN UNIQUEMENT" : "CONFIDENTIAL \u2022 SUPER ADMIN ACCESS ONLY",
+      54,
+      61,
+      { width: 200 }
+    );
+    doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(30).text("KRR GLOBAL", 44, 118);
+    doc.fillColor("#FBBF24").font("Helvetica-Bold").fontSize(18).text(
+      isFr ? "Guide Ex\xE9cutif de Pr\xE9sentation &\nD\u2019Administration de la Plateforme" : "Executive Platform Architecture &\nSuper Admin Presentation Guide",
+      44,
+      160,
+      { width: CW, lineGap: 4 }
+    );
+    doc.fillColor("#CBD5E1").font("Helvetica").fontSize(10.5).text(
+      isFr ? "Document technique et op\xE9rationnel r\xE9serv\xE9 au Super Administrateur de la plateforme. G\xE9n\xE9r\xE9 automatiquement depuis l\u2019\xE9tat r\xE9el de la base PostgreSQL." : "Confidential technical, commercial, and operational handbook restricted strictly to authenticated Platform Super Administrators. Generated dynamically from live PostgreSQL state.",
+      44,
+      235,
+      { width: CW - 40, lineGap: 3 }
+    );
+    const stats = [
+      { label: isFr ? "\xC9coles enregistr\xE9es" : "Registered Schools", value: String(schoolCountRow?.cnt ?? 0) },
+      { label: isFr ? "Comptes utilisateurs" : "User Accounts", value: String(userCountRow?.cnt ?? 0) },
+      { label: isFr ? "\xC9l\xE8ves inscrits" : "Enrolled Students", value: String(studentCountRow?.cnt ?? 0) },
+      { label: isFr ? "Migrations DB" : "DB Migrations Applied", value: String(migCountRow?.cnt ?? 0) }
+    ];
+    const cardW = (CW - 30) / 4;
+    stats.forEach((st, idx) => {
+      const sx = 44 + idx * (cardW + 10);
+      doc.roundedRect(sx, 330, cardW, 74, 6).fill("#16324F");
+      doc.fillColor("#FBBF24").font("Helvetica-Bold").fontSize(22).text(st.value, sx + 12, 344, { width: cardW - 24 });
+      doc.fillColor("#CBD5E1").font("Helvetica").fontSize(7.8).text(st.label, sx + 12, 376, { width: cardW - 24 });
+    });
+    doc.roundedRect(44, 434, CW, 240, 8).fill("#10263B").strokeColor("#2B4C6F").lineWidth(1).stroke();
+    doc.fillColor("#FBBF24").font("Helvetica-Bold").fontSize(10).text(
+      isFr ? "SOMMAIRE DU GUIDE (10 PAGES)" : "PRESENTATION AGENDA (10 PAGES)",
+      60,
+      452
+    );
+    const toc = [
+      "1. Platform Overview & Multi-Tenant Architecture",
+      "2. Super Admin Dashboard & Governance Controls",
+      "3. Tenant Lifecycle & School Onboarding Management",
+      "4. Subscription Plans, Billing & Manual MoMo/OM Approval",
+      "5. User Provisioning, RBAC & Duty-Post Routing",
+      "6. Academic Systems (Nursery, Primary, Secondary, Technical)",
+      "7. AI Configuration, Teacher & Student Assistant Studio",
+      "8. Payments, Receipts, Email & WhatsApp Integrations",
+      "9. Security, Monitoring, Audit Logs & Data Custody",
+      "10. Deployment, Freshness Verification & Operations Runbook"
+    ];
+    toc.forEach((line, idx) => {
+      const col = idx < 5 ? 0 : 1;
+      const row = idx % 5;
+      doc.fillColor("#E2E8F0").font("Helvetica").fontSize(8.8).text(line, 60 + col * 245, 482 + row * 32, { width: 230 });
+    });
+    doc.roundedRect(44, 700, 100, 100, 6).fill("#FFFFFF");
+    doc.image(qrAdmin, 50, 706, { width: 88, height: 88 });
+    doc.fillColor("#FFFFFF").font("Helvetica-Bold").fontSize(10).text(
+      isFr ? "Acc\xE8s Super Admin S\xE9curis\xE9" : "Authorized Super Admin Entry",
+      160,
+      722
+    );
+    doc.fillColor("#94A3B8").font("Helvetica").fontSize(8.5).text(
+      `${adminUrl}
+Generated: ${(/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace("T", " ")} UTC`,
+      160,
+      740,
+      { width: 320, lineGap: 3 }
+    );
+    doc.addPage();
+    drawHeader(2, isFr ? "Section 2" : "Section 2", isFr ? "Tableau de Bord Super Admin & Contr\xF4les" : "Super Admin Dashboard & Governance Controls");
+    drawCard(44, 86, CW, 145, isFr ? "Architecture Multi-Portails & Gouvernance Centrale" : "Multi-Portal Control Plane", [
+      `Active Portal Routes configured in RBAC registry: ${Object.keys(DEFAULT_PORTAL_ROUTE_SLUGS).length} distinct duty-post portals.`,
+      `Pre-built System Role Templates: ${SYSTEM_ROLE_TEMPLATES.length} covering executive, academic, financial, registry, security, and support roles.`,
+      "Single-source-of-truth PostgreSQL adapter running on Neon PostgreSQL in production and embedded PGlite during local development/testing.",
+      "Every Super Admin mutation is protected by role allowlisting (platform_super_admin) plus immutable audit log entries."
+    ], GOLD);
+    drawCard(44, 248, (CW - 14) / 2, 220, "Live Platform Control Modules", [
+      "SaaS Applications & MoMo/OM Verification Queue",
+      "Tenant Status Controls (Active, Suspend, Expire, Reactivate)",
+      "School & Application CSV Exports (formula-safe escaping)",
+      "Contact Inquiry SMTP Reply & Lifecycle Triage",
+      "Super Admin Parent Temporary Password Reset",
+      "Platform Currency, Translation & Legal Configs"
+    ]);
+    drawCard(44 + (CW - 14) / 2 + 14, 248, (CW - 14) / 2, 220, "Infrastructure & Monitoring", [
+      "Database health diagnostics & migration ledger tracking",
+      "Encrypted Supabase / Cloudinary storage configuration",
+      "Server-side Gemini AI availability & quota controls",
+      "SMTP email delivery testing & log inspection",
+      "WhatsApp platform gateway rules & AI handoff desk",
+      "Automated freshness check for 8-page & 10-page PDF guides"
+    ], "#0D9488");
+    drawCard(44, 488, CW, 240, "Operational Metrics Snapshot (Live Database)", [
+      `Total Schools Provisioned: ${schoolCountRow?.cnt ?? 0}`,
+      `Total Registered Users: ${userCountRow?.cnt ?? 0}`,
+      `Total Enrolled Students: ${studentCountRow?.cnt ?? 0}`,
+      `Official Receipts Issued: ${receiptCountRow?.cnt ?? 0}`,
+      `Immutable Audit Events Recorded: ${auditCountRow?.cnt ?? 0}`,
+      `Developer API Applications Registered: ${devAppCountRow?.cnt ?? 0}`
+    ], NAVY);
+    drawFooter(2);
+    doc.addPage();
+    drawHeader(3, "Section 3", isFr ? "Gestion des \xC9coles & Isolation Multi-Locataires" : "Tenant Lifecycle & School Management");
+    drawCard(44, 86, CW, 170, "Strict Multi-Tenant Data Isolation", [
+      "Every institutional record (students, staff, classes, marks, timetables, past papers, invoices, receipts) carries an enforced school_id foreign key.",
+      "All tenant API routes pass through authenticate -> requireSchoolContext middleware resolving effectiveSchoolId server-side.",
+      "Cross-tenant access attempts return 403/404 immediately; parents only access their own linked children.",
+      "No default demo schools or dummy students are seeded \u2014 every subscribed school starts clean and enrolls real records."
+    ], NAVY);
+    drawCard(44, 274, CW, 220, "Zero-Fake Onboarding Lifecycle", [
+      "1. School submits SaaS onboarding application with preferred plan and billing cycle (monthly/termly/annual).",
+      "2. Applicant uploads genuine MTN MoMo or Orange Money payment reference and proof screenshot.",
+      "3. Super Admin verifies payment proof in SaaS Subscriptions Queue.",
+      "4. Approval atomically provisions the school tenant, assigns initial school_owner/principal account, generates an official platform subscription receipt, and sends activation instructions.",
+      "5. If email activation is unavailable or delayed, Super Admin can issue a secure temporary password with forced first-login password change gate."
+    ], GOLD);
+    drawCard(44, 512, CW, 190, "Ongoing Tenant Administration", [
+      "Suspend / Reactivate / Expire Now controls with immediate HTTP 402 subscription gating enforcement.",
+      "Per-school education level enablement (Nursery, Primary, Secondary General, Secondary Technical).",
+      "Customizable branding assets: official logo, stamp, authorized signatory, and principal signatures.",
+      "Per-school website CMS, SEO metadata, currency overrides, and module toggles."
+    ], "#0D9488");
+    drawFooter(3);
+    doc.addPage();
+    drawHeader(4, "Section 4", isFr ? "Plans d\u2019Abonnement & Facturation SaaS" : "Subscription Plans, Billing & Verification");
+    doc.fillColor(NAVY).font("Helvetica-Bold").fontSize(11).text(
+      isFr ? "Plans Actifs dans la Base PostgreSQL" : "Live Subscription Plans in PostgreSQL",
+      44,
+      86
+    );
+    let py = 108;
+    const planCols = [165, 85, 100, 75, CW - 425];
+    doc.rect(44, py, CW, 24).fill(NAVY);
+    ["Plan Name", "Billing", "Price", "Limits", "Status"].forEach((h, i) => {
+      const x = 44 + planCols.slice(0, i).reduce((a, b) => a + b, 0);
+      doc.fillColor("#FBBF24").font("Helvetica-Bold").fontSize(8.5).text(h, x + 8, py + 7, { width: planCols[i] - 12 });
+    });
+    py += 24;
+    if (plans.length === 0) {
+      doc.rect(44, py, CW, 28).fillAndStroke(LIGHT, BORDER);
+      doc.fillColor(SLATE).font("Helvetica").fontSize(9).text("No subscription plans configured in saas_subscription_plans yet.", 54, py + 8);
+      py += 28;
+    } else {
+      plans.slice(0, 10).forEach((p, idx) => {
+        doc.rect(44, py, CW, 26).fillAndStroke(idx % 2 === 0 ? "#FFFFFF" : LIGHT, BORDER);
+        const vals = [
+          String(isFr ? p.name_fr || p.name_en : p.name_en),
+          String(p.billing_period || "annual"),
+          `${Number(p.price || 0).toLocaleString("en-US")} ${String(p.currency || "XAF")}`,
+          `${Number(p.max_students || 0)} stu / ${Number(p.max_staff || 0)} stf`,
+          Number(p.is_active) === 1 ? "ACTIVE" : "INACTIVE"
+        ];
+        vals.forEach((v, i) => {
+          const x = 44 + planCols.slice(0, i).reduce((a, b) => a + b, 0);
+          doc.fillColor("#0F172A").font(i === 0 ? "Helvetica-Bold" : "Helvetica").fontSize(8).text(v, x + 8, py + 8, { width: planCols[i] - 12, ellipsis: true });
+        });
+        py += 26;
+      });
+    }
+    drawCard(44, Math.max(py + 22, 340), CW, 175, "Billing & Entitlement Safeguards", [
+      "Manual MTN Mobile Money & Orange Money proof verification prevents fraudulent activations.",
+      "Every approved subscription generates a numbered KRR Global Platform Subscription Receipt.",
+      "Expired or suspended tenants are automatically gated by backend middleware returning structured renewal prompts.",
+      "CSV exports neutralize spreadsheet formula injection (=, +, -, @) to protect finance reviewers."
+    ], GOLD);
+    drawCard(44, Math.max(py + 215, 535), CW, 165, "Developer API Commercialization", [
+      "Developers register independent accounts, create apps, purchase API licenses, and generate scoped X-API-Key credentials.",
+      "Granular scopes: schools:read, academics:read, verify:read, usage:read with per-minute rate limits & monthly quotas.",
+      "OpenAPI 3.1 specification exposed at /api/v1/openapi.json with webhook HMAC-SHA256 signing & secret rotation."
+    ], "#0D9488");
+    drawFooter(4);
+    doc.addPage();
+    drawHeader(5, "Section 5", isFr ? "Provisionnement du Personnel & Routage RBAC" : "User Provisioning, RBAC & Duty-Post Routing");
+    drawCard(44, 86, CW, 160, "Server-Authorized Duty-Post Redirection", [
+      "1. User authenticates via hashed password (scrypt) or verified session cookie / bearer token.",
+      "2. Server loads active user_role_assignments, duty_posts, and rbac_role_permissions for the user\u2019s tenant.",
+      "3. First-login forced password-change gate intercepts accounts provisioned with temporary passwords.",
+      "4. Client receives exact portalRouteSlug & authorizedPortals array and routes straight to the assigned duty post.",
+      "5. Multi-role staff can switch between authorized portals; unassigned accounts see an explicit review screen that notifies administrators."
+    ], NAVY);
+    drawCard(44, 264, CW, 240, "Built-in Duty-Post Portals", [
+      "Executive: Super Admin (/super-admin), Proprietor/Admin (/executive-admin), Principal (/principal)",
+      "Academic Leadership: Vice Principal (/vice-principal), Academic Coordinator (/academic-coordinator), HOD (/hod), Exam Officer (/exam-officer)",
+      "Finance & Registry: Bursar/Accountant (/bursar), Secretary/Admissions (/secretary)",
+      "Student Care & Conduct: Discipline Master (/discipline-master), Welfare/Counseling (/welfare), Health/Infirmary (/health)",
+      "Campus Operations: Security & Gate (/security), HR & Payroll (/hr), Inventory & Stores (/inventory), Library (/library), Transport (/transport), Boarding (/boarding), ICT & Labs (/ict)",
+      "Teaching & Levels: Teacher (/teacher), Nursery (/nursery), Primary (/primary), Parent (/parent), Student (/student), Custom Staff (/staff)"
+    ], GOLD);
+    drawCard(44, 522, CW, 180, "Dynamic Role & Permission Customization", [
+      "Proprietors and authorized Principals can create custom roles, clone templates, and toggle individual permissions without code changes.",
+      "Vice Principal privileges are fully configurable \u2014 they do not inherit unrestricted Proprietor-level authority unless explicitly granted.",
+      "Staff account actions include suspend, reactivate, password reset, department transfer, and login history audit inspection."
+    ], "#0D9488");
+    drawFooter(5);
+    doc.addPage();
+    drawHeader(6, "Section 6", isFr ? "Administration Acad\xE9mique & Bulletins" : "Academic Systems, Timetables & Past Papers");
+    drawCard(44, 86, CW, 165, "Full Multi-Level Education Parity", [
+      "Nursery: Classes, learning areas, qualitative assessments, attendance, authorized pickup logs, and distinct Nursery report cards.",
+      "Primary: Classes 1\u20136 & streams, subjects, lesson plans, homework, weighted marks, attendance, and distinct Primary report cards.",
+      "Secondary General & Technical: Bilingual pathways, technical trades, coefficients, practical marks, and distinct report card themes (Golden design for Technical, dedicated design for General).",
+      "Versioned official A4 PDF & editable Word (.docx) report cards with QR anti-forgery verification codes."
+    ], NAVY);
+    drawCard(44, 268, CW, 195, "Conflict-Checked Timetable System", [
+      "Supports academic year, term, day of week, period start/end times, breaks, labs, practicals, double periods, and exams.",
+      "Real PostgreSQL overlap detection blocks double-booking the same teacher, class, or classroom/laboratory.",
+      "Draft -> Publish workflow hides unfinished edits from teachers, students, and parents until published.",
+      "Publishing logs an internal announcement and optionally emails affected teachers; weekly & daily A4 landscape PDF exports available."
+    ], GOLD);
+    drawCard(44, 480, CW, 210, "VP Past Exam Questions & Virtual Classroom", [
+      "Supports GCE O/L, GCE A/L, BEPC, Probatoire, Baccalaur\xE9at, CAP, FSLC, CEP, Mock, and school exams.",
+      "Paper types: Question Paper, Marking Scheme, Model Answer, Revision Notes, Practical, and Technical Drawing (EN/FR/Bilingual).",
+      "Full lifecycle: upload, metadata edit, file replacement, inline preview, publish/unpublish, delete, and real download counter.",
+      "LiveKit + WebRTC fallback Virtual Classroom with extra-large multi-page whiteboard, student peer-study rooms, and honest live/ended status."
+    ], "#0D9488");
+    drawFooter(6);
+    doc.addPage();
+    drawHeader(7, "Section 7", isFr ? "Configuration IA & Assistants P\xE9dagogiques" : "AI Configuration & Educational Assistants");
+    drawCard(44, 86, CW, 155, "Server-Side Gemini AI Architecture", [
+      `Current Server AI Provider Status: ${geminiCfg.configured ? "CONNECTED (API Key Resolved Server-Side)" : "UNCONFIGURED \u2014 Set GEMINI_API_KEY in server secrets"}.`,
+      "Credential Source: " + geminiCfg.source + " (strictly server-side; zero keys ever exposed to browser bundles).",
+      "Model: gemini-helium via official @google/genai Interactions API (stateless store: false with verified DB history replay).",
+      "Atomic persistence: user & assistant messages are saved together only after a genuine provider response arrives (zero dangling duplicates)."
+    ], NAVY);
+    drawCard(44, 258, (CW - 14) / 2, 215, "Teacher AI Lesson Prep Studio", [
+      "Competency-based Lesson Plans (APC)",
+      "Exam Questions & Complete Marking Grids",
+      "Class Worksheets & Practice Exercises",
+      "Term Schemes of Work",
+      "Bilingual EN/FR Board Notes",
+      "Mixed-Ability Differentiation Guides",
+      "Context-aware: reads teacher class/subject assignments",
+      "Quota: 80 prompts/day per teacher + burst rate limit"
+    ], GOLD);
+    drawCard(44 + (CW - 14) / 2 + 14, 258, (CW - 14) / 2, 215, "Student AI Study Tutor", [
+      "Simple Topic Explanations & Recaps",
+      "Step-by-Step Math & Science Problem Solving",
+      "5-Question Practice Quizzes + Answer Keys",
+      "Exam Coach (GCE / BEPC / BAC / CAP)",
+      "Lesson Note Summaries & Flashcards",
+      "Realistic Revision Timetables",
+      "Context-aware: reads enrolled level & subjects",
+      "Quota: 40 prompts/day per student + burst rate limit"
+    ], "#0D9488");
+    drawCard(44, 492, CW, 190, "Failure Handling & Honesty Guarantees", [
+      "Zero fabricated or fallback simulated AI responses under any condition.",
+      "Genuine HTTP 503/429/502 error messages returned with retry controls in the portal UI.",
+      "Transient 503/network glitches perform one bounded retry before surfacing recovery guidance.",
+      "OCR report-card scanner and WhatsApp AI handoff share the same centralized server-side credential resolver."
+    ], NAVY);
+    drawFooter(7);
+    doc.addPage();
+    drawHeader(8, "Section 8", isFr ? "Paiements, Re\xE7us & Communications" : "Payment, Receipt & Notification Integrations");
+    drawCard(44, 86, CW, 195, "End-to-End School Fee & Official Receipt Lifecycle", [
+      "Supported methods: MTN Mobile Money, Orange Money, Bank Transfer, Manual Cash, and authorized payment channels.",
+      "Unverified submissions NEVER reduce student balances \u2014 Bursar verification is strictly required.",
+      "Confirming payment runs inside a single atomic PostgreSQL transaction updating invoice, installment schedule, ledger, and payment_transactions.",
+      "Unique transaction_ref checks block duplicate confirmations and duplicate official receipts.",
+      "Official A4 PDF receipt includes school logo, stamp, authorized signature, optional principal signature, term label, amount in words, and QR verification code.",
+      "Reissued receipts are explicitly stamped OFFICIAL COPY / REISSUE #N with audit trail and never duplicate financial transactions."
+    ], GOLD);
+    drawCard(44, 298, CW, 175, "Automated Bursar & Family Notifications", [
+      "New parent payment proof submission notifies active Bursar, Accountant, and Proprietor accounts via configured SMTP email.",
+      "Confirmed payment sends immediate receipt confirmation to the parent via Email and WhatsApp (when opted in).",
+      "Rejected / flagged submissions send clear administrator notes without altering balances.",
+      "Receipt history remains accessible in Bursar, Admin, Parent, and (when linked) Student portals."
+    ], "#0D9488");
+    drawCard(44, 490, CW, 190, "Email & WhatsApp Platform Channels", [
+      "SMTP email service powers activation links, password resets, payment updates, timetable publishing notices, and inquiry replies.",
+      "WhatsApp integration supports templates, notification rules, delivery events, consent tracking, and support ticket queues.",
+      "Unconfigured channels report honest status rather than pretending messages were delivered."
+    ], NAVY);
+    drawFooter(8);
+    doc.addPage();
+    drawHeader(9, "Section 9", isFr ? "S\xE9curit\xE9, Journal d\u2019Audit & Maintenance" : "Security, Monitoring, Audit Logs & Data Custody");
+    drawCard(44, 86, CW, 190, "Authentication & Access Control Defenses", [
+      "Passwords hashed with per-user scrypt salts; session tokens hashed before database storage.",
+      "Cookie and Bearer token authentication checked on every protected API endpoint with role + permission verification.",
+      "Strict URL protection: confidential files (proofs, past papers, receipts, 10-page Super Admin guide) are served only through authenticated backend endpoints \u2014 never exposed in public web folders.",
+      "Rate limiting active across auth, guide generation, AI chat, and public API routes."
+    ], NAVY);
+    drawCard(44, 292, CW, 195, "Data Protection & Anti-Forgery Controls", [
+      "All SQL operations use parameterized queries with strict tenant scoping (school_id).",
+      "Uploaded files verified for allowed extensions, MIME types, and size limits with safe sanitized download headers (X-Content-Type-Options: nosniff).",
+      "CSV exports escape formula prefixes (=, +, -, @, tab, CR) against spreadsheet injection.",
+      "Official receipts and report cards embed SHA-256 document hashes and unique QR verification codes.",
+      "Developer webhooks sign payloads with HMAC-SHA256 using rotatable encrypted secrets."
+    ], GOLD);
+    drawCard(44, 504, CW, 180, "Auditability & Operational Custody", [
+      `Total immutable audit log records currently stored: ${auditCountRow?.cnt ?? 0}.`,
+      "Every payment verification, receipt reissue, role change, past-paper edit, timetable publish, and guide regeneration records actor, action, target entity, and timestamp.",
+      "Private cloud storage abstraction supports Supabase Storage and Cloudinary with encrypted database-backed configuration."
+    ], "#0D9488");
+    drawFooter(9);
+    doc.addPage();
+    drawHeader(10, "Section 10", isFr ? "D\xE9ploiement, Fra\xEEcheur des Guides & Exploitation" : "Deployment, Freshness Checks & Operations Runbook");
+    drawCard(44, 86, CW, 195, "Production Environment Variables Checklist", [
+      "DATABASE_URL \u2014 Live Neon PostgreSQL connection string (SSL required).",
+      "GEMINI_API_KEY \u2014 Server-side Gemini API key for AI Study Tutor, Lesson Prep Studio, and OCR scanning.",
+      "LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET \u2014 Live virtual classroom video infrastructure.",
+      "SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM \u2014 Transactional email delivery.",
+      "SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (or Cloudinary vars) \u2014 Persistent cloud document storage.",
+      "APP_URL \u2014 Canonical public origin used inside QR codes, emails, and PDF guides."
+    ], NAVY);
+    drawCard(44, 298, CW, 185, "Automatic PDF Guide Freshness Verification", [
+      "Both the 8-page Public Navigation Guide and this 10-page Confidential Presentation Guide are registered in generated_platform_guides.",
+      "Each download computes a live SHA-256 source revision across plans, settings, education levels, roles, portals, and migrations.",
+      "If relevant platform data changed, the PDF regenerates automatically, validates exact page count (8 or 10 pages), stores the new version privately, and streams the verified file.",
+      "If unchanged, the cached verified PDF streams immediately without redundant regeneration."
+    ], GOLD);
+    drawCard(44, 500, CW, 180, "Deployment, Verification & Support Contacts", [
+      "Build command: npm run build  |  Acceptance tests: npm run test  |  Type check: npm run lint.",
+      "Deployment packaging: npm run package:deployments builds serverless bundles (Vercel/Netlify) and WordPress bridge archives.",
+      "Health endpoint: GET /api/health returns database connectivity, applied migration count, and storage status.",
+      `Platform Support Email: ${supportEmail || "Configure in SaaS Platform Settings"}${supportPhone ? `  |  Phone: ${supportPhone}` : ""}`
+    ], "#0D9488");
+    drawFooter(10);
+    doc.end();
+  });
+}
+
+// server/services/guideRegistryService.ts
+init_rbacService();
+init_storageService();
+var GUIDE_TEMPLATE_VERSION = "2027-01-v2";
+function countPdfPages(buffer) {
+  const text2 = buffer.toString("latin1");
+  const matches = text2.match(/\/Type\s*\/Page\b(?!s)/g);
+  return matches ? matches.length : 0;
+}
+async function computeGuideSourceRevision(guideKey, lang) {
+  const [plans, settings, levelCount, migCount, schoolCount] = await Promise.all([
+    db.prepare(
+      `SELECT id, name_en, name_fr, currency, billing_period, price, max_students, max_staff, features_json, is_active
+         FROM saas_subscription_plans ORDER BY id ASC`
+    ).all().catch(() => []),
+    db.prepare(
+      `SELECT platform_name, support_email, support_phone, website_url, whatsapp_number
+         FROM saas_platform_settings LIMIT 1`
+    ).get().catch(() => null),
+    db.prepare(`SELECT COUNT(*) AS cnt FROM education_levels`).get().catch(() => ({ cnt: 0 })),
+    db.prepare(`SELECT COUNT(*) AS cnt FROM schema_migrations`).get().catch(() => ({ cnt: 0 })),
+    guideKey === "super_admin_presentation_guide" ? db.prepare(`SELECT COUNT(*) AS cnt FROM schools`).get().catch(() => ({ cnt: 0 })) : Promise.resolve({ cnt: 0 })
+  ]);
+  const payload = {
+    guideKey,
+    lang,
+    templateVersion: GUIDE_TEMPLATE_VERSION,
+    portalCount: Object.keys(DEFAULT_PORTAL_ROUTE_SLUGS).length,
+    roleTemplateCount: SYSTEM_ROLE_TEMPLATES.length,
+    educationLevelCount: Number(levelCount?.cnt ?? 0),
+    migrationCount: Number(migCount?.cnt ?? 0),
+    schoolCount: Number(schoolCount?.cnt ?? 0),
+    settings,
+    plans
+  };
+  return crypto25.createHash("sha256").update(JSON.stringify(payload)).digest("hex").slice(0, 24);
+}
+async function getGuideStatus(guideKey, lang) {
+  const expectedPages = guideKey === "public_navigation_guide" ? 8 : 10;
+  const latestRevision = await computeGuideSourceRevision(guideKey, lang);
+  const existing = await db.prepare(
+    `SELECT guide_key, lang, version, source_revision, page_count, storage_file_uuid, file_sha256, size_bytes, generated_at
+       FROM generated_platform_guides
+       WHERE guide_key = ? AND lang = ?
+       LIMIT 1`
+  ).get(guideKey, lang);
+  if (!existing) {
+    return {
+      guideKey,
+      lang,
+      version: 0,
+      sourceRevision: latestRevision,
+      pageCount: 0,
+      expectedPages,
+      isFresh: false,
+      sizeBytes: 0,
+      fileSha256: "",
+      generatedAt: ""
+    };
+  }
+  const obj = existing.storage_file_uuid ? await getCloudObjectByUuid(String(existing.storage_file_uuid)).catch(() => null) : null;
+  const isFresh = Boolean(obj) && String(existing.source_revision) === latestRevision && Number(existing.page_count) === expectedPages;
+  return {
+    guideKey,
+    lang,
+    version: Number(existing.version || 1),
+    sourceRevision: String(existing.source_revision || ""),
+    pageCount: Number(existing.page_count || 0),
+    expectedPages,
+    isFresh,
+    sizeBytes: Number(existing.size_bytes || 0),
+    fileSha256: String(existing.file_sha256 || ""),
+    generatedAt: String(existing.generated_at || "")
+  };
+}
+async function getOrGenerateVerifiedGuide(params) {
+  const { guideKey, lang, baseUrl, actorUserId = null, forceRegenerate = false } = params;
+  const expectedPages = guideKey === "public_navigation_guide" ? 8 : 10;
+  const latestRevision = await computeGuideSourceRevision(guideKey, lang);
+  const existing = await db.prepare(
+    `SELECT * FROM generated_platform_guides WHERE guide_key = ? AND lang = ? LIMIT 1`
+  ).get(guideKey, lang);
+  if (!forceRegenerate && existing && String(existing.source_revision) === latestRevision && Number(existing.page_count) === expectedPages && existing.storage_file_uuid) {
+    try {
+      const obj = await getCloudObjectByUuid(String(existing.storage_file_uuid));
+      if (obj) {
+        const cachedBuf = await readCloudObjectBuffer(obj);
+        if (cachedBuf.length > 100 && countPdfPages(cachedBuf) === expectedPages) {
+          return {
+            buffer: cachedBuf,
+            regenerated: false,
+            meta: {
+              guideKey,
+              lang,
+              version: Number(existing.version || 1),
+              sourceRevision: latestRevision,
+              pageCount: expectedPages,
+              expectedPages,
+              isFresh: true,
+              sizeBytes: cachedBuf.length,
+              fileSha256: String(existing.file_sha256 || ""),
+              generatedAt: String(existing.generated_at || "")
+            }
+          };
+        }
+      }
+    } catch {
+    }
+  }
+  const pdfBuffer = guideKey === "public_navigation_guide" ? await generatePlatformGuidePdf({ lang, baseUrl }) : await generateSuperAdminPresentationPdf({ lang, baseUrl });
+  const actualPages = countPdfPages(pdfBuffer);
+  if (actualPages !== expectedPages) {
+    throw new Error(
+      `Guide validation failed: expected exactly ${expectedPages} pages for ${guideKey} (${lang}), but generated ${actualPages}.`
+    );
+  }
+  const fileSha256 = crypto25.createHash("sha256").update(pdfBuffer).digest("hex");
+  const nextVersion = existing ? Number(existing.version || 0) + 1 : 1;
+  const filename = guideKey === "public_navigation_guide" ? `KRR-GLOBAL-Navigation-Guide-${lang.toUpperCase()}-v${nextVersion}.pdf` : `KRR-GLOBAL-Super-Admin-Presentation-Guide-${lang.toUpperCase()}-v${nextVersion}.pdf`;
+  const stored = await uploadCloudObject({
+    schoolId: null,
+    ownerUserId: actorUserId,
+    bucket: "generated-pdfs",
+    entityType: guideKey,
+    entityId: `${lang}-v${nextVersion}`,
+    originalFilename: filename,
+    buffer: pdfBuffer,
+    mimeType: "application/pdf",
+    ext: ".pdf",
+    accessLevel: "PRIVATE"
+  });
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString().slice(0, 19).replace("T", " ");
+  await db.prepare(
+    `INSERT INTO generated_platform_guides (
+         guide_key, lang, version, source_revision, page_count,
+         storage_file_uuid, file_sha256, size_bytes, generated_by, generated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(guide_key, lang) DO UPDATE SET
+         version = excluded.version,
+         source_revision = excluded.source_revision,
+         page_count = excluded.page_count,
+         storage_file_uuid = excluded.storage_file_uuid,
+         file_sha256 = excluded.file_sha256,
+         size_bytes = excluded.size_bytes,
+         generated_by = excluded.generated_by,
+         generated_at = excluded.generated_at`
+  ).run(
+    guideKey,
+    lang,
+    nextVersion,
+    latestRevision,
+    actualPages,
+    stored.file_uuid,
+    fileSha256,
+    pdfBuffer.length,
+    actorUserId,
+    nowIso
+  );
+  if (existing?.storage_file_uuid && String(existing.storage_file_uuid) !== stored.file_uuid) {
+    getCloudObjectByUuid(String(existing.storage_file_uuid)).then((old) => old ? deleteCloudObject(old) : void 0).catch(() => {
+    });
+  }
+  await logAudit({
+    schoolId: null,
+    actorUserId: actorUserId ?? null,
+    entityType: "generated_platform_guide",
+    entityId: `${guideKey}:${lang}`,
+    action: "GUIDE_REGENERATED",
+    details: { version: nextVersion, sourceRevision: latestRevision, pageCount: actualPages, sizeBytes: pdfBuffer.length }
+  }).catch(() => {
+  });
+  return {
+    buffer: pdfBuffer,
+    regenerated: true,
+    meta: {
+      guideKey,
+      lang,
+      version: nextVersion,
+      sourceRevision: latestRevision,
+      pageCount: actualPages,
+      expectedPages,
+      isFresh: true,
+      sizeBytes: pdfBuffer.length,
+      fileSha256,
+      generatedAt: nowIso
+    }
+  };
+}
+
+// server/routes/saasControl.ts
+function csvEscape(value) {
+  let s = String(value ?? "").replace(/\r?\n/g, " ");
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  if (/[",]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+  return s;
+}
 var saasControlRouter = wrapRouterAsync(Router13());
 var SAAS_SETTINGS_MISSING_COL_DDL = {
   pwa_settings_json: `text NOT NULL DEFAULT '{}'`,
@@ -37779,8 +40150,8 @@ saasControlRouter.post(
       res.status(400).json({ error: check.error });
       return;
     }
-    const storedName = `saas_doc_${crypto25.randomUUID()}${check.ext}`;
-    const sha256 = crypto25.createHash("sha256").update(req.file.buffer).digest("hex");
+    const storedName = `saas_doc_${crypto26.randomUUID()}${check.ext}`;
+    const sha256 = crypto26.createHash("sha256").update(req.file.buffer).digest("hex");
     await uploadCloudObject({
       schoolId: null,
       ownerUserId: null,
@@ -37873,11 +40244,11 @@ saasControlRouter.post(
         res.status(400).json({ error: check.error });
         return;
       }
-      storedFilename = `saas_proof_${crypto25.randomUUID()}${check.ext}`;
+      storedFilename = `saas_proof_${crypto26.randomUUID()}${check.ext}`;
       origFilename = path11.basename(req.file.originalname).slice(0, 180);
       mimeType = check.detectedMime;
       sizeBytes = req.file.buffer.length;
-      sha256 = crypto25.createHash("sha256").update(req.file.buffer).digest("hex");
+      sha256 = crypto26.createHash("sha256").update(req.file.buffer).digest("hex");
       await uploadCloudObject({
         schoolId: null,
         ownerUserId: null,
@@ -38087,11 +40458,11 @@ saasControlRouter.post(
         res.status(400).json({ error: check.error });
         return;
       }
-      storedFilename = `saas_renew_${crypto25.randomUUID()}${check.ext}`;
+      storedFilename = `saas_renew_${crypto26.randomUUID()}${check.ext}`;
       origFilename = path11.basename(req.file.originalname).slice(0, 180);
       mimeType = check.detectedMime;
       sizeBytes = req.file.buffer.length;
-      sha256 = crypto25.createHash("sha256").update(req.file.buffer).digest("hex");
+      sha256 = crypto26.createHash("sha256").update(req.file.buffer).digest("hex");
       await uploadCloudObject({
         schoolId: sid,
         ownerUserId: req.user.id,
@@ -38597,13 +40968,13 @@ function generateTemporaryPassword(length = 12) {
   const digits = "23456789";
   const symbols = "@#$!%*?";
   const all = upper + lower + digits + symbols;
-  const pick = (pool) => pool[crypto25.randomInt(0, pool.length)];
+  const pick = (pool) => pool[crypto26.randomInt(0, pool.length)];
   const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
   while (chars.length < length) {
     chars.push(pick(all));
   }
   for (let i = chars.length - 1; i > 0; i--) {
-    const j = crypto25.randomInt(0, i + 1);
+    const j = crypto26.randomInt(0, i + 1);
     const tmp = chars[i];
     chars[i] = chars[j];
     chars[j] = tmp;
@@ -39419,7 +41790,7 @@ saasControlRouter.post(
       return;
     }
     const verifiedNow = Boolean(skipVerification) ? 1 : 0;
-    const rawToken = verifiedNow === 1 ? "" : crypto25.randomBytes(24).toString("hex");
+    const rawToken = verifiedNow === 1 ? "" : crypto26.randomBytes(24).toString("hex");
     const expiresAt = verifiedNow === 1 ? null : new Date(Date.now() + 24 * 60 * 60 * 1e3).toISOString();
     const ins = await db.prepare(
       `INSERT INTO super_admin_allowlist (
@@ -39678,7 +42049,7 @@ saasControlRouter.post("/public/contact", rateLimit(10, 6e4), async (req, res) =
   }
   const rawType = String(inquiryType || "GENERAL_SUPPORT").toUpperCase();
   const validType = INQUIRY_TYPES.includes(rawType) ? rawType : "GENERAL_SUPPORT";
-  const refCode = `INQ-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto25.randomBytes(3).toString("hex").toUpperCase()}`;
+  const refCode = `INQ-${(/* @__PURE__ */ new Date()).getFullYear()}-${crypto26.randomBytes(3).toString("hex").toUpperCase()}`;
   const emailResult = await sendEmailNotification({
     schoolId: null,
     to: recipientEmail,
@@ -39781,11 +42152,359 @@ saasControlRouter.patch(
     res.json({ inquiry: updated });
   }
 );
+saasControlRouter.post(
+  "/saas/inquiries/:id/reply",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const id = Number(req.params.id);
+    const { message, subject, markResolved } = req.body ?? {};
+    const replyBody = String(message || "").trim();
+    if (!replyBody || replyBody.length < 3) {
+      res.status(400).json({ error: "Reply message is required." });
+      return;
+    }
+    const inquiry = await db.prepare(`SELECT * FROM contact_inquiries WHERE id = ?`).get(id);
+    if (!inquiry) {
+      res.status(404).json({ error: "Inquiry not found." });
+      return;
+    }
+    const recipient = String(inquiry.email || "").trim();
+    if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+      res.status(400).json({ error: "Inquiry does not contain a valid recipient email address." });
+      return;
+    }
+    const settings = await getPlatformSettings();
+    const safeName = escapeHtml(String(inquiry.full_name || "Valued School"));
+    const safeRef = escapeHtml(String(inquiry.reference_code || `#${id}`));
+    const safeReplyHtml = escapeHtml(replyBody).replace(/\n/g, "<br/>");
+    const mailSubject = String(subject || "").trim() || `Re: ${String(inquiry.subject || "Your KRR GLOBAL Inquiry")} [${String(inquiry.reference_code || `#${id}`)}]`;
+    const mailRes = await sendEmailNotification({
+      schoolId: null,
+      to: recipient,
+      subject: mailSubject.slice(0, 180),
+      category: "CONTACT_INQUIRY_REPLY",
+      replyTo: settings.support_email || void 0,
+      html: `<div style="font-family:Inter,Arial,sans-serif;max-width:600px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+        <div style="background:#0f172a;color:#fff;padding:18px 24px;">
+          <h2 style="margin:0;font-size:18px;">${escapeHtml(settings.platform_name || "KRR GLOBAL")}</h2>
+          <p style="margin:4px 0 0;font-size:12px;color:#cbd5e1;">Support Reference: ${safeRef}</p>
+        </div>
+        <div style="padding:24px;color:#1e293b;font-size:14px;line-height:1.6;">
+          <p>Hello ${safeName},</p>
+          <p>${safeReplyHtml}</p>
+          <hr style="border:none;border-top:1px solid #e2e8f0;margin:20px 0;" />
+          <p style="font-size:12px;color:#64748b;margin:0;">Best regards,<br/>${escapeHtml(settings.platform_name || "KRR GLOBAL")} Support Team</p>
+        </div>
+      </div>`
+    });
+    const prevNotes = String(inquiry.admin_notes || "").trim();
+    const stamp = (/* @__PURE__ */ new Date()).toISOString().slice(0, 16).replace("T", " ");
+    const newNote = `${prevNotes ? `${prevNotes}
+
+` : ""}[Reply sent ${stamp} UTC \xB7 ${mailRes.status}]: ${replyBody}`;
+    const nextStatus = markResolved !== false ? "RESOLVED" : "IN_PROGRESS";
+    await db.prepare(
+      `UPDATE contact_inquiries
+         SET status = ?, admin_notes = ?, handled_by = ?, handled_at = datetime('now'), updated_at = datetime('now')
+         WHERE id = ?`
+    ).run(nextStatus, newNote, req.user.id, id);
+    await logAudit({
+      schoolId: null,
+      actorUserId: req.user.id,
+      entityType: "contact_inquiry",
+      entityId: id,
+      action: "CONTACT_INQUIRY_REPLIED",
+      details: { status: nextStatus, emailStatus: mailRes.status },
+      ipAddress: req.ip
+    });
+    const updated = await db.prepare(`SELECT * FROM contact_inquiries WHERE id = ?`).get(id);
+    res.json({
+      ok: true,
+      emailSent: mailRes.sent,
+      smtpStatus: mailRes.status,
+      detail: mailRes.detail,
+      inquiry: updated
+    });
+  }
+);
+saasControlRouter.delete(
+  "/saas/inquiries/:id",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const id = Number(req.params.id);
+    const existing = await db.prepare(`SELECT id FROM contact_inquiries WHERE id = ?`).get(id);
+    if (!existing) {
+      res.status(404).json({ error: "Inquiry not found." });
+      return;
+    }
+    await db.prepare(`DELETE FROM contact_inquiries WHERE id = ?`).run(id);
+    await logAudit({
+      schoolId: null,
+      actorUserId: req.user.id,
+      entityType: "contact_inquiry",
+      entityId: id,
+      action: "CONTACT_INQUIRY_DELETED",
+      details: { id },
+      ipAddress: req.ip
+    });
+    res.json({ ok: true });
+  }
+);
+saasControlRouter.get("/public/platform-guide/status", rateLimit(60, 6e4), async (req, res) => {
+  const lang = String(req.query.lang || "en").toLowerCase() === "fr" ? "fr" : "en";
+  const status = await getGuideStatus("public_navigation_guide", lang);
+  res.json({ guide: status });
+});
+saasControlRouter.get("/public/platform-guide.pdf", rateLimit(30, 6e4), async (req, res) => {
+  const lang = String(req.query.lang || "en").toLowerCase() === "fr" ? "fr" : "en";
+  const asDownload = String(req.query.download || "1") !== "0";
+  const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
+  const proto = forwardedProto === "https" || forwardedProto === "http" ? forwardedProto : req.protocol;
+  const baseUrl = process.env.APP_URL?.replace(/\/$/, "") || `${proto}://${req.get("host")}`;
+  const { buffer: pdfBuffer, meta, regenerated } = await getOrGenerateVerifiedGuide({
+    guideKey: "public_navigation_guide",
+    lang,
+    baseUrl
+  });
+  const filename = lang === "fr" ? "KRR-GLOBAL-Guide-Navigation-8-Pages-FR.pdf" : "KRR-GLOBAL-Navigation-Guide-8-Pages-EN.pdf";
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `${asDownload ? "attachment" : "inline"}; filename="${filename}"`);
+  res.setHeader("Cache-Control", "public, max-age=120");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Guide-Version", String(meta.version));
+  res.setHeader("X-Guide-Pages", String(meta.pageCount));
+  res.setHeader("X-Guide-Revision", meta.sourceRevision);
+  res.setHeader("X-Guide-Regenerated", regenerated ? "1" : "0");
+  res.setHeader("Content-Length", String(pdfBuffer.length));
+  res.send(pdfBuffer);
+});
+saasControlRouter.get(
+  "/saas/presentation-guide/status",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (req, res) => {
+    const lang = String(req.query.lang || "en").toLowerCase() === "fr" ? "fr" : "en";
+    const status = await getGuideStatus("super_admin_presentation_guide", lang);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    res.json({ guide: status });
+  }
+);
+saasControlRouter.get(
+  "/saas/presentation-guide.pdf",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  rateLimit(20, 6e4),
+  async (req, res) => {
+    const lang = String(req.query.lang || "en").toLowerCase() === "fr" ? "fr" : "en";
+    const asDownload = String(req.query.download || "1") !== "0";
+    const forceRegenerate = String(req.query.regenerate || "0") === "1";
+    const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim();
+    const proto = forwardedProto === "https" || forwardedProto === "http" ? forwardedProto : req.protocol;
+    const baseUrl = process.env.APP_URL?.replace(/\/$/, "") || `${proto}://${req.get("host")}`;
+    const { buffer: pdfBuffer, meta, regenerated } = await getOrGenerateVerifiedGuide({
+      guideKey: "super_admin_presentation_guide",
+      lang,
+      baseUrl,
+      actorUserId: req.user.id,
+      forceRegenerate
+    });
+    const filename = lang === "fr" ? "KRR-GLOBAL-Guide-Confidentiel-Super-Admin-10-Pages-FR.pdf" : "KRR-GLOBAL-Confidential-Super-Admin-Presentation-10-Pages-EN.pdf";
+    await logAudit({
+      schoolId: null,
+      actorUserId: req.user.id,
+      entityType: "generated_platform_guide",
+      entityId: `super_admin_presentation_guide:${lang}`,
+      action: "CONFIDENTIAL_GUIDE_DOWNLOADED",
+      details: { version: meta.version, pageCount: meta.pageCount, regenerated, asDownload },
+      ipAddress: req.ip
+    }).catch(() => {
+    });
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `${asDownload ? "attachment" : "inline"}; filename="${filename}"`);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow");
+    res.setHeader("X-Guide-Version", String(meta.version));
+    res.setHeader("X-Guide-Pages", String(meta.pageCount));
+    res.setHeader("X-Guide-Revision", meta.sourceRevision);
+    res.setHeader("X-Guide-Regenerated", regenerated ? "1" : "0");
+    res.setHeader("Content-Length", String(pdfBuffer.length));
+    res.send(pdfBuffer);
+  }
+);
+saasControlRouter.get(
+  "/saas/export/schools.csv",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (_req, res) => {
+    const rows = await db.prepare(
+      `SELECT s.id, s.slug, s.name, s.email, s.phone, s.country, s.currency,
+                s.subscription_plan, s.subscription_status,
+                (SELECT sub.ends_at FROM school_subscriptions sub WHERE sub.school_id = s.id ORDER BY sub.id DESC LIMIT 1) AS subscription_end_date,
+                s.is_active, s.created_at,
+                (SELECT COUNT(*) FROM students st WHERE st.school_id = s.id AND st.status = 'ACTIVE') AS active_students,
+                (SELECT COUNT(*) FROM users u WHERE u.school_id = s.id AND u.role NOT IN ('student', 'parent') AND u.is_active = 1) AS active_staff
+         FROM schools s
+         ORDER BY s.id DESC`
+    ).all();
+    const headers = [
+      "ID",
+      "Slug",
+      "School Name",
+      "Email",
+      "Phone",
+      "Country",
+      "Currency",
+      "Plan",
+      "Status",
+      "Expires At",
+      "Active",
+      "Active Students",
+      "Active Staff",
+      "Created At"
+    ];
+    const lines = [headers.join(",")];
+    for (const r of rows) {
+      lines.push(
+        [
+          r.id,
+          r.slug,
+          r.name,
+          r.email,
+          r.phone,
+          r.country,
+          r.currency,
+          r.subscription_plan,
+          r.subscription_status,
+          r.subscription_end_date,
+          Number(r.is_active) === 1 ? "YES" : "NO",
+          r.active_students,
+          r.active_staff,
+          r.created_at
+        ].map(csvEscape).join(",")
+      );
+    }
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="krr-schools-export.csv"');
+    res.send(`\uFEFF${lines.join("\r\n")}`);
+  }
+);
+saasControlRouter.get(
+  "/saas/export/applications.csv",
+  authenticate,
+  requireRoles("platform_super_admin"),
+  async (_req, res) => {
+    const rows = await db.prepare(
+      `SELECT a.id, a.application_number, a.school_name, a.admin_full_name, a.admin_email, a.admin_phone,
+                a.billing_period, a.country, a.currency, a.status, a.assigned_school_id, a.created_at,
+                p.name_en AS plan_name
+         FROM saas_school_applications a
+         LEFT JOIN saas_subscription_plans p ON p.id = a.plan_id
+         ORDER BY a.id DESC`
+    ).all();
+    const headers = [
+      "ID",
+      "Application No",
+      "School Name",
+      "Owner Name",
+      "Owner Email",
+      "Owner Phone",
+      "Plan",
+      "Billing Period",
+      "Country",
+      "Currency",
+      "Status",
+      "Assigned School ID",
+      "Created At"
+    ];
+    const lines = [headers.join(",")];
+    for (const r of rows) {
+      lines.push(
+        [
+          r.id,
+          r.application_number,
+          r.school_name,
+          r.admin_full_name,
+          r.admin_email,
+          r.admin_phone,
+          r.plan_name,
+          r.billing_period,
+          r.country,
+          r.currency,
+          r.status,
+          r.assigned_school_id,
+          r.created_at
+        ].map(csvEscape).join(",")
+      );
+    }
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="krr-applications-export.csv"');
+    res.send(`\uFEFF${lines.join("\r\n")}`);
+  }
+);
+saasControlRouter.get(
+  "/school/export/students.csv",
+  authenticate,
+  requireSchoolContext,
+  requireRoles("platform_super_admin", "school_owner", "principal", "vice_principal", "bursar", "admin"),
+  async (req, res) => {
+    const schoolId = req.effectiveSchoolId;
+    const rows = await db.prepare(
+      `SELECT st.student_reg_no, st.full_name, st.gender, st.date_of_birth, st.status,
+                st.guardian_phone, c.name AS class_name, el.name_en AS level_name,
+                p.full_name AS parent_name, p.phone AS parent_phone, p.email AS parent_email,
+                st.created_at
+         FROM students st
+         LEFT JOIN classes c ON c.id = st.class_id
+         LEFT JOIN education_levels el ON el.id = st.education_level_id
+         LEFT JOIN parents p ON p.id = st.parent_id
+         WHERE st.school_id = ?
+         ORDER BY c.name ASC, st.full_name ASC`
+    ).all(schoolId);
+    const headers = [
+      "Registration No",
+      "Full Name",
+      "Gender",
+      "Date of Birth",
+      "Status",
+      "Education Level",
+      "Class",
+      "Guardian Name",
+      "Guardian Phone",
+      "Guardian Email",
+      "Enrolled At"
+    ];
+    const lines = [headers.join(",")];
+    for (const r of rows) {
+      lines.push(
+        [
+          r.student_reg_no,
+          r.full_name,
+          r.gender,
+          r.date_of_birth,
+          r.status,
+          r.level_name,
+          r.class_name,
+          r.parent_name,
+          r.parent_phone || r.guardian_phone,
+          r.parent_email,
+          r.created_at
+        ].map(csvEscape).join(",")
+      );
+    }
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="school-${schoolId}-students.csv"`);
+    res.send(`\uFEFF${lines.join("\r\n")}`);
+  }
+);
 
 // server/routes/teacherPortal.ts
 init_db();
 init_security();
-import crypto26 from "crypto";
+import crypto27 from "crypto";
 import { Router as Router14 } from "express";
 var teacherPortalRouter = wrapRouterAsync(Router14());
 var VALID_ASSESSMENT_TYPES = /* @__PURE__ */ new Set([
@@ -40347,7 +43066,7 @@ teacherPortalRouter.post(
       res.status(404).json({ error: "Teacher account not found in this school." });
       return;
     }
-    const rawResetToken = useResetLink ? crypto26.randomBytes(24).toString("hex") : "";
+    const rawResetToken = useResetLink ? crypto27.randomBytes(24).toString("hex") : "";
     const resetExpiresAt = useResetLink ? new Date(Date.now() + policy.auth_reset_expiry_minutes * 60 * 1e3).toISOString() : null;
     await db.transaction(async () => {
       if (useResetLink && rawResetToken && resetExpiresAt) {
@@ -41091,7 +43810,7 @@ teacherPortalRouter.get(
          FROM timetable_slots ts
          JOIN classes c ON c.id = ts.class_id
          JOIN subjects s ON s.id = ts.subject_id
-         WHERE ts.school_id = ? AND ts.teacher_user_id = ?
+         WHERE ts.school_id = ? AND ts.teacher_user_id = ? AND ts.is_published = 1
          ORDER BY ts.day_of_week ASC, ts.start_time ASC`
     ).all(sid, teacherUserId);
     const submissionLogs = await db.prepare(
@@ -42546,7 +45265,7 @@ init_domainConfigService();
 init_storageService();
 init_whatsappAiService();
 init_whatsappService();
-import crypto27 from "crypto";
+import crypto28 from "crypto";
 import { Router as Router15 } from "express";
 import multer9 from "multer";
 import path12 from "path";
@@ -42603,7 +45322,7 @@ function timingSafeStringEqual(a, b) {
   const ba = Buffer.from(a, "utf8");
   const bb = Buffer.from(b, "utf8");
   if (ba.length !== bb.length) return false;
-  return crypto27.timingSafeEqual(ba, bb);
+  return crypto28.timingSafeEqual(ba, bb);
 }
 whatsappRouter.get("/webhooks/whatsapp", async (req, res) => {
   const mode = String(req.query["hub.mode"] || "");
@@ -43648,14 +46367,14 @@ whatsappRouter.put("/school/whatsapp/consents", ...schoolWa, async (req, res) =>
 init_db();
 init_educationLevelDefaults();
 init_security();
-import crypto29 from "crypto";
+import crypto30 from "crypto";
 import { Router as Router16 } from "express";
 
 // server/services/educationLevelService.ts
 init_db();
 init_educationLevelDefaults();
 init_security();
-import crypto28 from "crypto";
+import crypto29 from "crypto";
 var HttpError = class extends Error {
   constructor(status, message, code) {
     super(message);
@@ -43772,7 +46491,7 @@ async function getCurrentAcademicYearId(schoolId) {
 async function generateUniqueAdmissionNo(schoolId, levelCode) {
   const prefix = levelCode.toUpperCase().slice(0, 3) || "STU";
   const year = String((/* @__PURE__ */ new Date()).getUTCFullYear()).slice(-2);
-  const rand = crypto28.randomBytes(3).toString("hex").toUpperCase();
+  const rand = crypto29.randomBytes(3).toString("hex").toUpperCase();
   const countRow = await db.prepare(`SELECT COUNT(*) AS cnt FROM students WHERE school_id = ?`).get(schoolId);
   const seq = String(Number(countRow?.cnt ?? 0) + 1).padStart(4, "0");
   return `${prefix}-${year}-${seq}-${rand.slice(0, 3)}`;
@@ -44022,8 +46741,8 @@ async function getStudentAttendanceSummary(schoolId, studentId, startDate, endDa
 }
 
 // server/services/educationReportPdfService.ts
-import PDFDocument5 from "pdfkit";
-import QRCode5 from "qrcode";
+import PDFDocument8 from "pdfkit";
+import QRCode7 from "qrcode";
 function bufferFromPdf(doc) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -44038,7 +46757,7 @@ function hexToSafeColor(hex, fallback = "#0F2942") {
   return hex;
 }
 async function generateNurseryReportPdf(input) {
-  const doc = new PDFDocument5({ size: "A4", margin: 36 });
+  const doc = new PDFDocument8({ size: "A4", margin: 36 });
   const isFr = input.language === "fr";
   const isBi = input.language === "bilingual";
   doc.rect(36, 36, 523, 76).fill("#0F2942");
@@ -44056,7 +46775,7 @@ async function generateNurseryReportPdf(input) {
     { width: 410 }
   );
   try {
-    const qrBuf = await QRCode5.toBuffer(`KRR-NURSERY:${input.verificationCode}`, { width: 64, margin: 1 });
+    const qrBuf = await QRCode7.toBuffer(`KRR-NURSERY:${input.verificationCode}`, { width: 64, margin: 1 });
     doc.image(qrBuf, 485, 42, { width: 62, height: 62 });
   } catch {
   }
@@ -44152,7 +46871,7 @@ async function generateNurseryReportPdf(input) {
   return bufferFromPdf(doc);
 }
 async function generatePrimaryReportPdf(input) {
-  const doc = new PDFDocument5({ size: "A4", margin: 36 });
+  const doc = new PDFDocument8({ size: "A4", margin: 36 });
   const isFr = input.language === "fr";
   const isBi = input.language === "bilingual";
   doc.rect(36, 36, 523, 76).fill("#0F2942");
@@ -44170,7 +46889,7 @@ async function generatePrimaryReportPdf(input) {
     { width: 410 }
   );
   try {
-    const qrBuf = await QRCode5.toBuffer(`KRR-PRIMARY:${input.verificationCode}`, { width: 64, margin: 1 });
+    const qrBuf = await QRCode7.toBuffer(`KRR-PRIMARY:${input.verificationCode}`, { width: 64, margin: 1 });
     doc.image(qrBuf, 485, 42, { width: 62, height: 62 });
   } catch {
   }
@@ -44972,13 +47691,13 @@ async function registerSingleStudentForLevel(params) {
     if (!existingParent) throw new HttpError(404, "Selected parent account not found in this school.");
     parentId = Number(existingParent.id);
   } else {
-    const safeEmail = parentEmailRaw || `guardian.${crypto29.randomBytes(4).toString("hex")}@school.local`;
+    const safeEmail = parentEmailRaw || `guardian.${crypto30.randomBytes(4).toString("hex")}@school.local`;
     const existingUser = await db.prepare(`SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1`).get(safeEmail);
     let userId;
     if (existingUser) {
       userId = Number(existingUser.id);
     } else {
-      const tempPass = crypto29.randomBytes(12).toString("base64url");
+      const tempPass = crypto30.randomBytes(12).toString("base64url");
       const userIns = await db.prepare(
         `INSERT INTO users (school_id, full_name, email, phone, password_hash, role, language, is_active, must_change_password)
            VALUES (?, ?, ?, ?, ?, 'parent', 'en', 1, 1)`
@@ -45557,7 +48276,7 @@ educationLevelsRouter.post("/school/education/nursery/report-cards/generate", au
        ORDER BY la.sort_order ASC`
   ).all(schoolId, studentId, student.academic_year_id, termLabel);
   const attendance2 = await getStudentAttendanceSummary(schoolId, studentId);
-  const verificationCode = `NUR-${crypto29.randomBytes(5).toString("hex").toUpperCase()}`;
+  const verificationCode = `NUR-${crypto30.randomBytes(5).toString("hex").toUpperCase()}`;
   const ins = await db.prepare(
     `INSERT INTO nursery_report_cards (
         school_id, student_id, class_id, academic_year_id, term_label,
@@ -46467,7 +49186,7 @@ init_virtualClassroomService();
 import express from "express";
 import multer10 from "multer";
 import path13 from "path";
-import PDFDocument6 from "pdfkit";
+import PDFDocument9 from "pdfkit";
 
 // server/services/virtualClassroomWs.ts
 init_db();
@@ -48283,7 +51002,7 @@ virtualClassroomRouter.post("/virtual-classrooms/:id/whiteboard/export-pdf", aut
   const body = req.body ?? {};
   const boardTitle = String(body.title || wb.title || room.title || "KRR Whiteboard").slice(0, 140);
   const pageImages = Array.isArray(body.pageImages) ? body.pageImages.slice(0, 40) : [];
-  const pdfDoc = new PDFDocument6({ layout: "landscape", size: "A4", margin: 28, autoFirstPage: false });
+  const pdfDoc = new PDFDocument9({ layout: "landscape", size: "A4", margin: 28, autoFirstPage: false });
   const chunks = [];
   pdfDoc.on("data", (c) => chunks.push(c));
   const done = new Promise((resolve, reject) => {
@@ -49843,13 +52562,16 @@ async function generateAiAssistantReply(params) {
       assignmentsSummary: assignRows.map((r) => `${r.subject_name} (${r.class_name})`)
     });
   }
-  const historyRows = await db.prepare(
+  const historyRows = params.conversationId ? await db.prepare(
     `SELECT role, content
-       FROM ai_assistant_messages
-       WHERE conversation_id = ? AND school_id = ? AND user_id = ?
-       ORDER BY id ASC
-       LIMIT 24`
-  ).all(params.conversationId, params.schoolId, params.userId);
+           FROM ai_assistant_messages
+           WHERE conversation_id = ? AND school_id = ? AND user_id = ?
+           ORDER BY id ASC
+           LIMIT 24`
+  ).all(params.conversationId, params.schoolId, params.userId) : [];
+  if (params.pendingPrompt) {
+    historyRows.push({ role: "user", content: params.pendingPrompt });
+  }
   const inputSteps = historyRows.map((m) => ({
     type: m.role === "assistant" ? "model_output" : "user_input",
     content: [{ type: "text", text: m.content }]
@@ -49925,8 +52647,11 @@ var PAPER_TYPES = /* @__PURE__ */ new Set([
   "QUESTION_PAPER",
   "MARKING_SCHEME",
   "REVISION_NOTES",
-  "MODEL_ANSWER"
+  "MODEL_ANSWER",
+  "PRACTICAL",
+  "TECHNICAL_DRAWING"
 ]);
+var ALLOWED_LANGS = /* @__PURE__ */ new Set(["en", "fr", "bilingual"]);
 function canManagePastQuestions(user) {
   if (!user) return false;
   if (hasUserRole(
@@ -50057,6 +52782,10 @@ aiAndPastQuestionsRouter.get(
       conditions.push("pq.exam_year = ?");
       params.push(Number(req.query.examYear));
     }
+    if (req.query.language && String(req.query.language).trim() && String(req.query.language).toLowerCase() !== "all") {
+      conditions.push("LOWER(COALESCE(pq.language, 'en')) = ?");
+      params.push(String(req.query.language).trim().toLowerCase());
+    }
     if (req.query.search && String(req.query.search).trim()) {
       const q = `%${String(req.query.search).trim()}%`;
       conditions.push("(LOWER(pq.title) LIKE LOWER(?) OR LOWER(pq.description) LIKE LOWER(?) OR LOWER(pq.original_filename) LIKE LOWER(?))");
@@ -50128,6 +52857,8 @@ aiAndPastQuestionsRouter.post(
     const levelRaw = String(req.body?.educationLevelCode || "SECONDARY").toUpperCase();
     const levelCode = ["NURSERY", "PRIMARY", "SECONDARY"].includes(levelRaw) ? levelRaw : "SECONDARY";
     const examYear = Math.min(2035, Math.max(1990, Number(req.body?.examYear) || (/* @__PURE__ */ new Date()).getFullYear()));
+    const rawLang = String(req.body?.language || "en").trim().toLowerCase();
+    const language = ALLOWED_LANGS.has(rawLang) ? rawLang : "en";
     const isPublished = req.body?.isPublished === "0" || req.body?.isPublished === false || req.body?.isPublished === "false" ? 0 : 1;
     const stored = await uploadCloudObject({
       buffer: file.buffer,
@@ -50144,9 +52875,9 @@ aiAndPastQuestionsRouter.post(
     const created = await db.prepare(
       `INSERT INTO past_exam_questions (
            school_id, class_id, subject_id, education_level_code, exam_body, exam_year,
-           paper_type, title, description, original_filename, mime_type, file_ext,
+           paper_type, language, title, description, original_filename, mime_type, file_ext,
            size_bytes, storage_file_uuid, is_published, uploaded_by_user_id
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          RETURNING *`
     ).get(
       schoolId,
@@ -50156,6 +52887,7 @@ aiAndPastQuestionsRouter.post(
       examBody,
       examYear,
       paperType,
+      language,
       title,
       String(req.body?.description || "").trim().slice(0, 1500),
       file.originalname,
@@ -50196,12 +52928,137 @@ aiAndPastQuestionsRouter.patch(
     const isPublished = req.body?.isPublished === void 0 ? Number(existing.is_published) : req.body.isPublished === true || req.body.isPublished === 1 || req.body.isPublished === "1" ? 1 : 0;
     const title = req.body?.title ? String(req.body.title).trim().slice(0, 200) : String(existing.title);
     const description = req.body?.description === void 0 ? String(existing.description || "") : String(req.body.description).trim().slice(0, 1500);
+    let nextClassId = existing.class_id === null ? null : Number(existing.class_id);
+    if (req.body?.classId !== void 0) {
+      if (!req.body.classId) {
+        nextClassId = null;
+      } else {
+        const cid = Number(req.body.classId);
+        const cls = await db.prepare(`SELECT id FROM classes WHERE id = ? AND school_id = ?`).get(cid, schoolId);
+        if (!cls) {
+          res.status(400).json({ error: "Selected class does not belong to this school." });
+          return;
+        }
+        nextClassId = cid;
+      }
+    }
+    let nextSubjectId = existing.subject_id === null ? null : Number(existing.subject_id);
+    if (req.body?.subjectId !== void 0) {
+      if (!req.body.subjectId) {
+        nextSubjectId = null;
+      } else {
+        const sid = Number(req.body.subjectId);
+        const sub = await db.prepare(`SELECT id FROM subjects WHERE id = ? AND school_id = ?`).get(sid, schoolId);
+        if (!sub) {
+          res.status(400).json({ error: "Selected subject does not belong to this school." });
+          return;
+        }
+        nextSubjectId = sid;
+      }
+    }
+    const examBodyRaw = req.body?.examBody ? String(req.body.examBody).toUpperCase() : String(existing.exam_body);
+    const examBody = EXAM_BODIES.has(examBodyRaw) ? examBodyRaw : String(existing.exam_body);
+    const paperTypeRaw = req.body?.paperType ? String(req.body.paperType).toUpperCase() : String(existing.paper_type);
+    const paperType = PAPER_TYPES.has(paperTypeRaw) ? paperTypeRaw : String(existing.paper_type);
+    const levelRaw = req.body?.educationLevelCode ? String(req.body.educationLevelCode).toUpperCase() : String(existing.education_level_code);
+    const levelCode = ["NURSERY", "PRIMARY", "SECONDARY"].includes(levelRaw) ? levelRaw : String(existing.education_level_code);
+    const examYear = req.body?.examYear !== void 0 ? Math.min(2035, Math.max(1990, Number(req.body.examYear) || Number(existing.exam_year))) : Number(existing.exam_year);
+    const langRaw = req.body?.language ? String(req.body.language).trim().toLowerCase() : String(existing.language || "en");
+    const language = ALLOWED_LANGS.has(langRaw) ? langRaw : "en";
     const updated = await db.prepare(
       `UPDATE past_exam_questions
-         SET title = ?, description = ?, is_published = ?, updated_at = datetime('now')
+         SET title = ?, description = ?, class_id = ?, subject_id = ?, education_level_code = ?,
+             exam_body = ?, exam_year = ?, paper_type = ?, language = ?, is_published = ?, updated_at = datetime('now')
          WHERE id = ? AND school_id = ?
          RETURNING *`
-    ).get(title, description, isPublished, id, schoolId);
+    ).get(
+      title,
+      description,
+      nextClassId,
+      nextSubjectId,
+      levelCode,
+      examBody,
+      examYear,
+      paperType,
+      language,
+      isPublished,
+      id,
+      schoolId
+    );
+    await logAudit({
+      schoolId,
+      actorUserId: req.user.id,
+      entityType: "past_exam_questions",
+      entityId: String(id),
+      action: "UPDATE",
+      details: { title, examBody, examYear, paperType, language, isPublished }
+    });
+    res.json({ pastQuestion: updated });
+  }
+);
+aiAndPastQuestionsRouter.put(
+  "/past-questions/:id/file",
+  authenticate,
+  requireSchoolContext,
+  uploadPaper.single("file"),
+  async (req, res) => {
+    if (!canManagePastQuestions(req.user)) {
+      res.status(403).json({ error: "Only authorized academic staff can replace past question files." });
+      return;
+    }
+    const id = Number(req.params.id);
+    const schoolId = req.effectiveSchoolId;
+    const existing = await db.prepare(`SELECT * FROM past_exam_questions WHERE id = ? AND school_id = ?`).get(id, schoolId);
+    if (!existing) {
+      res.status(404).json({ error: "Past question paper not found." });
+      return;
+    }
+    const file = req.file;
+    if (!file || !file.buffer || file.buffer.length === 0) {
+      res.status(400).json({ error: "Please select a replacement file to upload." });
+      return;
+    }
+    const ext = getSafeExt2(file.originalname);
+    if (!ext || !ALLOWED_PAPER_EXTS.has(ext)) {
+      res.status(400).json({ error: "Unsupported file format. Please upload PDF, DOC, DOCX, PPT, PPTX, PNG, JPG, WEBP, or TXT." });
+      return;
+    }
+    const stored = await uploadCloudObject({
+      buffer: file.buffer,
+      originalFilename: file.originalname,
+      mimeType: file.mimetype || "application/pdf",
+      ext,
+      bucket: "examination-documents",
+      schoolId,
+      ownerUserId: req.user.id,
+      entityType: "PAST_EXAM_QUESTION",
+      entityId: `${existing.exam_body}-${existing.exam_year}`,
+      accessLevel: "PRIVATE"
+    });
+    const updated = await db.prepare(
+      `UPDATE past_exam_questions
+         SET original_filename = ?, mime_type = ?, file_ext = ?, size_bytes = ?,
+             storage_file_uuid = ?, updated_at = datetime('now')
+         WHERE id = ? AND school_id = ?
+         RETURNING *`
+    ).get(file.originalname, file.mimetype || "application/pdf", ext, file.buffer.length, stored.file_uuid, id, schoolId);
+    if (existing.storage_file_uuid) {
+      const oldObj = await getCloudObjectByUuid(existing.storage_file_uuid);
+      if (oldObj) {
+        try {
+          await deleteCloudObject(oldObj);
+        } catch {
+        }
+      }
+    }
+    await logAudit({
+      schoolId,
+      actorUserId: req.user.id,
+      entityType: "past_exam_questions",
+      entityId: String(id),
+      action: "REPLACE_FILE",
+      details: { title: existing.title, newFilename: file.originalname, sizeBytes: file.buffer.length }
+    });
     res.json({ pastQuestion: updated });
   }
 );
@@ -50273,10 +53130,14 @@ aiAndPastQuestionsRouter.get(
       return;
     }
     const buf = await readCloudObjectBuffer(obj);
-    await db.prepare(`UPDATE past_exam_questions SET download_count = download_count + 1 WHERE id = ?`).run(row.id);
+    const isInline = String(req.query.inline || "") === "1";
+    if (!isInline) {
+      await db.prepare(`UPDATE past_exam_questions SET download_count = download_count + 1 WHERE id = ?`).run(row.id);
+    }
     const safeName = String(row.original_filename || `past-paper-${row.id}.pdf`).replace(/[^a-zA-Z0-9._ -]/g, "_");
     res.setHeader("Content-Type", row.mime_type || "application/octet-stream");
-    res.setHeader("Content-Disposition", `attachment; filename="${safeName}"`);
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Disposition", `${isInline ? "inline" : "attachment"}; filename="${safeName}"`);
     res.setHeader("Content-Length", String(buf.length));
     res.send(buf);
   }
@@ -50291,15 +53152,33 @@ function resolveAuthorizedScope(req) {
   }
   return isTeacherOrStaffForAi(req.user) ? "TEACHER" : "STUDENT";
 }
+async function getAiDailyUsage(schoolId, userId, scope) {
+  const dailyLimit = scope === "TEACHER" ? 80 : 40;
+  const todayPrefix = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const row = await db.prepare(
+    `SELECT COUNT(*) AS cnt
+       FROM ai_assistant_messages
+       WHERE school_id = ? AND user_id = ? AND role = 'user' AND created_at LIKE ?`
+  ).get(schoolId, userId, `${todayPrefix}%`);
+  const usedToday = Number(row?.cnt ?? 0);
+  return {
+    usedToday,
+    dailyLimit,
+    remainingToday: Math.max(0, dailyLimit - usedToday)
+  };
+}
 aiAndPastQuestionsRouter.get(
   "/ai-assistant/status",
   authenticate,
   requireSchoolContext,
-  async (_req, res) => {
+  async (req, res) => {
     const cfg = getResolvedGeminiConfig();
+    const scope = resolveAuthorizedScope(req) || "STUDENT";
+    const usage = await getAiDailyUsage(req.effectiveSchoolId, req.user.id, scope);
     res.json({
       configured: cfg.configured,
-      model: DEFAULT_GEMINI_MODEL
+      model: DEFAULT_GEMINI_MODEL,
+      ...usage
     });
   }
 );
@@ -50361,6 +53240,7 @@ aiAndPastQuestionsRouter.post(
   "/ai-assistant/chat",
   authenticate,
   requireSchoolContext,
+  rateLimit(20, 6e4),
   async (req, res) => {
     const scope = resolveAuthorizedScope(req);
     if (!scope) {
@@ -50378,76 +53258,92 @@ aiAndPastQuestionsRouter.post(
       res.status(400).json({ error: "Please keep your prompt under 6,000 characters." });
       return;
     }
+    const usage = await getAiDailyUsage(schoolId, userId, scope);
+    if (usage.remainingToday <= 0) {
+      res.status(429).json({
+        error: `Daily AI limit reached (${usage.dailyLimit} prompts/day). Please try again tomorrow.`,
+        ...usage
+      });
+      return;
+    }
     const subjectName = String(req.body?.subjectName || "").trim().slice(0, 120);
     const className = String(req.body?.className || "").trim().slice(0, 120);
     const modeKey = String(req.body?.modeKey || "general").trim().slice(0, 40);
     const language = req.body?.language === "fr" ? "fr" : "en";
-    let conversationId = req.body?.conversationId ? Number(req.body.conversationId) : 0;
-    if (conversationId > 0) {
-      const owned = await db.prepare(`SELECT id FROM ai_assistant_conversations WHERE id = ? AND school_id = ? AND user_id = ? AND portal_scope = ?`).get(conversationId, schoolId, userId, scope);
+    const requestedConvId = req.body?.conversationId ? Number(req.body.conversationId) : 0;
+    if (requestedConvId > 0) {
+      const owned = await db.prepare(`SELECT id FROM ai_assistant_conversations WHERE id = ? AND school_id = ? AND user_id = ? AND portal_scope = ?`).get(requestedConvId, schoolId, userId, scope);
       if (!owned) {
         res.status(404).json({ error: "Conversation not found." });
         return;
       }
-      await db.prepare(
-        `UPDATE ai_assistant_conversations
-           SET subject_name = ?, class_name = ?, mode_key = ?, language = ?, updated_at = datetime('now')
-           WHERE id = ?`
-      ).run(subjectName, className, modeKey, language, conversationId);
-    } else {
-      const title = prompt.replace(/\s+/g, " ").slice(0, 72) || "Study Session";
-      const created = await db.prepare(
-        `INSERT INTO ai_assistant_conversations (
-             school_id, user_id, portal_scope, title, subject_name, class_name, mode_key, language
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-           RETURNING id`
-      ).get(schoolId, userId, scope, title, subjectName, className, modeKey, language);
-      conversationId = Number(created.id);
     }
-    const userMsg = await db.prepare(
-      `INSERT INTO ai_assistant_messages (conversation_id, school_id, user_id, role, content, model_name)
-         VALUES (?, ?, ?, 'user', ?, '')
-         RETURNING id, role, content, model_name, created_at`
-    ).get(conversationId, schoolId, userId, prompt);
+    let reply;
     try {
-      const reply = await generateAiAssistantReply({
+      reply = await generateAiAssistantReply({
         schoolId,
         userId,
         userName: req.user.full_name,
         portalScope: scope,
-        conversationId,
+        conversationId: requestedConvId > 0 ? requestedConvId : null,
+        pendingPrompt: prompt,
         subjectName,
         className,
         modeKey,
         language
       });
+    } catch (err) {
+      const status = err?.status || 502;
+      res.status(status).json({
+        error: err.message || "Could not reach the AI service right now. Please try again."
+      });
+      return;
+    }
+    const saved = await db.transaction(async () => {
+      let conversationId = requestedConvId;
+      if (conversationId > 0) {
+        await db.prepare(
+          `UPDATE ai_assistant_conversations
+             SET subject_name = ?, class_name = ?, mode_key = ?, language = ?, updated_at = datetime('now')
+             WHERE id = ?`
+        ).run(subjectName, className, modeKey, language, conversationId);
+      } else {
+        const title = prompt.replace(/\s+/g, " ").slice(0, 72) || "Study Session";
+        const created = await db.prepare(
+          `INSERT INTO ai_assistant_conversations (
+               school_id, user_id, portal_scope, title, subject_name, class_name, mode_key, language
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+             RETURNING id`
+        ).get(schoolId, userId, scope, title, subjectName, className, modeKey, language);
+        conversationId = Number(created.id);
+      }
+      const userMsg = await db.prepare(
+        `INSERT INTO ai_assistant_messages (conversation_id, school_id, user_id, role, content, model_name)
+           VALUES (?, ?, ?, 'user', ?, '')
+           RETURNING id, role, content, model_name, created_at`
+      ).get(conversationId, schoolId, userId, prompt);
       const assistantMsg = await db.prepare(
         `INSERT INTO ai_assistant_messages (conversation_id, school_id, user_id, role, content, model_name)
            VALUES (?, ?, ?, 'assistant', ?, ?)
            RETURNING id, role, content, model_name, created_at`
       ).get(conversationId, schoolId, userId, reply.text, reply.model);
-      await db.prepare(`UPDATE ai_assistant_conversations SET updated_at = datetime('now') WHERE id = ?`).run(conversationId);
-      res.json({
-        conversationId,
-        userMessage: userMsg,
-        assistantMessage: assistantMsg,
-        model: reply.model
-      });
-    } catch (err) {
-      const status = err?.status || 502;
-      res.status(status).json({
-        conversationId,
-        userMessage: userMsg,
-        error: err.message || "Could not reach the AI service right now."
-      });
-    }
+      return { conversationId, userMsg, assistantMsg };
+    });
+    const updatedUsage = await getAiDailyUsage(schoolId, userId, scope);
+    res.json({
+      conversationId: saved.conversationId,
+      userMessage: saved.userMsg,
+      assistantMessage: saved.assistantMsg,
+      model: reply.model,
+      ...updatedUsage
+    });
   }
 );
 
 // server/routes/wordpressBridge.ts
 init_db();
 init_security();
-import crypto30 from "crypto";
+import crypto31 from "crypto";
 import { Router as Router17 } from "express";
 var wordpressBridgeRouter = wrapRouterAsync(Router17());
 wordpressBridgeRouter.get("/wp-bridge/manifest", (_req, res) => {
@@ -50524,7 +53420,7 @@ wordpressBridgeRouter.get(
       classes: classes2,
       subjects: subjects2
     };
-    const digest = crypto30.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+    const digest = crypto31.createHash("sha256").update(JSON.stringify(payload)).digest("hex");
     await logAudit({
       schoolId: null,
       actorUserId: req.user.id,
@@ -50872,8 +53768,8 @@ ${saasCfg.sitemap_enabled ? `Sitemap: ${baseUrl}/sitemap.xml
         latencyMs: conn.latencyMs,
         appliedMigrations: Number(migRow?.cnt ?? 0),
         privateStorage: storageWritable ? "OPERATIONAL" : "NOT_WRITABLE",
-        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20270101085653-local",
-        builtAt: "2027-01-01T08:56:53.354Z",
+        buildId: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) || process.env.COMMIT_REF?.slice(0, 12) || process.env.GITHUB_SHA?.slice(0, 12) || "20270102094643-local",
+        builtAt: "2027-01-02T09:46:43.589Z",
         cloudStorage: {
           strictCloudEnforced: isStrictCloudStorageRequired(),
           supabaseConfigured: isSupabaseConfigured(),

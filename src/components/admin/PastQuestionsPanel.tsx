@@ -5,6 +5,8 @@ import {
   Eye,
   EyeOff,
   FileText,
+  Pencil,
+  RefreshCw,
   Search,
   Trash2,
   Upload,
@@ -30,6 +32,7 @@ interface PastQuestionItem {
   exam_body: string;
   exam_year: number;
   paper_type: string;
+  language?: string;
   title: string;
   description: string;
   original_filename: string;
@@ -61,7 +64,15 @@ const PAPER_TYPE_OPTIONS = [
   { value: 'QUESTION_PAPER', en: 'Question Paper', fr: 'Épreuve' },
   { value: 'MARKING_SCHEME', en: 'Marking Scheme', fr: 'Barème / Corrigé' },
   { value: 'MODEL_ANSWER', en: 'Model Answer', fr: 'Correction type' },
+  { value: 'PRACTICAL', en: 'Practical Paper', fr: 'Épreuve pratique' },
+  { value: 'TECHNICAL_DRAWING', en: 'Technical Drawing', fr: 'Dessin technique' },
   { value: 'REVISION_NOTES', en: 'Revision Notes', fr: 'Fiche de révision' },
+];
+
+const LANG_OPTIONS = [
+  { value: 'en', en: 'English', fr: 'Anglais' },
+  { value: 'fr', en: 'French', fr: 'Français' },
+  { value: 'bilingual', en: 'Bilingual EN/FR', fr: 'Bilingue EN/FR' },
 ];
 
 function formatFileSize(bytes: number): string {
@@ -88,6 +99,8 @@ export function PastQuestionsPanel({ lang }: { lang: Lang }) {
   const [filterClassId, setFilterClassId] = useState('');
   const [filterExamBody, setFilterExamBody] = useState('ALL');
   const [filterPaperType, setFilterPaperType] = useState('ALL');
+  const [filterLanguage, setFilterLanguage] = useState('ALL');
+  const [filterYear, setFilterYear] = useState('');
 
   // Upload form
   const [showUpload, setShowUpload] = useState(false);
@@ -100,11 +113,16 @@ export function PastQuestionsPanel({ lang }: { lang: Lang }) {
   const [examBody, setExamBody] = useState('GCE_OL');
   const [examYear, setExamYear] = useState(String(new Date().getFullYear()));
   const [paperType, setPaperType] = useState('QUESTION_PAPER');
+  const [paperLang, setPaperLang] = useState('en');
   const [isPublished, setIsPublished] = useState(true);
   const [onlyExamClasses, setOnlyExamClasses] = useState(false);
 
   const [busyId, setBusyId] = useState<number | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<PastQuestionItem | null>(null);
+  const [editingItem, setEditingItem] = useState<PastQuestionItem | null>(null);
+  const [editForm, setEditForm] = useState({ title: '', description: '', examBody: 'GCE_OL', examYear: '2026', paperType: 'QUESTION_PAPER', language: 'en' });
+  const replaceFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [replaceTargetId, setReplaceTargetId] = useState<number | null>(null);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -114,6 +132,8 @@ export function PastQuestionsPanel({ lang }: { lang: Lang }) {
       if (filterClassId) qs.set('classId', filterClassId);
       if (filterExamBody !== 'ALL') qs.set('examBody', filterExamBody);
       if (filterPaperType !== 'ALL') qs.set('paperType', filterPaperType);
+      if (filterLanguage !== 'ALL') qs.set('language', filterLanguage);
+      if (filterYear.trim()) qs.set('examYear', filterYear.trim());
       if (search.trim()) qs.set('search', search.trim());
 
       const [metaRes, listRes] = await Promise.all([
@@ -135,7 +155,7 @@ export function PastQuestionsPanel({ lang }: { lang: Lang }) {
     } finally {
       setLoading(false);
     }
-  }, [filterClassId, filterExamBody, filterPaperType, search]);
+  }, [filterClassId, filterExamBody, filterLanguage, filterPaperType, filterYear, search]);
 
   useEffect(() => {
     void loadData();
@@ -172,6 +192,7 @@ export function PastQuestionsPanel({ lang }: { lang: Lang }) {
       fd.append('examBody', examBody);
       fd.append('examYear', examYear);
       fd.append('paperType', paperType);
+      fd.append('language', paperLang);
       fd.append('isPublished', isPublished ? '1' : '0');
 
       await apiFormData('/api/past-questions', fd);
@@ -232,6 +253,74 @@ export function PastQuestionsPanel({ lang }: { lang: Lang }) {
       setError((err as Error).message);
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function handlePreview(item: PastQuestionItem) {
+    setBusyId(item.id);
+    setError('');
+    try {
+      const blob = await fetchAuthenticatedBlob(`/api/past-questions/${item.id}/download?inline=1`);
+      openBlobDocument(blob.blobUrl, blob.filename || item.original_filename);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleSaveEdit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingItem) return;
+    setBusyId(editingItem.id);
+    setError('');
+    try {
+      await apiJson(`/api/past-questions/${editingItem.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          title: editForm.title.trim(),
+          description: editForm.description.trim(),
+          examBody: editForm.examBody,
+          examYear: Number(editForm.examYear),
+          paperType: editForm.paperType,
+          language: editForm.language,
+        }),
+      });
+      setEditingItem(null);
+      flashNotice(isFr ? 'Métadonnées mises à jour.' : 'Past paper details updated.');
+      await loadData();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleReplaceFile(fileObj: File) {
+    if (!replaceTargetId) return;
+    setBusyId(replaceTargetId);
+    setError('');
+    try {
+      const fd = new FormData();
+      fd.append('file', fileObj);
+      const token = localStorage.getItem('krr_token') || '';
+      const resp = await fetch(`/api/past-questions/${replaceTargetId}/file`, {
+        method: 'PUT',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: fd,
+      });
+      if (!resp.ok) {
+        const d = await resp.json().catch(() => ({}));
+        throw new Error(d.error || 'Could not replace file.');
+      }
+      flashNotice(isFr ? 'Fichier remplacé avec succès.' : 'Past paper file replaced.');
+      await loadData();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setReplaceTargetId(null);
+      setBusyId(null);
+      if (replaceFileInputRef.current) replaceFileInputRef.current.value = '';
     }
   }
 
@@ -451,6 +540,20 @@ export function PastQuestionsPanel({ lang }: { lang: Lang }) {
                   ))}
                 </select>
               </div>
+              <div className="col-span-2">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  {isFr ? 'Langue du sujet' : 'Paper Language'}
+                </label>
+                <select
+                  value={paperLang}
+                  onChange={(e) => setPaperLang(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm"
+                >
+                  {LANG_OPTIONS.map((l) => (
+                    <option key={l.value} value={l.value}>{isFr ? l.fr : l.en}</option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div className="sm:col-span-2">
@@ -548,6 +651,23 @@ export function PastQuestionsPanel({ lang }: { lang: Lang }) {
             </option>
           ))}
         </select>
+        <select
+          value={filterLanguage}
+          onChange={(e) => setFilterLanguage(e.target.value)}
+          className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+        >
+          <option value="ALL">{isFr ? 'Toutes langues' : 'All languages'}</option>
+          {LANG_OPTIONS.map((l) => (
+            <option key={l.value} value={l.value}>{isFr ? l.fr : l.en}</option>
+          ))}
+        </select>
+        <input
+          type="number"
+          placeholder={isFr ? 'Année' : 'Year'}
+          value={filterYear}
+          onChange={(e) => setFilterYear(e.target.value)}
+          className="w-24 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+        />
       </div>
 
       {/* Papers list */}
@@ -622,6 +742,15 @@ export function PastQuestionsPanel({ lang }: { lang: Lang }) {
                       <button
                         type="button"
                         disabled={busyId === item.id}
+                        onClick={() => void handlePreview(item)}
+                        className="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        title={isFr ? 'Aperçu' : 'Preview'}
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyId === item.id}
                         onClick={() => void handleDownload(item)}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
                         title={isFr ? 'Télécharger' : 'Download'}
@@ -631,6 +760,37 @@ export function PastQuestionsPanel({ lang }: { lang: Lang }) {
                       </button>
                       {canManage && (
                         <>
+                          <button
+                            type="button"
+                            disabled={busyId === item.id}
+                            onClick={() => {
+                              setEditingItem(item);
+                              setEditForm({
+                                title: item.title,
+                                description: item.description || '',
+                                examBody: item.exam_body,
+                                examYear: String(item.exam_year),
+                                paperType: item.paper_type,
+                                language: item.language || 'en',
+                              });
+                            }}
+                            className="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            title={isFr ? 'Modifier' : 'Edit details'}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === item.id}
+                            onClick={() => {
+                              setReplaceTargetId(item.id);
+                              replaceFileInputRef.current?.click();
+                            }}
+                            className="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            title={isFr ? 'Remplacer le fichier' : 'Replace file'}
+                          >
+                            <RefreshCw className="w-3.5 h-3.5" />
+                          </button>
                           <button
                             type="button"
                             disabled={busyId === item.id}
@@ -696,6 +856,75 @@ export function PastQuestionsPanel({ lang }: { lang: Lang }) {
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {/* Hidden replace file input */}
+      <input
+        ref={replaceFileInputRef}
+        type="file"
+        className="hidden"
+        accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.webp,.txt"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void handleReplaceFile(f);
+        }}
+      />
+
+      {/* Edit Metadata Modal */}
+      {editingItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+          <form
+            onSubmit={handleSaveEdit}
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-xl"
+          >
+            <h3 className="font-bold text-base text-slate-900 dark:text-white">
+              {isFr ? 'Modifier les détails de l’épreuve' : 'Edit Past Paper Details'}
+            </h3>
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold mb-1">{isFr ? 'Titre' : 'Title'}</label>
+                <input required value={editForm.title} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">{isFr ? 'Examen' : 'Exam Body'}</label>
+                  <select value={editForm.examBody} onChange={(e) => setEditForm({ ...editForm, examBody: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
+                    {EXAM_BODY_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">{isFr ? 'Année' : 'Year'}</label>
+                  <input type="number" value={editForm.examYear} onChange={(e) => setEditForm({ ...editForm, examYear: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-semibold mb-1">{isFr ? 'Type' : 'Paper Type'}</label>
+                  <select value={editForm.paperType} onChange={(e) => setEditForm({ ...editForm, paperType: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
+                    {PAPER_TYPE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{isFr ? o.fr : o.en}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold mb-1">{isFr ? 'Langue' : 'Language'}</label>
+                  <select value={editForm.language} onChange={(e) => setEditForm({ ...editForm, language: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm">
+                    {LANG_OPTIONS.map((l) => <option key={l.value} value={l.value}>{isFr ? l.fr : l.en}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold mb-1">{isFr ? 'Description' : 'Notes'}</label>
+                <textarea rows={2} value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm" />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setEditingItem(null)} className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold">
+                {isFr ? 'Annuler' : 'Cancel'}
+              </button>
+              <button type="submit" disabled={busyId === editingItem.id} className="px-4 py-2 rounded-lg bg-[#0F2942] text-white text-xs font-bold">
+                {isFr ? 'Enregistrer' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

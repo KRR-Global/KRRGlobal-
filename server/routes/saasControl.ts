@@ -43,7 +43,7 @@ import {
   syncModuleSettingsFromPlan,
 } from '../services/saasService.ts';
 import { readLegacyOrCloudBuffer, uploadCloudObject } from '../services/storageService.ts';
-import { generatePlatformGuidePdf } from '../services/platformGuidePdf.ts';
+import { getGuideStatus, getOrGenerateVerifiedGuide } from '../services/guideRegistryService.ts';
 
 function csvEscape(value: unknown): string {
   let s = String(value ?? '').replace(/\r?\n/g, ' ');
@@ -3170,8 +3170,14 @@ saasControlRouter.delete(
 );
 
 // ===========================================================================
-// PUBLIC OFFICIAL PDF PLATFORM GUIDE & SALES BROCHURE (LIVE DB-BACKED)
+// PUBLIC OFFICIAL 8-PAGE NAVIGATION GUIDE & CONFIDENTIAL 10-PAGE ADMIN GUIDE
 // ===========================================================================
+
+saasControlRouter.get('/public/platform-guide/status', rateLimit(60, 60_000), async (req, res) => {
+  const lang = String(req.query.lang || 'en').toLowerCase() === 'fr' ? 'fr' : 'en';
+  const status = await getGuideStatus('public_navigation_guide', lang);
+  res.json({ guide: status });
+});
 
 saasControlRouter.get('/public/platform-guide.pdf', rateLimit(30, 60_000), async (req, res) => {
   const lang = String(req.query.lang || 'en').toLowerCase() === 'fr' ? 'fr' : 'en';
@@ -3180,18 +3186,89 @@ saasControlRouter.get('/public/platform-guide.pdf', rateLimit(30, 60_000), async
   const proto = forwardedProto === 'https' || forwardedProto === 'http' ? forwardedProto : req.protocol;
   const baseUrl = process.env.APP_URL?.replace(/\/$/, '') || `${proto}://${req.get('host')}`;
 
-  const pdfBuffer = await generatePlatformGuidePdf({ lang, baseUrl });
+  const { buffer: pdfBuffer, meta, regenerated } = await getOrGenerateVerifiedGuide({
+    guideKey: 'public_navigation_guide',
+    lang,
+    baseUrl,
+  });
   const filename =
     lang === 'fr'
-      ? 'KRR-GLOBAL-Guide-Officiel-Ecoles-FR.pdf'
-      : 'KRR-GLOBAL-Official-Platform-Guide-EN.pdf';
+      ? 'KRR-GLOBAL-Guide-Navigation-8-Pages-FR.pdf'
+      : 'KRR-GLOBAL-Navigation-Guide-8-Pages-EN.pdf';
 
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `${asDownload ? 'attachment' : 'inline'}; filename="${filename}"`);
   res.setHeader('Cache-Control', 'public, max-age=120');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Guide-Version', String(meta.version));
+  res.setHeader('X-Guide-Pages', String(meta.pageCount));
+  res.setHeader('X-Guide-Revision', meta.sourceRevision);
+  res.setHeader('X-Guide-Regenerated', regenerated ? '1' : '0');
   res.setHeader('Content-Length', String(pdfBuffer.length));
   res.send(pdfBuffer);
 });
+
+saasControlRouter.get(
+  '/saas/presentation-guide/status',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  async (req, res) => {
+    const lang = String(req.query.lang || 'en').toLowerCase() === 'fr' ? 'fr' : 'en';
+    const status = await getGuideStatus('super_admin_presentation_guide', lang);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.json({ guide: status });
+  }
+);
+
+saasControlRouter.get(
+  '/saas/presentation-guide.pdf',
+  authenticate,
+  requireRoles('platform_super_admin'),
+  rateLimit(20, 60_000),
+  async (req, res) => {
+    const lang = String(req.query.lang || 'en').toLowerCase() === 'fr' ? 'fr' : 'en';
+    const asDownload = String(req.query.download || '1') !== '0';
+    const forceRegenerate = String(req.query.regenerate || '0') === '1';
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    const proto = forwardedProto === 'https' || forwardedProto === 'http' ? forwardedProto : req.protocol;
+    const baseUrl = process.env.APP_URL?.replace(/\/$/, '') || `${proto}://${req.get('host')}`;
+
+    const { buffer: pdfBuffer, meta, regenerated } = await getOrGenerateVerifiedGuide({
+      guideKey: 'super_admin_presentation_guide',
+      lang,
+      baseUrl,
+      actorUserId: req.user!.id,
+      forceRegenerate,
+    });
+    const filename =
+      lang === 'fr'
+        ? 'KRR-GLOBAL-Guide-Confidentiel-Super-Admin-10-Pages-FR.pdf'
+        : 'KRR-GLOBAL-Confidential-Super-Admin-Presentation-10-Pages-EN.pdf';
+
+    await logAudit({
+      schoolId: null,
+      actorUserId: req.user!.id,
+      entityType: 'generated_platform_guide',
+      entityId: `super_admin_presentation_guide:${lang}`,
+      action: 'CONFIDENTIAL_GUIDE_DOWNLOADED',
+      details: { version: meta.version, pageCount: meta.pageCount, regenerated, asDownload },
+      ipAddress: req.ip,
+    }).catch(() => {});
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `${asDownload ? 'attachment' : 'inline'}; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    res.setHeader('X-Guide-Version', String(meta.version));
+    res.setHeader('X-Guide-Pages', String(meta.pageCount));
+    res.setHeader('X-Guide-Revision', meta.sourceRevision);
+    res.setHeader('X-Guide-Regenerated', regenerated ? '1' : '0');
+    res.setHeader('Content-Length', String(pdfBuffer.length));
+    res.send(pdfBuffer);
+  }
+);
 
 // ===========================================================================
 // FORMULA-SAFE CSV EXPORTS (SUPER ADMIN & TENANT BACKUPS)

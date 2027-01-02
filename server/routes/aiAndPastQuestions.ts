@@ -5,6 +5,7 @@ import { db, logAudit } from '../db.ts';
 import {
   authenticate,
   hasUserRole,
+  rateLimit,
   requireSchoolContext,
   wrapRouterAsync,
 } from '../security.ts';
@@ -51,7 +52,11 @@ const PAPER_TYPES = new Set([
   'MARKING_SCHEME',
   'REVISION_NOTES',
   'MODEL_ANSWER',
+  'PRACTICAL',
+  'TECHNICAL_DRAWING',
 ]);
+
+const ALLOWED_LANGS = new Set(['en', 'fr', 'bilingual']);
 
 function canManagePastQuestions(user: Express.Request['user']): boolean {
   if (!user) return false;
@@ -210,6 +215,10 @@ aiAndPastQuestionsRouter.get(
       conditions.push('pq.exam_year = ?');
       params.push(Number(req.query.examYear));
     }
+    if (req.query.language && String(req.query.language).trim() && String(req.query.language).toLowerCase() !== 'all') {
+      conditions.push('LOWER(COALESCE(pq.language, \'en\')) = ?');
+      params.push(String(req.query.language).trim().toLowerCase());
+    }
     if (req.query.search && String(req.query.search).trim()) {
       const q = `%${String(req.query.search).trim()}%`;
       conditions.push('(LOWER(pq.title) LIKE LOWER(?) OR LOWER(pq.description) LIKE LOWER(?) OR LOWER(pq.original_filename) LIKE LOWER(?))');
@@ -291,6 +300,8 @@ aiAndPastQuestionsRouter.post(
     const levelRaw = String(req.body?.educationLevelCode || 'SECONDARY').toUpperCase();
     const levelCode = ['NURSERY', 'PRIMARY', 'SECONDARY'].includes(levelRaw) ? levelRaw : 'SECONDARY';
     const examYear = Math.min(2035, Math.max(1990, Number(req.body?.examYear) || new Date().getFullYear()));
+    const rawLang = String(req.body?.language || 'en').trim().toLowerCase();
+    const language = ALLOWED_LANGS.has(rawLang) ? rawLang : 'en';
     const isPublished = req.body?.isPublished === '0' || req.body?.isPublished === false || req.body?.isPublished === 'false' ? 0 : 1;
 
     const stored = await uploadCloudObject({
@@ -310,9 +321,9 @@ aiAndPastQuestionsRouter.post(
       .prepare(
         `INSERT INTO past_exam_questions (
            school_id, class_id, subject_id, education_level_code, exam_body, exam_year,
-           paper_type, title, description, original_filename, mime_type, file_ext,
+           paper_type, language, title, description, original_filename, mime_type, file_ext,
            size_bytes, storage_file_uuid, is_published, uploaded_by_user_id
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          RETURNING *`
       )
       .get(
@@ -323,6 +334,7 @@ aiAndPastQuestionsRouter.post(
         examBody,
         examYear,
         paperType,
+        language,
         title,
         String(req.body?.description || '').trim().slice(0, 1500),
         file.originalname,
@@ -378,14 +390,155 @@ aiAndPastQuestionsRouter.patch(
         ? String(existing.description || '')
         : String(req.body.description).trim().slice(0, 1500);
 
+    let nextClassId = existing.class_id === null ? null : Number(existing.class_id);
+    if (req.body?.classId !== undefined) {
+      if (!req.body.classId) {
+        nextClassId = null;
+      } else {
+        const cid = Number(req.body.classId);
+        const cls = await db.prepare(`SELECT id FROM classes WHERE id = ? AND school_id = ?`).get(cid, schoolId);
+        if (!cls) {
+          res.status(400).json({ error: 'Selected class does not belong to this school.' });
+          return;
+        }
+        nextClassId = cid;
+      }
+    }
+
+    let nextSubjectId = existing.subject_id === null ? null : Number(existing.subject_id);
+    if (req.body?.subjectId !== undefined) {
+      if (!req.body.subjectId) {
+        nextSubjectId = null;
+      } else {
+        const sid = Number(req.body.subjectId);
+        const sub = await db.prepare(`SELECT id FROM subjects WHERE id = ? AND school_id = ?`).get(sid, schoolId);
+        if (!sub) {
+          res.status(400).json({ error: 'Selected subject does not belong to this school.' });
+          return;
+        }
+        nextSubjectId = sid;
+      }
+    }
+
+    const examBodyRaw = req.body?.examBody ? String(req.body.examBody).toUpperCase() : String(existing.exam_body);
+    const examBody = EXAM_BODIES.has(examBodyRaw) ? examBodyRaw : String(existing.exam_body);
+    const paperTypeRaw = req.body?.paperType ? String(req.body.paperType).toUpperCase() : String(existing.paper_type);
+    const paperType = PAPER_TYPES.has(paperTypeRaw) ? paperTypeRaw : String(existing.paper_type);
+    const levelRaw = req.body?.educationLevelCode ? String(req.body.educationLevelCode).toUpperCase() : String(existing.education_level_code);
+    const levelCode = ['NURSERY', 'PRIMARY', 'SECONDARY'].includes(levelRaw) ? levelRaw : String(existing.education_level_code);
+    const examYear = req.body?.examYear !== undefined
+      ? Math.min(2035, Math.max(1990, Number(req.body.examYear) || Number(existing.exam_year)))
+      : Number(existing.exam_year);
+    const langRaw = req.body?.language ? String(req.body.language).trim().toLowerCase() : String(existing.language || 'en');
+    const language = ALLOWED_LANGS.has(langRaw) ? langRaw : 'en';
+
     const updated = await db
       .prepare(
         `UPDATE past_exam_questions
-         SET title = ?, description = ?, is_published = ?, updated_at = datetime('now')
+         SET title = ?, description = ?, class_id = ?, subject_id = ?, education_level_code = ?,
+             exam_body = ?, exam_year = ?, paper_type = ?, language = ?, is_published = ?, updated_at = datetime('now')
          WHERE id = ? AND school_id = ?
          RETURNING *`
       )
-      .get(title, description, isPublished, id, schoolId);
+      .get(
+        title,
+        description,
+        nextClassId,
+        nextSubjectId,
+        levelCode,
+        examBody,
+        examYear,
+        paperType,
+        language,
+        isPublished,
+        id,
+        schoolId
+      );
+
+    await logAudit({
+      schoolId,
+      actorUserId: req.user!.id,
+      entityType: 'past_exam_questions',
+      entityId: String(id),
+      action: 'UPDATE',
+      details: { title, examBody, examYear, paperType, language, isPublished },
+    });
+
+    res.json({ pastQuestion: updated });
+  }
+);
+
+aiAndPastQuestionsRouter.put(
+  '/past-questions/:id/file',
+  authenticate,
+  requireSchoolContext,
+  uploadPaper.single('file'),
+  async (req, res) => {
+    if (!canManagePastQuestions(req.user)) {
+      res.status(403).json({ error: 'Only authorized academic staff can replace past question files.' });
+      return;
+    }
+    const id = Number(req.params.id);
+    const schoolId = req.effectiveSchoolId!;
+    const existing = (await db
+      .prepare(`SELECT * FROM past_exam_questions WHERE id = ? AND school_id = ?`)
+      .get(id, schoolId)) as { id: number; storage_file_uuid: string; exam_body: string; exam_year: number; title: string } | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Past question paper not found.' });
+      return;
+    }
+    const file = req.file;
+    if (!file || !file.buffer || file.buffer.length === 0) {
+      res.status(400).json({ error: 'Please select a replacement file to upload.' });
+      return;
+    }
+    const ext = getSafeExt(file.originalname);
+    if (!ext || !ALLOWED_PAPER_EXTS.has(ext)) {
+      res.status(400).json({ error: 'Unsupported file format. Please upload PDF, DOC, DOCX, PPT, PPTX, PNG, JPG, WEBP, or TXT.' });
+      return;
+    }
+    const stored = await uploadCloudObject({
+      buffer: file.buffer,
+      originalFilename: file.originalname,
+      mimeType: file.mimetype || 'application/pdf',
+      ext,
+      bucket: 'examination-documents',
+      schoolId,
+      ownerUserId: req.user!.id,
+      entityType: 'PAST_EXAM_QUESTION',
+      entityId: `${existing.exam_body}-${existing.exam_year}`,
+      accessLevel: 'PRIVATE',
+    });
+
+    const updated = await db
+      .prepare(
+        `UPDATE past_exam_questions
+         SET original_filename = ?, mime_type = ?, file_ext = ?, size_bytes = ?,
+             storage_file_uuid = ?, updated_at = datetime('now')
+         WHERE id = ? AND school_id = ?
+         RETURNING *`
+      )
+      .get(file.originalname, file.mimetype || 'application/pdf', ext, file.buffer.length, stored.file_uuid, id, schoolId);
+
+    if (existing.storage_file_uuid) {
+      const oldObj = await getCloudObjectByUuid(existing.storage_file_uuid);
+      if (oldObj) {
+        try {
+          await deleteCloudObject(oldObj);
+        } catch {
+          // non-fatal cleanup
+        }
+      }
+    }
+
+    await logAudit({
+      schoolId,
+      actorUserId: req.user!.id,
+      entityType: 'past_exam_questions',
+      entityId: String(id),
+      action: 'REPLACE_FILE',
+      details: { title: existing.title, newFilename: file.originalname, sizeBytes: file.buffer.length },
+    });
 
     res.json({ pastQuestion: updated });
   }
@@ -480,13 +633,17 @@ aiAndPastQuestionsRouter.get(
     }
 
     const buf = await readCloudObjectBuffer(obj);
-    await db
-      .prepare(`UPDATE past_exam_questions SET download_count = download_count + 1 WHERE id = ?`)
-      .run(row.id);
+    const isInline = String(req.query.inline || '') === '1';
+    if (!isInline) {
+      await db
+        .prepare(`UPDATE past_exam_questions SET download_count = download_count + 1 WHERE id = ?`)
+        .run(row.id);
+    }
 
     const safeName = String(row.original_filename || `past-paper-${row.id}.pdf`).replace(/[^a-zA-Z0-9._ -]/g, '_');
     res.setHeader('Content-Type', row.mime_type || 'application/octet-stream');
-    res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `${isInline ? 'inline' : 'attachment'}; filename="${safeName}"`);
     res.setHeader('Content-Length', String(buf.length));
     res.send(buf);
   }
@@ -509,15 +666,40 @@ function resolveAuthorizedScope(req: express.Request): AiPortalScope | null {
   return isTeacherOrStaffForAi(req.user) ? 'TEACHER' : 'STUDENT';
 }
 
+async function getAiDailyUsage(schoolId: number, userId: number, scope: AiPortalScope): Promise<{
+  usedToday: number;
+  dailyLimit: number;
+  remainingToday: number;
+}> {
+  const dailyLimit = scope === 'TEACHER' ? 80 : 40;
+  const todayPrefix = new Date().toISOString().slice(0, 10);
+  const row = (await db
+    .prepare(
+      `SELECT COUNT(*) AS cnt
+       FROM ai_assistant_messages
+       WHERE school_id = ? AND user_id = ? AND role = 'user' AND created_at LIKE ?`
+    )
+    .get(schoolId, userId, `${todayPrefix}%`)) as { cnt?: number } | undefined;
+  const usedToday = Number(row?.cnt ?? 0);
+  return {
+    usedToday,
+    dailyLimit,
+    remainingToday: Math.max(0, dailyLimit - usedToday),
+  };
+}
+
 aiAndPastQuestionsRouter.get(
   '/ai-assistant/status',
   authenticate,
   requireSchoolContext,
-  async (_req, res) => {
+  async (req, res) => {
     const cfg = getResolvedGeminiConfig();
+    const scope = resolveAuthorizedScope(req) || 'STUDENT';
+    const usage = await getAiDailyUsage(req.effectiveSchoolId!, req.user!.id, scope);
     res.json({
       configured: cfg.configured,
       model: DEFAULT_GEMINI_MODEL,
+      ...usage,
     });
   }
 );
@@ -591,6 +773,7 @@ aiAndPastQuestionsRouter.post(
   '/ai-assistant/chat',
   authenticate,
   requireSchoolContext,
+  rateLimit(20, 60_000),
   async (req, res) => {
     const scope = resolveAuthorizedScope(req);
     if (!scope) {
@@ -609,60 +792,85 @@ aiAndPastQuestionsRouter.post(
       return;
     }
 
+    const usage = await getAiDailyUsage(schoolId, userId, scope);
+    if (usage.remainingToday <= 0) {
+      res.status(429).json({
+        error: `Daily AI limit reached (${usage.dailyLimit} prompts/day). Please try again tomorrow.`,
+        ...usage,
+      });
+      return;
+    }
+
     const subjectName = String(req.body?.subjectName || '').trim().slice(0, 120);
     const className = String(req.body?.className || '').trim().slice(0, 120);
     const modeKey = String(req.body?.modeKey || 'general').trim().slice(0, 40);
     const language: 'en' | 'fr' = req.body?.language === 'fr' ? 'fr' : 'en';
 
-    let conversationId = req.body?.conversationId ? Number(req.body.conversationId) : 0;
-    if (conversationId > 0) {
+    const requestedConvId = req.body?.conversationId ? Number(req.body.conversationId) : 0;
+    if (requestedConvId > 0) {
       const owned = await db
         .prepare(`SELECT id FROM ai_assistant_conversations WHERE id = ? AND school_id = ? AND user_id = ? AND portal_scope = ?`)
-        .get(conversationId, schoolId, userId, scope);
+        .get(requestedConvId, schoolId, userId, scope);
       if (!owned) {
         res.status(404).json({ error: 'Conversation not found.' });
         return;
       }
-      await db
-        .prepare(
-          `UPDATE ai_assistant_conversations
-           SET subject_name = ?, class_name = ?, mode_key = ?, language = ?, updated_at = datetime('now')
-           WHERE id = ?`
-        )
-        .run(subjectName, className, modeKey, language, conversationId);
-    } else {
-      const title = prompt.replace(/\s+/g, ' ').slice(0, 72) || 'Study Session';
-      const created = (await db
-        .prepare(
-          `INSERT INTO ai_assistant_conversations (
-             school_id, user_id, portal_scope, title, subject_name, class_name, mode_key, language
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-           RETURNING id`
-        )
-        .get(schoolId, userId, scope, title, subjectName, className, modeKey, language)) as { id: number };
-      conversationId = Number(created.id);
     }
 
-    const userMsg = await db
-      .prepare(
-        `INSERT INTO ai_assistant_messages (conversation_id, school_id, user_id, role, content, model_name)
-         VALUES (?, ?, ?, 'user', ?, '')
-         RETURNING id, role, content, model_name, created_at`
-      )
-      .get(conversationId, schoolId, userId, prompt);
-
+    // Call provider FIRST so failed requests never leave orphan user messages or duplicate entries on retry
+    let reply: { text: string; model: string };
     try {
-      const reply = await generateAiAssistantReply({
+      reply = await generateAiAssistantReply({
         schoolId,
         userId,
         userName: req.user!.full_name,
         portalScope: scope,
-        conversationId,
+        conversationId: requestedConvId > 0 ? requestedConvId : null,
+        pendingPrompt: prompt,
         subjectName,
         className,
         modeKey,
         language,
       });
+    } catch (err) {
+      const status = (err as { status?: number })?.status || 502;
+      res.status(status).json({
+        error: (err as Error).message || 'Could not reach the AI service right now. Please try again.',
+      });
+      return;
+    }
+
+    // Persist conversation + user + assistant messages atomically
+    const saved = await db.transaction(async () => {
+      let conversationId = requestedConvId;
+      if (conversationId > 0) {
+        await db
+          .prepare(
+            `UPDATE ai_assistant_conversations
+             SET subject_name = ?, class_name = ?, mode_key = ?, language = ?, updated_at = datetime('now')
+             WHERE id = ?`
+          )
+          .run(subjectName, className, modeKey, language, conversationId);
+      } else {
+        const title = prompt.replace(/\s+/g, ' ').slice(0, 72) || 'Study Session';
+        const created = (await db
+          .prepare(
+            `INSERT INTO ai_assistant_conversations (
+               school_id, user_id, portal_scope, title, subject_name, class_name, mode_key, language
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+             RETURNING id`
+          )
+          .get(schoolId, userId, scope, title, subjectName, className, modeKey, language)) as { id: number };
+        conversationId = Number(created.id);
+      }
+
+      const userMsg = await db
+        .prepare(
+          `INSERT INTO ai_assistant_messages (conversation_id, school_id, user_id, role, content, model_name)
+           VALUES (?, ?, ?, 'user', ?, '')
+           RETURNING id, role, content, model_name, created_at`
+        )
+        .get(conversationId, schoolId, userId, prompt);
 
       const assistantMsg = await db
         .prepare(
@@ -672,23 +880,16 @@ aiAndPastQuestionsRouter.post(
         )
         .get(conversationId, schoolId, userId, reply.text, reply.model);
 
-      await db
-        .prepare(`UPDATE ai_assistant_conversations SET updated_at = datetime('now') WHERE id = ?`)
-        .run(conversationId);
+      return { conversationId, userMsg, assistantMsg };
+    });
 
-      res.json({
-        conversationId,
-        userMessage: userMsg,
-        assistantMessage: assistantMsg,
-        model: reply.model,
-      });
-    } catch (err) {
-      const status = (err as { status?: number })?.status || 502;
-      res.status(status).json({
-        conversationId,
-        userMessage: userMsg,
-        error: (err as Error).message || 'Could not reach the AI service right now.',
-      });
-    }
+    const updatedUsage = await getAiDailyUsage(schoolId, userId, scope);
+    res.json({
+      conversationId: saved.conversationId,
+      userMessage: saved.userMsg,
+      assistantMessage: saved.assistantMsg,
+      model: reply.model,
+      ...updatedUsage,
+    });
   }
 );

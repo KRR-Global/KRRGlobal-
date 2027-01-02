@@ -279,6 +279,58 @@ export default function App() {
   const authorizedPortalRoute = user.portalRouteSlug || PORTAL_KEY_TO_ROUTE[assignedPortal] || '/';
   const requestedPortal = resolvePortalFromPath(currentPath);
 
+  if (
+    user.role !== 'platform_super_admin' &&
+    user.role !== 'student' &&
+    user.role !== 'parent' &&
+    user.role !== 'teacher' &&
+    user.role !== 'school_owner' &&
+    user.role !== 'school_administrator' &&
+    !assignedPortal &&
+    (!Array.isArray(user.authorizedPortals) || user.authorizedPortals.length === 0)
+  ) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-7 space-y-4 text-center">
+          <ShieldAlert className="w-10 h-10 text-amber-600 mx-auto" />
+          <h1 className="font-display text-xl font-bold">No Active Duty Post Assigned</h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Your staff account is active, but no duty post or institutional portal has been assigned to you yet. Send a request to notify your School Proprietor or Principal.
+          </p>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await apiJson('/api/auth/request-duty-post-assignment', {
+                  method: 'POST',
+                  body: JSON.stringify({ note: 'Requesting active duty post portal assignment.' }),
+                });
+                setSuperAdminVerifyNotice('Your request for an active duty post has been sent to your school administrator.');
+              } catch (err) {
+                setSuperAdminVerifyNotice((err as Error).message);
+              }
+            }}
+            className="w-full py-2.5 rounded-lg bg-[#0F2942] text-white dark:bg-amber-600 text-sm font-semibold hover:opacity-95"
+          >
+            Request Duty Post Assignment
+          </button>
+          {superAdminVerifyNotice && (
+            <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 rounded-lg px-3 py-2">
+              {superAdminVerifyNotice}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            Sign Out
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (user.role !== 'platform_super_admin' && user.portalIsActive === false) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex items-center justify-center p-6">

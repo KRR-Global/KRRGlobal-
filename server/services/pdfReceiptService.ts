@@ -99,7 +99,7 @@ export interface ReceiptGenerationInput {
   };
   payment: {
     transactionRef: string;
-    paymentMethod: 'MTN_MOMO' | 'ORANGE_MONEY';
+    paymentMethod: string;
     amount: number;
     currency: string;
     amountInWords: string;
@@ -107,11 +107,14 @@ export interface ReceiptGenerationInput {
     confirmationDate: string;
     feeCategory: string;
     installmentLabel: string;
+    termLabel?: string;
     previousBalance: number;
     remainingBalance: number;
     confirmedByName: string;
     confirmedByDesignation?: string;
   };
+  isCopy?: boolean;
+  reissueCount?: number;
   branding?: {
     logoPath?: string | null;
     logoBuffer?: Buffer | null;
@@ -125,6 +128,22 @@ export interface ReceiptGenerationInput {
     signerDesignation?: string;
     configVersion?: number | null;
   };
+  principalSignature?: {
+    imagePath?: string | null;
+    imageBuffer?: Buffer | null;
+    signerName?: string;
+    signerDesignation?: string;
+  };
+}
+
+export function formatPaymentMethodLabel(method: string, lang: 'en' | 'fr' = 'en'): string {
+  const m = String(method || '').toUpperCase();
+  if (m === 'MTN_MOMO') return 'MTN Mobile Money';
+  if (m === 'ORANGE_MONEY') return 'Orange Money';
+  if (m === 'BANK_TRANSFER') return lang === 'fr' ? 'Virement bancaire' : 'Bank Transfer';
+  if (m === 'MANUAL_CASH') return lang === 'fr' ? 'Espèces / Guichet' : 'Manual / Cash';
+  if (m === 'CARD') return lang === 'fr' ? 'Carte bancaire' : 'Card';
+  return lang === 'fr' ? 'Autre mode autorisé' : 'Other Authorized Method';
 }
 
 function resolveEmbeddableImageBuffer(buf?: Buffer | null, filePath?: string | null): Buffer | null {
@@ -177,8 +196,12 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
     scanQr: isFr ? 'Scannez pour vérifier l’authenticité' : 'Scan QR to verify authenticity',
     authorizedBy: isFr ? 'Confirmé par l’administration' : 'Verified & Confirmed By',
     signature: isFr ? 'Signature autorisée & Cachet' : 'Authorized Signature & Stamp',
+    term: isFr ? 'Trimestre / Période' : 'Term / Period',
     regLabel: isFr ? 'N° Autorisation' : 'Reg. No.',
     taxLabel: isFr ? 'N° Contribuable' : 'Tax ID',
+    copyBanner: isFr
+      ? `COPIE OFFICIELLE / RÉÉDITION N°${input.reissueCount || 1}`
+      : `OFFICIAL COPY / REISSUE #${input.reissueCount || 1}`,
   };
 
   const pdfBuffer = await new Promise<Buffer>((resolve, reject) => {
@@ -243,6 +266,28 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
 
     let y = 144;
 
+    if (input.isCopy) {
+      doc.save();
+      doc.rotate(-28, { origin: [doc.page.width / 2, doc.page.height / 2] });
+      doc.font('Helvetica-Bold').fontSize(42).fillColor('#DC2626').fillOpacity(0.08).text(
+        labels.copyBanner,
+        40,
+        doc.page.height / 2 - 20,
+        { width: doc.page.width - 80, align: 'center' }
+      );
+      doc.restore();
+      doc.fillOpacity(1);
+
+      doc.rect(44, y, pageWidth, 22).fillAndStroke('#FEF2F2', '#FCA5A5');
+      doc.font('Helvetica-Bold').fontSize(9).fillColor('#B91C1C').text(
+        `${labels.copyBanner} — ${isFr ? 'Document authentique réémis à partir du grand livre vérifié' : 'Authentic copy reissued from verified payment ledger'}`,
+        52,
+        y + 6.5,
+        { width: pageWidth - 16, align: 'center' }
+      );
+      y += 28;
+    }
+
     const legalMeta: string[] = [];
     if (input.school.registration_number) {
       legalMeta.push(`${labels.regLabel}: ${input.school.registration_number}`);
@@ -293,7 +338,7 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
     doc.font('Helvetica-Bold').fontSize(9.5).fillColor(navy).text(labels.paymentSummary, 44, y);
     y += 14;
 
-    const methodLabel = input.payment.paymentMethod === 'MTN_MOMO' ? 'MTN Mobile Money' : 'Orange Money';
+    const methodLabel = formatPaymentMethodLabel(input.payment.paymentMethod, input.language);
     const formatMoney = (val: number) =>
       `${val.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${input.payment.currency}`;
 
@@ -301,6 +346,7 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
       [labels.method, methodLabel],
       [labels.category, input.payment.feeCategory],
       [labels.installment, input.payment.installmentLabel],
+      ...(input.payment.termLabel ? ([[labels.term, input.payment.termLabel]] as Array<[string, string, boolean?]>) : []),
       [labels.payDate, input.payment.paymentDate],
       [labels.prevBal, formatMoney(input.payment.previousBalance)],
       [labels.paidAmt, formatMoney(input.payment.amount), true],
@@ -358,9 +404,29 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
 
     if (stampImg) {
       try {
-        doc.image(stampImg, 210, y + 66, { fit: [54, 48] });
+        doc.image(stampImg, 198, y + 66, { fit: [52, 46] });
       } catch {
         // Ignore invalid stamp decode
+      }
+    }
+
+    const principalSigImg = resolveEmbeddableImageBuffer(
+      input.principalSignature?.imageBuffer,
+      input.principalSignature?.imagePath
+    );
+    if (principalSigImg) {
+      try {
+        doc.image(principalSigImg, 260, y + 68, { fit: [95, 36] });
+        if (input.principalSignature?.signerName) {
+          doc.font('Helvetica').fontSize(6.5).fillColor(slate).text(
+            `${input.principalSignature.signerName}${input.principalSignature.signerDesignation ? ` (${input.principalSignature.signerDesignation})` : ''}`,
+            255,
+            y + 104,
+            { width: 112 }
+          );
+        }
+      } catch {
+        // Ignore invalid principal signature decode
       }
     }
 
@@ -369,7 +435,7 @@ export async function generateOfficialPdfReceipt(input: ReceiptGenerationInput):
       input.signature?.signerDesignation || input.school.authorized_signatory_title || 'Authorized School Signatory';
     const verSuffix = input.signature?.configVersion ? ` · Sig v${input.signature.configVersion}` : '';
     doc.font('Helvetica').fontSize(7.5).fillColor(slate).text(`${sigLabel} — ${sigTitle}${verSuffix}`, 56, y + 111, {
-      width: pageWidth - 160,
+      width: principalSigImg ? 195 : pageWidth - 160,
     });
 
     doc.rect(44 + pageWidth - 125, y, 125, sigBoxH).stroke(border);

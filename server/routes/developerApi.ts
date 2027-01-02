@@ -2279,13 +2279,13 @@ developerApiRouter.get('/v1/schools/:slug/past-questions', authenticateDeveloper
   }
   const papers = await db
     .prepare(
-      `SELECT pq.id, pq.title, pq.description, pq.exam_year, pq.exam_board, pq.paper_type,
-              pq.original_filename, pq.mime_type, pq.created_at,
+      `SELECT pq.id, pq.title, pq.description, pq.exam_year, pq.exam_body, pq.paper_type,
+              pq.education_level_code, pq.original_filename, pq.mime_type, pq.created_at,
               c.name AS class_name, sub.name AS subject_name, sub.code AS subject_code
        FROM past_exam_questions pq
        LEFT JOIN classes c ON c.id = pq.class_id
        LEFT JOIN subjects sub ON sub.id = pq.subject_id
-       WHERE pq.school_id = ?
+       WHERE pq.school_id = ? AND pq.is_published = 1
        ORDER BY pq.exam_year DESC, pq.created_at DESC
        LIMIT 100`
     )

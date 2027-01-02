@@ -37,7 +37,7 @@ import {
   testWhatsAppConnection,
 } from '../services/notificationService.ts';
 import { isGeminiOcrConfigured } from '../services/ocrService.ts';
-import { amountToWords, generateOfficialPdfReceipt } from '../services/pdfReceiptService.ts';
+import { amountToWords, formatPaymentMethodLabel, generateOfficialPdfReceipt } from '../services/pdfReceiptService.ts';
 import { buildCurrencySnapshotFields } from '../services/currencyAndI18nService.ts';
 import {
   isCloudinaryConfigured,
@@ -594,15 +594,20 @@ paymentsAndReceiptsRouter.post(
       notes,
     } = req.body ?? {};
 
-    if (!['MTN_MOMO', 'ORANGE_MONEY'].includes(paymentMethod)) {
-      res.status(400).json({ error: 'Payment method must be MTN_MOMO or ORANGE_MONEY.' });
+    const ALLOWED_METHODS = ['MTN_MOMO', 'ORANGE_MONEY', 'BANK_TRANSFER', 'MANUAL_CASH', 'CARD', 'OTHER'];
+    if (!ALLOWED_METHODS.includes(String(paymentMethod || '').toUpperCase())) {
+      res.status(400).json({
+        error: 'Payment method must be MTN_MOMO, ORANGE_MONEY, BANK_TRANSFER, MANUAL_CASH, CARD, or OTHER.',
+      });
       return;
     }
+    const normalizedMethod = String(paymentMethod).toUpperCase();
+    const isMobileMoney = normalizedMethod === 'MTN_MOMO' || normalizedMethod === 'ORANGE_MONEY';
 
     const amt = Number(amountSubmitted);
     if (!studentId || !invoiceId || !senderNumber || !transactionRef || !transactionDate || !(amt > 0)) {
       res.status(400).json({
-        error: 'Student, invoice, amount (> 0), sender Mobile Money number, transaction ID, and date are required.',
+        error: 'Student, invoice, amount (> 0), sender/payer contact or reference, transaction ID, and date are required.',
       });
       return;
     }
@@ -620,11 +625,12 @@ paymentsAndReceiptsRouter.post(
 
     const account = (await db
       .prepare(`SELECT * FROM school_payment_accounts WHERE school_id = ? AND method = ? AND is_active = 1`)
-      .get(req.effectiveSchoolId, paymentMethod)) as { phone_number: string; account_holder_name: string } | undefined;
-    if (!account) {
+      .get(req.effectiveSchoolId, normalizedMethod)) as { phone_number: string; account_holder_name: string } | undefined;
+    if (isMobileMoney && !account) {
       res.status(400).json({ error: 'Selected Mobile Money account is not currently active for this school.' });
       return;
     }
+    const receivingAccountNumber = account?.phone_number || `${normalizedMethod}_DESK`;
 
     const student = (await db
       .prepare(`SELECT * FROM students WHERE id = ? AND school_id = ?`)
@@ -651,7 +657,7 @@ paymentsAndReceiptsRouter.post(
     const cleanTxRef = String(transactionRef).trim();
     const dupConfirmed = await db
       .prepare(`SELECT id FROM payment_transactions WHERE school_id = ? AND payment_method = ? AND transaction_ref = ?`)
-      .get(req.effectiveSchoolId, paymentMethod, cleanTxRef);
+      .get(req.effectiveSchoolId, normalizedMethod, cleanTxRef);
     if (dupConfirmed) {
       res.status(409).json({
         error: 'This Mobile Money transaction reference has already been confirmed in our ledger.',
@@ -716,10 +722,10 @@ paymentsAndReceiptsRouter.post(
           installmentScheduleId ? Number(installmentScheduleId) : null,
           student.parent_id,
           submissionRef,
-          paymentMethod,
+          normalizedMethod,
           amt,
           String(senderNumber).trim(),
-          account.phone_number,
+          receivingAccountNumber,
           cleanTxRef,
           String(transactionDate).trim(),
           String(transactionTime || '').trim(),
@@ -773,9 +779,44 @@ paymentsAndReceiptsRouter.post(
       subject: `[${school.name}] Payment Proof Received (Pending Verification) – ${submissionRef}`,
       category: 'PAYMENT_PENDING_VERIFICATION',
       html: `<p>Dear ${escapeHtml(parent.full_name)},</p>
-             <p>We have received your payment evidence (<strong>${escapeHtml(submissionRef)}</strong>) for <strong>${escapeHtml(student.full_name)}</strong> (${escapeHtml(amt.toLocaleString())} ${escapeHtml(school.currency)} via ${paymentMethod === 'MTN_MOMO' ? 'MTN Mobile Money' : 'Orange Money'}).</p>
+             <p>We have received your payment evidence (<strong>${escapeHtml(submissionRef)}</strong>) for <strong>${escapeHtml(student.full_name)}</strong> (${escapeHtml(amt.toLocaleString())} ${escapeHtml(school.currency)} via ${escapeHtml(formatPaymentMethodLabel(normalizedMethod, 'en'))}).</p>
              <p><strong>Important Notice:</strong> Your submission is currently <strong>PENDING ADMINISTRATOR VERIFICATION</strong>. Your outstanding balance has not yet changed and no paid receipt has been issued. Once our bursar verifies receipt of funds, your official PDF receipt will become available immediately.</p>`,
     });
+
+    // Notify active Bursar / Accountant / School Owner staff on new proof submission
+    const financeStaff = (await db
+      .prepare(
+        `SELECT DISTINCT u.email, u.full_name
+         FROM users u
+         LEFT JOIN user_role_assignments ura ON ura.user_id = u.id AND ura.school_id = ?
+         LEFT JOIN rbac_roles cr ON cr.id = ura.role_id
+         WHERE u.school_id = ? AND u.is_active = 1 AND u.email IS NOT NULL AND u.email != ''
+           AND (
+             u.role IN ('bursar', 'accountant', 'school_owner', 'principal')
+             OR cr.code IN ('bursar', 'accountant', 'school_owner', 'principal')
+           )
+         LIMIT 6`
+      )
+      .all(req.effectiveSchoolId, req.effectiveSchoolId)) as Array<{ email: string; full_name: string }>;
+
+    for (const staff of financeStaff) {
+      await sendEmailNotification({
+        schoolId: req.effectiveSchoolId!,
+        to: staff.email,
+        subject: `[${school.name}] New Payment Proof Awaiting Verification – ${submissionRef}`,
+        category: 'BURSAR_NEW_PAYMENT_SUBMISSION',
+        html: `<p>Hello ${escapeHtml(staff.full_name)},</p>
+               <p>A new fee payment proof has been submitted for <strong>${escapeHtml(student.full_name)}</strong> and requires verification.</p>
+               <ul>
+                 <li><strong>Submission Ref:</strong> ${escapeHtml(submissionRef)}</li>
+                 <li><strong>Method:</strong> ${escapeHtml(formatPaymentMethodLabel(normalizedMethod, 'en'))}</li>
+                 <li><strong>Transaction Ref:</strong> ${escapeHtml(cleanTxRef)}</li>
+                 <li><strong>Amount Claimed:</strong> ${escapeHtml(amt.toLocaleString())} ${escapeHtml(school.currency)}</li>
+                 <li><strong>Submitted By:</strong> ${escapeHtml(parent.full_name)}</li>
+               </ul>
+               <p>Please log into your Bursar / Finance dashboard to verify this evidence against actual school funds received.</p>`,
+      }).catch(() => {});
+    }
 
     res.status(201).json({
       id: submissionId,
@@ -1114,7 +1155,7 @@ paymentsAndReceiptsRouter.post(
             prevBalance,
             newBalance,
             sub.transaction_ref,
-            `${sub.payment_method === 'MTN_MOMO' ? 'MTN Mobile Money' : 'Orange Money'} confirmed payment (${sub.invoice_title})`,
+            `${formatPaymentMethodLabel(String(sub.payment_method), 'en')} confirmed payment (${sub.invoice_title})`,
             req.user!.id
           );
 
@@ -1224,7 +1265,7 @@ paymentsAndReceiptsRouter.post(
       },
       payment: {
         transactionRef: String(sub.transaction_ref),
-        paymentMethod: sub.payment_method as 'MTN_MOMO' | 'ORANGE_MONEY',
+        paymentMethod: String(sub.payment_method),
         amount: amtConfirmed,
         currency: school.currency,
         amountInWords: amtWords,
@@ -1232,6 +1273,7 @@ paymentsAndReceiptsRouter.post(
         confirmationDate: confirmIso,
         feeCategory: String(sub.invoice_category),
         installmentLabel,
+        termLabel: String(req.body?.termLabel || '').trim() || undefined,
         previousBalance: prevBalance,
         remainingBalance: newBalance,
         confirmedByName: req.user!.full_name,
@@ -1265,8 +1307,8 @@ paymentsAndReceiptsRouter.post(
             school_id, transaction_id, student_id, receipt_number, verification_code, qr_payload,
             amount, currency, currency_label_snapshot, amount_in_words, previous_balance, remaining_balance, language, status,
             pdf_stored_filename, issued_by, approving_admin_id, approving_admin_name, approving_admin_designation,
-            document_sha256, signature_config_version
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ISSUED', ?, ?, ?, ?, ?, ?, ?)`
+            document_sha256, signature_config_version, term_label
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ISSUED', ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           req.effectiveSchoolId,
@@ -1288,7 +1330,8 @@ paymentsAndReceiptsRouter.post(
           req.user!.full_name,
           approverDesignation,
           documentSha256,
-          activeSignature?.version ?? 1
+          activeSignature?.version ?? 1,
+          String(req.body?.termLabel || '').trim()
         );
       const rid = Number(recInsert.lastInsertRowid);
 
@@ -1346,7 +1389,7 @@ paymentsAndReceiptsRouter.post(
              <p>Your school fee payment for <strong>${escapeHtml(sub.student_name)}</strong> has been verified and <strong>CONFIRMED</strong>.</p>
              <ul>
                <li><strong>Amount Confirmed:</strong> ${escapeHtml(amtConfirmed.toLocaleString())} ${escapeHtml(school.currency)}</li>
-               <li><strong>Payment Method:</strong> ${sub.payment_method === 'MTN_MOMO' ? 'MTN Mobile Money' : 'Orange Money'}</li>
+               <li><strong>Payment Method:</strong> ${escapeHtml(formatPaymentMethodLabel(String(sub.payment_method), 'en'))}</li>
                <li><strong>Receipt Number:</strong> ${escapeHtml(receiptNumber)}</li>
                <li><strong>Remaining Balance:</strong> ${escapeHtml(newBalance.toLocaleString())} ${escapeHtml(school.currency)}</li>
              </ul>
@@ -1490,6 +1533,21 @@ paymentsAndReceiptsRouter.get('/receipts', authenticate, requireSchoolContext, a
     return;
   }
 
+  if (user.role === 'student') {
+    const receipts = await db
+      .prepare(
+        `SELECT r.*, st.full_name AS student_name, st.student_reg_no, pt.payment_method, pt.transaction_ref, pt.confirmed_at
+         FROM official_receipts r
+         JOIN students st ON st.id = r.student_id
+         JOIN payment_transactions pt ON pt.id = r.transaction_id
+         WHERE r.school_id = ? AND st.user_id = ?
+         ORDER BY r.issued_at DESC`
+      )
+      .all(req.effectiveSchoolId, user.id);
+    res.json({ receipts });
+    return;
+  }
+
   if (['platform_super_admin', 'school_owner', 'principal', 'bursar', 'accountant'].includes(user.role)) {
     const receipts = await db
       .prepare(
@@ -1511,14 +1569,14 @@ paymentsAndReceiptsRouter.get('/receipts', authenticate, requireSchoolContext, a
 paymentsAndReceiptsRouter.get('/receipts/:id/pdf', authenticate, requireSchoolContext, async (req, res) => {
   const receipt = (await db
     .prepare(
-      `SELECT r.*, p.user_id AS parent_user_id
+      `SELECT r.*, p.user_id AS parent_user_id, st.user_id AS student_user_id
        FROM official_receipts r
        JOIN students st ON st.id = r.student_id
-       JOIN parents p ON p.id = st.parent_id
+       LEFT JOIN parents p ON p.id = st.parent_id
        WHERE r.id = ? AND r.school_id = ?`
     )
     .get(Number(req.params.id), req.effectiveSchoolId)) as
-    | { id: number; receipt_number: string; pdf_stored_filename: string; parent_user_id: number }
+    | { id: number; receipt_number: string; pdf_stored_filename: string; parent_user_id: number | null; student_user_id: number | null }
     | undefined;
 
   if (!receipt) {
@@ -1527,7 +1585,9 @@ paymentsAndReceiptsRouter.get('/receipts/:id/pdf', authenticate, requireSchoolCo
   }
 
   const isFinance = ['platform_super_admin', 'school_owner', 'principal', 'bursar', 'accountant'].includes(req.user!.role);
-  if (!isFinance && receipt.parent_user_id !== req.user!.id) {
+  const isOwnerParent = receipt.parent_user_id !== null && receipt.parent_user_id === req.user!.id;
+  const isOwnerStudent = receipt.student_user_id !== null && receipt.student_user_id === req.user!.id;
+  if (!isFinance && !isOwnerParent && !isOwnerStudent) {
     res.status(403).json({ error: 'Access denied to this official receipt.' });
     return;
   }
@@ -1540,6 +1600,7 @@ paymentsAndReceiptsRouter.get('/receipts/:id/pdf', authenticate, requireSchoolCo
     });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${receipt.receipt_number}.pdf"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(buffer);
   } catch (err) {
     const msg = (err as Error).message || '';
@@ -1550,6 +1611,153 @@ paymentsAndReceiptsRouter.get('/receipts/:id/pdf', authenticate, requireSchoolCo
     res.status(404).json({ error: 'PDF file missing on server storage.' });
   }
 });
+
+// Authorized Receipt Copy / Reissue Endpoint (never duplicates payment_transactions)
+paymentsAndReceiptsRouter.post(
+  '/receipts/:id/reissue',
+  authenticate,
+  requireSchoolContext,
+  requirePermission('finance:verify'),
+  async (req, res) => {
+    const receiptId = Number(req.params.id);
+    const existing = (await db
+      .prepare(
+        `SELECT r.*, pt.payment_method, pt.transaction_ref, pt.confirmed_at, pt.submission_id,
+                st.full_name AS student_name, st.student_reg_no,
+                c.name AS class_name, c.section AS class_section,
+                ay.name AS academic_year_name,
+                p.full_name AS parent_name, p.phone AS parent_phone, p.email AS parent_email,
+                ps.transaction_date, inv.category AS invoice_category
+         FROM official_receipts r
+         JOIN payment_transactions pt ON pt.id = r.transaction_id
+         JOIN students st ON st.id = r.student_id
+         LEFT JOIN classes c ON c.id = st.class_id
+         LEFT JOIN academic_years ay ON ay.id = st.academic_year_id
+         LEFT JOIN parents p ON p.id = st.parent_id
+         LEFT JOIN payment_submissions ps ON ps.id = pt.submission_id
+         LEFT JOIN student_invoices inv ON inv.id = ps.invoice_id
+         WHERE r.id = ? AND r.school_id = ?`
+      )
+      .get(receiptId, req.effectiveSchoolId)) as Record<string, unknown> | undefined;
+
+    if (!existing) {
+      res.status(404).json({ error: 'Official receipt not found.' });
+      return;
+    }
+
+    const school = (await db.prepare(`SELECT * FROM schools WHERE id = ?`).get(req.effectiveSchoolId)) as {
+      id: number; name: string; slogan: string; address: string; city: string; region: string;
+      country: string; phone: string; email: string; website: string; registration_number: string;
+      tax_id: string; receipt_declaration: string; authorized_signatory_name: string;
+      authorized_signatory_title: string; white_label_footer: number; currency: string;
+    };
+
+    const nextReissueCount = Number(existing.reissue_count || 0) + 1;
+    const lang = String(existing.language || 'en') === 'fr' ? 'fr' : 'en';
+
+    const activeSignature = (await db
+      .prepare(`SELECT * FROM administrator_signatures WHERE school_id = ? AND is_active = 1 ORDER BY version DESC LIMIT 1`)
+      .get(req.effectiveSchoolId)) as { id: number; admin_full_name: string; official_designation: string; stored_filename: string; stamp_asset_id: number | null; version: number } | undefined;
+
+    const mainLogoAsset = (await db
+      .prepare(`SELECT stored_filename FROM school_branding_assets WHERE school_id = ? AND asset_type = 'MAIN_LOGO' AND is_active = 1 ORDER BY id DESC LIMIT 1`)
+      .get(req.effectiveSchoolId)) as { stored_filename: string } | undefined;
+
+    const stampAsset = activeSignature?.stamp_asset_id
+      ? ((await db.prepare(`SELECT stored_filename FROM school_branding_assets WHERE id = ? AND school_id = ?`).get(activeSignature.stamp_asset_id, req.effectiveSchoolId)) as { stored_filename: string } | undefined)
+      : ((await db.prepare(`SELECT stored_filename FROM school_branding_assets WHERE school_id = ? AND asset_type = 'STAMP' AND is_active = 1 ORDER BY id DESC LIMIT 1`).get(req.effectiveSchoolId)) as { stored_filename: string } | undefined);
+
+    const loadOpt = async (filename: string | undefined, dir: string): Promise<Buffer | null> => {
+      if (!filename) return null;
+      try {
+        const resBuf = await readLegacyOrCloudBuffer({ storedFilename: filename, schoolId: req.effectiveSchoolId, legacyDir: dir });
+        return resBuf.buffer;
+      } catch {
+        return null;
+      }
+    };
+
+    const [logoBuffer, stampBuffer, sigImageBuffer] = await Promise.all([
+      loadOpt(mainLogoAsset?.stored_filename, BRANDING_DIR),
+      loadOpt(stampAsset?.stored_filename, BRANDING_DIR),
+      loadOpt(activeSignature?.stored_filename, SIGNATURES_DIR),
+    ]);
+
+    const pdfFilename = await generateOfficialPdfReceipt({
+      schoolId: req.effectiveSchoolId!,
+      actorUserId: req.user!.id,
+      receiptNumber: String(existing.receipt_number),
+      verificationCode: String(existing.verification_code),
+      verificationUrl: String(existing.qr_payload),
+      language: lang,
+      isCopy: true,
+      reissueCount: nextReissueCount,
+      school,
+      student: {
+        full_name: String(existing.student_name),
+        student_reg_no: String(existing.student_reg_no),
+        class_name: String(existing.class_name || 'Assigned Class'),
+        section: String(existing.class_section || 'General'),
+        academic_year: String(existing.academic_year_name || 'Current Year'),
+      },
+      parent: {
+        full_name: String(existing.parent_name || 'Guardian'),
+        phone: String(existing.parent_phone || ''),
+        email: String(existing.parent_email || ''),
+      },
+      payment: {
+        transactionRef: String(existing.transaction_ref),
+        paymentMethod: String(existing.payment_method),
+        amount: Number(existing.amount),
+        currency: String(existing.currency || school.currency),
+        amountInWords: String(existing.amount_in_words),
+        paymentDate: String(existing.transaction_date || String(existing.confirmed_at || '').slice(0, 10)),
+        confirmationDate: String(existing.confirmed_at || '').slice(0, 16).replace('T', ' '),
+        feeCategory: String(existing.invoice_category || 'School Fees'),
+        installmentLabel: 'Verified Ledger Payment',
+        termLabel: String(existing.term_label || '').trim() || undefined,
+        previousBalance: Number(existing.previous_balance || 0),
+        remainingBalance: Number(existing.remaining_balance || 0),
+        confirmedByName: String(existing.approving_admin_name || req.user!.full_name),
+        confirmedByDesignation: String(existing.approving_admin_designation || 'Authorized Signatory'),
+      },
+      branding: { logoBuffer, stampBuffer },
+      signature: {
+        imageBuffer: sigImageBuffer,
+        signerName: activeSignature?.admin_full_name || String(existing.approving_admin_name || ''),
+        signerDesignation: activeSignature?.official_designation || String(existing.approving_admin_designation || ''),
+        configVersion: Number(existing.signature_config_version || 1),
+      },
+    });
+
+    const nowIso = new Date().toISOString().slice(0, 19).replace('T', ' ');
+    await db
+      .prepare(
+        `UPDATE official_receipts
+         SET pdf_stored_filename = ?, reissue_count = ?, last_reissued_at = ?, last_reissued_by = ?, is_copy = 1
+         WHERE id = ? AND school_id = ?`
+      )
+      .run(pdfFilename, nextReissueCount, nowIso, req.user!.id, receiptId, req.effectiveSchoolId);
+
+    await logAudit({
+      schoolId: req.effectiveSchoolId!,
+      actorUserId: req.user!.id,
+      entityType: 'official_receipt',
+      entityId: receiptId,
+      action: 'RECEIPT_COPY_REISSUED',
+      details: { receiptNumber: existing.receipt_number, reissueCount: nextReissueCount, reason: String(req.body?.reason || '').trim() },
+      ipAddress: req.ip,
+    });
+
+    res.json({
+      ok: true,
+      receiptId,
+      receiptNumber: existing.receipt_number,
+      reissueCount: nextReissueCount,
+      lastReissuedAt: nowIso,
+    });
+  }
+);
 
 paymentsAndReceiptsRouter.get('/public/verify-receipt/:code', async (req, res) => {
   const code = String(req.params.code || '').trim().toUpperCase();

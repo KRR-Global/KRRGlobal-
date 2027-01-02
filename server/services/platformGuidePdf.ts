@@ -175,7 +175,7 @@ export async function generatePlatformGuidePdf(options: {
   return new Promise<Buffer>((resolve, reject) => {
     const doc = new PDFDocument({
       size: 'A4',
-      margins: { top: 42, bottom: 42, left: 42, right: 42 },
+      margins: { top: 0, bottom: 0, left: 0, right: 0 },
       bufferPages: true,
       info: {
         Title: isFr

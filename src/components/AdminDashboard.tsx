@@ -2430,13 +2430,31 @@ export function AdminDashboard({
                                 {formatMoney(rc.amount, rc.currency, lang)}
                               </td>
                               <td className="py-2.5 pr-4 font-semibold">{rc.status}</td>
-                              <td className="py-2.5 text-right">
+                              <td className="py-2.5 text-right space-x-2 whitespace-nowrap">
                                 <button
                                   type="button"
                                   onClick={() => downloadProtectedUrl(`/api/receipts/${rc.id}/pdf`)}
                                   className="underline font-semibold text-[#0F2942] dark:text-amber-400"
                                 >
                                   Open PDF
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    try {
+                                      const res = await apiJson<{ reissueCount: number; receiptNumber: string }>(
+                                        `/api/receipts/${rc.id}/reissue`,
+                                        { method: 'POST', body: JSON.stringify({ reason: 'Authorized administrator copy reissue' }) }
+                                      );
+                                      setBannerSuccess(`Reissued official copy #${res.reissueCount} for ${res.receiptNumber}.`);
+                                      await loadData();
+                                    } catch (err) {
+                                      setBannerError((err as Error).message);
+                                    }
+                                  }}
+                                  className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                                >
+                                  Reissue Copy
                                 </button>
                               </td>
                             </tr>

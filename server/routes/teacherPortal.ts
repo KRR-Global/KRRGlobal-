@@ -1723,7 +1723,7 @@ teacherPortalRouter.get(
          FROM timetable_slots ts
          JOIN classes c ON c.id = ts.class_id
          JOIN subjects s ON s.id = ts.subject_id
-         WHERE ts.school_id = ? AND ts.teacher_user_id = ?
+         WHERE ts.school_id = ? AND ts.teacher_user_id = ? AND ts.is_published = 1
          ORDER BY ts.day_of_week ASC, ts.start_time ASC`
       )
       .all(sid, teacherUserId);

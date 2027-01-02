@@ -19,6 +19,7 @@ import {
 import { sendEmailNotification } from '../services/notificationService.ts';
 import { writeEnterpriseAuditLog } from '../services/rbacService.ts';
 import { getEffectiveSchoolSubscription } from '../services/saasService.ts';
+import { generateTimetablePdf, type TimetablePdfSlot } from '../services/timetablePdfService.ts';
 
 export const operationsAndPortalRouter = wrapRouterAsync(Router());
 
@@ -508,7 +509,7 @@ operationsAndPortalRouter.get(
              JOIN classes c ON c.id = ts.class_id
              JOIN subjects s ON s.id = ts.subject_id
              LEFT JOIN users u ON u.id = ts.teacher_user_id
-             WHERE ts.school_id = ? AND ts.class_id = ?
+             WHERE ts.school_id = ? AND ts.class_id = ? AND ts.is_published = 1
              ORDER BY ts.day_of_week ASC, ts.start_time ASC`
           )
           .all(sid, student.class_id)
@@ -1020,6 +1021,96 @@ operationsAndPortalRouter.post(
 // 5. TIMETABLE, EVENTS, ANNOUNCEMENTS DELETE, LEAVE REQUESTS & DISCIPLINE
 // ---------------------------------------------------------------------------
 
+const ALLOWED_SLOT_TYPES = new Set(['LESSON', 'PRACTICAL', 'DOUBLE_PERIOD', 'BREAK', 'EXAM']);
+
+function isValidTimeHHMM(val: string): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(val);
+}
+
+async function detectTimetableConflicts(params: {
+  schoolId: number;
+  excludeId?: number;
+  academicYearId: number | null;
+  term: string;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  classId: number;
+  teacherUserId: number | null;
+  roomLabel: string;
+  slotType: string;
+}): Promise<Array<{ type: 'TEACHER' | 'CLASS' | 'ROOM'; message: string; conflictingSlotId: number }>> {
+  const conflicts: Array<{ type: 'TEACHER' | 'CLASS' | 'ROOM'; message: string; conflictingSlotId: number }> = [];
+  const baseParams: unknown[] = [params.schoolId, params.dayOfWeek, params.term, params.endTime, params.startTime];
+  let whereExtra = '';
+  if (params.excludeId && params.excludeId > 0) {
+    whereExtra += ' AND ts.id != ?';
+    baseParams.push(params.excludeId);
+  }
+  if (params.academicYearId) {
+    whereExtra += ' AND (ts.academic_year_id IS NULL OR ts.academic_year_id = ?)';
+    baseParams.push(params.academicYearId);
+  }
+
+  const overlapping = (await db
+    .prepare(
+      `SELECT ts.id, ts.class_id, ts.teacher_user_id, ts.room_label, ts.start_time, ts.end_time,
+              c.name AS class_name, s.name AS subject_name, u.full_name AS teacher_name
+       FROM timetable_slots ts
+       JOIN classes c ON c.id = ts.class_id
+       JOIN subjects s ON s.id = ts.subject_id
+       LEFT JOIN users u ON u.id = ts.teacher_user_id
+       WHERE ts.school_id = ? AND ts.day_of_week = ? AND ts.term = ?
+         AND ts.start_time < ? AND ts.end_time > ?${whereExtra}`
+    )
+    .all(...baseParams)) as Array<{
+    id: number;
+    class_id: number;
+    teacher_user_id: number | null;
+    room_label: string;
+    start_time: string;
+    end_time: string;
+    class_name: string;
+    subject_name: string;
+    teacher_name?: string;
+  }>;
+
+  const cleanRoom = params.roomLabel.trim().toLowerCase();
+  for (const row of overlapping) {
+    if (Number(row.class_id) === Number(params.classId)) {
+      conflicts.push({
+        type: 'CLASS',
+        conflictingSlotId: row.id,
+        message: `Class conflict: ${row.class_name} already has ${row.subject_name} (${row.start_time}–${row.end_time}).`,
+      });
+    }
+    if (
+      params.slotType !== 'BREAK' &&
+      params.teacherUserId &&
+      row.teacher_user_id &&
+      Number(row.teacher_user_id) === Number(params.teacherUserId)
+    ) {
+      conflicts.push({
+        type: 'TEACHER',
+        conflictingSlotId: row.id,
+        message: `Teacher conflict: ${row.teacher_name || 'Teacher'} is already teaching ${row.class_name} (${row.subject_name}, ${row.start_time}–${row.end_time}).`,
+      });
+    }
+    if (
+      params.slotType !== 'BREAK' &&
+      cleanRoom &&
+      String(row.room_label || '').trim().toLowerCase() === cleanRoom
+    ) {
+      conflicts.push({
+        type: 'ROOM',
+        conflictingSlotId: row.id,
+        message: `Room conflict: "${row.room_label}" is already booked for ${row.class_name} (${row.start_time}–${row.end_time}).`,
+      });
+    }
+  }
+  return conflicts;
+}
+
 operationsAndPortalRouter.get('/school/timetable', authenticate, requireSchoolContext, async (req, res) => {
   const sid = req.effectiveSchoolId!;
   if (!(await assertModuleEnabled(sid, 'timetable_enabled'))) {
@@ -1027,6 +1118,7 @@ operationsAndPortalRouter.get('/school/timetable', authenticate, requireSchoolCo
     return;
   }
 
+  const canManage = hasPermission(req.user!, 'academics:manage');
   let where = `ts.school_id = ?`;
   const params: unknown[] = [sid];
 
@@ -1036,16 +1128,34 @@ operationsAndPortalRouter.get('/school/timetable', authenticate, requireSchoolCo
       res.json({ slots: [] });
       return;
     }
-    where += ` AND ts.class_id IN (SELECT class_id FROM students WHERE school_id = ? AND parent_id = ? AND class_id IS NOT NULL)`;
+    where += ` AND ts.is_published = 1 AND ts.class_id IN (SELECT class_id FROM students WHERE school_id = ? AND parent_id = ? AND class_id IS NOT NULL)`;
     params.push(sid, p.id);
   } else if (req.user!.role === 'student') {
-    where += ` AND ts.class_id IN (SELECT class_id FROM students WHERE school_id = ? AND user_id = ? AND class_id IS NOT NULL)`;
+    where += ` AND ts.is_published = 1 AND ts.class_id IN (SELECT class_id FROM students WHERE school_id = ? AND user_id = ? AND class_id IS NOT NULL)`;
     params.push(sid, req.user!.id);
+  } else if (!canManage) {
+    where += ` AND ts.is_published = 1`;
+    if (req.user!.role === 'teacher' && req.query.scope !== 'school') {
+      where += ` AND ts.teacher_user_id = ?`;
+      params.push(req.user!.id);
+    }
   }
 
-  if (req.query.classId) {
+  if (req.query.classId && Number(req.query.classId) > 0) {
     where += ` AND ts.class_id = ?`;
     params.push(Number(req.query.classId));
+  }
+  if (req.query.teacherId && Number(req.query.teacherId) > 0) {
+    where += ` AND ts.teacher_user_id = ?`;
+    params.push(Number(req.query.teacherId));
+  }
+  if (req.query.term && String(req.query.term).trim() && String(req.query.term).toUpperCase() !== 'ALL') {
+    where += ` AND ts.term = ?`;
+    params.push(String(req.query.term).trim());
+  }
+  if (req.query.academicYearId && Number(req.query.academicYearId) > 0) {
+    where += ` AND ts.academic_year_id = ?`;
+    params.push(Number(req.query.academicYearId));
   }
 
   const slots = await db
@@ -1073,32 +1183,387 @@ operationsAndPortalRouter.post(
       res.status(403).json({ error: 'Timetable module is disabled for this school.' });
       return;
     }
-    const { academicYearId, classId, subjectId, teacherUserId, dayOfWeek, startTime, endTime, roomLabel } = req.body ?? {};
+    const {
+      academicYearId,
+      classId,
+      subjectId,
+      teacherUserId,
+      dayOfWeek,
+      startTime,
+      endTime,
+      roomLabel,
+      term,
+      slotType,
+      notes,
+      isPublished,
+    } = req.body ?? {};
     const dow = Number(dayOfWeek);
-    if (!classId || !subjectId || dow < 1 || dow > 7 || !startTime || !endTime) {
+    const cleanStart = String(startTime || '').trim();
+    const cleanEnd = String(endTime || '').trim();
+    const cleanTerm = String(term || 'Term 1').trim() || 'Term 1';
+    const cleanTypeRaw = String(slotType || 'LESSON').trim().toUpperCase();
+    const cleanType = ALLOWED_SLOT_TYPES.has(cleanTypeRaw) ? cleanTypeRaw : 'LESSON';
+    const cleanRoom = String(roomLabel || '').trim();
+    const cleanNotes = String(notes || '').trim().slice(0, 400);
+    const acadYrId = academicYearId ? Number(academicYearId) : null;
+    const tUserId = teacherUserId ? Number(teacherUserId) : null;
+
+    if (!classId || !subjectId || !Number.isInteger(dow) || dow < 1 || dow > 7 || !cleanStart || !cleanEnd) {
       res.status(400).json({ error: 'classId, subjectId, dayOfWeek (1-7), startTime, and endTime are required.' });
       return;
     }
+    if (!isValidTimeHHMM(cleanStart) || !isValidTimeHHMM(cleanEnd) || cleanStart >= cleanEnd) {
+      res.status(400).json({ error: 'Start time and end time must use HH:MM format with start time before end time.' });
+      return;
+    }
+
+    // Tenant ownership checks
+    const cls = await db.prepare(`SELECT id FROM classes WHERE id = ? AND school_id = ?`).get(Number(classId), sid);
+    const sub = await db.prepare(`SELECT id FROM subjects WHERE id = ? AND school_id = ?`).get(Number(subjectId), sid);
+    if (!cls || !sub) {
+      res.status(400).json({ error: 'Selected class or subject does not belong to this school.' });
+      return;
+    }
+    if (tUserId) {
+      const tUser = await db.prepare(`SELECT id FROM users WHERE id = ? AND school_id = ?`).get(tUserId, sid);
+      if (!tUser) {
+        res.status(400).json({ error: 'Selected teacher does not belong to this school.' });
+        return;
+      }
+    }
+
+    const conflicts = await detectTimetableConflicts({
+      schoolId: sid,
+      academicYearId: acadYrId,
+      term: cleanTerm,
+      dayOfWeek: dow,
+      startTime: cleanStart,
+      endTime: cleanEnd,
+      classId: Number(classId),
+      teacherUserId: tUserId,
+      roomLabel: cleanRoom,
+      slotType: cleanType,
+    });
+    if (conflicts.length > 0) {
+      res.status(409).json({
+        error: conflicts[0].message,
+        conflicts,
+      });
+      return;
+    }
+
+    const pub = isPublished ? 1 : 0;
     const r = await db
       .prepare(
         `INSERT INTO timetable_slots (
-          school_id, academic_year_id, class_id, subject_id, teacher_user_id, day_of_week, start_time, end_time, room_label
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          school_id, academic_year_id, class_id, subject_id, teacher_user_id,
+          day_of_week, start_time, end_time, room_label, term, slot_type, notes,
+          is_published, published_at, published_by, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
       )
       .run(
         sid,
-        academicYearId ? Number(academicYearId) : null,
+        acadYrId,
         Number(classId),
         Number(subjectId),
-        teacherUserId ? Number(teacherUserId) : null,
+        tUserId,
         dow,
-        String(startTime).trim(),
-        String(endTime).trim(),
-        String(roomLabel || '').trim()
+        cleanStart,
+        cleanEnd,
+        cleanRoom,
+        cleanTerm,
+        cleanType,
+        cleanNotes,
+        pub,
+        pub ? new Date().toISOString() : '',
+        pub ? req.user!.id : null
       );
-    res.status(201).json({ id: Number(r.lastInsertRowid) });
+    const id = Number(r.lastInsertRowid);
+    await logAudit({
+      schoolId: sid,
+      actorUserId: req.user!.id,
+      entityType: 'timetable_slot',
+      entityId: id,
+      action: 'TIMETABLE_SLOT_CREATED',
+      details: { classId, subjectId, teacherUserId: tUserId, dayOfWeek: dow, startTime: cleanStart, endTime: cleanEnd, term: cleanTerm, slotType: cleanType },
+      ipAddress: req.ip,
+    });
+    res.status(201).json({ id });
   }
 );
+
+operationsAndPortalRouter.put(
+  '/school/timetable/:id',
+  authenticate,
+  requireSchoolContext,
+  requirePermission('academics:manage'),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const slotId = Number(req.params.id);
+    const existing = (await db
+      .prepare(`SELECT * FROM timetable_slots WHERE id = ? AND school_id = ?`)
+      .get(slotId, sid)) as Record<string, unknown> | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Timetable slot not found.' });
+      return;
+    }
+
+    const body = req.body ?? {};
+    const classId = body.classId !== undefined ? Number(body.classId) : Number(existing.class_id);
+    const subjectId = body.subjectId !== undefined ? Number(body.subjectId) : Number(existing.subject_id);
+    const teacherUserId = body.teacherUserId !== undefined ? (body.teacherUserId ? Number(body.teacherUserId) : null) : (existing.teacher_user_id ? Number(existing.teacher_user_id) : null);
+    const academicYearId = body.academicYearId !== undefined ? (body.academicYearId ? Number(body.academicYearId) : null) : (existing.academic_year_id ? Number(existing.academic_year_id) : null);
+    const dow = body.dayOfWeek !== undefined ? Number(body.dayOfWeek) : Number(existing.day_of_week);
+    const cleanStart = body.startTime !== undefined ? String(body.startTime).trim() : String(existing.start_time);
+    const cleanEnd = body.endTime !== undefined ? String(body.endTime).trim() : String(existing.end_time);
+    const cleanRoom = body.roomLabel !== undefined ? String(body.roomLabel).trim() : String(existing.room_label || '');
+    const cleanTerm = body.term !== undefined ? String(body.term).trim() || 'Term 1' : String(existing.term || 'Term 1');
+    const cleanTypeRaw = body.slotType !== undefined ? String(body.slotType).trim().toUpperCase() : String(existing.slot_type || 'LESSON');
+    const cleanType = ALLOWED_SLOT_TYPES.has(cleanTypeRaw) ? cleanTypeRaw : 'LESSON';
+    const cleanNotes = body.notes !== undefined ? String(body.notes).trim().slice(0, 400) : String(existing.notes || '');
+
+    if (!Number.isInteger(dow) || dow < 1 || dow > 7 || !isValidTimeHHMM(cleanStart) || !isValidTimeHHMM(cleanEnd) || cleanStart >= cleanEnd) {
+      res.status(400).json({ error: 'Invalid day of week or time range (use HH:MM with start < end).' });
+      return;
+    }
+
+    const conflicts = await detectTimetableConflicts({
+      schoolId: sid,
+      excludeId: slotId,
+      academicYearId,
+      term: cleanTerm,
+      dayOfWeek: dow,
+      startTime: cleanStart,
+      endTime: cleanEnd,
+      classId,
+      teacherUserId,
+      roomLabel: cleanRoom,
+      slotType: cleanType,
+    });
+    if (conflicts.length > 0) {
+      res.status(409).json({
+        error: conflicts[0].message,
+        conflicts,
+      });
+      return;
+    }
+
+    await db
+      .prepare(
+        `UPDATE timetable_slots
+         SET academic_year_id = ?, class_id = ?, subject_id = ?, teacher_user_id = ?,
+             day_of_week = ?, start_time = ?, end_time = ?, room_label = ?, term = ?,
+             slot_type = ?, notes = ?, updated_at = datetime('now')
+         WHERE id = ? AND school_id = ?`
+      )
+      .run(
+        academicYearId,
+        classId,
+        subjectId,
+        teacherUserId,
+        dow,
+        cleanStart,
+        cleanEnd,
+        cleanRoom,
+        cleanTerm,
+        cleanType,
+        cleanNotes,
+        slotId,
+        sid
+      );
+
+    await logAudit({
+      schoolId: sid,
+      actorUserId: req.user!.id,
+      entityType: 'timetable_slot',
+      entityId: slotId,
+      action: 'TIMETABLE_SLOT_UPDATED',
+      details: { classId, subjectId, teacherUserId, dayOfWeek: dow, startTime: cleanStart, endTime: cleanEnd, term: cleanTerm },
+      ipAddress: req.ip,
+    });
+    res.json({ ok: true, id: slotId });
+  }
+);
+
+operationsAndPortalRouter.post(
+  '/school/timetable/publish',
+  authenticate,
+  requireSchoolContext,
+  requirePermission('academics:manage'),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const { term, classId, notifyTeachers } = req.body ?? {};
+    const params: unknown[] = [new Date().toISOString(), req.user!.id, sid];
+    let where = `school_id = ?`;
+    if (term && String(term).trim() && String(term).toUpperCase() !== 'ALL') {
+      where += ` AND term = ?`;
+      params.push(String(term).trim());
+    }
+    if (classId && Number(classId) > 0) {
+      where += ` AND class_id = ?`;
+      params.push(Number(classId));
+    }
+
+    const result = await db
+      .prepare(
+        `UPDATE timetable_slots
+         SET is_published = 1, published_at = ?, published_by = ?, updated_at = datetime('now')
+         WHERE ${where}`
+      )
+      .run(...params);
+
+    const publishedCount = Number(result.changes || 0);
+    if (publishedCount > 0) {
+      const labelTerm = term && String(term).toUpperCase() !== 'ALL' ? String(term).trim() : 'All Terms';
+      await db
+        .prepare(
+          `INSERT INTO announcements (school_id, title, body, is_public, created_by)
+           VALUES (?, ?, ?, 0, ?)`
+        )
+        .run(
+          sid,
+          `Timetable Published (${labelTerm})`,
+          `The updated teaching timetable (${publishedCount} scheduled period${publishedCount === 1 ? '' : 's'}) has been published and is now visible across Teacher, Student, and Parent portals.`,
+          req.user!.id
+        );
+
+      if (notifyTeachers) {
+        const teachers = (await db
+          .prepare(
+            `SELECT DISTINCT u.email, u.full_name
+             FROM timetable_slots ts
+             JOIN users u ON u.id = ts.teacher_user_id
+             WHERE ts.school_id = ? AND ts.is_published = 1 AND u.email != ''`
+          )
+          .all(sid)) as Array<{ email: string; full_name: string }>;
+        for (const t of teachers.slice(0, 60)) {
+          await sendEmailNotification({
+            schoolId: sid,
+            to: t.email,
+            subject: `Teaching Timetable Published — ${labelTerm}`,
+            category: 'TIMETABLE_PUBLISHED',
+            html: `<p>Dear ${escapeHtml(t.full_name)},</p><p>The school timetable for <strong>${escapeHtml(labelTerm)}</strong> has been published. Please sign in to your Teacher Portal to view your latest periods and room assignments.</p>`,
+          }).catch(() => {});
+        }
+      }
+
+      await logAudit({
+        schoolId: sid,
+        actorUserId: req.user!.id,
+        entityType: 'timetable',
+        entityId: sid,
+        action: 'TIMETABLE_PUBLISHED',
+        details: { term: labelTerm, classId: classId || null, publishedCount },
+        ipAddress: req.ip,
+      });
+    }
+
+    res.json({ ok: true, publishedCount });
+  }
+);
+
+operationsAndPortalRouter.post(
+  '/school/timetable/unpublish',
+  authenticate,
+  requireSchoolContext,
+  requirePermission('academics:manage'),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const { term, classId } = req.body ?? {};
+    const params: unknown[] = [sid];
+    let where = `school_id = ?`;
+    if (term && String(term).trim() && String(term).toUpperCase() !== 'ALL') {
+      where += ` AND term = ?`;
+      params.push(String(term).trim());
+    }
+    if (classId && Number(classId) > 0) {
+      where += ` AND class_id = ?`;
+      params.push(Number(classId));
+    }
+    const result = await db
+      .prepare(`UPDATE timetable_slots SET is_published = 0, updated_at = datetime('now') WHERE ${where}`)
+      .run(...params);
+    res.json({ ok: true, unpublishedCount: Number(result.changes || 0) });
+  }
+);
+
+operationsAndPortalRouter.get('/school/timetable/pdf', authenticate, requireSchoolContext, async (req, res) => {
+  const sid = req.effectiveSchoolId!;
+  const canManage = hasPermission(req.user!, 'academics:manage');
+  const viewMode: 'weekly' | 'daily' = String(req.query.view || 'weekly') === 'daily' ? 'daily' : 'weekly';
+  const dayFilter = req.query.day ? Number(req.query.day) : undefined;
+  const term = req.query.term && String(req.query.term).trim() ? String(req.query.term).trim() : 'Term 1';
+  const lang: 'en' | 'fr' = req.query.lang === 'fr' || req.user!.language === 'fr' ? 'fr' : 'en';
+
+  const school = (await db
+    .prepare(`SELECT name, address, city, phone, email FROM schools WHERE id = ?`)
+    .get(sid)) as { name: string; address?: string; city?: string; phone?: string; email?: string } | undefined;
+
+  let where = `ts.school_id = ?`;
+  const params: unknown[] = [sid];
+  if (term.toUpperCase() !== 'ALL') {
+    where += ` AND ts.term = ?`;
+    params.push(term);
+  }
+  if (!canManage) {
+    where += ` AND ts.is_published = 1`;
+  }
+  if (req.user!.role === 'student') {
+    where += ` AND ts.class_id IN (SELECT class_id FROM students WHERE school_id = ? AND user_id = ? AND class_id IS NOT NULL)`;
+    params.push(sid, req.user!.id);
+  } else if (req.user!.role === 'parent') {
+    const p = await getParentForUser(sid, req.user!.id);
+    if (!p) {
+      res.status(403).json({ error: 'No student link found.' });
+      return;
+    }
+    where += ` AND ts.class_id IN (SELECT class_id FROM students WHERE school_id = ? AND parent_id = ? AND class_id IS NOT NULL)`;
+    params.push(sid, p.id);
+  } else if (req.user!.role === 'teacher' && !canManage) {
+    where += ` AND ts.teacher_user_id = ?`;
+    params.push(req.user!.id);
+  }
+  if (req.query.classId && Number(req.query.classId) > 0) {
+    where += ` AND ts.class_id = ?`;
+    params.push(Number(req.query.classId));
+  }
+  if (req.query.teacherId && Number(req.query.teacherId) > 0 && canManage) {
+    where += ` AND ts.teacher_user_id = ?`;
+    params.push(Number(req.query.teacherId));
+  }
+
+  const slots = (await db
+    .prepare(
+      `SELECT ts.id, ts.day_of_week, ts.start_time, ts.end_time, ts.room_label, ts.term, ts.slot_type, ts.is_published,
+              c.name AS class_name, s.name AS subject_name, u.full_name AS teacher_name
+       FROM timetable_slots ts
+       JOIN classes c ON c.id = ts.class_id
+       JOIN subjects s ON s.id = ts.subject_id
+       LEFT JOIN users u ON u.id = ts.teacher_user_id
+       WHERE ${where}
+       ORDER BY ts.day_of_week ASC, ts.start_time ASC`
+    )
+    .all(...params)) as TimetablePdfSlot[];
+
+  const pdfBuffer = await generateTimetablePdf({
+    schoolName: school?.name || 'KRR GLOBAL School',
+    schoolAddress: [school?.address, school?.city].filter(Boolean).join(', '),
+    schoolContact: [school?.phone, school?.email].filter(Boolean).join(' | '),
+    title: lang === 'fr' ? 'EMPLOI DU TEMPS OFFICIEL' : 'OFFICIAL TIMETABLE',
+    subtitle: viewMode === 'daily' ? (lang === 'fr' ? 'Vue journalière' : 'Daily View') : (lang === 'fr' ? 'Vue hebdomadaire' : 'Weekly View'),
+    term,
+    viewMode,
+    dayFilter,
+    lang,
+    slots,
+  });
+
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Disposition', `attachment; filename="timetable_${term.replace(/[^a-zA-Z0-9_-]/g, '_')}_${viewMode}.pdf"`);
+  res.setHeader('Content-Length', String(pdfBuffer.length));
+  res.send(pdfBuffer);
+});
 
 operationsAndPortalRouter.delete(
   '/school/timetable/:id',

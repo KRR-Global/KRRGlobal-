@@ -113,7 +113,8 @@ export async function generateAiAssistantReply(params: {
   userId: number;
   userName: string;
   portalScope: AiPortalScope;
-  conversationId: number;
+  conversationId: number | null;
+  pendingPrompt?: string;
   subjectName: string;
   className: string;
   modeKey: string;
@@ -183,15 +184,21 @@ export async function generateAiAssistantReply(params: {
   }
 
   // Load recent conversation history from DB (stateless replay with store: false)
-  const historyRows = (await db
-    .prepare(
-      `SELECT role, content
-       FROM ai_assistant_messages
-       WHERE conversation_id = ? AND school_id = ? AND user_id = ?
-       ORDER BY id ASC
-       LIMIT 24`
-    )
-    .all(params.conversationId, params.schoolId, params.userId)) as Array<{ role: string; content: string }>;
+  const historyRows = params.conversationId
+    ? ((await db
+        .prepare(
+          `SELECT role, content
+           FROM ai_assistant_messages
+           WHERE conversation_id = ? AND school_id = ? AND user_id = ?
+           ORDER BY id ASC
+           LIMIT 24`
+        )
+        .all(params.conversationId, params.schoolId, params.userId)) as Array<{ role: string; content: string }>)
+    : [];
+
+  if (params.pendingPrompt) {
+    historyRows.push({ role: 'user', content: params.pendingPrompt });
+  }
 
   const inputSteps = historyRows.map((m) => ({
     type: m.role === 'assistant' ? ('model_output' as const) : ('user_input' as const),

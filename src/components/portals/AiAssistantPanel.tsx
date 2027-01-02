@@ -270,6 +270,8 @@ export function AiAssistantPanel({
   const modes = isTeacher ? TEACHER_MODES : STUDENT_MODES;
 
   const [configured, setConfigured] = useState<boolean | null>(null);
+  const [usageQuota, setUsageQuota] = useState<{ usedToday: number; dailyLimit: number; remainingToday: number } | null>(null);
+  const [lastFailedPrompt, setLastFailedPrompt] = useState<string>('');
   const [conversations, setConversations] = useState<AiConversation[]>([]);
   const [activeConvId, setActiveConvId] = useState<number | null>(null);
   const [messages, setMessages] = useState<AiMessage[]>([]);
@@ -304,12 +306,19 @@ export function AiAssistantPanel({
   const loadConversations = useCallback(async () => {
     try {
       const [statusRes, listRes] = await Promise.all([
-        apiJson<{ configured: boolean }>('/api/ai-assistant/status'),
+        apiJson<{ configured: boolean; usedToday?: number; dailyLimit?: number; remainingToday?: number }>('/api/ai-assistant/status'),
         apiJson<{ conversations: AiConversation[] }>(
           `/api/ai-assistant/conversations?portalScope=${portalScope}`
         ),
       ]);
       setConfigured(Boolean(statusRes.configured));
+      if (typeof statusRes.dailyLimit === 'number') {
+        setUsageQuota({
+          usedToday: Number(statusRes.usedToday ?? 0),
+          dailyLimit: statusRes.dailyLimit,
+          remainingToday: Number(statusRes.remainingToday ?? statusRes.dailyLimit),
+        });
+      }
       setConversations(listRes.conversations || []);
     } catch (err) {
       setError((err as Error).message);
@@ -363,12 +372,13 @@ export function AiAssistantPanel({
     setError('');
   }
 
-  async function handleSend(e?: React.FormEvent) {
+  async function handleSend(e?: React.FormEvent, retryPrompt?: string) {
     if (e) e.preventDefault();
-    const prompt = input.trim();
+    const prompt = (retryPrompt ?? input).trim();
     if (!prompt || sending) return;
     setSending(true);
     setError('');
+    setLastFailedPrompt('');
     try {
       const res = await apiJson<{
         conversationId: number;
@@ -391,6 +401,7 @@ export function AiAssistantPanel({
       setInput('');
       await loadConversations();
     } catch (err) {
+      setLastFailedPrompt(prompt);
       setError((err as Error).message);
     } finally {
       setSending(false);
@@ -429,7 +440,12 @@ export function AiAssistantPanel({
                   : 'Ask questions in plain language, get step-by-step explanations, practice quizzes, and revision plans.')}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {usageQuota && (
+            <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700">
+              {usageQuota.remainingToday}/{usageQuota.dailyLimit} {isFr ? 'restants aujourd’hui' : 'left today'}
+            </span>
+          )}
           <button
             type="button"
             onClick={startNewChat}
@@ -463,9 +479,21 @@ export function AiAssistantPanel({
       )}
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-950/40 dark:border-rose-800 px-4 py-3 text-sm text-rose-800 dark:text-rose-200 flex items-start gap-2">
-          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-          <span>{error}</span>
+        <div className="rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-950/40 dark:border-rose-800 px-4 py-3 text-sm text-rose-800 dark:text-rose-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>{error}</span>
+          </div>
+          {lastFailedPrompt && (
+            <button
+              type="button"
+              disabled={sending}
+              onClick={() => void handleSend(undefined, lastFailedPrompt)}
+              className="px-3 py-1 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold disabled:opacity-50"
+            >
+              {isFr ? 'Réessayer' : 'Retry'}
+            </button>
+          )}
         </div>
       )}
 

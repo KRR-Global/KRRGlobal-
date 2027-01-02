@@ -72,6 +72,7 @@ import {
 } from '../admin/DepartmentalModulesPanel';
 import { FeeManagementPanel } from '../admin/FeeManagementPanel';
 import { NurseryManagementPanel } from '../admin/NurseryManagementPanel';
+import { PastQuestionsPanel } from '../admin/PastQuestionsPanel';
 import { PrimaryManagementPanel } from '../admin/PrimaryManagementPanel';
 import { RbacAndOrgPanel } from '../admin/RbacAndOrgPanel';
 import { ReportCardConfigPanel } from '../admin/ReportCardConfigPanel';
@@ -79,10 +80,12 @@ import { ReportCardScannerPanel } from '../admin/ReportCardScannerPanel';
 import { SchoolOperationsPanel } from '../admin/SchoolOperationsPanel';
 import { SchoolWhatsappPanel } from '../admin/SchoolWhatsappPanel';
 import { TeacherManagementPanel } from '../admin/TeacherManagementPanel';
+import { TimetableManagementPanel } from '../admin/TimetableManagementPanel';
 import { TradesStreamsSubjectsPanel } from '../admin/TradesStreamsSubjectsPanel';
 import { UserProvisioningPanel } from '../admin/UserProvisioningPanel';
 import { VirtualClassroomAdminPanel } from '../virtual-classroom/VirtualClassroomAdminPanel';
 import { VirtualClassroomHub } from '../virtual-classroom/VirtualClassroomHub';
+import { PORTAL_KEY_TO_ROUTE, navigateAppPath } from '../../routing';
 
 interface RoleDutyPortalProps {
   user: User;
@@ -103,6 +106,8 @@ type DutyPortalTab =
   | 'admissions_ocr'
   | 'students_directory'
   | 'teachers_marks'
+  | 'timetable'
+  | 'past_questions'
   | 'virtual_classroom'
   | 'academic_structure'
   | 'curriculum_trades'
@@ -584,6 +589,8 @@ export function RoleDutyPortal({
     { id: 'students_directory', label: 'Students & Report Cards', icon: Users, show: canStudents },
     { id: 'welfare_lifecycle', label: 'Welfare & Lifecycle', icon: HeartHandshake, show: canWelfare },
     { id: 'teachers_marks', label: canMarksReview ? 'Teachers & Marks Review' : 'Submitted Marks & Roster', icon: FileCheck2, show: canMarksView },
+    { id: 'timetable', label: lang === 'fr' ? 'Emploi du temps' : 'Timetable Builder', icon: CalendarDays, show: canCurriculum || canMarksReview || canOperations },
+    { id: 'past_questions', label: lang === 'fr' ? 'Anciennes épreuves' : 'Past Exam Questions', icon: BookOpen, show: canCurriculum || canMarksReview || ['vice_principal', 'exam_officer', 'principal', 'academic_coordinator', 'hod'].includes(user.role) },
     { id: 'virtual_classroom', label: lang === 'fr' ? 'Classe Virtuelle' : 'Virtual Classroom', icon: Video, show: canMarksView || canCurriculum || canOperations },
     { id: 'academic_structure', label: 'Academic Systems', icon: BookOpen, show: canCurriculum },
     { id: 'curriculum_trades', label: 'Trades, Streams & Subjects', icon: Wrench, show: canCurriculum },
@@ -653,6 +660,27 @@ export function RoleDutyPortal({
               {user.dutyPost?.department_name ? ` · ${user.dutyPost.department_name}` : ''}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{activeSchool.name}</p>
+            {Array.isArray(user.authorizedPortals) && user.authorizedPortals.length > 1 && (
+              <div className="pt-2">
+                <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-1">
+                  {lang === 'fr' ? 'Changer de poste' : 'Switch Duty Portal'}
+                </label>
+                <select
+                  value={user.assignedPortal || user.portal_key || ''}
+                  onChange={(e) => {
+                    const nextRoute = PORTAL_KEY_TO_ROUTE[e.target.value];
+                    if (nextRoute) navigateAppPath(nextRoute);
+                  }}
+                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs font-medium"
+                >
+                  {user.authorizedPortals.map((pk) => (
+                    <option key={pk} value={pk}>
+                      {PORTAL_DISPLAY_NAMES[pk] || pk.replace(/_/g, ' ')}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           <nav className="space-y-1">
@@ -1111,18 +1139,40 @@ export function RoleDutyPortal({
                 <h2 className="font-display text-base font-bold">Issued Official Receipts ({receipts.length})</h2>
                 <div className="divide-y divide-slate-100 dark:divide-slate-800">
                   {receipts.slice(0, 20).map((rc) => (
-                    <div key={rc.id} className="py-2 flex items-center justify-between gap-2">
+                    <div key={rc.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
                       <span>
                         <strong className="font-mono">{rc.receipt_number}</strong> · {rc.student_name} ·{' '}
                         <span className="font-mono tabular-nums">{formatMoney(rc.amount, rc.currency, lang)}</span>
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => downloadProtectedUrl(`/api/receipts/${rc.id}/pdf`)}
-                        className="underline font-semibold"
-                      >
-                        PDF
-                      </button>
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => downloadProtectedUrl(`/api/receipts/${rc.id}/pdf`)}
+                          className="underline font-semibold text-[#0F2942] dark:text-amber-400"
+                        >
+                          {lang === 'fr' ? 'PDF' : 'Open PDF'}
+                        </button>
+                        {canFinanceManage && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const res = await apiJson<{ reissueCount: number; receiptNumber: string }>(
+                                  `/api/receipts/${rc.id}/reissue`,
+                                  { method: 'POST', body: JSON.stringify({ reason: 'Authorized Bursar copy reissue' }) }
+                                );
+                                notify('success', `Reissued official copy #${res.reissueCount} for ${res.receiptNumber}.`);
+                                await loadPortalData();
+                              } catch (err) {
+                                notify('error', (err as Error).message);
+                              }
+                            }}
+                            className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                          >
+                            {lang === 'fr' ? 'Réémettre copie' : 'Reissue Copy'}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1419,6 +1469,21 @@ export function RoleDutyPortal({
             onSuccess={(msg) => notify('success', msg)}
             onError={(msg) => notify('error', msg)}
           />
+        )}
+
+        {tab === 'timetable' && (canCurriculum || canMarksReview || canOperations) && (
+          <TimetableManagementPanel
+            lang={lang}
+            classes={acadConfig.classes}
+            subjects={acadConfig.subjects}
+            teachers={staffList}
+            academicYears={acadConfig.academicYears}
+            canManage={canCurriculum}
+          />
+        )}
+
+        {tab === 'past_questions' && (
+          <PastQuestionsPanel lang={lang} />
         )}
 
         {tab === 'virtual_classroom' && (canMarksView || canCurriculum || canOperations) && (

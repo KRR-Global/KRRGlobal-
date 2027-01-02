@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BookOpen, Download, FileText, Search, Sparkles } from 'lucide-react';
+import { BookOpen, Download, Eye, FileText, Search, Sparkles } from 'lucide-react';
 import { apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../../api';
 import type { Lang } from '../../i18n';
 
@@ -10,6 +10,7 @@ interface StudentPastPaperItem {
   exam_body: string;
   exam_year: number;
   paper_type: string;
+  language?: string;
   original_filename: string;
   file_ext: string;
   size_bytes: number;
@@ -61,6 +62,7 @@ export function StudentPastQuestionsPanel({
   const [subjectId, setSubjectId] = useState('');
   const [examYear, setExamYear] = useState('');
   const [paperType, setPaperType] = useState('ALL');
+  const [paperLang, setPaperLang] = useState('ALL');
 
   const loadPapers = useCallback(async () => {
     setLoading(true);
@@ -71,6 +73,7 @@ export function StudentPastQuestionsPanel({
       if (subjectId) qs.set('subjectId', subjectId);
       if (examYear) qs.set('examYear', examYear);
       if (paperType !== 'ALL') qs.set('paperType', paperType);
+      if (paperLang !== 'ALL') qs.set('language', paperLang);
       if (search.trim()) qs.set('search', search.trim());
 
       const [metaRes, listRes] = await Promise.all([
@@ -89,7 +92,7 @@ export function StudentPastQuestionsPanel({
     } finally {
       setLoading(false);
     }
-  }, [examBody, examYear, paperType, search, subjectId]);
+  }, [examBody, examYear, paperLang, paperType, search, subjectId]);
 
   useEffect(() => {
     void loadPapers();
@@ -190,7 +193,19 @@ export function StudentPastQuestionsPanel({
           <option value="QUESTION_PAPER">{isFr ? 'Épreuves' : 'Question Papers'}</option>
           <option value="MARKING_SCHEME">{isFr ? 'Corrigés / Barèmes' : 'Marking Schemes'}</option>
           <option value="MODEL_ANSWER">{isFr ? 'Corrections types' : 'Model Answers'}</option>
+          <option value="PRACTICAL">{isFr ? 'Pratiques' : 'Practical Papers'}</option>
+          <option value="TECHNICAL_DRAWING">{isFr ? 'Dessin technique' : 'Technical Drawing'}</option>
           <option value="REVISION_NOTES">{isFr ? 'Fiches de révision' : 'Revision Notes'}</option>
+        </select>
+        <select
+          value={paperLang}
+          onChange={(e) => setPaperLang(e.target.value)}
+          className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm"
+        >
+          <option value="ALL">{isFr ? 'Toutes langues' : 'All languages'}</option>
+          <option value="en">{isFr ? 'Anglais' : 'English'}</option>
+          <option value="fr">{isFr ? 'Français' : 'French'}</option>
+          <option value="bilingual">{isFr ? 'Bilingue' : 'Bilingual'}</option>
         </select>
       </div>
 
@@ -236,6 +251,26 @@ export function StudentPastQuestionsPanel({
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  disabled={busyId === item.id}
+                  onClick={async () => {
+                    setBusyId(item.id);
+                    setError('');
+                    try {
+                      const blob = await fetchAuthenticatedBlob(`/api/past-questions/${item.id}/download?inline=1`);
+                      openBlobDocument(blob.blobUrl, blob.filename || item.original_filename);
+                    } catch (err) {
+                      setError((err as Error).message);
+                    } finally {
+                      setBusyId(null);
+                    }
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold disabled:opacity-60"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  {isFr ? 'Aperçu' : 'Preview'}
+                </button>
                 <button
                   type="button"
                   disabled={busyId === item.id}

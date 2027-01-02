@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { apiJson } from '../../api';
 import type { Lang } from '../../i18n';
+import { TimetableManagementPanel } from './TimetableManagementPanel';
 import type {
   AcademicClass,
   AttendanceRecord,
@@ -59,6 +60,7 @@ const DAYS = [
 
 export function SchoolOperationsPanel({
   section,
+  lang,
   canAdmin,
   canAcademics,
   students = [],
@@ -329,118 +331,16 @@ export function SchoolOperationsPanel({
           </div>
         )}
 
-        {/* Timetable & School Events */}
-        <div className="grid lg:grid-cols-2 gap-6">
-          {canAdmin && (
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
-              <h3 className="font-display text-sm font-bold">Timetable Builder ({timetable.length})</h3>
-              <form
-                onSubmit={async (e: FormEvent) => {
-                  e.preventDefault();
-                  try {
-                    await apiJson('/api/school/timetable', {
-                      method: 'POST',
-                      body: JSON.stringify({
-                        ...ttForm,
-                        classId: Number(ttForm.classId),
-                        subjectId: Number(ttForm.subjectId),
-                        teacherUserId: ttForm.teacherUserId ? Number(ttForm.teacherUserId) : null,
-                        dayOfWeek: Number(ttForm.dayOfWeek),
-                      }),
-                    });
-                    onNotify('success', 'Timetable slot added.');
-                    await loadSectionData();
-                  } catch (err) {
-                    onNotify('error', (err as Error).message);
-                  }
-                }}
-                className="grid grid-cols-2 gap-2"
-              >
-                <select
-                  required
-                  value={ttForm.classId}
-                  onChange={(e) => setTtForm({ ...ttForm, classId: e.target.value })}
-                  className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                >
-                  <option value="">Class *</option>
-                  {classes.map((c) => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
-                <select
-                  required
-                  value={ttForm.subjectId}
-                  onChange={(e) => setTtForm({ ...ttForm, subjectId: e.target.value })}
-                  className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                >
-                  <option value="">Subject *</option>
-                  {subjects.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
-                </select>
-                <select
-                  value={ttForm.dayOfWeek}
-                  onChange={(e) => setTtForm({ ...ttForm, dayOfWeek: e.target.value })}
-                  className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                >
-                  {DAYS.map((d) => (
-                    <option key={d.val} value={d.val}>{d.label}</option>
-                  ))}
-                </select>
-                <select
-                  value={ttForm.teacherUserId}
-                  onChange={(e) => setTtForm({ ...ttForm, teacherUserId: e.target.value })}
-                  className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                >
-                  <option value="">Teacher (optional)</option>
-                  {staffList.map((st) => (
-                    <option key={st.id} value={st.id}>{st.full_name}</option>
-                  ))}
-                </select>
-                <input
-                  type="time"
-                  value={ttForm.startTime}
-                  onChange={(e) => setTtForm({ ...ttForm, startTime: e.target.value })}
-                  className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                />
-                <input
-                  type="time"
-                  value={ttForm.endTime}
-                  onChange={(e) => setTtForm({ ...ttForm, endTime: e.target.value })}
-                  className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                />
-                <input
-                  placeholder="Room (e.g. Lab 2)"
-                  value={ttForm.roomLabel}
-                  onChange={(e) => setTtForm({ ...ttForm, roomLabel: e.target.value })}
-                  className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
-                />
-                <button type="submit" className="px-3 py-1.5 rounded bg-[#0F2942] text-white font-semibold">
-                  Add Slot
-                </button>
-              </form>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-56 overflow-y-auto">
-                {timetable.map((sl) => (
-                  <div key={sl.id} className="py-1.5 flex items-center justify-between gap-2">
-                    <span>
-                      <strong>{sl.class_name}</strong> · Day {sl.day_of_week} {sl.start_time}–{sl.end_time} · {sl.subject_name}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await apiJson(`/api/school/timetable/${sl.id}`, { method: 'DELETE' });
-                        await loadSectionData();
-                      }}
-                      className="text-rose-600"
-                      aria-label="Delete slot"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+        {/* Timetable Builder & Publishing */}
+        <div className="space-y-6">
+          <TimetableManagementPanel
+            lang={lang}
+            classes={classes}
+            subjects={subjects}
+            teachers={staffList}
+            canManage={canAdmin || canAcademics}
+          />
+          <div className="grid lg:grid-cols-2 gap-6">
 
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
             <h3 className="font-display text-sm font-bold flex items-center gap-2">
@@ -515,6 +415,7 @@ export function SchoolOperationsPanel({
               ))}
             </div>
           </div>
+        </div>
         </div>
 
         {/* Leave Requests & Disciplinary Logs */}
