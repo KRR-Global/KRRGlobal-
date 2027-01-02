@@ -1150,7 +1150,7 @@ whatsappRouter.get('/school/whatsapp/options', ...schoolWa, async (req, res) => 
   const schoolId = req.effectiveSchoolId!;
   const [classes, departments, users, groups, templates, rules] = await Promise.all([
     db.prepare(`SELECT id, name FROM classes WHERE school_id = ? ORDER BY name ASC`).all(schoolId),
-    db.prepare(`SELECT id, name FROM departments WHERE school_id = ? ORDER BY name ASC`).all(schoolId),
+    db.prepare(`SELECT id, name_en AS name, name_fr, code FROM departments WHERE school_id = ? ORDER BY name_en ASC`).all(schoolId),
     db
       .prepare(
         `SELECT id, full_name, role, phone FROM users

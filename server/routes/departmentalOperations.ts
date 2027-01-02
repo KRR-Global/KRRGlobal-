@@ -11,6 +11,9 @@ import {
 } from '../security.ts';
 import { buildCurrencySnapshotFields, getSchoolCurrencyConfig } from '../services/currencyAndI18nService.ts';
 import { writeEnterpriseAuditLog } from '../services/rbacService.ts';
+import { generateOfficialCertificatePdf, type CertificateDesignVariant } from '../services/certificatePdfService.ts';
+import { uploadCloudObject } from '../services/storageService.ts';
+import { loadSchoolBrandingBuffers } from './progressionAndHonourRolls.ts';
 
 export const departmentalOperationsRouter = wrapRouterAsync(Router());
 
@@ -1130,11 +1133,28 @@ departmentalOperationsRouter.patch(
   }
 );
 
+function buildDefaultCertificateBody(type: string, studentName: string, regNo: string, classLabel: string, schoolName: string, academicPeriod: string): string {
+  const cleanType = type.toUpperCase();
+  const stuPhrase = regNo ? `${studentName} (Registration No: ${regNo})` : studentName;
+  const clsPhrase = classLabel ? ` in class ${classLabel}` : '';
+  const yrPhrase = academicPeriod ? ` for the academic period ${academicPeriod}` : '';
+  if (cleanType.includes('ATTENDANCE')) {
+    return `This certifies that ${stuPhrase} has been regularly attending classes${clsPhrase} at ${schoolName}${yrPhrase} in accordance with the official attendance register.`;
+  }
+  if (cleanType.includes('COMPLETION')) {
+    return `This certifies that ${stuPhrase} has successfully completed the prescribed programme of study${clsPhrase} at ${schoolName}${yrPhrase}.`;
+  }
+  if (cleanType.includes('ACADEMIC')) {
+    return `This certifies that ${stuPhrase} is recognized by ${schoolName} for official academic standing${clsPhrase}${yrPhrase}, based on verified school records.`;
+  }
+  return `This certifies that ${stuPhrase} is a duly registered student${clsPhrase} at ${schoolName}${yrPhrase}. This attestation is issued upon request for all lawful purposes.`;
+}
+
 departmentalOperationsRouter.get(
   '/secretary/certificates',
   authenticate,
   requireSchoolContext,
-  requireAnyPermission(['secretary:view', 'students:view'], 'parent', 'student'),
+  requireAnyPermission(['secretary:view', 'secretary:manage', 'academics:manage', 'students:view'], 'parent', 'student'),
   async (req, res) => {
     const sid = req.effectiveSchoolId!;
     if (!(await assertSchoolModuleFlag(sid, 'certificates_enabled'))) {
@@ -1145,23 +1165,26 @@ departmentalOperationsRouter.get(
     let extraFilter = '';
     const params: unknown[] = [sid];
     if (req.user!.role === 'parent') {
-      extraFilter = `AND ic.student_id IN (SELECT s.id FROM students s JOIN parents p ON p.id = s.parent_id WHERE p.user_id = ? AND p.school_id = ?)`;
+      extraFilter = `AND COALESCE(ic.workflow_status, 'ISSUED') IN ('ISSUED', 'REVOKED') AND ic.student_id IN (SELECT s.id FROM students s JOIN parents p ON p.id = s.parent_id WHERE p.user_id = ? AND p.school_id = ?)`;
       params.push(req.user!.id, sid);
     } else if (req.user!.role === 'student') {
-      extraFilter = `AND ic.student_id IN (SELECT s.id FROM students s WHERE s.user_id = ? AND s.school_id = ?)`;
+      extraFilter = `AND COALESCE(ic.workflow_status, 'ISSUED') IN ('ISSUED', 'REVOKED') AND ic.student_id IN (SELECT s.id FROM students s WHERE s.user_id = ? AND s.school_id = ?)`;
       params.push(req.user!.id, sid);
     }
 
     const certificates = await db
       .prepare(
         `SELECT ic.*, st.full_name AS student_name, st.student_reg_no,
-                ay.name AS academic_year_name, iu.full_name AS issued_by_name
+                c.name AS current_class_name,
+                ay.name AS academic_year_name, iu.full_name AS issued_by_name, au.full_name AS approved_by_name
          FROM issued_certificates ic
          LEFT JOIN students st ON st.id = ic.student_id
+         LEFT JOIN classes c ON c.id = st.class_id
          LEFT JOIN academic_years ay ON ay.id = ic.academic_year_id
          LEFT JOIN users iu ON iu.id = ic.issued_by
+         LEFT JOIN users au ON au.id = ic.approved_by
          WHERE ic.school_id = ? ${extraFilter}
-         ORDER BY ic.issued_date DESC, ic.id DESC`
+         ORDER BY ic.id DESC`
       )
       .all(...params);
 
@@ -1169,11 +1192,12 @@ departmentalOperationsRouter.get(
   }
 );
 
+// Creates a DRAFT certificate — never auto-issues before preview/approval/confirmation!
 departmentalOperationsRouter.post(
   '/secretary/certificates',
   authenticate,
   requireSchoolContext,
-  requirePermission('secretary:manage'),
+  requireAnyPermission(['secretary:manage', 'academics:manage']),
   async (req, res) => {
     const sid = req.effectiveSchoolId!;
     if (!(await assertSchoolModuleFlag(sid, 'certificates_enabled'))) {
@@ -1181,12 +1205,64 @@ departmentalOperationsRouter.post(
       return;
     }
 
-    const { studentId, staffUserId, certificateType, title, academicYearId, issuedDate, notes } = req.body ?? {};
+    const {
+      studentId,
+      staffUserId,
+      certificateType,
+      title,
+      academicYearId,
+      issuedDate,
+      notes,
+      templateKey,
+      bodyText,
+      signatoryName,
+      signatoryTitle,
+      expiresAt,
+      academicPeriodLabel,
+    } = req.body ?? {};
     if (!title || (!studentId && !staffUserId)) {
       res.status(400).json({ error: 'Certificate title and either studentId or staffUserId are required.' });
       return;
     }
 
+    const school = (await db.prepare(`SELECT name FROM schools WHERE id = ?`).get(sid)) as { name?: string } | undefined;
+    const schoolName = school?.name || 'KRR GLOBAL School';
+    let recipientName = '';
+    let regNo = '';
+    let classLabel = '';
+
+    if (studentId) {
+      const stu = (await db
+        .prepare(
+          `SELECT st.full_name, st.student_reg_no, c.name AS class_name
+           FROM students st LEFT JOIN classes c ON c.id = st.class_id
+           WHERE st.id = ? AND st.school_id = ?`
+        )
+        .get(Number(studentId), sid)) as { full_name: string; student_reg_no: string; class_name?: string } | undefined;
+      if (!stu) {
+        res.status(404).json({ error: 'Selected student not found in this school.' });
+        return;
+      }
+      recipientName = stu.full_name;
+      regNo = stu.student_reg_no || '';
+      classLabel = stu.class_name || '';
+    } else if (staffUserId) {
+      const stf = (await db.prepare(`SELECT full_name FROM users WHERE id = ? AND school_id = ?`).get(Number(staffUserId), sid)) as { full_name: string } | undefined;
+      if (!stf) {
+        res.status(404).json({ error: 'Selected staff member not found in this school.' });
+        return;
+      }
+      recipientName = stf.full_name;
+    }
+
+    let periodLabel = String(academicPeriodLabel || '').trim();
+    if (!periodLabel && academicYearId) {
+      const ay = (await db.prepare(`SELECT name FROM academic_years WHERE id = ?`).get(Number(academicYearId))) as { name?: string } | undefined;
+      periodLabel = ay?.name || '';
+    }
+
+    const cleanType = String(certificateType || 'ENROLLMENT_ATTESTATION').toUpperCase();
+    const resolvedBody = String(bodyText || '').trim() || buildDefaultCertificateBody(cleanType, recipientName, regNo, classLabel, schoolName, periodLabel);
     const certNumber = randomRef('CERT');
     const verCode = `KRR-CERT-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 
@@ -1194,8 +1270,11 @@ departmentalOperationsRouter.post(
       .prepare(
         `INSERT INTO issued_certificates (
           school_id, certificate_number, verification_code, student_id, staff_user_id,
-          certificate_type, title, academic_year_id, issued_date, notes, status, issued_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'VALID', ?)`
+          certificate_type, title, academic_year_id, issued_date, notes,
+          status, workflow_status, template_key, body_text, signatory_name, signatory_title,
+          class_label, registration_no_snapshot, student_name_snapshot, school_name_snapshot,
+          academic_period_label, expires_at, issued_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', 'DRAFT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         sid,
@@ -1203,13 +1282,223 @@ departmentalOperationsRouter.post(
         verCode,
         studentId ? Number(studentId) : null,
         staffUserId ? Number(staffUserId) : null,
-        String(certificateType || 'ENROLLMENT_ATTESTATION').toUpperCase(),
+        cleanType,
         String(title).trim(),
         academicYearId ? Number(academicYearId) : null,
         String(issuedDate || new Date().toISOString().slice(0, 10)).slice(0, 10),
         String(notes || '').trim(),
+        String(templateKey || 'STANDARD').toUpperCase(),
+        resolvedBody,
+        String(signatoryName || req.user!.full_name || '').trim(),
+        String(signatoryTitle || 'Principal / Vice Principal').trim(),
+        classLabel,
+        regNo,
+        recipientName,
+        schoolName,
+        periodLabel,
+        String(expiresAt || '').trim().slice(0, 10),
         req.user!.id
       );
+
+    const id = Number(ins.lastInsertRowid);
+    await writeEnterpriseAuditLog({
+      schoolId: sid,
+      actorUserId: req.user!.id,
+      actorEmail: req.user!.email,
+      actorRole: req.user!.role,
+      moduleKey: 'certificates',
+      action: 'CERTIFICATE_DRAFT_CREATED',
+      entityType: 'issued_certificate',
+      entityId: id,
+      after: { certificateNumber: certNumber, verificationCode: verCode, title, workflowStatus: 'DRAFT' },
+      ipAddress: req.ip,
+    });
+
+    res.status(201).json({
+      id,
+      certificateNumber: certNumber,
+      verificationCode: verCode,
+      workflowStatus: 'DRAFT',
+      bodyText: resolvedBody,
+    });
+  }
+);
+
+// Edit draft / pending approval fields prior to official issuance
+departmentalOperationsRouter.put(
+  '/secretary/certificates/:id',
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(['secretary:manage', 'academics:manage']),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const id = Number(req.params.id);
+    const existing = (await db
+      .prepare(`SELECT * FROM issued_certificates WHERE id = ? AND school_id = ?`)
+      .get(id, sid)) as Record<string, unknown> | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Certificate not found.' });
+      return;
+    }
+    if (['ISSUED', 'REVOKED'].includes(String(existing.workflow_status || ''))) {
+      res.status(409).json({ error: 'Officially issued or revoked certificates cannot be edited directly. Use the reissue or revocation workflow.' });
+      return;
+    }
+    const b = req.body ?? {};
+    await db
+      .prepare(
+        `UPDATE issued_certificates
+         SET title = ?, certificate_type = ?, template_key = ?, body_text = ?,
+             signatory_name = ?, signatory_title = ?, class_label = ?,
+             student_name_snapshot = ?, registration_no_snapshot = ?,
+             academic_period_label = ?, issued_date = ?, expires_at = ?, notes = ?,
+             updated_at = datetime('now')
+         WHERE id = ? AND school_id = ?`
+      )
+      .run(
+        b.title !== undefined ? String(b.title).trim() : String(existing.title),
+        b.certificateType !== undefined ? String(b.certificateType).toUpperCase() : String(existing.certificate_type),
+        b.templateKey !== undefined ? String(b.templateKey).toUpperCase() : String(existing.template_key || 'STANDARD'),
+        b.bodyText !== undefined ? String(b.bodyText).trim() : String(existing.body_text || ''),
+        b.signatoryName !== undefined ? String(b.signatoryName).trim() : String(existing.signatory_name || ''),
+        b.signatoryTitle !== undefined ? String(b.signatoryTitle).trim() : String(existing.signatory_title || ''),
+        b.classLabel !== undefined ? String(b.classLabel).trim() : String(existing.class_label || ''),
+        b.studentNameSnapshot !== undefined ? String(b.studentNameSnapshot).trim() : String(existing.student_name_snapshot || ''),
+        b.registrationNoSnapshot !== undefined ? String(b.registrationNoSnapshot).trim() : String(existing.registration_no_snapshot || ''),
+        b.academicPeriodLabel !== undefined ? String(b.academicPeriodLabel).trim() : String(existing.academic_period_label || ''),
+        b.issuedDate !== undefined ? String(b.issuedDate).slice(0, 10) : String(existing.issued_date),
+        b.expiresAt !== undefined ? String(b.expiresAt).slice(0, 10) : String(existing.expires_at || ''),
+        b.notes !== undefined ? String(b.notes).trim() : String(existing.notes || ''),
+        id,
+        sid
+      );
+    res.json({ ok: true, id });
+  }
+);
+
+departmentalOperationsRouter.post(
+  '/secretary/certificates/:id/submit-approval',
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(['secretary:manage', 'academics:manage']),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const id = Number(req.params.id);
+    await db
+      .prepare(`UPDATE issued_certificates SET workflow_status = 'PENDING_APPROVAL', updated_at = datetime('now') WHERE id = ? AND school_id = ? AND workflow_status = 'DRAFT'`)
+      .run(id, sid);
+    res.json({ ok: true, workflowStatus: 'PENDING_APPROVAL' });
+  }
+);
+
+departmentalOperationsRouter.post(
+  '/secretary/certificates/:id/approve',
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(['secretary:manage', 'academics:manage']),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const id = Number(req.params.id);
+    await db
+      .prepare(
+        `UPDATE issued_certificates
+         SET workflow_status = 'APPROVED', approved_by = ?, approved_at = datetime('now'), updated_at = datetime('now')
+         WHERE id = ? AND school_id = ? AND workflow_status IN ('DRAFT', 'PENDING_APPROVAL')`
+      )
+      .run(req.user!.id, id, sid);
+    res.json({ ok: true, workflowStatus: 'APPROVED' });
+  }
+);
+
+// Officially Issue certificate after review/approval and generate immutable PDF
+departmentalOperationsRouter.post(
+  '/secretary/certificates/:id/issue',
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(['secretary:manage', 'academics:manage']),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const id = Number(req.params.id);
+    const cert = (await db
+      .prepare(
+        `SELECT ic.*, st.full_name AS student_name, st.student_reg_no, c.name AS class_name, ay.name AS academic_year_name
+         FROM issued_certificates ic
+         LEFT JOIN students st ON st.id = ic.student_id
+         LEFT JOIN classes c ON c.id = st.class_id
+         LEFT JOIN academic_years ay ON ay.id = ic.academic_year_id
+         WHERE ic.id = ? AND ic.school_id = ?`
+      )
+      .get(id, sid)) as Record<string, unknown> | undefined;
+    if (!cert) {
+      res.status(404).json({ error: 'Certificate not found.' });
+      return;
+    }
+    if (String(cert.workflow_status) === 'REVOKED') {
+      res.status(409).json({ error: 'Revoked certificates cannot be issued directly.' });
+      return;
+    }
+
+    const brand = await loadSchoolBrandingBuffers(sid);
+    const issuedDate = String(req.body?.issuedDate || cert.issued_date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+    const variantRaw = String(cert.template_key || 'STANDARD').toUpperCase();
+    const variant: CertificateDesignVariant =
+      variantRaw === 'GOLD_HONOUR_ROLL' || variantRaw === 'SILVER_HONOUR_ROLL' || variantRaw === 'CLASS_HONOUR_ROLL'
+        ? variantRaw
+        : 'STANDARD';
+
+    const recipientName = String(cert.student_name_snapshot || cert.student_name || 'Official Holder');
+    const regNo = String(cert.registration_no_snapshot || cert.student_reg_no || '');
+    const classLabel = String(cert.class_label || cert.class_name || '');
+    const periodLabel = String(cert.academic_period_label || cert.academic_year_name || '');
+    const bodyText = String(cert.body_text || '').trim() || buildDefaultCertificateBody(String(cert.certificate_type), recipientName, regNo, classLabel, brand.schoolName, periodLabel);
+
+    const pdfBuf = await generateOfficialCertificatePdf({
+      variant,
+      schoolName: brand.schoolName,
+      schoolMotto: brand.schoolMotto,
+      schoolAddress: brand.schoolAddress,
+      schoolContact: brand.schoolContact,
+      logoBuffer: brand.logoBuffer,
+      stampBuffer: brand.stampBuffer,
+      title: String(cert.title),
+      certificateType: String(cert.certificate_type),
+      certificateNumber: String(cert.certificate_number),
+      verificationCode: String(cert.verification_code),
+      recipientName,
+      registrationNo: regNo,
+      classLabel,
+      academicPeriod: periodLabel,
+      bodyText,
+      issuedDate,
+      signatoryName: String(cert.signatory_name || req.user!.full_name || 'Authorized Official'),
+      signatoryTitle: String(cert.signatory_title || 'Principal / Vice Principal'),
+      status: 'ISSUED',
+      reissueCount: Number(cert.reissue_count || 0),
+    });
+
+    const stored = await uploadCloudObject({
+      schoolId: sid,
+      ownerUserId: req.user!.id,
+      bucket: 'general-attachments',
+      entityType: 'issued_certificate',
+      entityId: String(id),
+      originalFilename: `${cert.certificate_number}.pdf`,
+      buffer: pdfBuf,
+      mimeType: 'application/pdf',
+      ext: '.pdf',
+      isImageMedia: false,
+      accessLevel: 'PRIVATE',
+    });
+
+    await db
+      .prepare(
+        `UPDATE issued_certificates
+         SET status = 'VALID', workflow_status = 'ISSUED', issued_date = ?, issued_by = ?, issued_at = datetime('now'),
+             approved_by = COALESCE(approved_by, ?), approved_at = CASE WHEN COALESCE(approved_at, '') = '' THEN datetime('now') ELSE approved_at END,
+             pdf_file_uuid = ?, body_text = ?, updated_at = datetime('now')
+         WHERE id = ? AND school_id = ?`
+      )
+      .run(issuedDate, req.user!.id, req.user!.id, stored.file_uuid, bodyText, id, sid);
 
     await writeEnterpriseAuditLog({
       schoolId: sid,
@@ -1219,16 +1508,198 @@ departmentalOperationsRouter.post(
       moduleKey: 'certificates',
       action: 'CERTIFICATE_ISSUED',
       entityType: 'issued_certificate',
-      entityId: Number(ins.lastInsertRowid),
-      after: { certificateNumber: certNumber, verificationCode: verCode, title },
+      entityId: id,
+      after: { certificateNumber: cert.certificate_number, verificationCode: cert.verification_code, issuedDate },
       ipAddress: req.ip,
     });
 
-    res.status(201).json({
-      id: Number(ins.lastInsertRowid),
-      certificateNumber: certNumber,
-      verificationCode: verCode,
+    res.json({ ok: true, id, status: 'VALID', workflowStatus: 'ISSUED' });
+  }
+);
+
+// Authorized Amendment / Reissue copy preserving original record & audit trail
+departmentalOperationsRouter.post(
+  '/secretary/certificates/:id/reissue',
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(['secretary:manage', 'academics:manage']),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const id = Number(req.params.id);
+    const original = (await db
+      .prepare(`SELECT * FROM issued_certificates WHERE id = ? AND school_id = ?`)
+      .get(id, sid)) as Record<string, unknown> | undefined;
+    if (!original) {
+      res.status(404).json({ error: 'Certificate not found.' });
+      return;
+    }
+    const reason = String(req.body?.reason || 'Official amended reissue').trim();
+    const nextCount = Number(original.reissue_count || 0) + 1;
+    const newCertNumber = `${original.certificate_number}-R${nextCount}`;
+    const newVerCode = `KRR-CERT-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+
+    const ins = await db
+      .prepare(
+        `INSERT INTO issued_certificates (
+          school_id, certificate_number, verification_code, student_id, staff_user_id,
+          certificate_type, title, academic_year_id, issued_date, notes,
+          status, workflow_status, template_key, body_text, signatory_name, signatory_title,
+          class_label, registration_no_snapshot, student_name_snapshot, school_name_snapshot,
+          academic_period_label, reissue_count, parent_cert_id, amendment_reason,
+          issued_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'DRAFT', 'DRAFT', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        sid,
+        newCertNumber,
+        newVerCode,
+        original.student_id || null,
+        original.staff_user_id || null,
+        original.certificate_type,
+        original.title,
+        original.academic_year_id || null,
+        new Date().toISOString().slice(0, 10),
+        String(req.body?.notes || original.notes || ''),
+        original.template_key || 'STANDARD',
+        String(req.body?.bodyText || original.body_text || ''),
+        String(req.body?.signatoryName || original.signatory_name || ''),
+        String(req.body?.signatoryTitle || original.signatory_title || ''),
+        original.class_label || '',
+        original.registration_no_snapshot || '',
+        original.student_name_snapshot || '',
+        original.school_name_snapshot || '',
+        original.academic_period_label || '',
+        nextCount,
+        id,
+        reason,
+        req.user!.id
+      );
+
+    const newId = Number(ins.lastInsertRowid);
+    await writeEnterpriseAuditLog({
+      schoolId: sid,
+      actorUserId: req.user!.id,
+      actorEmail: req.user!.email,
+      actorRole: req.user!.role,
+      moduleKey: 'certificates',
+      action: 'CERTIFICATE_REISSUE_DRAFT_CREATED',
+      entityType: 'issued_certificate',
+      entityId: newId,
+      after: { parentCertId: id, newCertNumber, reissueCount: nextCount, reason },
+      ipAddress: req.ip,
     });
+    res.status(201).json({ id: newId, certificateNumber: newCertNumber, verificationCode: newVerCode, reissueCount: nextCount });
+  }
+);
+
+// Preview or Download genuine Certificate PDF (strict tenant + parent/student ownership checks!)
+departmentalOperationsRouter.get(
+  '/secretary/certificates/:id/pdf',
+  authenticate,
+  requireSchoolContext,
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const id = Number(req.params.id);
+    const isInline = req.query.inline === '1';
+
+    const cert = (await db
+      .prepare(
+        `SELECT ic.*, st.full_name AS student_name, st.student_reg_no, st.user_id AS student_user_id, st.parent_id,
+                c.name AS class_name, ay.name AS academic_year_name, u.full_name AS staff_name
+         FROM issued_certificates ic
+         LEFT JOIN students st ON st.id = ic.student_id
+         LEFT JOIN classes c ON c.id = st.class_id
+         LEFT JOIN academic_years ay ON ay.id = ic.academic_year_id
+         LEFT JOIN users u ON u.id = ic.staff_user_id
+         WHERE ic.id = ? AND ic.school_id = ?`
+      )
+      .get(id, sid)) as Record<string, unknown> | undefined;
+
+    if (!cert) {
+      res.status(404).json({ error: 'Certificate not found.' });
+      return;
+    }
+
+    const isStaffManager =
+      hasPermission(req.user!, 'secretary:manage') ||
+      hasPermission(req.user!, 'secretary:view') ||
+      hasPermission(req.user!, 'academics:manage');
+
+    if (!isStaffManager) {
+      if (!['ISSUED', 'REVOKED'].includes(String(cert.workflow_status || 'ISSUED'))) {
+        res.status(403).json({ error: 'Draft certificates cannot be viewed by parents or students.' });
+        return;
+      }
+      if (req.user!.role === 'student' && Number(cert.student_user_id) !== req.user!.id) {
+        res.status(403).json({ error: 'Access denied to another student certificate.' });
+        return;
+      }
+      if (req.user!.role === 'parent') {
+        const own = await db
+          .prepare(`SELECT id FROM parents WHERE id = ? AND user_id = ? AND school_id = ?`)
+          .get(Number(cert.parent_id || 0), req.user!.id, sid);
+        if (!own) {
+          res.status(403).json({ error: 'Access denied to certificate belonging to another family.' });
+          return;
+        }
+      }
+    }
+
+    const brand = await loadSchoolBrandingBuffers(sid);
+    const variantRaw = String(cert.template_key || 'STANDARD').toUpperCase();
+    const variant: CertificateDesignVariant =
+      variantRaw === 'GOLD_HONOUR_ROLL' || variantRaw === 'SILVER_HONOUR_ROLL' || variantRaw === 'CLASS_HONOUR_ROLL'
+        ? variantRaw
+        : 'STANDARD';
+    const recipientName = String(cert.student_name_snapshot || cert.student_name || cert.staff_name || 'Official Holder');
+    const regNo = String(cert.registration_no_snapshot || cert.student_reg_no || '');
+    const classLabel = String(cert.class_label || cert.class_name || '');
+    const periodLabel = String(cert.academic_period_label || cert.academic_year_name || '');
+    const bodyText = String(cert.body_text || '').trim() || buildDefaultCertificateBody(String(cert.certificate_type), recipientName, regNo, classLabel, brand.schoolName, periodLabel);
+
+    const wf = String(cert.workflow_status || 'ISSUED');
+    const statusNorm =
+      String(cert.status) === 'REVOKED' || wf === 'REVOKED'
+        ? 'REVOKED'
+        : wf === 'DRAFT'
+          ? 'DRAFT'
+          : wf === 'PENDING_APPROVAL'
+            ? 'PENDING_APPROVAL'
+            : wf === 'APPROVED'
+              ? 'APPROVED'
+              : 'ISSUED';
+
+    const pdf = await generateOfficialCertificatePdf({
+      variant,
+      schoolName: brand.schoolName,
+      schoolMotto: brand.schoolMotto,
+      schoolAddress: brand.schoolAddress,
+      schoolContact: brand.schoolContact,
+      logoBuffer: brand.logoBuffer,
+      stampBuffer: brand.stampBuffer,
+      title: String(cert.title),
+      certificateType: String(cert.certificate_type),
+      certificateNumber: String(cert.certificate_number),
+      verificationCode: String(cert.verification_code),
+      recipientName,
+      registrationNo: regNo,
+      classLabel,
+      academicPeriod: periodLabel,
+      bodyText,
+      issuedDate: String(cert.issued_date || new Date().toISOString().slice(0, 10)),
+      signatoryName: String(cert.signatory_name || 'Authorized Official'),
+      signatoryTitle: String(cert.signatory_title || 'Principal / Vice Principal'),
+      status: statusNorm,
+      revokedReason: String(cert.revoked_reason || ''),
+      reissueCount: Number(cert.reissue_count || 0),
+    });
+
+    const safeName = `${String(cert.certificate_number).replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `${isInline ? 'inline' : 'attachment'}; filename="${safeName}"`);
+    res.setHeader('Content-Length', String(pdf.length));
+    res.send(pdf);
   }
 );
 
@@ -1236,15 +1707,16 @@ departmentalOperationsRouter.patch(
   '/secretary/certificates/:id/revoke',
   authenticate,
   requireSchoolContext,
-  requirePermission('secretary:manage'),
+  requireAnyPermission(['secretary:manage', 'academics:manage']),
   async (req, res) => {
     const sid = req.effectiveSchoolId!;
     const id = Number(req.params.id);
     const { status, reason } = req.body ?? {};
     const nextStatus = status === 'VALID' ? 'VALID' : 'REVOKED';
+    const nextWf = nextStatus === 'VALID' ? 'ISSUED' : 'REVOKED';
     await db
-      .prepare(`UPDATE issued_certificates SET status = ?, revoked_reason = ? WHERE id = ? AND school_id = ?`)
-      .run(nextStatus, nextStatus === 'REVOKED' ? String(reason || 'Revoked by school secretariat').trim() : '', id, sid);
+      .prepare(`UPDATE issued_certificates SET status = ?, workflow_status = ?, revoked_reason = ?, updated_at = datetime('now') WHERE id = ? AND school_id = ?`)
+      .run(nextStatus, nextWf, nextStatus === 'REVOKED' ? String(reason || 'Revoked by school secretariat').trim() : '', id, sid);
 
     await logAudit({
       schoolId: sid,
@@ -1256,19 +1728,20 @@ departmentalOperationsRouter.patch(
       ipAddress: req.ip,
     });
 
-    res.json({ ok: true, status: nextStatus });
+    res.json({ ok: true, status: nextStatus, workflowStatus: nextWf });
   }
 );
 
-// Public Certificate / Attestation Authenticity Lookup
+// Public Certificate / Attestation Authenticity Lookup (minimum necessary info only!)
 departmentalOperationsRouter.get('/public/verify-certificate/:code', async (req, res) => {
   const code = String(req.params.code || '').trim().toUpperCase();
   const row = await db
     .prepare(
       `SELECT ic.certificate_number, ic.verification_code, ic.certificate_type, ic.title,
-              ic.issued_date, ic.status, ic.revoked_reason,
+              ic.issued_date, ic.expires_at, ic.status, ic.workflow_status, ic.revoked_reason,
+              ic.student_name_snapshot, ic.school_name_snapshot, ic.academic_period_label,
               sc.name AS school_name, sc.slug AS school_slug,
-              st.full_name AS student_name, st.student_reg_no,
+              st.full_name AS student_name,
               u.full_name AS staff_name,
               ay.name AS academic_year_name
        FROM issued_certificates ic
@@ -1276,30 +1749,46 @@ departmentalOperationsRouter.get('/public/verify-certificate/:code', async (req,
        LEFT JOIN students st ON st.id = ic.student_id
        LEFT JOIN users u ON u.id = ic.staff_user_id
        LEFT JOIN academic_years ay ON ay.id = ic.academic_year_id
-       WHERE UPPER(ic.verification_code) = ? OR UPPER(ic.certificate_number) = ?`
+       WHERE (UPPER(ic.verification_code) = ? OR UPPER(ic.certificate_number) = ?)
+         AND COALESCE(ic.workflow_status, 'ISSUED') IN ('ISSUED', 'REVOKED')`
     )
     .get<Record<string, unknown>>(code, code);
 
   if (!row) {
-    res.status(404).json({ verified: false, error: 'Certificate verification code not found in official school registry.' });
+    res.status(404).json({
+      verified: false,
+      status: 'NOT_FOUND',
+      error: 'Certificate verification code not found in official school registry.',
+    });
     return;
   }
 
+  const today = new Date().toISOString().slice(0, 10);
+  const expiresAt = String(row.expires_at || '').trim();
+  const isExpired = expiresAt !== '' && expiresAt < today;
+  const resolvedStatus =
+    row.status === 'REVOKED' || row.workflow_status === 'REVOKED'
+      ? 'REVOKED'
+      : isExpired
+        ? 'EXPIRED'
+        : 'VALID';
+
   res.json({
-    verified: row.status === 'VALID',
+    verified: resolvedStatus === 'VALID',
+    status: resolvedStatus,
     certificate: {
       certificate_number: row.certificate_number,
       verification_code: row.verification_code,
       certificate_type: row.certificate_type,
       title: row.title,
       issued_date: row.issued_date,
-      status: row.status,
-      revoked_reason: row.revoked_reason,
-      school_name: row.school_name,
+      expires_at: expiresAt || null,
+      status: resolvedStatus,
+      revoked_reason: resolvedStatus === 'REVOKED' ? row.revoked_reason : null,
+      school_name: row.school_name_snapshot || row.school_name,
       school_slug: row.school_slug,
-      recipient_name: row.student_name || row.staff_name || 'Official Holder',
-      student_reg_no: row.student_reg_no || null,
-      academic_year_name: row.academic_year_name || null,
+      recipient_name: row.student_name_snapshot || row.student_name || row.staff_name || 'Official Holder',
+      academic_year_name: row.academic_period_label || row.academic_year_name || null,
     },
   });
 });

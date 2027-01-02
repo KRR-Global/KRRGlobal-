@@ -855,15 +855,31 @@ export function ParentPortal({
                               <strong>{cert.verification_code}</strong>
                             </p>
                           </div>
-                          <span
-                            className={`px-2 py-0.5 rounded border font-mono font-semibold ${
-                              cert.status === 'VALID'
-                                ? 'border-emerald-300 text-emerald-700 dark:border-emerald-800 dark:text-emerald-400'
-                                : 'border-rose-300 text-rose-700 dark:border-rose-800 dark:text-rose-400'
-                            }`}
-                          >
-                            {cert.status}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`px-2 py-0.5 rounded border font-mono font-semibold ${
+                                cert.status === 'VALID'
+                                  ? 'border-emerald-300 text-emerald-700 dark:border-emerald-800 dark:text-emerald-400'
+                                  : 'border-rose-300 text-rose-700 dark:border-rose-800 dark:text-rose-400'
+                              }`}
+                            >
+                              {cert.status}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  const res = await fetchAuthenticatedBlob(`/api/secretary/certificates/${cert.id}/pdf`);
+                                  openBlobDocument(res.blobUrl, res.filename || `${cert.certificate_number}.pdf`);
+                                } catch (err) {
+                                  setBannerError((err as Error).message);
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 text-[11px] font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                            >
+                              Download PDF
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>

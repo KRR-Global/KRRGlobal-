@@ -2381,8 +2381,8 @@ export function PublicPortal({
               <div className="lg:col-span-6">
                 <div className="h-full min-h-[300px] lg:min-h-[420px] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-200 dark:bg-slate-900 shadow-sm">
                   <ResilientImage
-                    src="/src/assets/images/hero_campus_courtyard_1796882753566.jpg"
-                    alt="Modern school campus supported by KRR GLOBAL platform"
+                    src="/src/assets/images/hero_campus_krr_global_1798885844313.jpg"
+                    alt="Modern school campus displaying KRR GLOBAL branding"
                     className="w-full h-full object-cover"
                     fallbackTitle={saasSettings.platform_name}
                     loading="eager"

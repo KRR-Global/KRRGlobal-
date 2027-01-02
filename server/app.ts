@@ -28,6 +28,7 @@ import { whatsappRouter } from './routes/whatsapp.ts';
 import { educationLevelsRouter } from './routes/educationLevels.ts';
 import { virtualClassroomRouter } from './routes/virtualClassroom.ts';
 import { aiAndPastQuestionsRouter } from './routes/aiAndPastQuestions.ts';
+import { progressionAndHonourRollsRouter } from './routes/progressionAndHonourRolls.ts';
 import { wordpressBridgeRouter } from './routes/wordpressBridge.ts';
 import { extractSessionToken, hashToken, isAllowedSuperAdminEmailAsync } from './security.ts';
 import {
@@ -707,6 +708,7 @@ export function createExpressApp(options?: { attachErrorHandlerImmediately?: boo
   app.use('/api', educationLevelsRouter);
   app.use('/api', virtualClassroomRouter);
   app.use('/api', aiAndPastQuestionsRouter);
+  app.use('/api', progressionAndHonourRollsRouter);
 
   // Deployment deliverables inventory endpoint
   app.get('/api/deployment/deliverables', (_req, res) => {

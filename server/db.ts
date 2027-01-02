@@ -93,12 +93,13 @@ export async function initializeDatabase(): Promise<void> {
                   (SELECT 1 FROM schema_migrations WHERE version = '019_virtual_classroom' LIMIT 1) AS has_019,
                   (SELECT 1 FROM schema_migrations WHERE version = '020_virtual_classroom_whiteboard' LIMIT 1) AS has_020,
                   (SELECT 1 FROM schema_migrations WHERE version = '021_past_questions_ai_peer_study' LIMIT 1) AS has_021,
-                  (SELECT 1 FROM schema_migrations WHERE version = '022_timetable_guides_receipts_upgrade' LIMIT 1) AS has_022
+                  (SELECT 1 FROM schema_migrations WHERE version = '022_timetable_guides_receipts_upgrade' LIMIT 1) AS has_022,
+                  (SELECT 1 FROM schema_migrations WHERE version = '023_progression_certificates_honour_rolls' LIMIT 1) AS has_023
            FROM system_configurations sc
            WHERE sc.key = 'schema_bootstrap_fingerprint'
            LIMIT 1`
         )
-        .get()) as { fingerprint?: string; has_014?: number | null; has_013?: number | null; has_015?: number | null; has_016?: number | null; has_017?: number | null; has_018?: number | null; has_019?: number | null; has_020?: number | null; has_021?: number | null; has_022?: number | null } | undefined;
+        .get()) as { fingerprint?: string; has_014?: number | null; has_013?: number | null; has_015?: number | null; has_016?: number | null; has_017?: number | null; has_018?: number | null; has_019?: number | null; has_020?: number | null; has_021?: number | null; has_022?: number | null; has_023?: number | null } | undefined;
 
       if (
         stamp?.fingerprint === targetFingerprint &&
@@ -111,7 +112,8 @@ export async function initializeDatabase(): Promise<void> {
         Number(stamp.has_019) === 1 &&
         Number(stamp.has_020) === 1 &&
         Number(stamp.has_021) === 1 &&
-        Number(stamp.has_022) === 1
+        Number(stamp.has_022) === 1 &&
+        Number(stamp.has_023) === 1
       ) {
         const { refreshCloudCredentialsCache } = await import('./services/storageService.ts');
         await Promise.all([
@@ -988,6 +990,16 @@ export async function initializeDatabase(): Promise<void> {
     await db.prepare(recMigSql).run(
       '022_timetable_guides_receipts_upgrade',
       'Add timetable term/slot_type/publish columns, past question language column, receipt reissue metadata, and generated_platform_guides freshness registry table'
+    );
+  }
+
+  const seeded023 = await db
+    .prepare(`SELECT version FROM schema_migrations WHERE version = ?`)
+    .get('023_progression_certificates_honour_rolls');
+  if (!seeded023) {
+    await db.prepare(recMigSql).run(
+      '023_progression_certificates_honour_rolls',
+      'Add announcements targeting, timetable multi-subject metadata, teacher progression sheets & assignments, certificate draft/approve/issue workflow, ranking snapshots, and honour roll awards'
     );
   }
 

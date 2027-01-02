@@ -36,9 +36,36 @@ interface TimetableSlot {
 }
 
 interface TimetableConflict {
-  type: 'CLASS' | 'TEACHER' | 'ROOM';
+  type: 'CLASS' | 'TEACHER' | 'ROOM' | 'SUBJECT_SESSION';
   message: string;
   conflictingSlotId: number;
+}
+
+interface TeacherWorkloadEntry {
+  teacherUserId: number;
+  teacherName: string;
+  totalPeriods: number;
+  totalMinutes: number;
+  totalHours: number;
+  subjectCount: number;
+  classCount: number;
+  subjects: Array<{ subjectId: number; subjectName: string; periods: number; minutes: number; hours: number }>;
+  classes: Array<{ classId: number; className: string; periods: number }>;
+}
+
+interface TeacherAssignmentSummary {
+  id: number;
+  teacher_user_id: number;
+  teacher_name: string;
+  class_id: number;
+  class_name: string;
+  subject_id: number;
+  subject_name: string;
+  academic_year_name?: string | null;
+  timetable_slot_count: number;
+  marks_count: number;
+  attendance_count: number;
+  progression_sheet_count: number;
 }
 
 const DAYS = [1, 2, 3, 4, 5, 6] as const;
@@ -55,7 +82,9 @@ const DAY_LABELS: Record<number, { en: string; fr: string }> = {
 const SLOT_TYPES = [
   { value: 'LESSON', en: 'Lesson', fr: 'Cours' },
   { value: 'DOUBLE_PERIOD', en: 'Double Period', fr: 'Double période' },
-  { value: 'PRACTICAL', en: 'Practical / Lab', fr: 'Travaux pratiques' },
+  { value: 'PRACTICAL', en: 'Practical', fr: 'Travaux pratiques' },
+  { value: 'WORKSHOP', en: 'Workshop', fr: 'Atelier' },
+  { value: 'LAB', en: 'Laboratory', fr: 'Laboratoire' },
   { value: 'EXAM', en: 'Examination', fr: 'Examen' },
   { value: 'REVISION', en: 'Revision', fr: 'Révision' },
   { value: 'ASSEMBLY', en: 'Assembly', fr: 'Rassemblement' },
@@ -68,6 +97,8 @@ const SLOT_TYPE_COLOR: Record<string, string> = {
   LESSON: 'bg-sky-50 border-sky-200 text-sky-900 dark:bg-sky-950/50 dark:border-sky-800 dark:text-sky-100',
   DOUBLE_PERIOD: 'bg-indigo-50 border-indigo-200 text-indigo-900 dark:bg-indigo-950/50 dark:border-indigo-800 dark:text-indigo-100',
   PRACTICAL: 'bg-emerald-50 border-emerald-200 text-emerald-900 dark:bg-emerald-950/50 dark:border-emerald-800 dark:text-emerald-100',
+  WORKSHOP: 'bg-teal-50 border-teal-200 text-teal-900 dark:bg-teal-950/50 dark:border-teal-800 dark:text-teal-100',
+  LAB: 'bg-cyan-50 border-cyan-200 text-cyan-900 dark:bg-cyan-950/50 dark:border-cyan-800 dark:text-cyan-100',
   EXAM: 'bg-rose-50 border-rose-200 text-rose-900 dark:bg-rose-950/50 dark:border-rose-800 dark:text-rose-100',
   REVISION: 'bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950/50 dark:border-amber-800 dark:text-amber-100',
   ASSEMBLY: 'bg-purple-50 border-purple-200 text-purple-900 dark:bg-purple-950/50 dark:border-purple-800 dark:text-purple-100',
@@ -93,11 +124,18 @@ export function TimetableManagementPanel({
   const currentYear = academicYears.find((y) => y.is_current === 1) || academicYears[0];
 
   const [slots, setSlots] = useState<TimetableSlot[]>([]);
+  const [teacherWorkload, setTeacherWorkload] = useState<TeacherWorkloadEntry[]>([]);
+  const [availableRooms, setAvailableRooms] = useState<string[]>([]);
+  const [assignmentSummary, setAssignmentSummary] = useState<TeacherAssignmentSummary[]>([]);
   const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState<'weekly' | 'daily'>('weekly');
+  const [viewMode, setViewMode] = useState<'weekly' | 'daily' | 'workload' | 'linkage'>('weekly');
   const [activeDay, setActiveDay] = useState<number>(1);
+  const [filterYearId, setFilterYearId] = useState('');
   const [filterClassId, setFilterClassId] = useState('');
   const [filterTeacherId, setFilterTeacherId] = useState('');
+  const [filterSubjectId, setFilterSubjectId] = useState('');
+  const [filterDay, setFilterDay] = useState('');
+  const [filterRoom, setFilterRoom] = useState('');
   const [filterTerm, setFilterTerm] = useState('Term 1');
 
   const [error, setError] = useState('');
@@ -138,19 +176,33 @@ export function TimetableManagementPanel({
     setError('');
     try {
       const qs = new URLSearchParams();
+      if (filterYearId) qs.set('academicYearId', filterYearId);
       if (filterClassId) qs.set('classId', filterClassId);
       if (filterTeacherId) qs.set('teacherId', filterTeacherId);
+      if (filterSubjectId) qs.set('subjectId', filterSubjectId);
+      if (filterDay) qs.set('dayOfWeek', filterDay);
+      if (filterRoom) qs.set('roomLabel', filterRoom);
       if (filterTerm) qs.set('term', filterTerm);
-      const res = await apiJson<{ slots?: TimetableSlot[] }>(
-        `/api/school/timetable${qs.toString() ? `?${qs.toString()}` : ''}`
-      );
+      const linkQs = new URLSearchParams();
+      if (filterTeacherId) linkQs.set('teacherId', filterTeacherId);
+      const [res, linkRes] = await Promise.all([
+        apiJson<{ slots?: TimetableSlot[]; teacherWorkload?: TeacherWorkloadEntry[]; rooms?: string[] }>(
+          `/api/school/timetable${qs.toString() ? `?${qs.toString()}` : ''}`
+        ),
+        apiJson<{ assignments?: TeacherAssignmentSummary[] }>(
+          `/api/school/timetable/teacher-assignments-summary${linkQs.toString() ? `?${linkQs.toString()}` : ''}`
+        ).catch(() => ({ assignments: [] })),
+      ]);
       setSlots(Array.isArray(res.slots) ? res.slots : []);
+      setTeacherWorkload(Array.isArray(res.teacherWorkload) ? res.teacherWorkload : []);
+      setAvailableRooms(Array.isArray(res.rooms) ? res.rooms : []);
+      setAssignmentSummary(Array.isArray(linkRes.assignments) ? linkRes.assignments : []);
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setLoading(false);
     }
-  }, [filterClassId, filterTeacherId, filterTerm]);
+  }, [filterYearId, filterClassId, filterTeacherId, filterSubjectId, filterDay, filterRoom, filterTerm]);
 
   useEffect(() => {
     void loadTimetable();
@@ -385,6 +437,18 @@ export function TimetableManagementPanel({
       {/* Filters & Publish bar */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
+          {academicYears.length > 0 && (
+            <select
+              value={filterYearId}
+              onChange={(e) => setFilterYearId(e.target.value)}
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs"
+            >
+              <option value="">{isFr ? 'Toutes années' : 'All years'}</option>
+              {academicYears.map((y) => (
+                <option key={y.id} value={y.id}>{y.name}</option>
+              ))}
+            </select>
+          )}
           <select
             value={filterTerm}
             onChange={(e) => setFilterTerm(e.target.value)}
@@ -415,6 +479,38 @@ export function TimetableManagementPanel({
               <option key={t.id} value={t.id}>{t.full_name}</option>
             ))}
           </select>
+          <select
+            value={filterSubjectId}
+            onChange={(e) => setFilterSubjectId(e.target.value)}
+            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs"
+          >
+            <option value="">{isFr ? 'Toutes matières' : 'All subjects'}</option>
+            {subjects.map((s) => (
+              <option key={s.id} value={s.id}>{s.name}</option>
+            ))}
+          </select>
+          <select
+            value={filterDay}
+            onChange={(e) => setFilterDay(e.target.value)}
+            className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs"
+          >
+            <option value="">{isFr ? 'Tous jours' : 'All days'}</option>
+            {DAYS.map((d) => (
+              <option key={d} value={d}>{DAY_LABELS[d][isFr ? 'fr' : 'en']}</option>
+            ))}
+          </select>
+          {availableRooms.length > 0 && (
+            <select
+              value={filterRoom}
+              onChange={(e) => setFilterRoom(e.target.value)}
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs"
+            >
+              <option value="">{isFr ? 'Toutes salles' : 'All rooms/labs'}</option>
+              {availableRooms.map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+          )}
           <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden">
             <button
               type="button"
@@ -429,6 +525,20 @@ export function TimetableManagementPanel({
               className={`px-3 py-1.5 text-xs font-semibold ${viewMode === 'daily' ? 'bg-[#0F2942] text-white dark:bg-amber-600' : 'text-slate-600 dark:text-slate-300'}`}
             >
               {isFr ? 'Jour' : 'Daily'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('workload')}
+              className={`px-3 py-1.5 text-xs font-semibold ${viewMode === 'workload' ? 'bg-[#0F2942] text-white dark:bg-amber-600' : 'text-slate-600 dark:text-slate-300'}`}
+            >
+              {isFr ? `Charges (${teacherWorkload.length})` : `Workload (${teacherWorkload.length})`}
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('linkage')}
+              className={`px-3 py-1.5 text-xs font-semibold ${viewMode === 'linkage' ? 'bg-[#0F2942] text-white dark:bg-amber-600' : 'text-slate-600 dark:text-slate-300'}`}
+            >
+              {isFr ? `Liens (${assignmentSummary.length})` : `Linkage (${assignmentSummary.length})`}
             </button>
           </div>
         </div>
@@ -574,6 +684,100 @@ export function TimetableManagementPanel({
               </div>
             );
           })}
+        </div>
+      ) : viewMode === 'workload' ? (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+          <div className="px-4 py-3 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
+            <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+              {isFr ? 'Charge horaire hebdomadaire par enseignant (Multi-matières)' : 'Weekly Teacher Workload Summary (Multi-Subject)'}
+            </h4>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 uppercase text-slate-500">
+                <tr>
+                  <th className="px-4 py-2.5">{isFr ? 'Enseignant' : 'Teacher'}</th>
+                  <th className="px-4 py-2.5">{isFr ? 'Périodes / sem.' : 'Periods / wk'}</th>
+                  <th className="px-4 py-2.5">{isFr ? 'Heures / sem.' : 'Hours / wk'}</th>
+                  <th className="px-4 py-2.5">{isFr ? 'Matières assignées' : 'Subjects Breakdown'}</th>
+                  <th className="px-4 py-2.5">{isFr ? 'Classes' : 'Classes'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {teacherWorkload.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
+                      {isFr ? 'Aucune charge enregistrée pour ce filtre.' : 'No scheduled teacher workload found for the current filters.'}
+                    </td>
+                  </tr>
+                ) : (
+                  teacherWorkload.map((w) => (
+                    <tr key={w.teacherUserId} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white">{w.teacherName}</td>
+                      <td className="px-4 py-3 font-mono font-bold">{w.totalPeriods}</td>
+                      <td className="px-4 py-3 font-mono">{w.totalHours}h ({w.totalMinutes}m)</td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-1.5">
+                          {w.subjects.map((sub) => (
+                            <span key={sub.subjectId} className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-medium">
+                              {sub.subjectName}: {sub.periods}p / {sub.hours}h
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        {w.classes.map((c) => `${c.className} (${c.periods})`).join(', ')}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : viewMode === 'linkage' ? (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">
+          <div className="px-4 py-3 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800">
+            <h4 className="font-bold text-sm text-slate-900 dark:text-white">
+              {isFr ? 'Liens Emploi du temps ↔ Notes, Présences & Fiches de progression' : 'Subject Assignment Linkage (Timetable ↔ Marks, Attendance & Progression)'}
+            </h4>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 uppercase text-slate-500">
+                <tr>
+                  <th className="px-4 py-2.5">{isFr ? 'Enseignant' : 'Teacher'}</th>
+                  <th className="px-4 py-2.5">{isFr ? 'Classe' : 'Class'}</th>
+                  <th className="px-4 py-2.5">{isFr ? 'Matière' : 'Subject'}</th>
+                  <th className="px-4 py-2.5">{isFr ? 'Créneaux' : 'Timetable Slots'}</th>
+                  <th className="px-4 py-2.5">{isFr ? 'Notes' : 'Marks Recorded'}</th>
+                  <th className="px-4 py-2.5">{isFr ? 'Présences' : 'Attendance'}</th>
+                  <th className="px-4 py-2.5">{isFr ? 'Progressions' : 'Progression Sheets'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {assignmentSummary.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-8 text-center text-slate-400">
+                      {isFr ? 'Aucune affectation active.' : 'No active teacher-subject assignments yet.'}
+                    </td>
+                  </tr>
+                ) : (
+                  assignmentSummary.map((row) => (
+                    <tr key={row.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <td className="px-4 py-2.5 font-semibold text-slate-900 dark:text-white">{row.teacher_name}</td>
+                      <td className="px-4 py-2.5">{row.class_name}</td>
+                      <td className="px-4 py-2.5 font-medium">{row.subject_name}</td>
+                      <td className="px-4 py-2.5 font-mono">{row.timetable_slot_count}</td>
+                      <td className="px-4 py-2.5 font-mono">{row.marks_count}</td>
+                      <td className="px-4 py-2.5 font-mono">{row.attendance_count}</td>
+                      <td className="px-4 py-2.5 font-mono">{row.progression_sheet_count}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       ) : (
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden">

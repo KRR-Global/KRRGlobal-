@@ -5,16 +5,20 @@ import {
   CheckCircle2,
   ClipboardList,
   DollarSign,
+  Eye,
   FileCheck2,
   HeartHandshake,
   Package,
+  Pencil,
   Plus,
+  RotateCcw,
   Search,
+  Send,
   ShieldAlert,
   UserCheck,
   Wallet,
 } from 'lucide-react';
-import { apiJson } from '../../api';
+import { apiJson, fetchAuthenticatedBlob, openBlobDocument } from '../../api';
 import { formatMoney, Lang } from '../../i18n';
 import type {
   AcademicClass,
@@ -1176,9 +1180,22 @@ export function SecretaryCertificatesView({ user, onSuccess, onError }: ViewProp
   const [students, setStudents] = useState<Student[]>([]);
 
   const [corrForm, setCorrForm] = useState({ direction: 'INCOMING', subject: '', senderOrRecipient: '', category: 'GENERAL', summary: '' });
-  const [certForm, setCertForm] = useState({ studentId: '', certificateType: 'ENROLLMENT_ATTESTATION', title: 'Official Attestation of Enrollment', notes: '' });
+  const [certForm, setCertForm] = useState({
+    studentId: '',
+    certificateType: 'ENROLLMENT_ATTESTATION',
+    title: 'Official Attestation of Enrollment',
+    templateKey: 'STANDARD',
+    bodyText: '',
+    signatoryName: '',
+    signatoryTitle: 'Principal / Vice Principal',
+    academicPeriodLabel: '',
+    expiresAt: '',
+    notes: '',
+  });
+  const [editingCertId, setEditingCertId] = useState<number | null>(null);
+  const [busyCertId, setBusyCertId] = useState<number | null>(null);
 
-  const canManage = hasPerm(user, 'secretary:manage');
+  const canManage = hasPerm(user, 'secretary:manage') || hasPerm(user, 'academics:manage');
 
   async function load() {
     try {
@@ -1216,32 +1233,99 @@ export function SecretaryCertificatesView({ user, onSuccess, onError }: ViewProp
     }
   }
 
-  async function handleIssueCertificate(e: React.FormEvent) {
+  function resetCertForm() {
+    setEditingCertId(null);
+    setCertForm({
+      studentId: '',
+      certificateType: 'ENROLLMENT_ATTESTATION',
+      title: 'Official Attestation of Enrollment',
+      templateKey: 'STANDARD',
+      bodyText: '',
+      signatoryName: '',
+      signatoryTitle: 'Principal / Vice Principal',
+      academicPeriodLabel: '',
+      expiresAt: '',
+      notes: '',
+    });
+  }
+
+  async function handleSaveCertificateDraft(e: React.FormEvent) {
     e.preventDefault();
     try {
-      const res = await apiJson<{ certificateNumber: string; verificationCode: string }>('/api/secretary/certificates', {
-        method: 'POST',
-        body: JSON.stringify({ ...certForm, studentId: Number(certForm.studentId) }),
-      });
-      onSuccess(`Certificate ${res.certificateNumber} issued! Verification Code: ${res.verificationCode}`);
-      setCertForm({ studentId: '', certificateType: 'ENROLLMENT_ATTESTATION', title: 'Official Attestation of Enrollment', notes: '' });
+      if (editingCertId) {
+        await apiJson(`/api/secretary/certificates/${editingCertId}`, {
+          method: 'PUT',
+          body: JSON.stringify({
+            title: certForm.title,
+            certificateType: certForm.certificateType,
+            templateKey: certForm.templateKey,
+            bodyText: certForm.bodyText,
+            signatoryName: certForm.signatoryName,
+            signatoryTitle: certForm.signatoryTitle,
+            academicPeriodLabel: certForm.academicPeriodLabel,
+            expiresAt: certForm.expiresAt,
+            notes: certForm.notes,
+          }),
+        });
+        onSuccess('Certificate draft updated. Preview the PDF before approving and issuing.');
+      } else {
+        const res = await apiJson<{ certificateNumber: string; verificationCode: string }>('/api/secretary/certificates', {
+          method: 'POST',
+          body: JSON.stringify({ ...certForm, studentId: Number(certForm.studentId) }),
+        });
+        onSuccess(`Draft ${res.certificateNumber} created (not yet issued). Preview, edit if needed, approve, then issue.`);
+      }
+      resetCertForm();
       await load();
     } catch (err) {
       onError((err as Error).message);
     }
   }
 
-  async function handleToggleCertStatus(cert: IssuedCertificateRecord) {
-    const next = cert.status === 'VALID' ? 'REVOKED' : 'VALID';
+  async function handlePreviewCertPdf(cert: IssuedCertificateRecord) {
+    setBusyCertId(cert.id);
     try {
-      await apiJson(`/api/secretary/certificates/${cert.id}/revoke`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: next }),
-      });
-      onSuccess(`Certificate ${cert.certificate_number} marked ${next}.`);
+      const res = await fetchAuthenticatedBlob(`/api/secretary/certificates/${cert.id}/pdf`);
+      openBlobDocument(res.blobUrl, res.filename || `${cert.certificate_number}.pdf`);
+    } catch (err) {
+      onError((err as Error).message);
+    } finally {
+      setBusyCertId(null);
+    }
+  }
+
+  async function handleCertAction(cert: IssuedCertificateRecord, action: 'submit-approval' | 'approve' | 'issue' | 'reissue' | 'revoke') {
+    setBusyCertId(cert.id);
+    try {
+      if (action === 'submit-approval') {
+        await apiJson(`/api/secretary/certificates/${cert.id}/submit-approval`, { method: 'POST' });
+        onSuccess(`Certificate ${cert.certificate_number} submitted for approval.`);
+      } else if (action === 'approve') {
+        await apiJson(`/api/secretary/certificates/${cert.id}/approve`, { method: 'POST' });
+        onSuccess(`Certificate ${cert.certificate_number} approved and ready to issue.`);
+      } else if (action === 'issue') {
+        await apiJson(`/api/secretary/certificates/${cert.id}/issue`, { method: 'POST', body: JSON.stringify({}) });
+        onSuccess(`Certificate ${cert.certificate_number} officially issued! Verification code: ${cert.verification_code}`);
+      } else if (action === 'reissue') {
+        const res = await apiJson<{ certificateNumber: string }>(`/api/secretary/certificates/${cert.id}/reissue`, {
+          method: 'POST',
+          body: JSON.stringify({ reason: 'Official amended reissue' }),
+        });
+        onSuccess(`Amended reissue draft ${res.certificateNumber} created while preserving the original record.`);
+      } else if (action === 'revoke') {
+        const isRevoked = cert.status === 'REVOKED' || cert.workflow_status === 'REVOKED';
+        const next = isRevoked ? 'VALID' : 'REVOKED';
+        await apiJson(`/api/secretary/certificates/${cert.id}/revoke`, {
+          method: 'PATCH',
+          body: JSON.stringify({ status: next, reason: next === 'REVOKED' ? 'Revoked by authorized school official' : '' }),
+        });
+        onSuccess(`Certificate ${cert.certificate_number} marked ${next}.`);
+      }
       await load();
     } catch (err) {
       onError((err as Error).message);
+    } finally {
+      setBusyCertId(null);
     }
   }
 
@@ -1262,23 +1346,33 @@ export function SecretaryCertificatesView({ user, onSuccess, onError }: ViewProp
     <div className="space-y-6">
       {canManage && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <form onSubmit={handleIssueCertificate} className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-              <Award className="h-4 w-4 text-amber-600" /> Issue Verifiable Certificate / Attestation
-            </h3>
-            <select
-              required
-              value={certForm.studentId}
-              onChange={(e) => setCertForm({ ...certForm, studentId: e.target.value })}
-              className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950"
-            >
-              <option value="">Select Student *</option>
-              {students.map((st) => (
-                <option key={st.id} value={st.id}>
-                  {st.full_name} ({st.student_reg_no})
-                </option>
-              ))}
-            </select>
+          <form onSubmit={handleSaveCertificateDraft} className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                <Award className="h-4 w-4 text-amber-600" />
+                {editingCertId ? 'Edit Certificate Draft' : 'Prepare Certificate / Attestation Draft'}
+              </h3>
+              {editingCertId && (
+                <button type="button" onClick={resetCertForm} className="text-[11px] font-semibold text-slate-500 hover:underline">
+                  Cancel Edit
+                </button>
+              )}
+            </div>
+            {!editingCertId && (
+              <select
+                required
+                value={certForm.studentId}
+                onChange={(e) => setCertForm({ ...certForm, studentId: e.target.value })}
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950"
+              >
+                <option value="">Select Student *</option>
+                {students.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.full_name} ({st.student_reg_no})
+                  </option>
+                ))}
+              </select>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <select
                 value={certForm.certificateType}
@@ -1289,17 +1383,64 @@ export function SecretaryCertificatesView({ user, onSuccess, onError }: ViewProp
                 <option value="CONDUCT_CLEARANCE">Good Conduct Certificate</option>
                 <option value="TRANSFER_CERTIFICATE">Transfer Certificate</option>
                 <option value="GRADUATION_DIPLOMA">Graduation / Completion</option>
+                <option value="STUDENT_STATUS">Active Student Status</option>
               </select>
+              <select
+                value={certForm.templateKey}
+                onChange={(e) => setCertForm({ ...certForm, templateKey: e.target.value })}
+                className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+              >
+                <option value="STANDARD">Standard Official Design</option>
+                <option value="CLASS_HONOUR_ROLL">Class Honour Roll Design</option>
+                <option value="SILVER_HONOUR_ROLL">Silver Honour Roll Design</option>
+                <option value="GOLD_HONOUR_ROLL">Gold Honour Roll Design</option>
+              </select>
+            </div>
+            <input
+              required
+              placeholder="Certificate Title *"
+              value={certForm.title}
+              onChange={(e) => setCertForm({ ...certForm, title: e.target.value })}
+              className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+            />
+            <div className="grid grid-cols-2 gap-2">
               <input
-                required
-                placeholder="Certificate Title *"
-                value={certForm.title}
-                onChange={(e) => setCertForm({ ...certForm, title: e.target.value })}
+                placeholder="Signatory Name (optional)"
+                value={certForm.signatoryName}
+                onChange={(e) => setCertForm({ ...certForm, signatoryName: e.target.value })}
+                className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+              />
+              <input
+                placeholder="Signatory Title"
+                value={certForm.signatoryTitle}
+                onChange={(e) => setCertForm({ ...certForm, signatoryTitle: e.target.value })}
                 className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
               />
             </div>
-            <button type="submit" className="w-full rounded-md bg-blue-600 px-3 py-1.5 text-xs font-medium text-white">
-              Generate Numbered Certificate
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                placeholder="Academic Period (e.g. 2025/2026)"
+                value={certForm.academicPeriodLabel}
+                onChange={(e) => setCertForm({ ...certForm, academicPeriodLabel: e.target.value })}
+                className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+              />
+              <input
+                type="date"
+                title="Optional expiry date"
+                value={certForm.expiresAt}
+                onChange={(e) => setCertForm({ ...certForm, expiresAt: e.target.value })}
+                className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+              />
+            </div>
+            <textarea
+              rows={2}
+              placeholder="Custom certificate body text (leave blank for standard wording)"
+              value={certForm.bodyText}
+              onChange={(e) => setCertForm({ ...certForm, bodyText: e.target.value })}
+              className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+            />
+            <button type="submit" className="w-full rounded-md bg-[#0F2942] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#163A5C]">
+              {editingCertId ? 'Save Draft Changes' : 'Create Draft (Preview Before Issuing)'}
             </button>
           </form>
 
@@ -1341,32 +1482,130 @@ export function SecretaryCertificatesView({ user, onSuccess, onError }: ViewProp
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
           <h4 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white">
-            Issued Certificates & Public Verification Codes ({certificates.length})
+            Certificates &amp; Attestations Workflow ({certificates.length})
           </h4>
-          <div className="space-y-2 text-xs">
-            {certificates.map((c) => (
-              <div key={c.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5 dark:border-slate-800">
-                <div>
-                  <div className="font-semibold text-slate-900 dark:text-white">
-                    {c.title} — {c.student_name}
+          <div className="space-y-2.5 text-xs max-h-[520px] overflow-y-auto">
+            {certificates.map((c) => {
+              const wf = String(c.workflow_status || (c.status === 'REVOKED' ? 'REVOKED' : c.status === 'VALID' ? 'ISSUED' : 'DRAFT')).toUpperCase();
+              const isEditable = wf === 'DRAFT' || wf === 'PENDING_APPROVAL' || wf === 'APPROVED';
+              const isBusy = busyCertId === c.id;
+              return (
+                <div key={c.id} className="rounded-lg border border-slate-200 p-3 dark:border-slate-800 space-y-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-slate-900 dark:text-white">
+                        {c.title} — {c.student_name_snapshot || c.student_name || 'Holder'}
+                        {Number(c.reissue_count || 0) > 0 && (
+                          <span className="ml-1.5 text-[10px] font-mono text-amber-700 dark:text-amber-400">
+                            (Reissue #{c.reissue_count})
+                          </span>
+                        )}
+                      </div>
+                      <div className="font-mono text-[11px] text-blue-600 dark:text-blue-400">
+                        {c.certificate_number} · Verify: {c.verification_code}
+                      </div>
+                    </div>
+                    <span
+                      className={`rounded border px-2 py-0.5 text-[10px] font-mono font-bold ${
+                        wf === 'ISSUED'
+                          ? 'border-emerald-300 text-emerald-700 dark:border-emerald-800 dark:text-emerald-400'
+                          : wf === 'REVOKED'
+                            ? 'border-red-300 text-red-700 dark:border-red-800 dark:text-red-400'
+                            : wf === 'APPROVED'
+                              ? 'border-sky-300 text-sky-700 dark:border-sky-800 dark:text-sky-400'
+                              : 'border-amber-300 text-amber-700 dark:border-amber-800 dark:text-amber-400'
+                      }`}
+                    >
+                      {wf}
+                    </span>
                   </div>
-                  <div className="font-mono text-[11px] text-blue-600 dark:text-blue-400">
-                    {c.certificate_number} · Verify: {c.verification_code}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handlePreviewCertPdf(c)}
+                      className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-[11px] font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                    >
+                      <Eye className="h-3 w-3" /> Preview PDF
+                    </button>
+                    {canManage && isEditable && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => {
+                          setEditingCertId(c.id);
+                          setCertForm({
+                            studentId: c.student_id ? String(c.student_id) : '',
+                            certificateType: c.certificate_type || 'ENROLLMENT_ATTESTATION',
+                            title: c.title || '',
+                            templateKey: c.template_key || 'STANDARD',
+                            bodyText: c.body_text || '',
+                            signatoryName: c.signatory_name || '',
+                            signatoryTitle: c.signatory_title || 'Principal / Vice Principal',
+                            academicPeriodLabel: c.academic_period_label || '',
+                            expiresAt: c.expires_at || '',
+                            notes: c.notes || '',
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-[11px] font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                      >
+                        <Pencil className="h-3 w-3" /> Edit
+                      </button>
+                    )}
+                    {canManage && wf === 'DRAFT' && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleCertAction(c, 'submit-approval')}
+                        className="inline-flex items-center gap-1 rounded border border-amber-300 px-2 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300"
+                      >
+                        <Send className="h-3 w-3" /> Submit
+                      </button>
+                    )}
+                    {canManage && (wf === 'DRAFT' || wf === 'PENDING_APPROVAL') && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleCertAction(c, 'approve')}
+                        className="inline-flex items-center gap-1 rounded border border-sky-300 px-2 py-1 text-[11px] font-medium text-sky-800 hover:bg-sky-50 dark:border-sky-800 dark:text-sky-300"
+                      >
+                        <CheckCircle2 className="h-3 w-3" /> Approve
+                      </button>
+                    )}
+                    {canManage && (wf === 'APPROVED' || wf === 'DRAFT' || wf === 'PENDING_APPROVAL') && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleCertAction(c, 'issue')}
+                        className="inline-flex items-center gap-1 rounded bg-emerald-700 px-2 py-1 text-[11px] font-semibold text-white hover:bg-emerald-800"
+                      >
+                        <Award className="h-3 w-3" /> Issue Official
+                      </button>
+                    )}
+                    {canManage && (wf === 'ISSUED' || wf === 'REVOKED') && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleCertAction(c, 'reissue')}
+                        className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-[11px] font-medium hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                      >
+                        <RotateCcw className="h-3 w-3" /> Reissue
+                      </button>
+                    )}
+                    {canManage && wf === 'ISSUED' && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handleCertAction(c, 'revoke')}
+                        className="inline-flex items-center gap-1 rounded border border-rose-300 px-2 py-1 text-[11px] font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400"
+                      >
+                        Revoke
+                      </button>
+                    )}
                   </div>
                 </div>
-                {canManage && (
-                  <button
-                    type="button"
-                    onClick={() => handleToggleCertStatus(c)}
-                    className={`rounded border px-2 py-0.5 text-[11px] font-medium ${
-                      c.status === 'VALID' ? 'border-emerald-300 text-emerald-700' : 'border-red-300 text-red-700'
-                    }`}
-                  >
-                    {c.status}
-                  </button>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 

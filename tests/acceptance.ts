@@ -3374,6 +3374,23 @@ async function runAcceptanceSuite() {
     const certCode = String(certPost.json.verificationCode);
     assert(certCode.startsWith('KRR-CERT-'));
 
+    // Draft certificate must NOT be publicly verifiable before official issuance
+    const publicDraftCheck = await req(`/public/verify-certificate/${certCode}`);
+    assert.strictEqual(publicDraftCheck.status, 404);
+
+    // Approve and officially issue the certificate draft
+    const approveCert = await req(`/secretary/certificates/${certId}/approve`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${secretaryAcc.token}` },
+    });
+    assert.strictEqual(approveCert.status, 200);
+    const issueCert = await req(`/secretary/certificates/${certId}/issue`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${secretaryAcc.token}` },
+      body: JSON.stringify({}),
+    });
+    assert.strictEqual(issueCert.status, 200);
+
     const publicCertValid = await req(`/public/verify-certificate/${certCode}`);
     assert.strictEqual(publicCertValid.status, 200);
     assert.strictEqual(publicCertValid.json.verified, true);

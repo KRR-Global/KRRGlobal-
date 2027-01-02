@@ -20,6 +20,7 @@ import { sendEmailNotification } from '../services/notificationService.ts';
 import { writeEnterpriseAuditLog } from '../services/rbacService.ts';
 import { getEffectiveSchoolSubscription } from '../services/saasService.ts';
 import { generateTimetablePdf, type TimetablePdfSlot } from '../services/timetablePdfService.ts';
+import { computeSchoolRankings, type MissingMarkPolicy, type TiePolicy } from '../services/academicRankingService.ts';
 
 export const operationsAndPortalRouter = wrapRouterAsync(Router());
 
@@ -1021,10 +1022,16 @@ operationsAndPortalRouter.post(
 // 5. TIMETABLE, EVENTS, ANNOUNCEMENTS DELETE, LEAVE REQUESTS & DISCIPLINE
 // ---------------------------------------------------------------------------
 
-const ALLOWED_SLOT_TYPES = new Set(['LESSON', 'PRACTICAL', 'DOUBLE_PERIOD', 'BREAK', 'EXAM']);
+const ALLOWED_SLOT_TYPES = new Set(['LESSON', 'PRACTICAL', 'WORKSHOP', 'LAB', 'DOUBLE_PERIOD', 'REVISION', 'ASSEMBLY', 'BREAK', 'EXAM']);
 
 function isValidTimeHHMM(val: string): boolean {
   return /^([01]\d|2[0-3]):[0-5]\d$/.test(val);
+}
+
+function durationMinutes(start: string, end: string): number {
+  const [sh, sm] = start.split(':').map(Number);
+  const [eh, em] = end.split(':').map(Number);
+  return Math.max(0, eh * 60 + em - (sh * 60 + sm));
 }
 
 async function detectTimetableConflicts(params: {
@@ -1036,11 +1043,12 @@ async function detectTimetableConflicts(params: {
   startTime: string;
   endTime: string;
   classId: number;
+  subjectId?: number;
   teacherUserId: number | null;
   roomLabel: string;
   slotType: string;
-}): Promise<Array<{ type: 'TEACHER' | 'CLASS' | 'ROOM'; message: string; conflictingSlotId: number }>> {
-  const conflicts: Array<{ type: 'TEACHER' | 'CLASS' | 'ROOM'; message: string; conflictingSlotId: number }> = [];
+}): Promise<Array<{ type: 'TEACHER' | 'CLASS' | 'ROOM' | 'SUBJECT_SESSION'; message: string; conflictingSlotId: number }>> {
+  const conflicts: Array<{ type: 'TEACHER' | 'CLASS' | 'ROOM' | 'SUBJECT_SESSION'; message: string; conflictingSlotId: number }> = [];
   const baseParams: unknown[] = [params.schoolId, params.dayOfWeek, params.term, params.endTime, params.startTime];
   let whereExtra = '';
   if (params.excludeId && params.excludeId > 0) {
@@ -1054,7 +1062,7 @@ async function detectTimetableConflicts(params: {
 
   const overlapping = (await db
     .prepare(
-      `SELECT ts.id, ts.class_id, ts.teacher_user_id, ts.room_label, ts.start_time, ts.end_time,
+      `SELECT ts.id, ts.class_id, ts.subject_id, ts.teacher_user_id, ts.room_label, ts.start_time, ts.end_time,
               c.name AS class_name, s.name AS subject_name, u.full_name AS teacher_name
        FROM timetable_slots ts
        JOIN classes c ON c.id = ts.class_id
@@ -1066,6 +1074,7 @@ async function detectTimetableConflicts(params: {
     .all(...baseParams)) as Array<{
     id: number;
     class_id: number;
+    subject_id: number;
     teacher_user_id: number | null;
     room_label: string;
     start_time: string;
@@ -1083,6 +1092,13 @@ async function detectTimetableConflicts(params: {
         conflictingSlotId: row.id,
         message: `Class conflict: ${row.class_name} already has ${row.subject_name} (${row.start_time}–${row.end_time}).`,
       });
+      if (params.subjectId && Number(row.subject_id) === Number(params.subjectId)) {
+        conflicts.push({
+          type: 'SUBJECT_SESSION',
+          conflictingSlotId: row.id,
+          message: `Subject-session conflict: ${row.subject_name} is already scheduled for ${row.class_name} during ${row.start_time}–${row.end_time}.`,
+        });
+      }
     }
     if (
       params.slotType !== 'BREAK' &&
@@ -1114,7 +1130,7 @@ async function detectTimetableConflicts(params: {
 operationsAndPortalRouter.get('/school/timetable', authenticate, requireSchoolContext, async (req, res) => {
   const sid = req.effectiveSchoolId!;
   if (!(await assertModuleEnabled(sid, 'timetable_enabled'))) {
-    res.json({ slots: [] });
+    res.json({ slots: [], teacherWorkload: [], rooms: [] });
     return;
   }
 
@@ -1125,7 +1141,7 @@ operationsAndPortalRouter.get('/school/timetable', authenticate, requireSchoolCo
   if (req.user!.role === 'parent') {
     const p = await getParentForUser(sid, req.user!.id);
     if (!p) {
-      res.json({ slots: [] });
+      res.json({ slots: [], teacherWorkload: [], rooms: [] });
       return;
     }
     where += ` AND ts.is_published = 1 AND ts.class_id IN (SELECT class_id FROM students WHERE school_id = ? AND parent_id = ? AND class_id IS NOT NULL)`;
@@ -1145,9 +1161,21 @@ operationsAndPortalRouter.get('/school/timetable', authenticate, requireSchoolCo
     where += ` AND ts.class_id = ?`;
     params.push(Number(req.query.classId));
   }
+  if (req.query.subjectId && Number(req.query.subjectId) > 0) {
+    where += ` AND ts.subject_id = ?`;
+    params.push(Number(req.query.subjectId));
+  }
   if (req.query.teacherId && Number(req.query.teacherId) > 0) {
     where += ` AND ts.teacher_user_id = ?`;
     params.push(Number(req.query.teacherId));
+  }
+  if (req.query.dayOfWeek && Number(req.query.dayOfWeek) >= 1 && Number(req.query.dayOfWeek) <= 7) {
+    where += ` AND ts.day_of_week = ?`;
+    params.push(Number(req.query.dayOfWeek));
+  }
+  if (req.query.roomLabel && String(req.query.roomLabel).trim()) {
+    where += ` AND LOWER(COALESCE(ts.room_label, '')) = LOWER(?)`;
+    params.push(String(req.query.roomLabel).trim());
   }
   if (req.query.term && String(req.query.term).trim() && String(req.query.term).toUpperCase() !== 'ALL') {
     where += ` AND ts.term = ?`;
@@ -1158,18 +1186,118 @@ operationsAndPortalRouter.get('/school/timetable', authenticate, requireSchoolCo
     params.push(Number(req.query.academicYearId));
   }
 
-  const slots = await db
+  const slots = (await db
     .prepare(
-      `SELECT ts.*, c.name AS class_name, s.name AS subject_name, u.full_name AS teacher_name
+      `SELECT ts.*, c.name AS class_name, c.stream_label, s.name AS subject_name, s.code AS subject_code,
+              u.full_name AS teacher_name, tt.name_en AS trade_name, es.name_en AS stream_name
        FROM timetable_slots ts
        JOIN classes c ON c.id = ts.class_id
        JOIN subjects s ON s.id = ts.subject_id
        LEFT JOIN users u ON u.id = ts.teacher_user_id
+       LEFT JOIN technical_trades tt ON tt.id = COALESCE(ts.trade_id, c.trade_id)
+       LEFT JOIN education_streams es ON es.id = COALESCE(ts.stream_id, c.stream_id)
        WHERE ${where}
        ORDER BY ts.day_of_week ASC, ts.start_time ASC`
     )
+    .all(...params)) as Array<Record<string, unknown>>;
+
+  // Calculate consolidated multi-subject weekly teacher workload from real slots
+  const workloadMap = new Map<
+    number,
+    {
+      teacherUserId: number;
+      teacherName: string;
+      totalPeriods: number;
+      totalMinutes: number;
+      totalHours: number;
+      subjects: Map<number, { subjectId: number; subjectName: string; periods: number; minutes: number }>;
+      classes: Map<number, { classId: number; className: string; periods: number }>;
+    }
+  >();
+  const roomSet = new Set<string>();
+  for (const sl of slots) {
+    const rm = String(sl.room_label || '').trim();
+    if (rm) roomSet.add(rm);
+    const tid = sl.teacher_user_id ? Number(sl.teacher_user_id) : 0;
+    if (!tid || String(sl.slot_type || '').toUpperCase() === 'BREAK') continue;
+    const mins = durationMinutes(String(sl.start_time || '00:00'), String(sl.end_time || '00:00'));
+    const periods = Math.max(1, Number(sl.period_count || (String(sl.slot_type) === 'DOUBLE_PERIOD' ? 2 : 1)));
+    let rec = workloadMap.get(tid);
+    if (!rec) {
+      rec = {
+        teacherUserId: tid,
+        teacherName: String(sl.teacher_name || `Teacher #${tid}`),
+        totalPeriods: 0,
+        totalMinutes: 0,
+        totalHours: 0,
+        subjects: new Map(),
+        classes: new Map(),
+      };
+      workloadMap.set(tid, rec);
+    }
+    rec.totalPeriods += periods;
+    rec.totalMinutes += mins;
+    rec.totalHours = Number((rec.totalMinutes / 60).toFixed(2));
+    const subId = Number(sl.subject_id);
+    const sEntry = rec.subjects.get(subId) || { subjectId: subId, subjectName: String(sl.subject_name || ''), periods: 0, minutes: 0 };
+    sEntry.periods += periods;
+    sEntry.minutes += mins;
+    rec.subjects.set(subId, sEntry);
+    const clsId = Number(sl.class_id);
+    const cEntry = rec.classes.get(clsId) || { classId: clsId, className: String(sl.class_name || ''), periods: 0 };
+    cEntry.periods += periods;
+    rec.classes.set(clsId, cEntry);
+  }
+
+  const teacherWorkload = Array.from(workloadMap.values())
+    .map((w) => ({
+      teacherUserId: w.teacherUserId,
+      teacherName: w.teacherName,
+      totalPeriods: w.totalPeriods,
+      totalMinutes: w.totalMinutes,
+      totalHours: w.totalHours,
+      subjectCount: w.subjects.size,
+      classCount: w.classes.size,
+      subjects: Array.from(w.subjects.values()).map((s) => ({ ...s, hours: Number((s.minutes / 60).toFixed(2)) })),
+      classes: Array.from(w.classes.values()),
+    }))
+    .sort((a, b) => b.totalMinutes - a.totalMinutes || a.teacherName.localeCompare(b.teacherName));
+
+  res.json({ slots, teacherWorkload, rooms: Array.from(roomSet).sort() });
+});
+
+// Multi-subject teacher linkage summary (marks, attendance, progression sheets, timetable slots)
+operationsAndPortalRouter.get('/school/timetable/teacher-assignments-summary', authenticate, requireSchoolContext, async (req, res) => {
+  const sid = req.effectiveSchoolId!;
+  const canManage = hasPermission(req.user!, 'academics:manage');
+  const teacherIdParam = req.query.teacherId ? Number(req.query.teacherId) : null;
+  const targetTeacherId = canManage ? teacherIdParam : req.user!.id;
+  const params: unknown[] = [sid];
+  let extra = '';
+  if (targetTeacherId && targetTeacherId > 0) {
+    extra += ` AND ta.teacher_user_id = ?`;
+    params.push(targetTeacherId);
+  }
+  const rows = await db
+    .prepare(
+      `SELECT ta.id, ta.teacher_user_id, u.full_name AS teacher_name,
+              ta.class_id, c.name AS class_name,
+              ta.subject_id, s.name AS subject_name,
+              ta.academic_year_id, ay.name AS academic_year_name,
+              (SELECT COUNT(*) FROM timetable_slots ts WHERE ts.school_id = ta.school_id AND ts.teacher_user_id = ta.teacher_user_id AND ts.class_id = ta.class_id AND ts.subject_id = ta.subject_id) AS timetable_slot_count,
+              (SELECT COUNT(*) FROM academic_results ar WHERE ar.school_id = ta.school_id AND ar.class_id = ta.class_id AND ar.subject_id = ta.subject_id) AS marks_count,
+              (SELECT COUNT(*) FROM attendance att WHERE att.school_id = ta.school_id AND att.class_id = ta.class_id) AS attendance_count,
+              (SELECT COUNT(*) FROM teacher_progression_assignments tpa WHERE tpa.school_id = ta.school_id AND tpa.teacher_user_id = ta.teacher_user_id AND tpa.class_id = ta.class_id AND tpa.subject_id = ta.subject_id) AS progression_sheet_count
+       FROM teacher_assignments ta
+       JOIN users u ON u.id = ta.teacher_user_id
+       JOIN classes c ON c.id = ta.class_id
+       JOIN subjects s ON s.id = ta.subject_id
+       LEFT JOIN academic_years ay ON ay.id = ta.academic_year_id
+       WHERE ta.school_id = ? AND COALESCE(ta.is_active, 1) = 1${extra}
+       ORDER BY u.full_name ASC, c.name ASC, s.name ASC`
+    )
     .all(...params);
-  res.json({ slots });
+  res.json({ assignments: rows });
 });
 
 operationsAndPortalRouter.post(
@@ -1240,6 +1368,7 @@ operationsAndPortalRouter.post(
       startTime: cleanStart,
       endTime: cleanEnd,
       classId: Number(classId),
+      subjectId: Number(subjectId),
       teacherUserId: tUserId,
       roomLabel: cleanRoom,
       slotType: cleanType,
@@ -1252,14 +1381,20 @@ operationsAndPortalRouter.post(
       return;
     }
 
+    const periodCount = Math.max(1, Number(req.body?.periodCount || (cleanType === 'DOUBLE_PERIOD' ? 2 : 1)));
+    const streamId = req.body?.streamId ? Number(req.body.streamId) : null;
+    const tradeId = req.body?.tradeId ? Number(req.body.tradeId) : null;
+    const subjectSessionCode = String(req.body?.subjectSessionCode || '').trim().slice(0, 60);
+
     const pub = isPublished ? 1 : 0;
     const r = await db
       .prepare(
         `INSERT INTO timetable_slots (
           school_id, academic_year_id, class_id, subject_id, teacher_user_id,
-          day_of_week, start_time, end_time, room_label, term, slot_type, notes,
+          day_of_week, start_time, end_time, room_label, term, slot_type,
+          stream_id, trade_id, period_count, subject_session_code, notes,
           is_published, published_at, published_by, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
       )
       .run(
         sid,
@@ -1273,19 +1408,36 @@ operationsAndPortalRouter.post(
         cleanRoom,
         cleanTerm,
         cleanType,
+        streamId,
+        tradeId,
+        periodCount,
+        subjectSessionCode,
         cleanNotes,
         pub,
         pub ? new Date().toISOString() : '',
         pub ? req.user!.id : null
       );
     const id = Number(r.lastInsertRowid);
+
+    // Ensure teacher_assignments link exists for multi-subject marks/attendance/progression linkage
+    if (tUserId && acadYrId && cleanType !== 'BREAK') {
+      await db
+        .prepare(
+          `INSERT INTO teacher_assignments (school_id, teacher_user_id, class_id, subject_id, academic_year_id, trade_id, stream_id, is_active, term)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 1, 'ALL')
+           ON CONFLICT DO NOTHING`
+        )
+        .run(sid, tUserId, Number(classId), Number(subjectId), acadYrId, tradeId, streamId)
+        .catch(() => {});
+    }
+
     await logAudit({
       schoolId: sid,
       actorUserId: req.user!.id,
       entityType: 'timetable_slot',
       entityId: id,
       action: 'TIMETABLE_SLOT_CREATED',
-      details: { classId, subjectId, teacherUserId: tUserId, dayOfWeek: dow, startTime: cleanStart, endTime: cleanEnd, term: cleanTerm, slotType: cleanType },
+      details: { classId, subjectId, teacherUserId: tUserId, dayOfWeek: dow, startTime: cleanStart, endTime: cleanEnd, term: cleanTerm, slotType: cleanType, periodCount },
       ipAddress: req.ip,
     });
     res.status(201).json({ id });
@@ -1336,6 +1488,7 @@ operationsAndPortalRouter.put(
       startTime: cleanStart,
       endTime: cleanEnd,
       classId,
+      subjectId,
       teacherUserId,
       roomLabel: cleanRoom,
       slotType: cleanType,
@@ -1348,12 +1501,16 @@ operationsAndPortalRouter.put(
       return;
     }
 
+    const periodCount = body.periodCount !== undefined
+      ? Math.max(1, Number(body.periodCount))
+      : Math.max(1, Number(existing.period_count || (cleanType === 'DOUBLE_PERIOD' ? 2 : 1)));
+
     await db
       .prepare(
         `UPDATE timetable_slots
          SET academic_year_id = ?, class_id = ?, subject_id = ?, teacher_user_id = ?,
              day_of_week = ?, start_time = ?, end_time = ?, room_label = ?, term = ?,
-             slot_type = ?, notes = ?, updated_at = datetime('now')
+             slot_type = ?, period_count = ?, notes = ?, updated_at = datetime('now')
          WHERE id = ? AND school_id = ?`
       )
       .run(
@@ -1367,6 +1524,7 @@ operationsAndPortalRouter.put(
         cleanRoom,
         cleanTerm,
         cleanType,
+        periodCount,
         cleanNotes,
         slotId,
         sid
@@ -1627,17 +1785,109 @@ operationsAndPortalRouter.delete(
 );
 
 operationsAndPortalRouter.get('/school/announcements', authenticate, requireSchoolContext, async (req, res) => {
+  const sid = req.effectiveSchoolId!;
+  const isManager =
+    hasPermission(req.user!, 'secretary:manage') ||
+    hasPermission(req.user!, 'admissions:manage') ||
+    hasPermission(req.user!, 'settings:manage');
   const announcements = await db
     .prepare(
-      `SELECT id, title, body, is_public, created_at
+      `SELECT id, title, body, is_public, audience_type, target_ids_json, status, published_at, created_at, updated_at
        FROM announcements
-       WHERE school_id = ?
+       WHERE school_id = ? ${isManager ? '' : `AND COALESCE(status, 'PUBLISHED') = 'PUBLISHED'`}
        ORDER BY created_at DESC, id DESC
        LIMIT 100`
     )
-    .all(req.effectiveSchoolId);
+    .all(sid);
   res.json({ announcements });
 });
+
+operationsAndPortalRouter.put(
+  '/school/announcements/:id',
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(['secretary:manage', 'admissions:manage', 'settings:manage']),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const id = Number(req.params.id);
+    const existing = (await db
+      .prepare(`SELECT * FROM announcements WHERE id = ? AND school_id = ?`)
+      .get(id, sid)) as Record<string, unknown> | undefined;
+    if (!existing) {
+      res.status(404).json({ error: 'Announcement not found.' });
+      return;
+    }
+    const body = req.body ?? {};
+    const title = body.title !== undefined ? String(body.title).trim() : String(existing.title);
+    const content = body.body !== undefined ? String(body.body).trim() : String(existing.body);
+    if (!title || !content) {
+      res.status(400).json({ error: 'Title and body are required.' });
+      return;
+    }
+    const allowedAudiences = new Set(['ALL', 'PARENTS', 'STUDENTS', 'TEACHERS', 'DEPARTMENT', 'CLASS', 'CUSTOM_GROUP']);
+    const audienceRaw = String(body.audienceType || existing.audience_type || 'ALL').toUpperCase();
+    const audienceType = allowedAudiences.has(audienceRaw) ? audienceRaw : 'ALL';
+    const targetIdsJson = body.targetIds !== undefined
+      ? JSON.stringify(Array.isArray(body.targetIds) ? body.targetIds : [])
+      : String(existing.target_ids_json || '[]');
+    const isPublic = body.isPublic !== undefined ? (body.isPublic ? 1 : 0) : Number(existing.is_public ?? 1);
+    const status = body.status !== undefined
+      ? (String(body.status).toUpperCase() === 'DRAFT' ? 'DRAFT' : 'PUBLISHED')
+      : String(existing.status || 'PUBLISHED');
+
+    await db
+      .prepare(
+        `UPDATE announcements
+         SET title = ?, body = ?, is_public = ?, audience_type = ?, target_ids_json = ?,
+             status = ?, published_at = CASE WHEN ? = 'PUBLISHED' AND COALESCE(published_at, '') = '' THEN datetime('now') ELSE published_at END,
+             updated_by = ?, updated_at = datetime('now')
+         WHERE id = ? AND school_id = ?`
+      )
+      .run(title, content, isPublic, audienceType, targetIdsJson, status, status, req.user!.id, id, sid);
+
+    await logAudit({
+      schoolId: sid,
+      actorUserId: req.user!.id,
+      entityType: 'announcement',
+      entityId: id,
+      action: 'ANNOUNCEMENT_UPDATED',
+      details: { title, audienceType, status },
+      ipAddress: req.ip,
+    });
+    res.json({ ok: true, id, status, audienceType });
+  }
+);
+
+operationsAndPortalRouter.patch(
+  '/school/announcements/:id/publish',
+  authenticate,
+  requireSchoolContext,
+  requireAnyPermission(['secretary:manage', 'admissions:manage', 'settings:manage']),
+  async (req, res) => {
+    const sid = req.effectiveSchoolId!;
+    const id = Number(req.params.id);
+    const publish = req.body?.publish !== false;
+    const status = publish ? 'PUBLISHED' : 'DRAFT';
+    await db
+      .prepare(
+        `UPDATE announcements
+         SET status = ?, published_at = CASE WHEN ? = 'PUBLISHED' THEN datetime('now') ELSE published_at END,
+             updated_by = ?, updated_at = datetime('now')
+         WHERE id = ? AND school_id = ?`
+      )
+      .run(status, status, req.user!.id, id, sid);
+    await logAudit({
+      schoolId: sid,
+      actorUserId: req.user!.id,
+      entityType: 'announcement',
+      entityId: id,
+      action: publish ? 'ANNOUNCEMENT_PUBLISHED' : 'ANNOUNCEMENT_UNPUBLISHED',
+      details: { status },
+      ipAddress: req.ip,
+    });
+    res.json({ ok: true, status });
+  }
+);
 
 operationsAndPortalRouter.delete(
   '/school/announcements/:id',
@@ -1645,7 +1895,17 @@ operationsAndPortalRouter.delete(
   requireSchoolContext,
   requireAnyPermission(['secretary:manage', 'admissions:manage', 'settings:manage']),
   async (req, res) => {
-    await db.prepare(`DELETE FROM announcements WHERE id = ? AND school_id = ?`).run(Number(req.params.id), req.effectiveSchoolId);
+    const id = Number(req.params.id);
+    await db.prepare(`DELETE FROM announcements WHERE id = ? AND school_id = ?`).run(id, req.effectiveSchoolId);
+    await logAudit({
+      schoolId: req.effectiveSchoolId!,
+      actorUserId: req.user!.id,
+      entityType: 'announcement',
+      entityId: id,
+      action: 'ANNOUNCEMENT_DELETED',
+      details: {},
+      ipAddress: req.ip,
+    });
     res.json({ ok: true });
   }
 );
@@ -1863,44 +2123,36 @@ operationsAndPortalRouter.get(
       }
     }
 
-    const students = (await db
-      .prepare(`SELECT id, full_name, student_reg_no FROM students WHERE school_id = ? AND class_id = ? AND status = 'ACTIVE'`)
-      .all(sid, classId)) as Array<{ id: number; full_name: string; student_reg_no: string }>;
-
-    const rows = await Promise.all(
-      students.map(async (st) => {
-        const agg = (await db
-          .prepare(
-            `SELECT COUNT(*) AS subject_count,
-                    COALESCE(SUM(COALESCE(NULLIF(ar.coefficient_snapshot, 0), s.coefficient)), 0) AS total_coef,
-                    COALESCE(SUM(ar.total_score * COALESCE(NULLIF(ar.coefficient_snapshot, 0), s.coefficient)), 0) AS total_weighted
-             FROM academic_results ar
-             JOIN subjects s ON s.id = ar.subject_id
-             WHERE ar.school_id = ? AND ar.student_id = ? AND ar.term = ?`
-          )
-          .get<{ subject_count: number; total_coef: number; total_weighted: number }>(sid, st.id, term)) ?? {
-          subject_count: 0,
-          total_coef: 0,
-          total_weighted: 0,
-        };
-        const avg = agg.total_coef > 0 ? Number((agg.total_weighted / agg.total_coef).toFixed(2)) : 0;
-        return {
-          studentId: st.id,
-          fullName: st.full_name,
-          studentRegNo: st.student_reg_no,
-          subjectCount: agg.subject_count,
-          weightedAverage: avg,
-          rank: 0,
-        };
-      })
-    );
-
-    rows.sort((a, b) => b.weightedAverage - a.weightedAverage || a.fullName.localeCompare(b.fullName));
-    rows.forEach((r, idx) => {
-      r.rank = idx + 1;
+    const tiePolicy: TiePolicy = String(req.query.tiePolicy || '').toUpperCase() === 'DENSE' ? 'DENSE' : 'STANDARD_COMPETITION';
+    const missingPolicy: MissingMarkPolicy =
+      String(req.query.missingPolicy || '').toUpperCase() === 'INCLUDE_RECORDED_ONLY'
+        ? 'INCLUDE_RECORDED_ONLY'
+        : 'EXCLUDE_INCOMPLETE';
+    const computed = await computeSchoolRankings({
+      schoolId: sid,
+      term,
+      classId,
+      tiePolicy,
+      missingPolicy,
     });
+    const rows = computed.entries.map((e) => ({
+      studentId: e.studentId,
+      fullName: e.fullName,
+      studentRegNo: e.studentRegNo,
+      subjectCount: e.subjectCount,
+      expectedSubjectCount: e.expectedSubjectCount,
+      isIncomplete: e.isIncomplete,
+      weightedAverage: e.weightedAverage,
+      rank: e.classRank,
+      classRank: e.classRank,
+      tradeRank: e.tradeRank,
+      divisionRank: e.divisionRank,
+      classSize: e.classSize,
+      division: e.division,
+      tradeName: e.tradeName,
+    }));
 
-    res.json({ term, classId, rankings: rows });
+    res.json({ term, classId, tiePolicy, missingPolicy, rankings: rows, subjectRankings: computed.subjectRankings });
   }
 );
 

@@ -81,6 +81,8 @@ import { SchoolOperationsPanel } from '../admin/SchoolOperationsPanel';
 import { SchoolWhatsappPanel } from '../admin/SchoolWhatsappPanel';
 import { TeacherManagementPanel } from '../admin/TeacherManagementPanel';
 import { TimetableManagementPanel } from '../admin/TimetableManagementPanel';
+import { ProgressionSheetsPanel } from '../admin/ProgressionSheetsPanel';
+import { HonourRollsPanel } from '../admin/HonourRollsPanel';
 import { TradesStreamsSubjectsPanel } from '../admin/TradesStreamsSubjectsPanel';
 import { UserProvisioningPanel } from '../admin/UserProvisioningPanel';
 import { VirtualClassroomAdminPanel } from '../virtual-classroom/VirtualClassroomAdminPanel';
@@ -107,6 +109,8 @@ type DutyPortalTab =
   | 'students_directory'
   | 'teachers_marks'
   | 'timetable'
+  | 'progression_sheets'
+  | 'honour_rolls'
   | 'past_questions'
   | 'virtual_classroom'
   | 'academic_structure'
@@ -590,6 +594,8 @@ export function RoleDutyPortal({
     { id: 'welfare_lifecycle', label: 'Welfare & Lifecycle', icon: HeartHandshake, show: canWelfare },
     { id: 'teachers_marks', label: canMarksReview ? 'Teachers & Marks Review' : 'Submitted Marks & Roster', icon: FileCheck2, show: canMarksView },
     { id: 'timetable', label: lang === 'fr' ? 'Emploi du temps' : 'Timetable Builder', icon: CalendarDays, show: canCurriculum || canMarksReview || canOperations },
+    { id: 'progression_sheets', label: lang === 'fr' ? 'Fiches de progression' : 'Progression Sheets', icon: FileCheck2, show: canCurriculum || canMarksReview || ['vice_principal', 'principal', 'hod', 'academic_coordinator'].includes(user.role) },
+    { id: 'honour_rolls', label: lang === 'fr' ? 'Tableaux d’honneur' : 'Rankings & Honour Rolls', icon: Award, show: canCurriculum || canMarksReview || ['vice_principal', 'principal', 'exam_officer', 'academic_coordinator', 'hod'].includes(user.role) },
     { id: 'past_questions', label: lang === 'fr' ? 'Anciennes épreuves' : 'Past Exam Questions', icon: BookOpen, show: canCurriculum || canMarksReview || ['vice_principal', 'exam_officer', 'principal', 'academic_coordinator', 'hod'].includes(user.role) },
     { id: 'virtual_classroom', label: lang === 'fr' ? 'Classe Virtuelle' : 'Virtual Classroom', icon: Video, show: canMarksView || canCurriculum || canOperations },
     { id: 'academic_structure', label: 'Academic Systems', icon: BookOpen, show: canCurriculum },
@@ -1479,6 +1485,26 @@ export function RoleDutyPortal({
             teachers={staffList}
             academicYears={acadConfig.academicYears}
             canManage={canCurriculum}
+          />
+        )}
+
+        {tab === 'progression_sheets' && (
+          <ProgressionSheetsPanel
+            lang={lang}
+            classes={acadConfig.classes}
+            subjects={acadConfig.subjects}
+            teachers={staffList}
+            academicYears={acadConfig.academicYears}
+            onNotify={notify}
+          />
+        )}
+
+        {tab === 'honour_rolls' && (
+          <HonourRollsPanel
+            lang={lang}
+            classes={acadConfig.classes}
+            academicYears={acadConfig.academicYears}
+            onNotify={notify}
           />
         )}
 

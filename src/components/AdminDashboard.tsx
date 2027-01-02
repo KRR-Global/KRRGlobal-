@@ -17,6 +17,7 @@ import {
   DollarSign,
   Download,
   FileCheck2,
+  FileSpreadsheet,
   FileText,
   Globe,
   GraduationCap,
@@ -92,10 +93,12 @@ import {
   WelfareLifecycleView,
 } from './admin/DepartmentalModulesPanel';
 import { FeeManagementPanel } from './admin/FeeManagementPanel';
+import { HonourRollsPanel } from './admin/HonourRollsPanel';
 import { InfrastructureControlPanel } from './admin/InfrastructureControlPanel';
 import { NurseryManagementPanel } from './admin/NurseryManagementPanel';
 import { PastQuestionsPanel } from './admin/PastQuestionsPanel';
 import { PrimaryManagementPanel } from './admin/PrimaryManagementPanel';
+import { ProgressionSheetsPanel } from './admin/ProgressionSheetsPanel';
 import { PromotionAndProgressionPanel } from './admin/PromotionAndProgressionPanel';
 import { RbacAndOrgPanel } from './admin/RbacAndOrgPanel';
 import { ReportCardConfigPanel } from './admin/ReportCardConfigPanel';
@@ -138,6 +141,8 @@ type AdminTab =
   | 'promotions_center'
   | 'welfare_lifecycle'
   | 'teachers_marks'
+  | 'progression_sheets'
+  | 'honour_rolls'
   | 'past_questions'
   | 'virtual_classroom'
   | 'operations'
@@ -240,6 +245,8 @@ export function AdminDashboard({
     'promotions_center',
     'welfare_lifecycle',
     'teachers_marks',
+    'progression_sheets',
+    'honour_rolls',
     'past_questions',
     'virtual_classroom',
     'operations',
@@ -1479,6 +1486,8 @@ export function AdminDashboard({
       title: 'Teachers & Reports',
       items: [
         { id: 'teachers_marks', label: 'Teachers & Marks', icon: FileCheck2, show: canSettings },
+        { id: 'progression_sheets', label: lang === 'fr' ? 'Fiches de progression' : 'Progression Sheets', icon: FileSpreadsheet, show: Boolean(school) && (canSettings || canAcademics) },
+        { id: 'honour_rolls', label: lang === 'fr' ? 'Tableaux d’honneur' : 'Honour Rolls & Ranks', icon: Award, show: Boolean(school) && (canSettings || canAcademics) },
         { id: 'past_questions', label: lang === 'fr' ? 'Anciennes épreuves' : 'Past Questions', icon: FileText, show: Boolean(school) && (canSettings || canAcademics || hasPerm('exams:manage')) },
         { id: 'virtual_classroom', label: lang === 'fr' ? 'Classe en ligne' : 'Live Classroom', icon: Video, show: Boolean(school) && (canSettings || canAcademics) },
         { id: 'report_cards_config', label: 'Report Card Design', icon: BookOpen, show: (canSettings || canAcademics) && Boolean(school) },
@@ -3469,6 +3478,42 @@ export function AdminDashboard({
             )}
 
             {tab === 'past_questions' && school && <PastQuestionsPanel lang={lang} />}
+
+            {tab === 'progression_sheets' && school && (canSettings || canAcademics) && (
+              <ProgressionSheetsPanel
+                lang={lang}
+                classes={acadConfig.classes}
+                subjects={acadConfig.subjects}
+                teachers={staffList}
+                academicYears={acadConfig.academicYears}
+                onNotify={(type, msg) => {
+                  if (type === 'success') {
+                    setBannerError('');
+                    setBannerSuccess(msg);
+                  } else {
+                    setBannerSuccess('');
+                    setBannerError(msg);
+                  }
+                }}
+              />
+            )}
+
+            {tab === 'honour_rolls' && school && (canSettings || canAcademics) && (
+              <HonourRollsPanel
+                lang={lang}
+                classes={acadConfig.classes}
+                academicYears={acadConfig.academicYears}
+                onNotify={(type, msg) => {
+                  if (type === 'success') {
+                    setBannerError('');
+                    setBannerSuccess(msg);
+                  } else {
+                    setBannerSuccess('');
+                    setBannerError(msg);
+                  }
+                }}
+              />
+            )}
 
             {tab === 'virtual_classroom' && school && (
               <div className="space-y-8">

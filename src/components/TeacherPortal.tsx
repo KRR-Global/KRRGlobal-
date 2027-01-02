@@ -44,6 +44,7 @@ import type {
 } from '../types';
 import { ChangePasswordCard } from './ChangePasswordCard';
 import { PastQuestionsPanel } from './admin/PastQuestionsPanel';
+import { TeacherProgressionPanel } from './portals/TeacherProgressionPanel';
 import { AiAssistantPanel } from './portals/AiAssistantPanel';
 import { ReportCardDocument } from './report-card/ReportCardDocument';
 import { VirtualClassroomHub } from './virtual-classroom/VirtualClassroomHub';
@@ -64,6 +65,7 @@ type TeacherTab =
   | 'marks'
   | 'ai_prep'
   | 'past_questions'
+  | 'progression'
   | 'virtual_classroom'
   | 'history'
   | 'messages'
@@ -869,6 +871,7 @@ export function TeacherPortal({
     { id: 'marks', label: lang === 'fr' ? 'Notes' : 'Enter Marks', icon: FileSpreadsheet },
     { id: 'ai_prep', label: lang === 'fr' ? 'Atelier IA' : 'AI Lesson Prep', icon: Sparkles },
     { id: 'past_questions', label: lang === 'fr' ? 'Anciennes épreuves' : 'Past Questions', icon: FileText },
+    { id: 'progression', label: lang === 'fr' ? 'Progression' : 'Teacher Progression', icon: FileSpreadsheet },
     { id: 'virtual_classroom', label: lang === 'fr' ? 'Classe en ligne' : 'Live Classroom', icon: Video },
     { id: 'history', label: lang === 'fr' ? 'Envois' : 'Submissions', icon: History },
     { id: 'messages', label: lang === 'fr' ? 'Messages' : 'Messages', icon: MessageSquare },
@@ -2680,6 +2683,7 @@ export function TeacherPortal({
             )}
 
             {tab === 'past_questions' && <PastQuestionsPanel lang={lang} />}
+            {tab === 'progression' && <TeacherProgressionPanel lang={lang} />}
 
             {tab === 'virtual_classroom' && (
               <VirtualClassroomHub

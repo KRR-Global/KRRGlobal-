@@ -2311,7 +2311,23 @@ export interface IssuedCertificateRecord {
   academic_year_name?: string | null;
   issued_date: string;
   notes: string;
-  status: 'VALID' | 'REVOKED';
+  status: 'DRAFT' | 'VALID' | 'REVOKED';
+  workflow_status?: 'DRAFT' | 'PENDING_APPROVAL' | 'APPROVED' | 'ISSUED' | 'REVOKED';
+  template_key?: string;
+  body_text?: string;
+  signatory_name?: string;
+  signatory_title?: string;
+  class_label?: string;
+  registration_no_snapshot?: string;
+  student_name_snapshot?: string;
+  school_name_snapshot?: string;
+  academic_period_label?: string;
+  reissue_count?: number;
+  parent_cert_id?: number | null;
+  amendment_reason?: string;
+  approved_at?: string | null;
+  issued_at?: string | null;
+  expires_at?: string | null;
   issued_by_name?: string | null;
   revoked_reason?: string;
 }

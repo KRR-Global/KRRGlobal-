@@ -7,7 +7,10 @@ import {
   CalendarDays,
   CheckCircle2,
   ClipboardList,
+  Eye,
+  EyeOff,
   MessageSquare,
+  Pencil,
   ShieldAlert,
   ToggleLeft,
   Trash2,
@@ -97,8 +100,26 @@ export function SchoolOperationsPanel({
   const [messages, setMessages] = useState<PortalMessage[]>([]);
   const [contacts, setContacts] = useState<Array<{ id: number; full_name: string; role: string }>>([]);
   const [msgForm, setMsgForm] = useState({ recipientUserId: '', studentId: '', subject: '', body: '' });
-  const [announcements, setAnnouncements] = useState<Array<{ id: number; title: string; body: string; created_at: string }>>([]);
-  const [annForm, setAnnForm] = useState({ title: '', body: '', isPublic: true });
+  const [announcements, setAnnouncements] = useState<Array<{
+    id: number;
+    title: string;
+    body: string;
+    is_public?: number;
+    audience_type?: string;
+    target_ids_json?: string;
+    status?: string;
+    published_at?: string | null;
+    created_at: string;
+  }>>([]);
+  const [editingAnnId, setEditingAnnId] = useState<number | null>(null);
+  const [annForm, setAnnForm] = useState({
+    title: '',
+    body: '',
+    isPublic: true,
+    audienceType: 'ALL',
+    status: 'PUBLISHED',
+    targetIdsText: '',
+  });
 
   // Modules, Library, Resources, Transport, Boarding state
   const [modules, setModules] = useState<SchoolModuleSettings | null>(null);
@@ -141,7 +162,7 @@ export function SchoolOperationsPanel({
         const [mRes, cRes, aRes] = await Promise.all([
           apiJson<{ messages: PortalMessage[] }>('/api/messages'),
           apiJson<{ contacts: Array<{ id: number; full_name: string; role: string }> }>('/api/messages/contacts'),
-          apiJson<{ announcements: Array<{ id: number; title: string; body: string; created_at: string }> }>('/api/school/announcements').catch(() => ({ announcements: [] })),
+          apiJson<{ announcements: typeof announcements }>('/api/school/announcements').catch(() => ({ announcements: [] })),
         ]);
         setMessages(Array.isArray(mRes.messages) ? mRes.messages : []);
         setContacts(Array.isArray(cRes.contacts) ? cRes.contacts : []);
@@ -797,9 +818,33 @@ export function SchoolOperationsPanel({
               onSubmit={async (e: FormEvent) => {
                 e.preventDefault();
                 try {
-                  await apiJson('/api/school/announcements', { method: 'POST', body: JSON.stringify(annForm) });
-                  setAnnForm({ title: '', body: '', isPublic: true });
-                  onNotify('success', 'Announcement published.');
+                  const targetIds = annForm.targetIdsText
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  const payload = {
+                    title: annForm.title,
+                    body: annForm.body,
+                    isPublic: annForm.isPublic,
+                    audienceType: annForm.audienceType,
+                    status: annForm.status,
+                    targetIds,
+                  };
+                  if (editingAnnId) {
+                    await apiJson(`/api/school/announcements/${editingAnnId}`, {
+                      method: 'PUT',
+                      body: JSON.stringify(payload),
+                    });
+                    onNotify('success', 'Notice updated.');
+                  } else {
+                    await apiJson('/api/school/announcements', {
+                      method: 'POST',
+                      body: JSON.stringify(payload),
+                    });
+                    onNotify('success', annForm.status === 'DRAFT' ? 'Notice saved as draft.' : 'Announcement published.');
+                  }
+                  setEditingAnnId(null);
+                  setAnnForm({ title: '', body: '', isPublic: true, audienceType: 'ALL', status: 'PUBLISHED', targetIdsText: '' });
                   await loadSectionData();
                 } catch (err) {
                   onNotify('error', (err as Error).message);
@@ -807,7 +852,21 @@ export function SchoolOperationsPanel({
               }}
               className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3"
             >
-              <h2 className="font-display text-base font-bold">Public &amp; Portal Announcements ({announcements.length})</h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-base font-bold">Public &amp; Portal Announcements ({announcements.length})</h2>
+                {editingAnnId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingAnnId(null);
+                      setAnnForm({ title: '', body: '', isPublic: true, audienceType: 'ALL', status: 'PUBLISHED', targetIdsText: '' });
+                    }}
+                    className="text-[11px] font-semibold text-slate-500 hover:underline"
+                  >
+                    Cancel Edit
+                  </button>
+                )}
+              </div>
               <input
                 required
                 placeholder="Announcement Title"
@@ -815,6 +874,45 @@ export function SchoolOperationsPanel({
                 onChange={(e) => setAnnForm({ ...annForm, title: e.target.value })}
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
               />
+              <div className="grid sm:grid-cols-2 gap-2">
+                <select
+                  value={annForm.audienceType}
+                  onChange={(e) => setAnnForm({ ...annForm, audienceType: e.target.value })}
+                  className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                >
+                  <option value="ALL">Audience: Everyone</option>
+                  <option value="PARENTS">Parents Only</option>
+                  <option value="STUDENTS">Students Only</option>
+                  <option value="TEACHERS">Teachers / Staff</option>
+                  <option value="DEPARTMENT">Specific Department(s)</option>
+                  <option value="CLASS">Specific Class(es)</option>
+                  <option value="CUSTOM_GROUP">Custom Group</option>
+                </select>
+                <select
+                  value={annForm.status}
+                  onChange={(e) => setAnnForm({ ...annForm, status: e.target.value })}
+                  className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                >
+                  <option value="PUBLISHED">Publish Immediately</option>
+                  <option value="DRAFT">Save as Draft</option>
+                </select>
+              </div>
+              {['DEPARTMENT', 'CLASS', 'CUSTOM_GROUP'].includes(annForm.audienceType) && (
+                <input
+                  placeholder="Target IDs or group names (comma-separated)"
+                  value={annForm.targetIdsText}
+                  onChange={(e) => setAnnForm({ ...annForm, targetIdsText: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+              )}
+              <label className="inline-flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={annForm.isPublic}
+                  onChange={(e) => setAnnForm({ ...annForm, isPublic: e.target.checked })}
+                />
+                Show on public school portal when published
+              </label>
               <textarea
                 required
                 rows={3}
@@ -824,25 +922,89 @@ export function SchoolOperationsPanel({
                 className="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950"
               />
               <button type="submit" className="px-4 py-2 rounded-lg bg-[#0F2942] text-white font-semibold">
-                Publish Notice
+                {editingAnnId ? 'Save Notice Changes' : annForm.status === 'DRAFT' ? 'Save Draft Notice' : 'Publish Notice'}
               </button>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-40 overflow-y-auto pt-2">
-                {announcements.map((a) => (
-                  <div key={a.id} className="py-1.5 flex justify-between items-center gap-2">
-                    <span className="font-semibold truncate">{a.title}</span>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await apiJson(`/api/school/announcements/${a.id}`, { method: 'DELETE' });
-                        await loadSectionData();
-                      }}
-                      className="text-rose-600"
-                      aria-label="Delete announcement"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-56 overflow-y-auto pt-2">
+                {announcements.map((a) => {
+                  const isPublished = String(a.status || 'PUBLISHED').toUpperCase() === 'PUBLISHED';
+                  return (
+                    <div key={a.id} className="py-2 flex justify-between items-start gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold truncate">{a.title}</span>
+                          <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${isPublished ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'}`}>
+                            {isPublished ? 'PUBLISHED' : 'DRAFT'}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                            {a.audience_type || 'ALL'}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 truncate mt-0.5">{a.body}</p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          title="Edit notice"
+                          onClick={() => {
+                            let parsed: unknown[] = [];
+                            try {
+                              parsed = JSON.parse(a.target_ids_json || '[]');
+                            } catch {
+                              parsed = [];
+                            }
+                            setEditingAnnId(a.id);
+                            setAnnForm({
+                              title: a.title,
+                              body: a.body,
+                              isPublic: Number(a.is_public ?? 1) === 1,
+                              audienceType: a.audience_type || 'ALL',
+                              status: isPublished ? 'PUBLISHED' : 'DRAFT',
+                              targetIdsText: Array.isArray(parsed) ? parsed.join(', ') : '',
+                            });
+                          }}
+                          className="p-1 text-slate-600 hover:text-[#0F2942] dark:text-slate-300"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          title={isPublished ? 'Unpublish to draft' : 'Publish notice'}
+                          onClick={async () => {
+                            try {
+                              await apiJson(`/api/school/announcements/${a.id}/publish`, {
+                                method: 'PATCH',
+                                body: JSON.stringify({ publish: !isPublished }),
+                              });
+                              onNotify('success', !isPublished ? 'Notice published.' : 'Notice moved to draft.');
+                              await loadSectionData();
+                            } catch (err) {
+                              onNotify('error', (err as Error).message);
+                            }
+                          }}
+                          className="p-1 text-slate-600 hover:text-emerald-700 dark:text-slate-300"
+                        >
+                          {isPublished ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await apiJson(`/api/school/announcements/${a.id}`, { method: 'DELETE' });
+                              onNotify('success', 'Notice deleted.');
+                              await loadSectionData();
+                            } catch (err) {
+                              onNotify('error', (err as Error).message);
+                            }
+                          }}
+                          className="p-1 text-rose-600"
+                          aria-label="Delete announcement"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </form>
           )}

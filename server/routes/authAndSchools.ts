@@ -2141,14 +2141,40 @@ authAndSchoolsRouter.post(
   requireSchoolContext,
   requireAnyPermission(['secretary:manage', 'admissions:manage', 'settings:manage']),
   async (req, res) => {
-    const { title, body, isPublic } = req.body ?? {};
+    const { title, body, isPublic, audienceType, targetIds, status } = req.body ?? {};
     if (!title || !body) {
       res.status(400).json({ error: 'Title and body are required.' });
       return;
     }
+    const allowedAudiences = new Set(['ALL', 'PARENTS', 'STUDENTS', 'TEACHERS', 'DEPARTMENT', 'CLASS', 'CUSTOM_GROUP']);
+    const cleanAudience = allowedAudiences.has(String(audienceType || 'ALL').toUpperCase())
+      ? String(audienceType || 'ALL').toUpperCase()
+      : 'ALL';
+    const cleanStatus = String(status || 'PUBLISHED').toUpperCase() === 'DRAFT' ? 'DRAFT' : 'PUBLISHED';
+    const cleanTargets = JSON.stringify(Array.isArray(targetIds) ? targetIds : []);
+    const publishedAt = cleanStatus === 'PUBLISHED' ? new Date().toISOString() : '';
+
     const r = await db
-      .prepare(`INSERT INTO announcements (school_id, title, body, is_public, created_by) VALUES (?, ?, ?, ?, ?)`)
-      .run(req.effectiveSchoolId, String(title).trim(), String(body).trim(), isPublic ? 1 : 0, req.user!.id);
-    res.status(201).json({ id: Number(r.lastInsertRowid) });
+      .prepare(
+        `INSERT INTO announcements (school_id, title, body, is_public, audience_type, target_ids_json, status, published_at, created_by, updated_by, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
+      )
+      .run(
+        req.effectiveSchoolId,
+        String(title).trim(),
+        String(body).trim(),
+        isPublic === false ? 0 : 1,
+        cleanAudience,
+        cleanTargets,
+        cleanStatus,
+        publishedAt,
+        req.user!.id,
+        req.user!.id
+      );
+    res.status(201).json({
+      id: Number(r.lastInsertRowid),
+      audienceType: cleanAudience,
+      status: cleanStatus,
+    });
   }
 );
